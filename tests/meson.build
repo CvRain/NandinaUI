@@ -83,6 +83,16 @@ surface_showcase_tests = executable(
 )
 test('surface-showcase', surface_showcase_tests, suite: 'unit')
 
+showcase_assets_test_dir = (meson.project_source_root() / 'showcase' / 'assets').replace('\\', '/')
+image_showcase_tests = executable(
+    'image_showcase_tests',
+    files('image_showcase_tests.cpp', '../showcase/pages/image_page.cpp',
+          '../showcase/components/component_info_table.cpp'),
+    cpp_args : ['-DNANDINA_SHOWCASE_ASSETS_DIR="' + showcase_assets_test_dir + '"'],
+    dependencies : [nandina_dep, catch2_with_main_dep],
+)
+test('image-showcase', image_showcase_tests, suite: 'unit')
+
 text_layout_header_tests = executable(
     'text_layout_header_tests',
     files('text_layout_header_tests.cpp'),

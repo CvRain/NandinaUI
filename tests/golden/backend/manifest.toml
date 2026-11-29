@@ -176,6 +176,62 @@ reviewed_on = "2026-11-12"
 review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
 
 [[entries]]
+page = "image"
+backend = "cpu"
+platform = "linux"
+image = "candidates/image-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "d77074e58b2918c49c7ab377cfa923103b3e085ff0fc9b193459011cec9e35aa"
+status = "approved"
+captured = "2026-11-28"
+reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
+reviewed_on = "2026-11-29"
+review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+
+[[entries]]
+page = "image"
+backend = "sdf"
+platform = "linux"
+image = "candidates/image-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "1d43f6088043b3515395418aca5baff5687f3fff8a77c6e84fef99f48bdfd730"
+status = "approved"
+captured = "2026-11-28"
+reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
+reviewed_on = "2026-11-29"
+review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+
+[[entries]]
+page = "input_focus"
+backend = "cpu"
+platform = "linux"
+image = "candidates/input_focus-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "0b198fbaec9185653a022ee366898190e32cff80eabcd5a9a4322dde21a13499"
+status = "approved"
+captured = "2026-11-28"
+reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
+reviewed_on = "2026-11-29"
+review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+
+[[entries]]
+page = "input_focus"
+backend = "sdf"
+platform = "linux"
+image = "candidates/input_focus-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "7060d0f6c8e560db74f86b8cf9f547fe8067627e1a1b6a446879a42152858321"
+status = "approved"
+captured = "2026-11-28"
+reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
+reviewed_on = "2026-11-29"
+review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+
+[[entries]]
 page = "label"
 backend = "cpu"
 platform = "linux"

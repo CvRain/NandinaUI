@@ -23,8 +23,8 @@
 1. 创建一个隐藏的 1200×800 窗口（可见窗口会被合成器缩放，像素不可复现）；
 2. 起真实的 `NanApplication` → `NanRouter` → 场景树 → 字体管线 → `IRenderDevice`；
 3. 按 `NANDINA_PROBE_PAGE` 加载 showcase 的页面之一（当前注册 `home`/`anchors`/`label`/
-   `typography`/`input_focus`/`table`/`collapsible`/`surface` 共 8 条路由；`image` 页尚未注册、
-   也没有 golden）；
+   `typography`/`image`/`input_focus`/`table`/`collapsible`/`surface` 共 9 条路由，并接入
+   `TextureCache` + `showcase/assets` 快照 `MemoryBackend` 解析 `res://` 图片）；
 4. 跑固定 30 帧（dt = 1/60），在 `SDL_RenderPresent` **之前**读回像素（present 之后读到过空帧）；
 5. 按需把像素写成 BMP（`NANDINA_PROBE_CAPTURE`），或输出逐图元 trace、交互注入、性能采样。
 
@@ -75,8 +75,9 @@ compare_backend_golden.py  重新渲染 → 逐像素比较；approved 超阈值
 - **它不会自动变绿或自动更新**：`capture` 默认拒绝覆盖 approved 条目（要 `--force`）；
   批准必须带审阅字段；改容差与改 golden 同等审批，不能当作让检查通过的手段。
 - **加页面不会自动获得基线**：还要在探针里注册路由、按平台/渲染路径各采一次、人工审阅、
-  写清容差理由并批准。例如 showcase 的 Image 页目前没有 golden：探针既没有注册该页，也没有
-  挂载 showcase 的资源包（`res://` 在探针里解析不了），这两步是加基线的前置。
+  写清容差理由并批准。例如 showcase 的 `image` 与 `input_focus` 页已于 2026-11-28 接入探针
+  （`image` 走无需 `nanres`/`sqlite` 的 `showcase/assets` 快照 `MemoryBackend` + 同步
+  `TextureCache`），并于 2026-11-29 经维护者审阅批准 Linux CPU+SDF 4 条基线（Windows 待对应机器采集）。
 - **它不负责性能**：帧成本用 `tools/backend_performance.py` + `tools/check_backend_budget.py`
   的另一套采样协议，两者数字不能混用。
 
@@ -84,10 +85,15 @@ compare_backend_golden.py  重新渲染 → 逐像素比较；approved 超阈值
 
 ```bash
 # 采集候选（先构建 buildDir-probe；approved 默认拒绝被覆盖）
-python3 tools/capture_backend_golden.py --pages home,label,anchors --modes sdf,cpu
+# Linux CPU 基线须走 --modes cpu --renderer sdl2d（与 CI visual-golden 的软件渲染路径一致，
+# 尤其含缩放纹理的 image 页不可用 GPU+SDF off 冒充软件路径）；SDF 基线走 --modes sdf --renderer gpu
+python3 tools/capture_backend_golden.py --pages home,label,anchors --modes cpu --renderer sdl2d
+python3 tools/capture_backend_golden.py --pages home,label,anchors --modes sdf --renderer gpu
 
-# 与 approved 基线比较（首轮可与自己的候选比，应为 0 差异）
-python3 tools/compare_backend_golden.py --page label --backend sdf \
+# 与 approved 基线比较（CPU 比较同样传 --renderer sdl2d；首轮与自己的候选比应为 0 差异）
+python3 tools/compare_backend_golden.py --page label --backend cpu --renderer sdl2d \
+  --diff /tmp/diff-cpu.png --json /tmp/stats-cpu.json
+python3 tools/compare_backend_golden.py --page label --backend sdf --renderer gpu \
   --diff /tmp/diff.png --json /tmp/stats.json
 
 # 人工审阅候选后批准（--revoke 可撤销）
@@ -219,7 +225,7 @@ Linux 图不能当 Windows/macOS 的预期。跨平台只比较**结构性**结�
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux | **14 条 approved（2026-11-13 B2b 新增 Surface/Card）** | 1200×800、30 帧、SDF+CPU，覆盖 home/anchors/label/typography/table/collapsible/surface；B1 排版重批在 GNOME Wayland + RADV 会话完成，B2a/B2b 新页的 CPU/SDF 各采一次且两次采集逐字节一致。历史：2026-10-20 首批 6 条；2026-11-08 Hyprland/Wayland+RADV 复跑 6 条 0 差异；2026-11-10 GNOME Wayland 远程复跑 6 条 0 差异；2026-11-12 B1 重批；2026-11-13 B2a 新增 table/collapsible |
+| Linux | **18 条 approved（2026-11-29 批准 image/input_focus）** | 1200×800、30 帧、SDF+CPU：覆盖 home/anchors/label/typography/image/input_focus/table/collapsible/surface 全部 9 页（两次采集全部逐字节一致；CI `visual-golden` 阻断其中全部 9 条 CPU 基线） |
 | Windows | **14 条 approved（2026-11-13 B2b 新增 Surface/Card）** | 1200×800、30 帧、SDF+CPU，SDF 桌面会话 + CPU 路径（GPU 设备 + SDF off）；B2a/B2b 新页经维护者审阅。历史：2026-10-21/22 首批 6 条（CPU 3 + SDF 3，DXIL 产物），含 shadow/clip 断言；2026-11-12 B1 重批；2026-11-13 B2a 新增 table/collapsible |
 | macOS | **不支持** | 没有硬件与测试环境，不提供构建/运行承诺；不复制 Linux 基线充数 |
 
