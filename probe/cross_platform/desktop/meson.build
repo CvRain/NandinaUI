@@ -11,12 +11,13 @@ if not sdl3_dep.found()
     error('nandina_sdl_page_probe requires -Dsdl_backend=enabled (SDL3 >= 3.4.0)')
 endif
 
-# 消费者回归要覆盖每个 showcase 页面，所以三个页面源码都编进来。
+# 消费者回归覆盖 showcase 的全部 9 个示例页面。
 showcase_page_sources = files(
     '../../../showcase/pages/anchors_page.cpp',
     '../../../showcase/pages/home_page.cpp',
     '../../../showcase/pages/label_page.cpp',
     '../../../showcase/pages/typography_page.cpp',
+    '../../../showcase/pages/image_page.cpp',
     '../../../showcase/pages/input_focus_page.cpp',
     '../../../showcase/pages/table_page.cpp',
     '../../../showcase/pages/collapsible_page.cpp',
@@ -26,10 +27,13 @@ showcase_page_sources = files(
     '../../../showcase/components/sidebar.cpp',
 )
 
+showcase_assets_dir = (meson.project_source_root() / 'showcase' / 'assets').replace('\\', '/')
+
 sdl_page_probe = executable(
     'nandina_sdl_page_probe',
     files('page_probe.cpp') + showcase_page_sources,
     include_directories : include_directories('../../..'),
+    cpp_args : ['-DNANDINA_SHOWCASE_ASSETS_DIR="' + showcase_assets_dir + '"'],
     dependencies : [nandina_dep, sdl3_dep],
     install : false,
 )

@@ -39,6 +39,8 @@
 #include <nandina/app/shell_context.hpp>
 #include <nandina/foundation/nandina_color.hpp>
 #include <nandina/foundation/nandina_color_space.hpp>
+#include <nandina/render/texture_cache.hpp>
+#include <nandina/resource/backends/memory_backend.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/text/font_pipeline.hpp>
@@ -52,21 +54,26 @@
 #include <showcase/pages/anchors_page.hpp>
 #include <showcase/pages/collapsible_page.hpp>
 #include <showcase/pages/home_page.hpp>
+#include <showcase/pages/image_page.hpp>
 #include <showcase/pages/input_focus_page.hpp>
 #include <showcase/pages/label_page.hpp>
 #include <showcase/pages/surface_page.hpp>
 #include <showcase/pages/table_page.hpp>
 #include <showcase/pages/typography_page.hpp>
 
-#include <memory>
-#include <string_view>
-
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -136,6 +143,114 @@ namespace
         }
         return static_cast<int>(parsed);
     }
+
+    [[nodiscard]] auto image_media_type(const std::filesystem::path& path) -> std::string {
+        std::string ext = path.extension().string();
+        for (char& ch: ext) {
+            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        }
+        if (ext == ".png") {
+            return "image/png";
+        }
+        if (ext == ".jpg" || ext == ".jpeg") {
+            return "image/jpeg";
+        }
+        if (ext == ".bmp") {
+            return "image/bmp";
+        }
+        if (ext == ".gif") {
+            return "image/gif";
+        }
+        if (ext == ".tga") {
+            return "image/tga";
+        }
+        return {};
+    }
+
+    /// Mount showcase image assets into a snapshot `MemoryBackend` without requiring `nanres` or
+    /// `resource_sqlite` (so headless CI `visual-golden` with `-Dresource_tools=false
+    /// -Dresource_sqlite=disabled` exercises the exact same `res://` + `TextureCache` path).
+    void mount_showcase_assets(nandina::resource::ResourceManager& resources) {
+        const char* override_dir = SDL_getenv("NANDINA_PROBE_ASSETS_DIR");
+        const std::filesystem::path assets_root = (override_dir != nullptr && *override_dir != '\0')
+            ? std::filesystem::path(override_dir)
+            : std::filesystem::path(NANDINA_SHOWCASE_ASSETS_DIR);
+        if (!std::filesystem::is_directory(assets_root)) {
+            throw std::runtime_error(
+                "showcase assets directory not found: " + assets_root.string()
+            );
+        }
+
+        struct PendingAsset {
+            std::string key;
+            std::filesystem::path path;
+            std::string media_type;
+        };
+        std::vector<PendingAsset> discovered;
+        for (const auto& entry: std::filesystem::recursive_directory_iterator(assets_root)) {
+            if (!entry.is_regular_file()) {
+                continue;
+            }
+            const auto relative = std::filesystem::relative(entry.path(), assets_root);
+            bool hidden = false;
+            for (const auto& part: relative) {
+                const auto name = part.string();
+                if (!name.empty() && name.front() == '.') {
+                    hidden = true;
+                    break;
+                }
+            }
+            const std::string key = relative.generic_string();
+            if (hidden || key.empty()) {
+                continue;
+            }
+            std::string media_type = image_media_type(entry.path());
+            if (media_type.empty()) {
+                continue;
+            }
+            discovered.push_back(
+                PendingAsset {
+                    .key = key,
+                    .path = entry.path(),
+                    .media_type = std::move(media_type),
+                }
+            );
+        }
+        std::ranges::sort(discovered, {}, &PendingAsset::key);
+        if (discovered.empty()) {
+            throw std::runtime_error("no image assets discovered under: " + assets_root.string());
+        }
+
+        auto backend = std::make_shared<nandina::resource::MemoryBackend>("showcase-assets");
+        std::uint64_t next_id = 1;
+        for (const auto& item: discovered) {
+            std::ifstream input(item.path, std::ios::binary);
+            if (!input) {
+                throw std::runtime_error("cannot read showcase asset: " + item.path.string());
+            }
+            std::vector<std::uint8_t> bytes(
+                (std::istreambuf_iterator<char>(input)),
+                std::istreambuf_iterator<char>()
+            );
+            nandina::resource::ResourceId::Bytes id_bytes {};
+            const std::uint64_t current = next_id++;
+            for (int shift = 0; shift < 8; ++shift) {
+                id_bytes[15 - shift] = static_cast<std::uint8_t>((current >> (shift * 8)) & 0xFFU);
+            }
+            const auto inserted = backend->insert(
+                nandina::resource::ResourceId(id_bytes),
+                nandina::resource::ResourceKey(item.key),
+                item.media_type,
+                std::move(bytes)
+            );
+            if (!inserted) {
+                throw std::runtime_error(
+                    "failed to insert showcase asset " + item.key + ": " + inserted.error().message
+                );
+            }
+        }
+        (void)resources.mount(std::move(backend), 0);
+    }
 } // namespace
 
 int main() {
@@ -164,7 +279,9 @@ int main() {
         const bool use_sdl2d =
             renderer_mode != nullptr && std::string_view(renderer_mode) == "sdl2d";
         if (use_sdl2d) {
-            renderer = SDL_CreateRenderer(window, nullptr);
+            // 显式指定 software 驱动，避免在有显示服务器的桌面上被 SDL 选到 OpenGL/D3D11 2D 驱动，
+            // 确保本地 `--renderer sdl2d` 与无头 CI（`SDL_VIDEODRIVER=dummy`）逐像素一致。
+            renderer = SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER);
             if (renderer == nullptr) {
                 throw std::runtime_error(std::string("SDL_CreateRenderer: ") + SDL_GetError());
             }
@@ -212,9 +329,19 @@ int main() {
             application.font_loader(),
             application.font_families()
         );
+        // Install CPU image decoder without async worker callbacks so `Image` uses deterministic
+        // frame-0 synchronous `TextureCache::load_resolved()` across fast and slow CI runners.
+        auto textures = nandina::render::TextureCache(
+            device,
+            nandina::render::TextureCacheLimits {},
+            nandina::render::TextureCacheAsyncServices {
+                .decoder = application.image_decoder(),
+            }
+        );
 
         nandina::scene::NanSceneTree tree;
         tree.set_font_context(fonts);
+        tree.set_texture_cache(textures);
         tree.set_theme_manager(application.theme_manager());
         const auto default_pipeline = fonts.get({});
         if (!default_pipeline) {
@@ -238,15 +365,18 @@ int main() {
             overlay_host.get()
         );
         // 路由表：Router 只有 configure() 之后才进入 route 模式，`start<Page>()` 才可用。
-        // 三个 showcase 页面都注册，用 NANDINA_PROBE_PAGE 选择挂载哪一个 —— 消费者回归需要
+        // 注册 showcase 页面，用 NANDINA_PROBE_PAGE 选择挂载哪一个 —— 消费者回归需要
         // 「每个页面都过一遍这个后端」，而不是只看一页。
         //
         // 导航条目的 title 与 Showcase 保持一致，供按标题定位按钮的交互回归使用。
         // 此 probe 保留历史基准所用的路由表：Label 的 address=form/label、nav_group=表单，
-        // 与当前 Showcase 的 content_and_display/label、内容与展示不同；这里也未注册 Image。
-        // 对齐这些元数据会改变 shell 截图，须另行审阅并重新批准 golden。
+        // 与当前 Showcase 的 content_and_display/label、内容与展示不同；对齐这些元数据会改变
+        // shell 截图，须另行审阅并重新批准 golden。脚本化交互预算采样（NANDINA_PROBE_INTERACTION）
+        // 不追加第 9 个 Image 侧栏按钮、也不预读 3.2 MB 图片包，保持历史 frame_binds 与 RSS 口径。
         const auto* page_env = std::getenv("NANDINA_PROBE_PAGE");
         const std::string_view page = page_env != nullptr ? page_env : "label";
+        const char* interaction_env = std::getenv("NANDINA_PROBE_INTERACTION");
+        const bool inject_interaction = interaction_env != nullptr;
         const auto routes = nandina::app::Routes {
             nandina::app::route<nandina::showcase::ShowcaseHomePage>(nandina::app::RouteOptions {
                 .address = "home",
@@ -288,6 +418,12 @@ int main() {
                 .title = "表面与卡片",
                 .nav_group = "内容与展示",
             }),
+            nandina::app::route<nandina::showcase::ImagePage>(nandina::app::RouteOptions {
+                .address = "content_and_display/image",
+                .title = "图片",
+                .nav_group = "内容与展示",
+                .show_in_nav = !inject_interaction,
+            }),
         };
         if (const auto configured = router.configure(routes); !configured) {
             throw std::runtime_error("router.configure failed");
@@ -299,6 +435,9 @@ int main() {
         }
 
         const bool shell_enabled = std::getenv("NANDINA_PROBE_SHELL") != nullptr;
+        if (page == "image" || (shell_enabled && !inject_interaction)) {
+            mount_showcase_assets(application.resources());
+        }
         auto shell_scope = std::make_unique<nandina::reactive::ReactiveScope>(application.graph());
         if (shell_enabled) {
             nandina::app::ShellContext shell_context(
@@ -353,6 +492,9 @@ int main() {
         else if (page == "surface") {
             started = router.start<nandina::showcase::SurfacePage>();
         }
+        else if (page == "image") {
+            started = router.start<nandina::showcase::ImagePage>();
+        }
         else {
             throw std::runtime_error("unknown NANDINA_PROBE_PAGE: " + std::string(page));
         }
@@ -362,8 +504,6 @@ int main() {
 
         // 可复跑的消费者回归：真实 Sidebar 中「锚点」导航按钮 hover → press → release，
         // 检查 Pressable 状态、shell transition 和 Router 路由结果。无需依赖人工鼠标时序。
-        const char* interaction_env = std::getenv("NANDINA_PROBE_INTERACTION");
-        const bool inject_interaction = interaction_env != nullptr;
         // `cycle`：周期性 press/release 导航按钮并与 Dialog 开关交错，用于交互采样；
         // 其它非空值保持原来的一次性注入（frame 2 按一次）。
         const bool cycle_interaction =
@@ -450,6 +590,15 @@ int main() {
             {
                 return "anchors";
             }
+            if (router.current_page_key() == nandina::app::page_key<nandina::showcase::ImagePage>())
+            {
+                return "image";
+            }
+            if (router.current_page_key()
+                == nandina::app::page_key<nandina::showcase::InputFocusPage>())
+            {
+                return "input_focus";
+            }
             return "unknown";
         };
         bool running = true;
@@ -489,6 +638,7 @@ int main() {
             // 每帧的 tasks 阶段把它取出来。`NanWindow` 在 `FramePhase::tasks` 里做同一件事
             // （nan_window.cpp:462）。最小宿主漏了这一步时，点击回调执行了、路由却不换 ——
             // 表现为「按了没反应」。
+            textures.begin_frame();
             (void)application.dispatcher().drain();
             // 宿主契约（照抄 NanWindow::tick 的阶段顺序）：只调 process() 是不够的 ——
             //   * 动画（浮层淡入、属性过渡）在 `advance_animations()` 里推进，漏了它会出现
@@ -762,7 +912,13 @@ int main() {
                   << " clips=" << stats.clips << " cpu_vertices=" << stats.generated_vertices
                   << '\n';
 
+        dialog.reset();
+        overlay_host->clear_overlays();
+        overlay_host->clear_content();
         tree.set_root(nullptr);
+        outlet.reset();
+        tree.clear_texture_cache();
+        textures.clear();
     }
     catch (const std::exception& error) {
         std::cerr << "SDL page probe failed: " << error.what() << '\n';
