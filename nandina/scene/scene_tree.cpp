@@ -334,6 +334,9 @@ namespace nandina::scene
         clear_theme_manager();
         theme_manager_ = &manager;
         theme_manager_->add_observer(*this);
+        if (manager.reduced_motion()) {
+            animation_host_->clear();
+        }
         on_theme_revision_changed(manager);
     }
 
@@ -437,6 +440,21 @@ namespace nandina::scene
     void NanSceneTree::on_theme_revision_changed(const theme::ThemeManager& manager) {
         if (root_) {
             root_->_propagate_theme_changed(manager);
+        }
+    }
+
+    void NanSceneTree::on_theme_invalidated(
+        const theme::ThemeManager& manager,
+        const theme::ThemeInvalidation invalidation
+    ) {
+        if (invalidation.motion && manager.reduced_motion()) {
+            animation_host_->clear();
+        }
+        if (invalidation.visual()) {
+            on_theme_revision_changed(manager);
+        }
+        if (invalidation.motion && root_) {
+            root_->_propagate_theme_motion_changed(manager);
         }
     }
 

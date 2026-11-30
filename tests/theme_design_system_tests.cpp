@@ -4,13 +4,19 @@
 //
 
 #include <nandina/foundation/geometry.hpp>
+#include <nandina/foundation/motion/animated_property.hpp>
+#include <nandina/reactive/scope.hpp>
 #include <nandina/render/render_device.hpp>
+#include <nandina/scene/animation_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/design_system.hpp>
 #include <nandina/theme/theme.hpp>
 #include <nandina/theme/theme_manager.hpp>
+#include <nandina/theme/theme_presentation.hpp>
 #include <nandina/theme/typography_scale.hpp>
 #include <nandina/widget/button.hpp>
+#include <nandina/widget/label.hpp>
+#include <nandina/widget/layout.hpp>
 #include <nandina/widget/slider.hpp>
 #include <nandina/widget/text_field.hpp>
 
@@ -99,17 +105,38 @@ namespace
         require_same_color(scheme.focus_ring, scheme.ring);
     }
 
-    /** revision 观察探针：统计 on_theme_revision_changed 回调次数。 */
+    /** revision 观察探针：统计视觉维度与动效维度的内部通知次数。 */
     class RevisionProbe final: public theme::ThemeObserver {
     public:
         std::uint64_t changes = 0;
+        std::uint64_t visual_changes = 0;
+        std::uint64_t motion_changes = 0;
+        theme::ThemeInvalidation last_invalidation {};
         theme::ColorAppearance last_appearance = theme::ColorAppearance::light;
         bool last_reduced_motion = false;
 
         void on_theme_revision_changed(const theme::ThemeManager& manager) override {
             ++changes;
+            ++visual_changes;
             last_appearance = manager.appearance();
             last_reduced_motion = manager.reduced_motion();
+        }
+        void on_theme_invalidated(
+            const theme::ThemeManager& manager,
+            const theme::ThemeInvalidation invalidation
+        ) override {
+            last_invalidation = invalidation;
+            if (invalidation.visual()) {
+                on_theme_revision_changed(manager);
+            }
+            else if (invalidation.motion) {
+                ++changes;
+                last_appearance = manager.appearance();
+                last_reduced_motion = manager.reduced_motion();
+            }
+            if (invalidation.motion) {
+                ++motion_changes;
+            }
         }
         void on_theme_manager_destroyed(const theme::ThemeManager& /*manager*/) noexcept override {}
     };
@@ -412,6 +439,9 @@ TEST_CASE("motion preference resolves system and explicit reduced motion", "[the
     manager.set_motion_preference(theme::MotionPreference::system);
     REQUIRE_FALSE(manager.reduced_motion());
     REQUIRE(probe.changes == 4);
+    REQUIRE(probe.visual_changes == 0);
+    REQUIRE(probe.motion_changes == 4);
+    REQUIRE(probe.last_invalidation == theme::ThemeInvalidation {.motion = true});
 
     manager.remove_observer(probe);
 }
@@ -440,6 +470,12 @@ TEST_CASE(
     REQUIRE(manager.appearance() == theme::ColorAppearance::dark);
     REQUIRE(manager.reduced_motion());
     REQUIRE(probe.changes == 1);
+    REQUIRE(probe.visual_changes == 1);
+    REQUIRE(probe.motion_changes == 1);
+    REQUIRE(
+        probe.last_invalidation
+        == theme::ThemeInvalidation {.appearance = true, .content = true, .motion = true}
+    );
     REQUIRE(probe.last_appearance == theme::ColorAppearance::dark);
     REQUIRE(probe.last_reduced_motion);
 
@@ -470,10 +506,14 @@ TEST_CASE("explicit preferences mask platform snapshot revisions", "[theme][mana
     manager.set_preference(theme::ThemePreference::system);
     REQUIRE(manager.appearance() == theme::ColorAppearance::dark);
     REQUIRE(probe.changes == 1);
+    REQUIRE(probe.visual_changes == 1);
+    REQUIRE(probe.motion_changes == 0);
 
     manager.set_motion_preference(theme::MotionPreference::system);
     REQUIRE(manager.reduced_motion());
     REQUIRE(probe.changes == 2);
+    REQUIRE(probe.visual_changes == 1);
+    REQUIRE(probe.motion_changes == 1);
 
     manager.remove_observer(probe);
 }
@@ -1247,4 +1287,204 @@ TEST_CASE(
     const auto second = theme::default_design_system();
     CHECK(second.tokens.radius.md == Catch::Approx(radius));
     CHECK(second.light.background == background);
+}
+
+TEST_CASE(
+    "motion-only updates notify motion consumers and presentation revision without re-resolving widget styles",
+    "[theme][motion][narrow-broadcast]"
+) {
+    struct ThemeChangeCounterNode final: scene::NanControl {
+        int theme_changes = 0;
+        int motion_changes = 0;
+        motion::AnimatedProperty<float> animated {0.0F};
+
+        void on_theme_changed(const theme::ThemeManager&) override {
+            ++theme_changes;
+        }
+        void on_theme_motion_changed(const theme::ThemeManager&) override {
+            ++motion_changes;
+        }
+    };
+
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager manager;
+    auto& presentation = scope.own<theme::ThemePresentation>(manager, graph);
+
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(manager);
+
+    auto root = std::make_shared<widget::Column>();
+    auto label = widget::Label::create(graph, "Static Typography");
+    auto button = std::make_shared<widget::Button>("Ripple Action");
+    auto field = std::make_shared<widget::TextField>("Input");
+    auto counter = std::make_shared<ThemeChangeCounterNode>();
+    counter->animated.set_behavior(motion::Behavior<float>(1.0F, motion::Easing::linear));
+    root->add_child(label);
+    root->add_child(button);
+    root->add_child(field);
+    root->add_child(counter);
+    tree.set_root(root);
+
+    (void)tree.layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE_FALSE(label->layout_dirty());
+    REQUIRE_FALSE(button->layout_dirty());
+    REQUIRE_FALSE(field->layout_dirty());
+    REQUIRE(counter->theme_changes == 1);
+
+    // Start an in-flight animation track and an active button ripple.
+    tree.animation_host().set_target(*counter, counter->animated, 24.0F, scene::DirtyFlags::paint);
+    tree.advance_animations(0.25F);
+    REQUIRE(tree.animation_host().active_count() == 1);
+    REQUIRE(counter->animated.value() == Catch::Approx(6.0F));
+
+    const auto button_center = foundation::NanPoint(
+        button->position().get_x() + 12.0F,
+        button->position().get_y() + 12.0F
+    );
+    tree.dispatch_mouse_move(scene::MouseMoveEvent {button_center, foundation::NanPoint::zero()});
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            button_center
+        }
+    );
+    REQUIRE(button->ripple_active());
+    (void)tree.layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE_FALSE(label->layout_dirty());
+    REQUIRE_FALSE(button->layout_dirty());
+    REQUIRE_FALSE(field->layout_dirty());
+
+    const auto revision_before = presentation.revision();
+    manager.set_motion_preference(theme::MotionPreference::reduced);
+
+    // Presentation revision advances, active tracks finish immediately, and Button clears ripple,
+    // while unrelated widgets never run on_theme_changed() or dirty layout!
+    CHECK(presentation.revision() == revision_before + 1);
+    CHECK(tree.animation_host().active_count() == 0);
+    CHECK(counter->animated.value() == Catch::Approx(24.0F));
+    CHECK_FALSE(button->ripple_active());
+    CHECK(counter->theme_changes == 1);
+    CHECK(counter->motion_changes == 1);
+    CHECK_FALSE(label->layout_dirty());
+    CHECK_FALSE(button->layout_dirty());
+    CHECK_FALSE(field->layout_dirty());
+
+    // Re-enabling full motion also avoids widget style re-resolution while re-arming Button ripple.
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::release,
+            button_center
+        }
+    );
+    (void)tree.layout_root(foundation::NanSize(400.0F, 300.0F));
+    manager.set_motion_preference(theme::MotionPreference::full);
+    CHECK(presentation.revision() == revision_before + 2);
+    CHECK(counter->theme_changes == 1);
+    CHECK(counter->motion_changes == 2);
+    CHECK_FALSE(label->layout_dirty());
+    CHECK_FALSE(button->layout_dirty());
+    CHECK_FALSE(field->layout_dirty());
+
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            button_center
+        }
+    );
+    CHECK(button->ripple_active());
+
+    // Actual visual appearance change still runs on_theme_changed() across the widget tree.
+    manager.set_preference(theme::ThemePreference::dark);
+    CHECK(counter->theme_changes == 2);
+}
+
+TEST_CASE(
+    "combined visual and motion invalidation dispatches both scene channels once",
+    "[theme][motion][narrow-broadcast]"
+) {
+    struct ThemeChangeCounterNode final: scene::NanControl {
+        int theme_changes = 0;
+        int motion_changes = 0;
+        motion::AnimatedProperty<float> animated {0.0F};
+
+        void on_theme_changed(const theme::ThemeManager&) override {
+            ++theme_changes;
+        }
+        void on_theme_motion_changed(const theme::ThemeManager&) override {
+            ++motion_changes;
+        }
+    };
+
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager manager;
+    auto& presentation = scope.own<theme::ThemePresentation>(manager, graph);
+
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(manager);
+    auto root = std::make_shared<widget::Column>();
+    auto counter = std::make_shared<ThemeChangeCounterNode>();
+    counter->animated.set_behavior(motion::Behavior<float>(1.0F, motion::Easing::linear));
+    root->add_child(counter);
+    tree.set_root(root);
+
+    REQUIRE(counter->theme_changes == 1);
+    REQUIRE(counter->motion_changes == 0);
+    tree.animation_host().set_target(*counter, counter->animated, 12.0F, scene::DirtyFlags::paint);
+    REQUIRE(tree.animation_host().active_count() == 1);
+
+    const auto revision_before = presentation.revision();
+    manager.set_system_preferences(
+        theme::SystemPreferences {
+            .appearance = theme::ColorAppearance::dark,
+            .reduced_motion = true,
+        }
+    );
+
+    CHECK(presentation.revision() == revision_before + 1);
+    CHECK(counter->theme_changes == 2);
+    CHECK(counter->motion_changes == 1);
+    CHECK(tree.animation_host().active_count() == 0);
+    CHECK(counter->animated.value() == Catch::Approx(12.0F));
+}
+
+TEST_CASE(
+    "attaching an already reduced-motion manager completes in-flight animation tracks",
+    "[theme][motion][narrow-broadcast]"
+) {
+    struct ThemeChangeCounterNode final: scene::NanControl {
+        int theme_changes = 0;
+        motion::AnimatedProperty<float> animated {0.0F};
+
+        void on_theme_changed(const theme::ThemeManager&) override {
+            ++theme_changes;
+        }
+    };
+
+    scene::NanSceneTree tree;
+    auto root = std::make_shared<widget::Column>();
+    auto counter = std::make_shared<ThemeChangeCounterNode>();
+    counter->animated.set_behavior(motion::Behavior<float>(1.0F, motion::Easing::linear));
+    root->add_child(counter);
+    tree.set_root(root);
+
+    // Without a manager the host is not reduced, so the track keeps advancing.
+    tree.animation_host().set_target(*counter, counter->animated, 18.0F, scene::DirtyFlags::paint);
+    REQUIRE(tree.animation_host().active_count() == 1);
+    tree.advance_animations(0.25F);
+    REQUIRE(counter->animated.value() == Catch::Approx(4.5F));
+
+    // Attaching a manager that already reduces motion must finish and drop in-flight tracks
+    // immediately instead of waiting for the next advance() to notice the policy.
+    theme::ThemeManager manager;
+    manager.set_motion_preference(theme::MotionPreference::reduced);
+    tree.set_theme_manager(manager);
+
+    CHECK(tree.animation_host().active_count() == 0);
+    CHECK(counter->animated.value() == Catch::Approx(18.0F));
+    CHECK(counter->theme_changes == 1);
 }

@@ -41,6 +41,7 @@ namespace nandina::widget
         void apply_font_context(text::FontPipelineCache& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
         void set_font(theme::FontRequest request);
         void set_font_family(resource::ResourceKey family);
         void set_font_weight(int weight);

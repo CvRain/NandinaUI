@@ -368,6 +368,7 @@ namespace nandina::scene
 
         virtual void on_style_context_changed(const theme::ResolvedStyleContext& context);
         virtual void on_theme_changed(const theme::ThemeManager& manager);
+        virtual void on_theme_motion_changed(const theme::ThemeManager& manager);
         virtual void on_theme_context_removed();
         [[nodiscard]] virtual auto semantics_properties() const -> semantics::Properties;
         virtual auto on_semantics_action(const semantics::ActionRequest& request) -> bool;
@@ -392,6 +393,7 @@ namespace nandina::scene
         auto _apply_style_context(const theme::ResolvedStyleContext* inherited) -> bool;
         void _resolve_style_context(const theme::ResolvedStyleContext* inherited);
         void _propagate_theme_changed(const theme::ThemeManager& manager);
+        void _propagate_theme_motion_changed(const theme::ThemeManager& manager);
         void _propagate_theme_context_removed();
 
         /// Internal: draw this node then recursively draw children (top-down).

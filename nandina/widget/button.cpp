@@ -109,6 +109,15 @@ namespace nandina::widget
         apply_metrics();
     }
 
+    void Button::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        reduced_motion_ = manager.reduced_motion();
+        if (reduced_motion_ && ripple_origin_local_.has_value()) {
+            ripple_origin_local_.reset();
+            ripple_progress_ = 1.0F;
+            mark_paint_dirty();
+        }
+    }
+
     void Button::set_font(theme::FontRequest request) {
         font_explicit_ = true;
         text_.set_font(std::move(request));

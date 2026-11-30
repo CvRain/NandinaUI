@@ -188,6 +188,8 @@ namespace nandina::theme
         null_content,
         unknown_family,
         appearance_mismatch,
+        contrast_failed,
+        insufficient_contrast_context,
     };
 
     struct ThemeCatalogError {
@@ -196,17 +198,23 @@ namespace nandina::theme
         std::optional<ThemeSchemeId> scheme;
         /// Present for family operations and when a scheme references an unknown family.
         std::optional<ThemeFamilyId> family;
+        /// Formatted contrast diagnostic detail when rejected by ThemeContrastPolicy.
+        std::string detail {};
     };
 
     enum class ThemeSelectionErrorKind {
         unknown_scheme,
         null_content,
         appearance_mismatch,
+        contrast_failed,
+        insufficient_contrast_context,
     };
 
     struct ThemeSelectionError {
         ThemeSelectionErrorKind kind = ThemeSelectionErrorKind::unknown_scheme;
         ThemeSchemeId id;
+        /// Formatted contrast diagnostic detail when an unregistered snapshot is rejected.
+        std::string detail {};
     };
 
     /// Value directory used by ThemeManager; a staged copy permits failure-atomic commits.

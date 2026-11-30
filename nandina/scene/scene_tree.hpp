@@ -340,6 +340,10 @@ namespace nandina::scene
         [[nodiscard]] static auto
         _layout_nested_layer_stacks(NanNode2D* node, foundation::NanSize viewport_size) -> bool;
         void on_theme_revision_changed(const theme::ThemeManager& manager) override;
+        void on_theme_invalidated(
+            const theme::ThemeManager& manager,
+            theme::ThemeInvalidation invalidation
+        ) override;
         void on_theme_manager_destroyed(const theme::ThemeManager& manager) noexcept override;
 
         std::shared_ptr<NanNode2D> root_;

@@ -15,7 +15,7 @@ application shell. Version `0.1.0-alpha.1`.
 - Experimental: Windows (MSYS2 UCRT64). Unsupported: macOS.
 - Not a Node/Bun project; there is no JavaScript runtime or package manager.
 
-### Current milestone state (2026-11-23)
+### Current milestone state (2026-11-30)
 
 - **Phase state**: P1/P2 closed; P3 body delivered (P3.3b2b platform IME / standalone Xorg /
   Windows candidate-window acceptance still open); P4 in progress. Authoritative per-batch
@@ -92,6 +92,7 @@ application shell. Version `0.1.0-alpha.1`.
 - **Zero-debt module DAG, Box2D header isolation & `default_design_system_shared()` (committed 2026-11-27, `6b020af`; `module_dependency.md`, `sdk_surface.md`)**: `FontFaceDeclaration`/`FontFamilyDeclaration` move to `theme/font_request.hpp` and `StyleDocument::apply(ThemeManager&)` decouples `theme → text` (font registration moves to `text::apply_font_declarations` composed by `NanApplication::apply_styles`); `physics2d` sits above `scene` and hides `<box2d/box2d.h>` inside `physics_world2d.cpp`; `default_design_system_shared()` eliminates residual `DesignSystem` value copies in `DialogPanel`/`SheetPanel`/`ThemeManager`/`ThemeSchemeContent`; `tools/check_headers.py` mechanically enforces the 11-module DAG across `.hpp`/`.cpp` and third-party header isolation on public/experimental headers.
 - **D6 `Text` / `Label` derived style, orthogonal font sub-fields & override resets (committed 2026-11-28, `dde5870`; `authoring_dsl_and_content_measurement.md` §21, `sdk_surface.md`)**: `primitives::Text` adds `apply_derived_style()`/`clear_derived_style()` (non-explicit baseline), splits `font_explicit_` into orthogonal `family`/`weight`/`slant` flags, fixes `clear_font_family()` to restore `StyleContext`/`derived_style_` instead of locking out inheritance, adds `has_*_override()` + per-field `clear_*()` + `clear_style_overrides()` with single-pass `reconcile_style()` and strong exception rollback on failed font resolution; `Label` adds `clear_color_token()`/`clear_text_size()`/`clear_leading()`/`clear_typography_role()`, immediately reconciles leading on detached `set_text_size()` (matching in-tree behavior), and reconciles `visual::font_size_t` endpoint writes; 14/14 Linux CPU+SDF page goldens 0-diff.
 - **P4.4 `page_probe` showcase asset wiring & `image` / `input_focus` Linux goldens approved (2026-11-29; `visual_regression.md`)**: `page_probe` wires synchronous deterministic `TextureCache` + lazy `showcase/assets` snapshot `MemoryBackend` (no `nanres`/`resource_sqlite` dependency, compatible with headless `visual-golden` CI), pins `SDL_SOFTWARE_RENDERER` on `--renderer sdl2d` for live-desktop/headless parity, and registers `ImagePage`; `image_showcase_tests` verifies 4-asset single-upload cache sharing across 11 drawn regions; Linux CPU+SDF baselines for `image` and `input_focus` (`4` entries, byte-identical across double capture) approved in `manifest.toml` (Linux 9 pages / 18 approved; Windows 7 pages / 14 approved pending Windows capture).
+- **P4.3 D2 收口：注册对比度策略与视觉/动效窄广播 (2026-11-29 首版，2026-11-30 复核完成并随本批提交; `theme_authoring_and_state.md` §21, `sdk_surface.md`)**: `ThemeManager` adds `ThemeContrastPolicy` (`ThemeContrastMode::{off,shadow,enforce,strict}`, default `shadow`), explicit `ContrastExemption {optional<ThemeSchemeId> scheme, string rule}` matched by stable rule name plus optional scheme ID (never by display/family name), and `shadow_contrast_diagnostics()`; scheme registration/replacement, anonymous `UnregisteredThemeSource` selection and `StyleDocument::apply` evaluate on staged state and reject before mutating the live catalog/selection/snapshot/revision/last report in `enforce` (unexempted required measured failures) and `strict` (additionally insufficient context, reported as its own error kind), while exempted measurements stay visible in diagnostics; `ThemeCatalogError`/`ThemeSelectionError` add formatted `detail`. Revision broadcast splits into `ThemeInvalidation {appearance, content, motion}`: `ThemeObserver::on_theme_invalidated()` forwards visual dimensions by default (source-compatible for existing observers), `NanSceneTree` re-resolves widget styles only for visual dimensions and calls the new `NanNode::on_theme_motion_changed()` for motion-only changes, reduced motion immediately finishes/clears in-flight `AnimationHost` tracks and cancels Button ripple with paint-only dirt, and combined visual+motion changes dispatch both channels once. Tests: `theme-contrast-diagnostics` 18/469, `theme-design-system` 40/890, `theme-scheme` 26/410; Linux main suite 0 FAIL (147 tests; GPU device probes classify an unusable session as SKIP) and 9/9 Linux CPU page goldens 0-diff/`deterministic=true`; Windows untouched.
 - **Baseline counts**: 147 tests (124 unit + 23 integration), 220 headers (202 experimental +
   18 internal), 32 approved page goldens (Linux 9 pages × CPU/SDF = 18 + Windows 7 pages × CPU/SDF = 14), 46 public
   components; the CPU page-golden CI gate is blocking (9 Linux CPU pages).
@@ -101,8 +102,10 @@ application shell. Version `0.1.0-alpha.1`.
   interaction, Wayland fractional scaling, display hot-plug and online scale changes,
   app-level text-scale persistence & Windows appearance live re-verification, Theme Shell page and remaining
   probe/golden coverage, notebook UI visual acceptance / todo / rich text, P4.8c build-time
-  measurement batching. The registration contrast gate is not wired — never claim the full
-  color gate passes. P4.7 real multi-face assets are deferred (synthetic fallback is the
+  measurement batching. The registration contrast policy is wired (`shadow` default;
+  `enforce`/`strict` opt-in) but that is not a full color/accessibility certification — never
+  claim the full color gate passes while Linux default-swapchain/other-driver readback is
+  unverified. P4.7 real multi-face assets are deferred (synthetic fallback is the
   default). Page goldens are platform-isolated; never copy baselines across platforms.
 - **Linux verification**: the second machine is reachable via the local SSH alias
   (`nandina-linux`); session setup, golden capture/approval rules and security boundaries live
@@ -122,7 +125,9 @@ application shell. Version `0.1.0-alpha.1`.
     `data_components_and_virtualization.md` §8, `disclosure_components.md` §7.
   - Theme: presentation/selection/catalog projections, before/after change events, scheme
     catalog + typed IDs, author color entry, 148 named colors (C++/TOML), CPU compositor +
-    contrast diagnostics. See `theme_authoring_and_state.md` §5–§20.
+    contrast diagnostics, registration contrast policy (`shadow` default / `enforce` / `strict`
+    with explicit rule/scheme exemptions) and appearance/content/motion narrow invalidation.
+    See `theme_authoring_and_state.md` §5–§21.
   - Platform/fonts/pages: high-DPI logical-unit seam (`high_dpi=false` for tests/probes/
     goldens); mixed-DPI multi-monitor verified; synthetic weight/slant fallback;
     `PageContext::defer_section` progressive page mounting. See
@@ -553,7 +558,9 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
 ### D2 review history
 
 D2 step-3/4/4a–4d/Shell review cycles are closed (commits `995e6ae`, `4746173`, `fef829a`,
-`3e2542a`, `f383201`, `5061b39`, `f821f40`, `d9d234c`). Per-step evidence, Windows readback and
-the remaining color-gate boundaries live in
+`3e2542a`, `f383201`, `5061b39`, `f821f40`, `d9d234c`), and the D2 closure batch (registration
+contrast policy + visual/motion narrow invalidation, §21) is reviewed and committed with this
+change. Per-step evidence, Windows readback and the remaining color-gate boundaries live in
 [theme_authoring_and_state.md](docs/references/theme_authoring_and_state.md); the registration
-contrast gate is not wired — do not claim the full color gate passes.
+policy is wired but is not a full color-gate pass claim, and Linux default-swapchain/other-driver
+readback remains open.
