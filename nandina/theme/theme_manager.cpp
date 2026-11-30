@@ -96,6 +96,24 @@ namespace nandina::theme
             system->tokens.typography.scale.max_text_px = max_text_px;
             return system;
         }
+
+        template<typename Predicate>
+        [[nodiscard]] auto join_contrast_diagnostics(
+            const std::span<const ContrastDiagnostic> diagnostics,
+            Predicate&& include
+        ) -> std::string {
+            std::string joined;
+            for (const auto& diagnostic: diagnostics) {
+                if (!include(diagnostic)) {
+                    continue;
+                }
+                if (!joined.empty()) {
+                    joined += "; ";
+                }
+                joined += describe(diagnostic);
+            }
+            return joined;
+        }
     } // namespace
 
     ThemeManager::ThemeManager(): observers_(std::make_shared<ObserverState>()) {
@@ -152,6 +170,67 @@ namespace nandina::theme
         }
     }
 
+    auto ThemeManager::evaluate_scheme_contrast(
+        const ThemeSchemeContent& content,
+        const ColorAppearance appearance,
+        const std::optional<ThemeSchemeId> scheme
+    ) const -> std::expected<std::vector<ContrastDiagnostic>, ThemeCatalogError> {
+        if (contrast_policy_.mode == ThemeContrastMode::off) {
+            return std::vector<ContrastDiagnostic> {};
+        }
+        auto all = evaluate_contrast(
+            content,
+            appearance,
+            contrast_policy_.profile,
+            scheme,
+            contrast_policy_.config
+        );
+        if ((contrast_policy_.mode == ThemeContrastMode::enforce
+             || contrast_policy_.mode == ThemeContrastMode::strict)
+            && has_required_contrast_failure(all, contrast_policy_.exemptions))
+        {
+            return std::unexpected(
+                ThemeCatalogError {
+                    .kind = ThemeCatalogErrorKind::contrast_failed,
+                    .scheme = scheme,
+                    .detail =
+                        join_contrast_diagnostics(all, [this](const ContrastDiagnostic& entry) {
+                            return entry.required && entry.status == ContrastStatus::failed
+                                && !is_contrast_diagnostic_exempt(
+                                       entry,
+                                       contrast_policy_.exemptions
+                                );
+                        }),
+                }
+            );
+        }
+        if (contrast_policy_.mode == ThemeContrastMode::strict
+            && has_insufficient_contrast_context(all, contrast_policy_.exemptions))
+        {
+            return std::unexpected(
+                ThemeCatalogError {
+                    .kind = ThemeCatalogErrorKind::insufficient_contrast_context,
+                    .scheme = scheme,
+                    .detail =
+                        join_contrast_diagnostics(all, [this](const ContrastDiagnostic& entry) {
+                            return entry.status == ContrastStatus::insufficient_context
+                                && !is_contrast_diagnostic_exempt(
+                                       entry,
+                                       contrast_policy_.exemptions
+                                );
+                        }),
+                }
+            );
+        }
+        std::vector<ContrastDiagnostic> non_passing;
+        for (auto& diagnostic: all) {
+            if (diagnostic.status != ContrastStatus::passed) {
+                non_passing.push_back(std::move(diagnostic));
+            }
+        }
+        return non_passing;
+    }
+
     void ThemeManager::commit_catalog(
         ThemeSchemeCatalog catalog,
         const bool motion_changed,
@@ -172,18 +251,19 @@ namespace nandina::theme
         if (!style) {
             style = style_;
         }
-        const bool changed = active_content_ != next_content || active_id_ != next_id
-            || active_appearance_ != next_appearance;
+        const bool content_changed = active_content_ != next_content;
+        const bool identity_changed = active_id_ != next_id;
+        const bool appearance_changed = active_appearance_ != next_appearance;
         const bool style_changed = style_ != style;
         // All allocation and resolution finish before the live selection or content is changed.
         auto system = system_;
         auto effective = effective_;
         auto view = theme_view_;
-        if (changed) {
+        if (content_changed) {
             system = scaled_system(next_content->design_system(), text_scale_, max_text_px_);
             view = NanTheme {system->tokens, next_content->palette};
         }
-        if (changed || style_changed) {
+        if (content_changed || style_changed) {
             effective = merge_style(system, style);
         }
         if (host) {
@@ -197,8 +277,13 @@ namespace nandina::theme
         effective_ = std::move(effective);
         style_ = std::move(style);
         theme_view_ = std::move(view);
-        if (changed || style_changed || motion_changed) {
-            publish_revision();
+        const ThemeInvalidation invalidation {
+            .appearance = appearance_changed,
+            .content = content_changed || style_changed,
+            .motion = motion_changed,
+        };
+        if (identity_changed || invalidation.any()) {
+            publish_revision(invalidation);
         }
         else if (selection_changed || catalog_changed) {
             // Settings UIs and dynamic catalogs observe selection/directory changes even when
@@ -210,21 +295,39 @@ namespace nandina::theme
     auto ThemeManager::register_scheme(ThemeScheme scheme)
         -> std::expected<void, ThemeCatalogError> {
         require_idle();
+        const auto scheme_id = scheme.id;
+        const auto appearance = scheme.appearance;
+        const auto content = scheme.content;
         auto staged = catalog_;
         auto result = staged.register_scheme(std::move(scheme));
-        if (result) {
-            commit_catalog(std::move(staged));
+        if (!result) {
+            return result;
         }
+        auto check = evaluate_scheme_contrast(*content, appearance, scheme_id);
+        if (!check) {
+            return std::unexpected(std::move(check.error()));
+        }
+        shadow_contrast_diagnostics_ = std::move(*check);
+        commit_catalog(std::move(staged));
         return result;
     }
     auto ThemeManager::replace_scheme(ThemeScheme scheme)
         -> std::expected<void, ThemeCatalogError> {
         require_idle();
+        const auto scheme_id = scheme.id;
+        const auto appearance = scheme.appearance;
+        const auto content = scheme.content;
         auto staged = catalog_;
         auto result = staged.replace_scheme(std::move(scheme));
-        if (result) {
-            commit_catalog(std::move(staged));
+        if (!result) {
+            return result;
         }
+        auto check = evaluate_scheme_contrast(*content, appearance, scheme_id);
+        if (!check) {
+            return std::unexpected(std::move(check.error()));
+        }
+        shadow_contrast_diagnostics_ = std::move(*check);
+        commit_catalog(std::move(staged));
         return result;
     }
     auto ThemeManager::remove_scheme(const ThemeSchemeId& id)
@@ -269,11 +372,39 @@ namespace nandina::theme
     auto ThemeManager::select(ThemeSelection selection)
         -> std::expected<void, ThemeSelectionError> {
         require_idle();
+        std::optional<UnregisteredThemeSource> anonymous_source;
+        if (const auto* fixed = std::get_if<FixedThemeSelection>(&selection)) {
+            if (const auto* unregistered = std::get_if<UnregisteredThemeSource>(&fixed->source)) {
+                anonymous_source = *unregistered;
+            }
+        }
         auto staged = catalog_;
         auto result = staged.select(std::move(selection), system_preferences_.appearance);
-        if (result) {
-            commit_catalog(std::move(staged));
+        if (!result) {
+            return result;
         }
+        if (anonymous_source) {
+            auto check = evaluate_scheme_contrast(
+                *anonymous_source->content,
+                anonymous_source->appearance,
+                std::nullopt
+            );
+            if (!check) {
+                const auto kind =
+                    check.error().kind == ThemeCatalogErrorKind::insufficient_contrast_context
+                    ? ThemeSelectionErrorKind::insufficient_contrast_context
+                    : ThemeSelectionErrorKind::contrast_failed;
+                return std::unexpected(
+                    ThemeSelectionError {
+                        .kind = kind,
+                        .id = {},
+                        .detail = std::move(check.error().detail),
+                    }
+                );
+            }
+            shadow_contrast_diagnostics_ = std::move(*check);
+        }
+        commit_catalog(std::move(staged));
         return result;
     }
     auto ThemeManager::design_system() const -> const DesignSystem& {
@@ -325,7 +456,7 @@ namespace nandina::theme
         system_ = scaled_system(active_content_->design_system(), text_scale_, max_text_px_);
         effective_ = merge_style(system_, style_);
         theme_view_ = NanTheme {system_->tokens, active_content_->palette};
-        publish_revision();
+        publish_revision(ThemeInvalidation {.content = true});
     }
     auto ThemeManager::text_scale() const noexcept -> float {
         return text_scale_;
@@ -338,7 +469,7 @@ namespace nandina::theme
         const bool previous = reduced_motion();
         motion_preference_ = preference;
         if (reduced_motion() != previous) {
-            publish_revision();
+            publish_revision(ThemeInvalidation {.motion = true});
         }
     }
     void ThemeManager::set_system_reduced_motion(const bool reduced) {
@@ -367,10 +498,24 @@ namespace nandina::theme
         auto effective = merge_style(system_, style);
         style_ = std::move(style);
         effective_ = std::move(effective);
-        publish_revision();
+        publish_revision(ThemeInvalidation {.content = true});
     }
     auto ThemeManager::style() const -> const NanStyle& {
         return *style_;
+    }
+
+    void ThemeManager::set_contrast_policy(ThemeContrastPolicy policy) {
+        require_idle();
+        contrast_policy_ = std::move(policy);
+    }
+
+    auto ThemeManager::contrast_policy() const noexcept -> const ThemeContrastPolicy& {
+        return contrast_policy_;
+    }
+
+    auto ThemeManager::shadow_contrast_diagnostics() const noexcept
+        -> std::span<const ContrastDiagnostic> {
+        return shadow_contrast_diagnostics_;
     }
 
     void ThemeManager::add_observer(ThemeObserver& observer) {
@@ -397,16 +542,16 @@ namespace nandina::theme
         });
     }
 
-    void ThemeManager::publish_revision() {
+    void ThemeManager::publish_revision(const ThemeInvalidation invalidation) {
         ++revision_;
-        publish_publication(true);
+        publish_publication(invalidation);
     }
 
     void ThemeManager::publish_staged() {
-        publish_publication(false);
+        publish_publication(std::nullopt);
     }
 
-    void ThemeManager::publish_publication(const bool invalidate_presentation) {
+    void ThemeManager::publish_publication(const std::optional<ThemeInvalidation> invalidation) {
         const auto observers = observers_;
         struct PublishingGuard {
             std::shared_ptr<ObserverState> state;
@@ -427,11 +572,11 @@ namespace nandina::theme
                 }
             }
         };
-        if (invalidate_presentation) {
+        if (invalidation.has_value() && invalidation->any()) {
             for (const auto& entry: snapshot) {
                 if (entry->observer && observers->manager) {
                     deliver([&] {
-                        entry->observer->on_theme_revision_changed(*observers->manager);
+                        entry->observer->on_theme_invalidated(*observers->manager, *invalidation);
                     });
                 }
             }

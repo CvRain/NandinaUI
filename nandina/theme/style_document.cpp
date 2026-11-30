@@ -802,11 +802,17 @@ namespace nandina::theme
             return std::move(*result);
         };
         auto staged = manager.catalog();
-        const auto upsert = [&staged](ThemeScheme scheme) -> std::expected<void, std::string> {
+        std::vector<ThemeSchemeId> upserted_ids;
+        const auto upsert =
+            [&staged, &upserted_ids](ThemeScheme scheme) -> std::expected<void, std::string> {
+            const auto id = scheme.id;
             auto result = staged.find(scheme.id) ? staged.replace_scheme(std::move(scheme))
                                                  : staged.register_scheme(std::move(scheme));
             if (!result) {
                 return std::unexpected(describe(result.error()));
+            }
+            if (std::ranges::find(upserted_ids, id) == upserted_ids.end()) {
+                upserted_ids.push_back(id);
             }
             return {};
         };
@@ -921,6 +927,26 @@ namespace nandina::theme
             !result)
         {
             return std::unexpected(describe(result.error()));
+        }
+        if (!upserted_ids.empty()) {
+            std::vector<ContrastDiagnostic> shadow_diagnostics;
+            for (const auto& id: upserted_ids) {
+                const auto* entry = staged.find(id);
+                if (entry == nullptr || !entry->content) {
+                    continue;
+                }
+                auto check =
+                    manager.evaluate_scheme_contrast(*entry->content, entry->appearance, entry->id);
+                if (!check) {
+                    return std::unexpected(describe(check.error()));
+                }
+                shadow_diagnostics.insert(
+                    shadow_diagnostics.end(),
+                    std::make_move_iterator(check->begin()),
+                    std::make_move_iterator(check->end())
+                );
+            }
+            manager.shadow_contrast_diagnostics_ = std::move(shadow_diagnostics);
         }
         manager.commit_catalog(std::move(staged), false, std::nullopt, style);
         return {};

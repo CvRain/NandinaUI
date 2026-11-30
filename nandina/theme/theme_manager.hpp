@@ -8,6 +8,7 @@
 #define NANDINA_EXPERIMENT_THEME_THEME_MANAGER_HPP
 
 #include "appearance.hpp"
+#include "contrast_diagnostics.hpp"
 #include "design_system.hpp"
 #include "motion.hpp"
 #include "nan_style.hpp"
@@ -17,6 +18,8 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +34,23 @@ namespace nandina::theme
         auto operator==(const SystemPreferences&) const -> bool = default;
     };
 
+    /// Dimensions invalidated by a published theme revision (D2 §5.4 / §21).
+    /// Staged-only updates (selection/catalog without effective change) keep all flags false.
+    struct ThemeInvalidation {
+        bool appearance = false;
+        bool content = false;
+        bool motion = false;
+
+        [[nodiscard]] constexpr auto any() const noexcept -> bool {
+            return appearance || content || motion;
+        }
+        [[nodiscard]] constexpr auto visual() const noexcept -> bool {
+            return appearance || content;
+        }
+        friend constexpr auto
+        operator==(const ThemeInvalidation&, const ThemeInvalidation&) noexcept -> bool = default;
+    };
+
     class ThemeManager;
 
     /// Internal publication staging: release deferred effects before notifying subscribers.
@@ -40,11 +60,19 @@ namespace nandina::theme
         std::function<void()> notify;
     };
 
-    /** 主题 revision 观察者（SceneTree 实现，向挂载节点广播 on_theme_changed）。 */
+    /** 主题 revision 观察者（SceneTree 实现，按变化维度向挂载节点或动效消费者下发）。 */
     class ThemeObserver {
     public:
         virtual ~ThemeObserver() = default;
         virtual void on_theme_revision_changed(const ThemeManager& manager) = 0;
+        /// 按维度收窄的内部通知：默认只把视觉维度（外观或内容/样式/缩放）转发到
+        /// on_theme_revision_changed，纯动效变化由动效感知观察者（如 NanSceneTree）覆写处理。
+        virtual void
+        on_theme_invalidated(const ThemeManager& manager, const ThemeInvalidation invalidation) {
+            if (invalidation.visual()) {
+                on_theme_revision_changed(manager);
+            }
+        }
         virtual void on_theme_manager_destroyed(const ThemeManager& manager) noexcept = 0;
         /// Called after all internal observers; all projections stage before any commit/notify.
         /// Projections decide what changed for their own channel (presence, selection,
@@ -132,6 +160,14 @@ namespace nandina::theme
         void set_style(std::shared_ptr<const NanStyle> style);
         [[nodiscard]] auto style() const -> const NanStyle&;
 
+        /// 配置注册/替换/文件导入与未注册快照入口的对比度策略（默认 shadow 报告，不静默豁免）。
+        void set_contrast_policy(ThemeContrastPolicy policy);
+        [[nodiscard]] auto contrast_policy() const noexcept -> const ThemeContrastPolicy&;
+        /// 最近一次已提交的对比度检查入口（register/replace/匿名快照/文件主题导入）中未通过的诊断；
+        /// 被门槛拒绝的写入不会修改此列表。
+        [[nodiscard]] auto shadow_contrast_diagnostics() const noexcept
+            -> std::span<const ContrastDiagnostic>;
+
         void add_observer(ThemeObserver& observer);
         void remove_observer(ThemeObserver& observer) noexcept;
 
@@ -142,11 +178,16 @@ namespace nandina::theme
     private:
         friend struct StyleDocument;
         struct ObserverState;
-        void publish_revision();
+        [[nodiscard]] auto evaluate_scheme_contrast(
+            const ThemeSchemeContent& content,
+            ColorAppearance appearance,
+            std::optional<ThemeSchemeId> scheme
+        ) const -> std::expected<std::vector<ContrastDiagnostic>, ThemeCatalogError>;
+        void publish_revision(ThemeInvalidation invalidation);
         /// Staged-only publication: selection or catalog changed while the effective theme
         /// did not. No revision bump and no internal invalidation broadcast.
         void publish_staged();
-        void publish_publication(bool invalidate_presentation);
+        void publish_publication(std::optional<ThemeInvalidation> invalidation);
         void commit_catalog(
             ThemeSchemeCatalog catalog,
             bool motion_changed = false,
@@ -166,6 +207,8 @@ namespace nandina::theme
         NanTheme theme_view_;
         float text_scale_ = 1.0F;
         float max_text_px_ = 0.0F;
+        ThemeContrastPolicy contrast_policy_ {};
+        std::vector<ContrastDiagnostic> shadow_contrast_diagnostics_;
         std::shared_ptr<ObserverState> observers_;
         std::uint64_t revision_ = 1;
     };

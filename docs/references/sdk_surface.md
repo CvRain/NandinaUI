@@ -18,6 +18,27 @@
 
 ## 2. 三档分类
 
+2026-11-29 P4.3 D2 注册对比度策略与视觉/动效窄广播（experimental，2026-11-30 复核完成并随本批提交；
+头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
+- `nandina/theme/contrast_diagnostics.hpp`（experimental）：新增
+  `ThemeContrastMode::{off,shadow,enforce,strict}`、`ContrastExemption { optional<ThemeSchemeId>
+  scheme, string rule }`、`ThemeContrastPolicy { mode, profile, exemptions, CompositeConfig }`；
+  `has_required_contrast_failure` / `has_insufficient_contrast_context` 增加带显式例外的重载，
+  新增 `is_contrast_diagnostic_exempt()`。例外只参与门槛判定，不修改诊断比值或状态。
+- `nandina/theme/theme_manager.hpp`（experimental）：新增 `ThemeInvalidation {appearance,
+  content, motion}`、`ThemeObserver::on_theme_invalidated()` 默认转发视觉维度，以及
+  `set_contrast_policy()` / `contrast_policy()` / `shadow_contrast_diagnostics()`（返回借用
+  视图，下一次成功写入后失效）。注册、替换、匿名快照选择与 `StyleDocument::apply` 在提交前
+  按策略评估；拒绝保持目录、选择、快照、revision 与上次成功诊断不变。
+- `nandina/theme/theme_scheme.hpp`（experimental）：`ThemeCatalogErrorKind` /
+  `ThemeSelectionErrorKind` 新增 `contrast_failed`、`insufficient_contrast_context`；
+  `ThemeCatalogError` 与 `ThemeSelectionError` 新增格式化 `detail` 字段。错误结构为聚合初始化
+  增量，仓库调用点已同步。
+- `nandina/scene/node.hpp`、`scene_tree.hpp`、`widget/button.hpp`（experimental 增量）：
+  新增 `NanNode::on_theme_motion_changed()` 与 `NanSceneTree::on_theme_invalidated()`；纯动效
+  变化不调用组件样式重解析，活动动画与 Button ripple 按减弱动效归约。源码兼容，但自定义
+  `ThemeObserver` 若需观察纯动效必须覆写新入口。
+
 2026-11-27 D6 `Text` / `Label` 派生样式、逐字段显式覆盖与分层清除契约（experimental 增量与内部受保护钩子收敛，头文件总数不变，
 仍为 220 = 202 experimental + 18 internal）：
 - `nandina/widget/primitives/text.hpp`（experimental）：新增派生样式基线入口 `apply_derived_style(text::TextStyle)` / `clear_derived_style()` / `has_derived_style()`（不置位显式覆盖标志），拆分字体三子字段覆盖状态（`family` / `weight` / `slant` 正交），新增 `has_*_override()` 查询、`clear_color()` / `clear_font_size()` / `clear_line_height()` / `clear_font()` / `clear_font_weight()` / `clear_font_slant()` / `clear_overflow()` / `clear_max_lines()` / `clear_align()` / `clear_vertical_align()` / `clear_style_overrides()`，修复 `clear_font_family()` 误锁死继承字体的行为，并在字体管线解析失败时提供强异常安全回滚；原无外部调用方的受保护分片助手 `apply_component_color/font_size/font_weight/font_slant` 与 `font_request_is_explicit` 由单一虚调和钩子 `resolve_component_style_fallbacks()` + `reconcile_style()` 替代。
@@ -238,7 +259,7 @@ framebuffer、`display_scale()` 为物理/逻辑比、`poll_input()` 的指针�
 浮点、无 u8 量化策略。软件 renderer、Linux/Hyprland+RADV 与 Windows 11/D3D12 离屏及默认
 swapchain GPU renderer 的生产绘制路径已按 §6.8 读回，并与共享编码 sRGB 合成器及错误空间
 负向对照核对（8 位 sRGB 目标；读回不可用或 HDR 目标打印 SKIP）；Linux 默认 swapchain、
-其他驱动读回和注册门槛接线仍未完成。`color_token_name()` 供角色路径诊断。
+其他驱动读回仍未完成（注册门槛随后由 2026-11-29 P4.3 D2 收口批次接通）。`color_token_name()` 供角色路径诊断。
 
 2026-11-07 P4.3 D2 第 4 步（experimental，已随 `4746173` 提交）：新增
 `theme/theme_observation.{hpp,cpp}`：`ThemeSelectionPresentation`（选择投影）、

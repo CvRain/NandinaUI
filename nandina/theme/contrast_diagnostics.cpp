@@ -265,16 +265,45 @@ namespace nandina::theme
         return diagnostics;
     }
 
-    auto has_required_contrast_failure(std::span<const ContrastDiagnostic> diagnostics) -> bool {
-        return std::ranges::any_of(diagnostics, [](const ContrastDiagnostic& diagnostic) {
-            return diagnostic.required && diagnostic.status == ContrastStatus::failed;
+    auto is_contrast_diagnostic_exempt(
+        const ContrastDiagnostic& diagnostic,
+        const std::span<const ContrastExemption> exemptions
+    ) -> bool {
+        return std::ranges::any_of(exemptions, [&diagnostic](const ContrastExemption& entry) {
+            if (entry.rule != diagnostic.rule) {
+                return false;
+            }
+            return !entry.scheme.has_value() || diagnostic.scheme == entry.scheme;
         });
     }
 
-    auto has_insufficient_contrast_context(std::span<const ContrastDiagnostic> diagnostics)
+    auto has_required_contrast_failure(const std::span<const ContrastDiagnostic> diagnostics)
         -> bool {
-        return std::ranges::any_of(diagnostics, [](const ContrastDiagnostic& diagnostic) {
-            return diagnostic.status == ContrastStatus::insufficient_context;
+        return has_required_contrast_failure(diagnostics, {});
+    }
+
+    auto has_required_contrast_failure(
+        const std::span<const ContrastDiagnostic> diagnostics,
+        const std::span<const ContrastExemption> exemptions
+    ) -> bool {
+        return std::ranges::any_of(diagnostics, [exemptions](const ContrastDiagnostic& diagnostic) {
+            return diagnostic.required && diagnostic.status == ContrastStatus::failed
+                && !is_contrast_diagnostic_exempt(diagnostic, exemptions);
+        });
+    }
+
+    auto has_insufficient_contrast_context(const std::span<const ContrastDiagnostic> diagnostics)
+        -> bool {
+        return has_insufficient_contrast_context(diagnostics, {});
+    }
+
+    auto has_insufficient_contrast_context(
+        const std::span<const ContrastDiagnostic> diagnostics,
+        const std::span<const ContrastExemption> exemptions
+    ) -> bool {
+        return std::ranges::any_of(diagnostics, [exemptions](const ContrastDiagnostic& diagnostic) {
+            return diagnostic.status == ContrastStatus::insufficient_context
+                && !is_contrast_diagnostic_exempt(diagnostic, exemptions);
         });
     }
 

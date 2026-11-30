@@ -6,8 +6,9 @@
 > 提交推送、第 4d 步 TOML 命名颜色字面量已随 `5061b39` 提交推送。**
 > Shell 多方案闭环的框架准备（§20）已随 `f821f40` 提交推送；
 > §16.1 的软件与 Linux/Hyprland+RADV 离屏 GPU 读回已复核，并在 Windows 11/D3D12 的离屏目标
-> 与默认 window swapchain 上复验（2026-11-09）；注册门槛、Linux 默认 swapchain 与其他驱动
-> 读回尚未实施。§14–§20 记录契约、实现和复核；
+> 与默认 window swapchain 上复验（2026-11-09）；§21 已接入注册期对比度策略
+> （默认 `shadow`，可选 `enforce`/`strict`）与视觉/动效窄广播（2026-11-29 首版，2026-11-30 复核完成并随本批提交）。
+> Linux 默认 swapchain 与其他驱动读回仍未覆盖。§14–§21 记录契约、实现和复核；
 > 更早小节保留讨论语境。
 > 所有标注为伪代码的示例只表达作者体验，不可直接当成现有接口使用。
 > 当前实现以 [设计令牌与主题系统](design_tokens.md) 和源码为准；原始问题见
@@ -518,9 +519,9 @@ alpha 与预乘规则。默认 GPU blend 的 RGB 结果也不自动证明其 alp
 
 每条核对记录后端、构建配置、渲染目标及声明的色彩配置，避免将一条环境的通过外推成所有
 平台通过。**共享 CPU 合成器与诊断已按 §16 落地；软件与 GPU 目标路径的像素读回
-已在 Linux/Hyprland/Wayland + RADV 的本次测试目标上验证编码 sRGB 合成（§16.1），但注册
-门槛仍未接通，默认 swapchain、跨平台与其他 GPU 驱动读回也未验证——诊断结论仍不能当作
-配色注册门槛已通过。**
+已在 Linux/Hyprland/Wayland + RADV 的本次测试目标上验证编码 sRGB 合成（§16.1）。§21
+已把诊断接入 `ThemeManager` 的方案注册/替换、匿名快照选择与 TOML 导入入口；这不等于
+所有平台、驱动、运行节点或整套 UI 已通过可访问性验收。**
 
 ## 7. 自定义组件与主题的边界
 
@@ -618,7 +619,7 @@ D2 此次只保留边界，不承诺组件插件、动态库加载、任意自�
 | 合成与动画分离 | source-over 对应合成配置，动画仍按 OKLCH 最短色相弧 | 用 NanColor::mix 代替合成，或改成合成公式推进动画 |
 | 渲染端到端核对 | 真实后端读回 RGB 与声明配置吻合，容差能拒绝错误空间 | 将合成器或渲染路径单独切到另一空间 |
 | 原始与判定值诊断 | 保留输入 OKLCH，同时输出色域处理后 sRGB 和最终有效前景/背景 | 只打印裁剪后颜色，或从它反推并冒充原始值 |
-| 内部按维度收窄（后续） | 仅动效变化及时影响动效消费者，不重解析无关样式 | 直接丢弃动效通知，或继续无差别调用全量样式解析 |
+| 内部按维度收窄 | 仅动效变化及时影响动效消费者，不重解析无关样式；组合变化同时派发两个维度 | 直接丢弃动效通知，或继续无差别调用全量样式解析；组合变化只走 `else` 分支 |
 
 回调重入、异常与通知期间销毁的注入用例须在 §10 策略确定后补入。尺寸和字体变更还应验证布局
 正确性，不能只数事件或查颜色。
@@ -920,8 +921,8 @@ recipe vector 隔离、家族继承与替换基础后已注册派生内容保持
 
 ## 16. 第 4a 步实施记录（CPU 侧 2026-11-07；后端读回见 §16.1）
 
-按 §6.5–§6.7 定形并落地 CPU 侧；真实后端像素读回随后在 §16.1 补齐。注册门槛仍待接线，
-当前不宣称配色门槛已通过。
+按 §6.5–§6.7 定形并落地 CPU 侧；真实后端像素读回随后在 §16.1 补齐；注册门槛随后由
+§21 接线。本节的数字与边界仍只描述当时批次。
 
 - **foundation 唯一合成器**（`nandina/foundation/composition.hpp`）：
   `CompositeSpace`/`CompositeConfig` 显式声明首版策略——编码 sRGB 通道上的
@@ -940,11 +941,11 @@ recipe vector 隔离、家族继承与替换基础后已注册派生内容保持
   `has_insufficient_contrast_context` 单独报告上下文不足，不伪报为实测失败。
 - **首批显式档案**：`default_contrast_profile()` 15 条与组件默认配方对应的规则
   （正文/卡片/浮层/次要文字/中性/强调/品牌/状态色/焦点环与信号色），状态色按 3:1、
-  文本按 4.5:1；不做隐式整表断言、不做风格建议，严格模式与显式例外留待注册门槛批次。
+  文本按 4.5:1；不做隐式整表断言、不做风格建议；严格模式与显式例外随后在 §21 定形。
 - **局部 helper 收敛**：`theme_palette_contrast_tests` 与 `command_palette_tests` 的
   `composite_over` 改为消费 foundation 唯一实现，不再复制生产算法。
 - **不在本批**：真实 RenderDevice 绘制 + framebuffer 读回（§6.8 步骤 1–5，需窗口/GPU）、
-  由此确定色域策略与合成空间最终结论、注册/替换前的配色门槛接线、内部广播收窄、
+  由此确定色域策略与合成空间最终结论、注册/替换前的配色门槛接线（§21）、内部广播收窄（§21）、
   风格建议与可访问性认证。
 
 故障注入（重新编译后恢复，均红转绿）：
@@ -1030,9 +1031,9 @@ tools 8 OK；release_check --ci 8/8（headers 197、docs 87、clang-format 23.1.
   `actual=(123,102,108) expected=(150,106,133)`；复核时把设备几何混合改为
   `SDL_BLENDMODE_NONE` → 软件首层采样与 GPU 既有半透明采样均失败。恢复后源码与 HEAD
   逐字节一致，重新编译后两条路径全绿，无 RED-FIRST 残留。
-- **仍未完成**：注册配色门槛接线（需先定默认档案/阈值/例外/上下文不足策略并审阅）、
-  其他平台/驱动（Linux 默认 swapchain、其他 GPU 与 HDR/非 8 位 sRGB 目标）的读回、
-  色域量化策略的最终定形；本批不改变门槛状态。
+- **截至本批仍未完成**：注册配色门槛接线（随后由 §21 完成）、其他平台/驱动
+  （Linux 默认 swapchain、其他 GPU 与 HDR/非 8 位 sRGB 目标）的读回、色域量化策略的
+  最终定形；本节保留当时的门槛状态。
 - 专项：`sdl-visual` 6 用例 / 219 断言；`sdf-device`（含离屏与默认 swapchain 读回）通过。
   最终矩阵（本机 Hyprland/Wayland + RADV）：主套件 128 OK / 0 FAIL / 0 SKIP；ASan 104 OK /
   1 SKIP；no-RTTI 106 OK；no-SQLite 101 OK / 1 SKIP；tools 8 OK；release_check --ci 8/8。
@@ -1103,8 +1104,8 @@ struct ThemeSchemeContent {
 
 ### 17.3 本步不做
 
-Shell 多方案设置页与 showcase 视觉验收（§8 第 5 步）；内部广播按维度收窄；注册配色门槛与
-真实后端像素读回（当时仍待 GPU 环境，随后见 §16.1）；第三方配方注册（§7.3 后续能力）；
+Shell 多方案设置页与 showcase 视觉验收（§8 第 5 步）；内部广播按维度收窄（随后见 §21）；
+注册配色门槛（随后见 §21）与真实后端像素读回（随后见 §16.1）；第三方配方注册（§7.3 后续能力）；
 语义角色的增删。
 
 ### 17.4 第 4b 步实施记录（2026-11-07，初稿待维护者复核）
@@ -1277,7 +1278,7 @@ theme-palette-contrast 4/129 保持通过。
 SDK 打包与 vendored 消费者通过。日志与原文补验见 reference_draft 第 4c 步复核记录；
 当时保持未提交，随后已随 `f383201` 统一提交推送。
 TOML 简写、语义 token、默认配方均未改动；真实像素读回当时尚未完成（随后见 §16.1），
-配色注册门槛仍未接通。
+配色注册门槛随后由 §21 接通。
 
 
 ### 18.7 第 4c 步规范原文补验（2026-11-08，保持未提交）
@@ -1486,3 +1487,104 @@ clang-format 23.1.1）。SDK 打包和 consumer 通过，6 条 Linux approved go
 Hyprland/Wayland + RADV 下逐像素 0 差异。框架准备本身的无显示初次矩阵与原因见
 reference_draft 的 Shell 框架准备及环境更正记录；视觉人工验收仍留待页面批次。
 本批已随 `f821f40` 提交推送；页面正文与视觉验收继续由维护者在独立批次处理。
+
+---
+
+## 21. P4.3 D2 收口：注册对比度策略与视觉/动效窄广播（2026-11-29 首版；2026-11-30 复核完成并随本批提交）
+
+本批把已交付的 CPU 对比度诊断接到 `ThemeManager` 的提交入口，并将内部 revision 广播拆成
+外观、内容、动效三个维度。默认策略仍是报告型 `shadow`；需要阻断时由宿主显式选择
+`enforce` 或 `strict`。
+
+### 21.1 策略 API
+
+```cpp
+enum class ThemeContrastMode { off, shadow, enforce, strict };
+
+struct ContrastExemption {
+    std::optional<ThemeSchemeId> scheme; // 空 = 对所有方案（含匿名来源）豁免
+    std::string rule;                    // 必须匹配稳定规则名
+};
+
+struct ThemeContrastPolicy {
+    ThemeContrastMode mode = ThemeContrastMode::shadow;
+    ContrastProfile profile = default_contrast_profile();
+    std::vector<ContrastExemption> exemptions;
+    foundation::CompositeConfig config {};
+};
+
+void ThemeManager::set_contrast_policy(ThemeContrastPolicy);
+const ThemeContrastPolicy& ThemeManager::contrast_policy() const noexcept;
+std::span<const ContrastDiagnostic> ThemeManager::shadow_contrast_diagnostics() const noexcept;
+```
+
+- `off` 跳过评估；成功经过检查入口提交时空诊断列表。
+- `shadow`（默认）运行完整档案，提交非 `passed` 项，不阻断。
+- `enforce` 阻断未豁免、`required=true` 且 `status=failed` 的实测失败；建议项与
+  `insufficient_context` 仍进入报告。
+- `strict` 在 `enforce` 基础上额外阻断未豁免的 `insufficient_context`，并以独立错误种类
+  返回，不把未知上下文伪报成实测失败。
+- 例外按“规则名 + 可选规范方案 ID”精确匹配；不会按显示名或族名隐式放行，也不会改写
+  诊断中的实测值、阈值或状态。匿名快照只命中未限定方案 ID 的例外。
+- `ThemeCatalogError`/`ThemeSelectionError` 新增 `contrast_failed`、
+  `insufficient_contrast_context` 与格式化 `detail`。错误主体仍使用强类型方案 ID；
+  匿名来源的 selection 错误不伪造 ID。
+
+### 21.2 提交入口与原子性
+
+- `register_scheme`、`replace_scheme`、匿名 `UnregisteredThemeSource` 的 `select` 均先在
+  staged 值上完成结构解析，再评估对比度；拒绝发生在 live 目录、选择、`DesignSystem`
+  快照、revision 与上次成功诊断更新之前。
+- `StyleDocument::apply` 汇总本次所有新建或替换的最终方案条目，去重后逐项评估；任意一项
+  被拒绝，主题、族、选择与 style 都不提交。C++ 注册与 TOML 导入因此共享同一策略，
+  文件导入不是绕过入口。
+- 成功检查后，`shadow_contrast_diagnostics()` 保存该入口最近一次提交中所有非通过诊断。
+  `shadow` 下被接受的坏配色仍可见；被门槛拒绝的写入不覆盖上一份成功报告。
+- 注册期检查只审计当前操作涉及的方案，不把切换策略变成对整个既有目录的追溯审计。已以
+  shadow 接受的历史方案仍可选择；它再次 `replace` 时会按当前策略重新检查。
+
+### 21.3 视觉与动效窄广播
+
+`ThemeInvalidation { appearance, content, motion }` 描述一次 revision 实际变化的维度：
+
+- 只改 `reduced_motion` 仍推进不透明 `ThemePresentation::revision()`，因为该投影的
+  revision 约定包含动效发布；`ThemeChangeHub` 不会把动效-only 伪装成有效主题事件。
+- `ThemeObserver::on_theme_invalidated()` 默认只把 `visual()` 维度转发给既有的
+  `on_theme_revision_changed()`，旧观察者保持源兼容。
+- `NanSceneTree` 对视觉维度执行组件样式/主题重解析；对纯动效维度只调用节点新增的
+  `on_theme_motion_changed()`。视觉与动效在同一次系统偏好提交中同时变化时，两条通道分别
+  派发，不会因 `else` 分支漏掉动效消费者。
+- 进入减弱动效状态时，场景树立即完成并清空在途 `AnimationHost` 轨道；附着时 manager 已
+  处于归约状态也走同一清理，不等下一次 `advance()`。`Button` 取消活动 ripple 且只标 paint
+  dirty。无关 `Label`、`TextField` 不执行 `on_theme_changed()`，也不产生布局脏标记。
+
+### 21.4 专项与故障注入
+
+- `theme-contrast-diagnostics`：18 用例 / 469 断言。覆盖默认 `shadow`、内置主题
+  `enforce`/`strict`、必需失败、建议失败、未知上下文、匿名来源、TOML 原子拒绝与成功报告、
+  方案限定例外、未限定方案例外对匿名快照与 strict 上下文不足的放行、被拒绝写入（含匿名
+  选择与文件导入）不污染上次报告、策略设置重入拒绝。
+- `theme-design-system`：40 用例 / 890 断言。覆盖动效-only revision、无组件样式重解析、
+  Button ripple/AnimationHost 归约、组合视觉+动效变化的两通道派发，以及附着已归约 manager
+  时立即完成在途动画轨道。
+- `theme-scheme`：26 用例 / 410 断言；错误主体与 `describe()` 同步覆盖。
+- 独立故障注入（2026-11-30 复核轮逐项执行后恢复）：
+  - 把 `NanSceneTree::on_theme_invalidated()` 的动效派发改回与视觉互斥的 `else if` 后，
+    组合变化测试在 `motion_changes == 1` 处得到 `0 == 1`，Catch2 exit 42；
+  - 让 strict 上下文不足检查忽略显式例外 → 未限定例外测试在匿名选择处失败；
+  - 在被拒绝的匿名选择/文件导入路径清空上次报告 → 报告原子性测试以 `0 == 1` 失败；
+  - 去掉 `set_theme_manager()` 的已归约清理 → 附着测试得到 `active_count 1 == 0`、
+    `4.5f == 18.0`；全部恢复后专项重新通过。
+- 最终树本地矩阵（Linux）：维护者 2026-11-29 运行主套件 **147 OK / 0 FAIL**、ASan
+  **122 OK + 1 SKIP**、no-RTTI **124 OK**、no-SQLite **119 OK + 1 SKIP**、纯工具 **8 OK**；
+  2026-11-30 复核轮在无 GPU 会话重跑，主套件 **145 OK + 2 SKIP**（`sdf-device` /
+  `sdf-state-probe` 按 77/1 探测分类）、ASan **122 OK + 1 SKIP**、no-RTTI **124 OK**、
+  no-SQLite **119 OK + 1 SKIP**、纯工具 **8 OK**，`release_check --ci` **8/8**
+  （headers 220、docs 100、clang-format 23.1.1）。两个会话的 SKIP 均为既有配置/环境边界
+  （ASan `window-lifecycle` 驱动侧 LSan、无 GPU 的设备探测）。复核轮以 headless `sdl2d`
+  重跑 **9/9 Linux CPU 页面 golden 0 差异、`deterministic=true`**（覆盖全部 Linux approved
+  页面，默认配色与配方未改动）；本轮未运行 Windows 实机，也不宣称跨平台交互验收。
+
+本批不新增设计 token、不改变默认 palette/配方，也不宣称默认 swapchain、其他 GPU 驱动、
+运行期任意节点背景或整套 UI 已通过无障碍认证。Theme Shell 页面正文与视觉验收仍由维护者
+在独立批次交付。

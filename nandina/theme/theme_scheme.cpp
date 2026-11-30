@@ -393,6 +393,12 @@ namespace nandina::theme
                     + family;
             case ThemeCatalogErrorKind::appearance_mismatch:
                 return "theme scheme appearance conflicts with the current selection" + scheme;
+            case ThemeCatalogErrorKind::contrast_failed:
+                return "theme scheme failed required contrast rules" + scheme
+                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
+            case ThemeCatalogErrorKind::insufficient_contrast_context:
+                return "theme scheme has insufficient contrast context" + scheme
+                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
         }
         return "invalid theme catalog operation";
     }
@@ -406,6 +412,12 @@ namespace nandina::theme
                 return "theme selection contains null content" + suffix;
             case ThemeSelectionErrorKind::appearance_mismatch:
                 return "theme selection scheme appearance does not match its slot" + suffix;
+            case ThemeSelectionErrorKind::contrast_failed:
+                return "theme selection failed required contrast rules" + suffix
+                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
+            case ThemeSelectionErrorKind::insufficient_contrast_context:
+                return "theme selection has insufficient contrast context" + suffix
+                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
         }
         return "invalid theme selection";
     }
@@ -556,6 +568,7 @@ namespace nandina::theme
         if (schemes_.at(key) == scheme) {
             return {}; // Equivalent directory writes do not invalidate observers or effects.
         }
+        const auto scheme_id = scheme.id;
         ThemeSchemeCatalog staged = *this;
         staged.schemes_.insert_or_assign(key, std::move(scheme));
         std::optional<Resolved> resolved;
@@ -565,7 +578,7 @@ namespace nandina::theme
                 return std::unexpected(
                     ThemeCatalogError {
                         .kind = ThemeCatalogErrorKind::appearance_mismatch,
-                        .scheme = scheme.id,
+                        .scheme = scheme_id,
                     }
                 );
             }

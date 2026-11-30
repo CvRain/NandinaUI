@@ -485,6 +485,8 @@ namespace nandina::scene
 
     void NanNode::on_theme_changed(const theme::ThemeManager& /*manager*/) {}
 
+    void NanNode::on_theme_motion_changed(const theme::ThemeManager& /*manager*/) {}
+
     void NanNode::on_theme_context_removed() {}
 
     auto NanNode::semantics_properties() const -> semantics::Properties {
@@ -601,6 +603,13 @@ namespace nandina::scene
         on_theme_changed(manager);
         for (auto& child: children_) {
             child->_propagate_theme_changed(manager);
+        }
+    }
+
+    void NanNode::_propagate_theme_motion_changed(const theme::ThemeManager& manager) {
+        on_theme_motion_changed(manager);
+        for (auto& child: children_) {
+            child->_propagate_theme_motion_changed(manager);
         }
     }
 

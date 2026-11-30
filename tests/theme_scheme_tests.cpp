@@ -467,6 +467,8 @@ TEST_CASE(
     const auto incompatible = manager.replace_scheme(bad_class);
     REQUIRE_FALSE(incompatible);
     CHECK(incompatible.error().kind == theme::ThemeCatalogErrorKind::appearance_mismatch);
+    CHECK(incompatible.error().scheme == dark.id);
+    CHECK(theme::describe(incompatible.error()).find("org.example:dark") != std::string::npos);
     CHECK(manager.catalog().find(dark.id)->appearance == theme::ColorAppearance::dark);
     REQUIRE(manager.select(theme::AppearanceThemeSelection {light.id, future.id}));
     CHECK(manager.design_system_shared() == snapshot);
