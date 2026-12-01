@@ -370,3 +370,76 @@ TEST_CASE("alert dialog is reachable through BuildContext", "[alert-dialog][trai
     REQUIRE(alert->is_open());
     alert->close();
 }
+
+TEST_CASE(
+    "closed alert dialog forwards motion toggles and context removal to its action buttons",
+    "[alert-dialog][reduced-motion]"
+) {
+    AlertHarness harness;
+    // Trigger visual + motion update while AlertDialog is still closed: AlertDialog::on_theme_changed
+    // forwards reduced_motion = true onto its detached cancel/confirm buttons.
+    harness.themes.set_motion_preference(theme::MotionPreference::reduced);
+    harness.themes.set_preference(theme::ThemePreference::dark);
+
+    // Clearing the ThemeManager while still closed must reset reduced-motion suppression on the
+    // detached action buttons before the dialog ever opens in an unmanaged tree.
+    harness.tree.clear_theme_manager();
+    harness.open();
+    auto* cancel = static_cast<widget::Button*>(AlertHarness::find_button(harness.panel(), "取消"));
+    auto* confirm =
+        static_cast<widget::Button*>(AlertHarness::find_button(harness.panel(), "确定"));
+    REQUIRE(cancel != nullptr);
+    REQUIRE(confirm != nullptr);
+    const auto center = confirm->global_bounds().get_center();
+    harness.tree.dispatch_mouse_move(scene::MouseMoveEvent {center, foundation::NanPoint::zero()});
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            center
+        }
+    );
+    CHECK(confirm->ripple_active());
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::release,
+            center
+        }
+    );
+    harness.settle();
+    REQUIRE_FALSE(harness.alert->is_open());
+
+    // Moving a closed AlertDialog from a reduced-motion managed tree into an unmanaged tree also
+    // clears reduced-motion suppression on its detached buttons.
+    harness.tree.set_theme_manager(harness.themes);
+    scene::NanSceneTree unmanaged_tree;
+    auto other_host = scene::OverlayHost::create();
+    auto other_body = std::make_shared<scene::NanControl>(foundation::NanSize(640.0F, 400.0F));
+    (void)harness.body->remove_child(*harness.alert);
+    other_body->add_child(harness.alert);
+    other_host->set_content(other_body);
+    unmanaged_tree.set_root(other_host);
+    (void)unmanaged_tree.layout_root(harness.viewport);
+    harness.alert->open();
+    (void)unmanaged_tree.layout_root(harness.viewport);
+
+    auto* layer = other_host->layer_at(1);
+    REQUIRE(layer != nullptr);
+    auto* moved_cancel =
+        static_cast<widget::Button*>(AlertHarness::find_button(layer->layout_root(), "取消"));
+    REQUIRE(moved_cancel != nullptr);
+    const auto cancel_center = moved_cancel->global_bounds().get_center();
+    unmanaged_tree.dispatch_mouse_move(
+        scene::MouseMoveEvent {cancel_center, foundation::NanPoint::zero()}
+    );
+    unmanaged_tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            cancel_center
+        }
+    );
+    CHECK(moved_cancel->ripple_active());
+    harness.alert->close();
+}

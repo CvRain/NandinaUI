@@ -38,7 +38,7 @@ spinner->set_label("正在加载");
 | `visual_state()` / `resolved_style()` | 当前状态与解析后的具体样式（供测试 / 调试） |
 | `rotation()` | 当前弧线起始角（弧度），测试用 |
 
-`on_process(dt)` 每帧把 `dt * metrics.rotation_speed` 累加到起始角并请求重绘；`set_disabled(true)` 后不再推进。
+`on_process(dt)` 每帧把 `dt * metrics.rotation_speed` 累加到起始角并请求重绘；`set_disabled(true)` 或主题 `reduced_motion() == true` 时不再推进。
 
 ## 主题与配方字段
 
@@ -74,6 +74,5 @@ spinner->set_override(theme::SpinnerRecipeRule {
 
 ## 已知空白
 
-- 没有 `prefers-reduced-motion` 分支：`Button` 的 ripple 会在 reduced motion 下跳到终态，`Spinner` 尚未接入，持续旋转对动效敏感用户不友好。
-- 弧线用设备的分段描边绘制；半透明（如 disabled 的 `opacity.disabled`）时，相邻线段的圆头会有轻微叠加，边缘比理论值略实。设备层缺少单次调用的弧线图元，暂以分段近似。
+- 软件/CPU 回退路径下弧线以多边形折线段环带（`SDL_RenderGeometry`，6–96 段）绘制，边缘无解析抗锯齿（GPU SDF 路径走解析圆环扇区）。
 - 不提供 `progress` 变体；需要确定进度请用 `ProgressBar`。

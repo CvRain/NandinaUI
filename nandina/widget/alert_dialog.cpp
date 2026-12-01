@@ -199,6 +199,26 @@ namespace nandina::widget
         apply_text_styles();
     }
 
+    void AlertDialog::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        dialog_->on_theme_motion_changed(manager);
+        if (!cancel_button_->is_inside_tree()) {
+            cancel_button_->on_theme_motion_changed(manager);
+        }
+        if (!confirm_button_->is_inside_tree()) {
+            confirm_button_->on_theme_motion_changed(manager);
+        }
+    }
+
+    void AlertDialog::on_theme_context_removed() {
+        dialog_->on_theme_context_removed();
+        if (!cancel_button_->is_inside_tree()) {
+            cancel_button_->on_theme_context_removed();
+        }
+        if (!confirm_button_->is_inside_tree()) {
+            confirm_button_->on_theme_context_removed();
+        }
+    }
+
     // ─── 生命周期 ────────────────────────────────────────────────────────
 
     auto AlertDialog::z_index_hint() const -> int {

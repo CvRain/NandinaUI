@@ -187,7 +187,7 @@ namespace nandina::theme
             ContrastDiagnostic diagnostic {
                 .rule = rule.name,
                 .state = rule.state,
-                .scheme = scheme,
+                .scheme = scheme && scheme->valid() ? scheme : std::nullopt,
                 .appearance = appearance,
                 .required = rule.required,
                 .required_ratio = rule.required_ratio,
@@ -270,10 +270,14 @@ namespace nandina::theme
         const std::span<const ContrastExemption> exemptions
     ) -> bool {
         return std::ranges::any_of(exemptions, [&diagnostic](const ContrastExemption& entry) {
-            if (entry.rule != diagnostic.rule) {
+            if (entry.rule.empty() || entry.rule != diagnostic.rule) {
                 return false;
             }
-            return !entry.scheme.has_value() || diagnostic.scheme == entry.scheme;
+            if (!entry.scheme.has_value()) {
+                return true;
+            }
+            return entry.scheme->valid() && diagnostic.scheme.has_value()
+                && diagnostic.scheme->valid() && *diagnostic.scheme == *entry.scheme;
         });
     }
 
@@ -312,7 +316,7 @@ namespace nandina::theme
         result += diagnostic.rule;
         result += " (";
         result += appearance_name(diagnostic.appearance);
-        if (diagnostic.scheme) {
+        if (diagnostic.scheme && diagnostic.scheme->valid()) {
             result += ", ";
             result += diagnostic.scheme->text();
         }

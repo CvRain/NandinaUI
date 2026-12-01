@@ -35,7 +35,8 @@ namespace nandina::theme
     };
 
     /// Dimensions invalidated by a published theme revision (D2 §5.4 / §21).
-    /// Staged-only updates (selection/catalog without effective change) keep all flags false.
+    /// Identity-only revisions (shared content, same appearance and motion) deliver all flags
+    /// false to `on_theme_invalidated`; staged-only catalog/selection updates do not dispatch.
     struct ThemeInvalidation {
         bool appearance = false;
         bool content = false;

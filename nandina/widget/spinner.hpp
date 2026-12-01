@@ -42,6 +42,8 @@ namespace nandina::widget
         [[nodiscard]] auto rotation() const -> float;
 
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
         void on_process(float dt) override;
         auto on_draw(render::DrawContext& context) -> void override;
 
@@ -64,6 +66,7 @@ namespace nandina::widget
         std::optional<theme::SpinnerRecipeRule> override_;
         /// set_theme(NanTheme) 整份覆盖后不再跟随系统切换。
         bool system_explicit_ = false;
+        bool reduced_motion_ = false;
     };
 } // namespace nandina::widget
 

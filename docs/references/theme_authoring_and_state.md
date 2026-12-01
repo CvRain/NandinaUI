@@ -6,9 +6,10 @@
 > 提交推送、第 4d 步 TOML 命名颜色字面量已随 `5061b39` 提交推送。**
 > Shell 多方案闭环的框架准备（§20）已随 `f821f40` 提交推送；
 > §16.1 的软件与 Linux/Hyprland+RADV 离屏 GPU 读回已复核，并在 Windows 11/D3D12 的离屏目标
-> 与默认 window swapchain 上复验（2026-11-09）；§21 已接入注册期对比度策略
-> （默认 `shadow`，可选 `enforce`/`strict`）与视觉/动效窄广播（2026-11-29 首版，2026-11-30 复核完成并随本批提交）。
-> Linux 默认 swapchain 与其他驱动读回仍未覆盖。§14–§21 记录契约、实现和复核；
+> 与默认 window swapchain 上复验（2026-11-09），Linux GNOME Wayland + Vulkan（RADV RX 6700/6750 XT）
+> 的默认 window swapchain 读回亦已于 2026-12-01 实机复验通过；§21 已接入注册期对比度策略
+> （默认 `shadow`，可选 `enforce`/`strict`）与视觉/动效窄广播及组件动效生命周期收口（`878c960` + 2026-12-01 补强）。
+> 其他 GPU 驱动、X11 与非 8 位 sRGB/HDR swapchain 读回仍未覆盖。§14–§21 记录契约、实现和复核；
 > 更早小节保留讨论语境。
 > 所有标注为伪代码的示例只表达作者体验，不可直接当成现有接口使用。
 > 当前实现以 [设计令牌与主题系统](design_tokens.md) 和源码为准；原始问题见
@@ -1025,15 +1026,18 @@ tools 8 OK；release_check --ci 8/8（headers 197、docs 87、clang-format 23.1.
   不可用或目标不是 8 位 sRGB（HDR/浮点）时打印 SKIP 原因，不把未覆盖目标伪装成通过。
   Windows 11 + Radeon 660M/D3D12 输出
   `default swapchain readback matches the shared compositor (encoded sRGB, tolerance 4)`；
-  Linux 与其他驱动的默认目标需要在对应平台复跑（同一测试会打印 SKIP 原因）。故障注入
+  2026-12-01 在 Linux GNOME Wayland + Vulkan 1.4.363 + AMD Radeon RX 6700/6750 XT（RADV）桌面会话
+  运行 `sdf_device_test --require-gpu` 同样实测输出
+  `default swapchain readback matches the shared compositor (encoded sRGB, tolerance 4)`（非 SKIP）；
+  其他驱动、X11 与非 8 位 sRGB/HDR 默认目标仍需在对应环境复跑（同一测试会打印 SKIP 原因）。故障注入
   （删掉第二层绘制）：`actual=(45,83,157) expected=(123,101,108)` 并退出 1，恢复后重新通过。
 - **故障注入**：把共享合成器改为线性空间 → 软件读回用例失败、GPU 读回报
   `actual=(123,102,108) expected=(150,106,133)`；复核时把设备几何混合改为
   `SDL_BLENDMODE_NONE` → 软件首层采样与 GPU 既有半透明采样均失败。恢复后源码与 HEAD
   逐字节一致，重新编译后两条路径全绿，无 RED-FIRST 残留。
 - **截至本批仍未完成**：注册配色门槛接线（随后由 §21 完成）、其他平台/驱动
-  （Linux 默认 swapchain、其他 GPU 与 HDR/非 8 位 sRGB 目标）的读回、色域量化策略的
-  最终定形；本节保留当时的门槛状态。
+  （Linux 默认 swapchain〔随后于 2026-12-01 在 GNOME Wayland + RADV 复验通过〕、其他 GPU 与
+  HDR/非 8 位 sRGB 目标）的读回、色域量化策略的最终定形；本节保留当时的门槛状态。
 - 专项：`sdl-visual` 6 用例 / 219 断言；`sdf-device`（含离屏与默认 swapchain 读回）通过。
   最终矩阵（本机 Hyprland/Wayland + RADV）：主套件 128 OK / 0 FAIL / 0 SKIP；ASan 104 OK /
   1 SKIP；no-RTTI 106 OK；no-SQLite 101 OK / 1 SKIP；tools 8 OK；release_check --ci 8/8。
@@ -1524,8 +1528,10 @@ std::span<const ContrastDiagnostic> ThemeManager::shadow_contrast_diagnostics() 
   `insufficient_context` 仍进入报告。
 - `strict` 在 `enforce` 基础上额外阻断未豁免的 `insufficient_context`，并以独立错误种类
   返回，不把未知上下文伪报成实测失败。
-- 例外按“规则名 + 可选规范方案 ID”精确匹配；不会按显示名或族名隐式放行，也不会改写
-  诊断中的实测值、阈值或状态。匿名快照只命中未限定方案 ID 的例外。
+- 例外按“非空规则名 + 可选有效规范方案 ID”精确匹配（默认空规则或无效 `ThemeSchemeId{}`
+  哨兵一律不放行，且 `describe(ContrastDiagnostic)` 将无效哨兵格式化为 `anonymous`）；
+  不会按显示名或族名隐式放行，也不会改写诊断中的实测值、阈值或状态。匿名快照只命中未限定
+  方案 ID 的例外。
 - `ThemeCatalogError`/`ThemeSelectionError` 新增 `contrast_failed`、
   `insufficient_contrast_context` 与格式化 `detail`。错误主体仍使用强类型方案 ID；
   匿名来源的 selection 错误不伪造 ID。
@@ -1549,42 +1555,54 @@ std::span<const ContrastDiagnostic> ThemeManager::shadow_contrast_diagnostics() 
 
 - 只改 `reduced_motion` 仍推进不透明 `ThemePresentation::revision()`，因为该投影的
   revision 约定包含动效发布；`ThemeChangeHub` 不会把动效-only 伪装成有效主题事件。
-- `ThemeObserver::on_theme_invalidated()` 默认只把 `visual()` 维度转发给既有的
-  `on_theme_revision_changed()`，旧观察者保持源兼容。
+- `ThemeObserver::on_theme_invalidated()` 在每次发布 revision 时均收到通知（包括仅方案身份
+  切换、共享内容/同外观/同动效时的 `{false, false, false}`），默认只把 `visual()` 维度转发给
+  既有的 `on_theme_revision_changed()`，旧观察者保持源兼容；仅目录/选择变化（staged-only）
+  不派发内部观察者。
 - `NanSceneTree` 对视觉维度执行组件样式/主题重解析；对纯动效维度只调用节点新增的
   `on_theme_motion_changed()`。视觉与动效在同一次系统偏好提交中同时变化时，两条通道分别
   派发，不会因 `else` 分支漏掉动效消费者。
 - 进入减弱动效状态时，场景树立即完成并清空在途 `AnimationHost` 轨道；附着时 manager 已
   处于归约状态也走同一清理，不等下一次 `advance()`。`Button` 取消活动 ripple 且只标 paint
-  dirty。无关 `Label`、`TextField` 不执行 `on_theme_changed()`，也不产生布局脏标记。
+  dirty，`Spinner` 在 `reduced_motion()` 下冻结旋转且不持续请求每帧重绘；`Button`、`Spinner`
+  以及关闭态 `AlertDialog` 内部尚未入树的动作按钮在移除主题上下文或迁入无 manager 场景树时经
+  `on_theme_context_removed()` 恢复默认完整动效。无关 `Label`、`TextField` 不执行
+  `on_theme_changed()`，也不产生布局脏标记。
 
 ### 21.4 专项与故障注入
 
-- `theme-contrast-diagnostics`：18 用例 / 469 断言。覆盖默认 `shadow`、内置主题
+- `theme-contrast-diagnostics`：19 用例 / 477 断言。覆盖默认 `shadow`、内置主题
   `enforce`/`strict`、必需失败、建议失败、未知上下文、匿名来源、TOML 原子拒绝与成功报告、
-  方案限定例外、未限定方案例外对匿名快照与 strict 上下文不足的放行、被拒绝写入（含匿名
-  选择与文件导入）不污染上次报告、策略设置重入拒绝。
-- `theme-design-system`：40 用例 / 890 断言。覆盖动效-only revision、无组件样式重解析、
-  Button ripple/AnimationHost 归约、组合视觉+动效变化的两通道派发，以及附着已归约 manager
-  时立即完成在途动画轨道。
+  方案限定例外、未限定方案例外对匿名快照与 strict 上下文不足的放行、`evaluate_contrast()`
+  对无效 `ThemeSchemeId{}` 的 `nullopt` 归一、空规则与无效方案哨兵例外拒绝、被拒绝写入
+  （含匿名选择与文件导入）不污染上次报告、策略设置重入拒绝。
+- `theme-design-system`：41 用例 / 902 断言。覆盖动效-only revision、无组件样式重解析、
+  Button ripple/AnimationHost 归约、组合视觉+动效变化的两通道派发、附着已归约 manager
+  时立即完成在途动画轨道，以及共享内容同外观换方案 ID 时内部观察者通知且场景树零重解析。
+- `button`（36 用例 / 245 断言）、`spinner`（11 用例 / 59 断言）与 `alert-dialog`（11 用例 /
+  60 断言）：覆盖 `reduced_motion()` 归约（含 `Spinner` 冻结期零 `DirtyFlags::paint` 请求）及
+  `clear_theme_manager()` / 销毁 manager / 迁入无 manager 场景树后恢复默认动效（含关闭态
+  `AlertDialog` 内部离树按钮）。
 - `theme-scheme`：26 用例 / 410 断言；错误主体与 `describe()` 同步覆盖。
-- 独立故障注入（2026-11-30 复核轮逐项执行后恢复）：
+- 独立故障注入（2026-11-30 复核轮及 2026-12-01 补强轮逐项执行后恢复）：
   - 把 `NanSceneTree::on_theme_invalidated()` 的动效派发改回与视觉互斥的 `else if` 后，
     组合变化测试在 `motion_changes == 1` 处得到 `0 == 1`，Catch2 exit 42；
   - 让 strict 上下文不足检查忽略显式例外 → 未限定例外测试在匿名选择处失败；
   - 在被拒绝的匿名选择/文件导入路径清空上次报告 → 报告原子性测试以 `0 == 1` 失败；
   - 去掉 `set_theme_manager()` 的已归约清理 → 附着测试得到 `active_count 1 == 0`、
-    `4.5f == 18.0`；全部恢复后专项重新通过。
+    `4.5f == 18.0`；
+  - 去掉 `Button` / `Spinner` / 关闭态 `AlertDialog` 的 `on_theme_context_removed()` 或
+    `ContrastExemption` 空规则/无效哨兵守卫 → 对应专项均以 Catch2 exit 42 失败；全部恢复后专项重新通过。
 - 最终树本地矩阵（Linux）：维护者 2026-11-29 运行主套件 **147 OK / 0 FAIL**、ASan
   **122 OK + 1 SKIP**、no-RTTI **124 OK**、no-SQLite **119 OK + 1 SKIP**、纯工具 **8 OK**；
-  2026-11-30 复核轮在无 GPU 会话重跑，主套件 **145 OK + 2 SKIP**（`sdf-device` /
-  `sdf-state-probe` 按 77/1 探测分类）、ASan **122 OK + 1 SKIP**、no-RTTI **124 OK**、
-  no-SQLite **119 OK + 1 SKIP**、纯工具 **8 OK**，`release_check --ci` **8/8**
-  （headers 220、docs 100、clang-format 23.1.1）。两个会话的 SKIP 均为既有配置/环境边界
-  （ASan `window-lifecycle` 驱动侧 LSan、无 GPU 的设备探测）。复核轮以 headless `sdl2d`
-  重跑 **9/9 Linux CPU 页面 golden 0 差异、`deterministic=true`**（覆盖全部 Linux approved
-  页面，默认配色与配方未改动）；本轮未运行 Windows 实机，也不宣称跨平台交互验收。
+  2026-11-30 复核轮在无 GPU 会话重跑主套件 **145 OK + 2 SKIP**；2026-12-01 补强轮在真实
+  GNOME Wayland + Vulkan（RADV）桌面会话复跑主套件 **147 OK / 0 FAIL**（含
+  `sdf_device_test --require-gpu` 默认 swapchain 读回实跑通过）、ASan **122 OK + 1 SKIP**、
+  no-RTTI **124 OK**、no-SQLite **119 OK + 1 SKIP**、纯工具 **8 OK**，`release_check --ci`
+  **8/8**（headers 220、docs 100、clang-format 23.1.1），**18/18 Linux CPU+SDF 页面 golden
+  0 差异、`deterministic=true`**，以及 `playground --self-test`（CPU + GPU）通过；本轮未运行
+  Windows 实机，也不宣称跨平台交互验收。
 
-本批不新增设计 token、不改变默认 palette/配方，也不宣称默认 swapchain、其他 GPU 驱动、
-运行期任意节点背景或整套 UI 已通过无障碍认证。Theme Shell 页面正文与视觉验收仍由维护者
+本批不新增设计 token、不改变默认 palette/配方，也不宣称未测 GPU 驱动、X11、非 8 位 sRGB/HDR
+目标、运行期任意节点背景或整套 UI 已通过无障碍认证。Theme Shell 页面正文与视觉验收仍由维护者
 在独立批次交付。

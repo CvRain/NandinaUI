@@ -1488,3 +1488,84 @@ TEST_CASE(
     CHECK(counter->animated.value() == Catch::Approx(18.0F));
     CHECK(counter->theme_changes == 1);
 }
+
+TEST_CASE(
+    "identity-only scheme switch notifies invalidated observers without re-resolving scene widgets",
+    "[theme][motion][narrow-broadcast]"
+) {
+    struct InvalidationRecorder final: theme::ThemeObserver {
+        int invalidations = 0;
+        int legacy_revisions = 0;
+        theme::ThemeInvalidation last {};
+
+        void on_theme_revision_changed(const theme::ThemeManager&) override {
+            ++legacy_revisions;
+        }
+        void on_theme_invalidated(
+            const theme::ThemeManager& manager,
+            const theme::ThemeInvalidation invalidation
+        ) override {
+            ++invalidations;
+            last = invalidation;
+            ThemeObserver::on_theme_invalidated(manager, invalidation);
+        }
+        void on_theme_manager_destroyed(const theme::ThemeManager&) noexcept override {}
+    };
+
+    struct ThemeChangeCounterNode final: scene::NanControl {
+        int theme_changes = 0;
+        int motion_changes = 0;
+
+        void on_theme_changed(const theme::ThemeManager&) override {
+            ++theme_changes;
+        }
+        void on_theme_motion_changed(const theme::ThemeManager&) override {
+            ++motion_changes;
+        }
+    };
+
+    const auto shared_content =
+        std::make_shared<const theme::ThemeSchemeContent>(theme::ThemeSchemeContent::from(
+            theme::default_design_system(),
+            theme::ColorAppearance::dark
+        ));
+    const auto first_id = theme::ThemeSchemeId::parse("org.test:shared-a").value();
+    const auto second_id = theme::ThemeSchemeId::parse("org.test:shared-b").value();
+
+    theme::ThemeManager manager;
+    REQUIRE(manager.register_scheme({
+        .id = first_id,
+        .display_name = "Shared A",
+        .appearance = theme::ColorAppearance::dark,
+        .content = shared_content,
+    }));
+    REQUIRE(manager.register_scheme({
+        .id = second_id,
+        .display_name = "Shared B",
+        .appearance = theme::ColorAppearance::dark,
+        .content = shared_content,
+    }));
+    REQUIRE(manager.select(theme::FixedThemeSelection {first_id}));
+
+    InvalidationRecorder recorder;
+    manager.add_observer(recorder);
+
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(manager);
+    auto counter = std::make_shared<ThemeChangeCounterNode>();
+    tree.set_root(counter);
+    REQUIRE(counter->theme_changes == 1);
+    REQUIRE(counter->motion_changes == 0);
+
+    const auto revision_before = manager.revision();
+    REQUIRE(manager.select(theme::FixedThemeSelection {second_id}));
+
+    CHECK(manager.revision() == revision_before + 1);
+    CHECK(recorder.invalidations == 1);
+    CHECK(recorder.legacy_revisions == 0);
+    CHECK(recorder.last == theme::ThemeInvalidation {});
+    CHECK(counter->theme_changes == 1);
+    CHECK(counter->motion_changes == 0);
+
+    manager.remove_observer(recorder);
+}

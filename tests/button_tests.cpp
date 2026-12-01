@@ -887,6 +887,62 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "button resets reduced-motion suppression when theme context is removed or exited",
+    "[widget][button][reduced-motion]"
+) {
+    auto manager = std::make_unique<theme::ThemeManager>();
+    manager->set_motion_preference(theme::MotionPreference::reduced);
+
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(*manager);
+    auto button = std::make_shared<widget::Button>("Motion");
+    tree.set_root(button);
+    (void)tree.layout_root(foundation::NanSize(200.0F, 80.0F));
+
+    const auto click = [](scene::NanSceneTree& target) {
+        target.dispatch_mouse_move(
+            scene::MouseMoveEvent {foundation::NanPoint(12.0F, 12.0F), foundation::NanPoint::zero()}
+        );
+        target.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::press,
+                foundation::NanPoint(12.0F, 12.0F)
+            }
+        );
+        const bool active = static_cast<widget::Button*>(target.root())->ripple_active();
+        target.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::release,
+                foundation::NanPoint(12.0F, 12.0F)
+            }
+        );
+        return active;
+    };
+
+    REQUIRE_FALSE(click(tree));
+
+    SECTION("clearing theme manager restores default full motion") {
+        tree.clear_theme_manager();
+        CHECK(click(tree));
+    }
+
+    SECTION("destroying theme manager restores default full motion") {
+        manager.reset();
+        CHECK(click(tree));
+    }
+
+    SECTION("moving button into an unmanaged scene tree restores default full motion") {
+        tree.set_root(nullptr);
+        scene::NanSceneTree unmanaged;
+        unmanaged.set_root(button);
+        (void)unmanaged.layout_root(foundation::NanSize(200.0F, 80.0F));
+        CHECK(click(unmanaged));
+    }
+}
+
+TEST_CASE(
     "button keeps outline and focus ring above the state overlay",
     "[widget][button][state-layer]"
 ) {

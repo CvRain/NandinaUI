@@ -367,7 +367,10 @@ namespace nandina::scene
         virtual void apply_texture_cache(render::TextureCache& cache);
 
         virtual void on_style_context_changed(const theme::ResolvedStyleContext& context);
+        /// Initial attachment/tree entry and visual theme revisions (`appearance` or `content`).
         virtual void on_theme_changed(const theme::ThemeManager& manager);
+        /// Runtime `reduced_motion()` revisions (`ThemeInvalidation::motion`); initial state is
+        /// read from `on_theme_changed()` and cleared on `on_theme_context_removed()`.
         virtual void on_theme_motion_changed(const theme::ThemeManager& manager);
         virtual void on_theme_context_removed();
         [[nodiscard]] virtual auto semantics_properties() const -> semantics::Properties;

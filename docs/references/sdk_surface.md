@@ -18,6 +18,21 @@
 
 ## 2. 三档分类
 
+2026-12-01 P4.3 D2 动效生命周期闭环、`Spinner` 减弱动效接入与对比度豁免哨兵补强（experimental 增量，
+头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
+- `nandina/widget/button.hpp`、`nandina/widget/spinner.hpp`、`nandina/widget/alert_dialog.hpp`
+  （experimental）：`Button` 补齐 `on_theme_context_removed()` 重置减弱动效抑制（避免解除/销毁
+  `ThemeManager` 或迁入无宿主场景树后 ripple 永久静默），`AlertDialog` 在关闭态向尚未入树的内部动作按钮转发
+  `on_theme_motion_changed()` / `on_theme_context_removed()`；`Spinner` 新增
+  `on_theme_motion_changed()` / `on_theme_context_removed()`，在 `reduced_motion()` 下冻结连续旋转并停止每帧
+  `DirtyFlags::paint` 请求。
+- `nandina/theme/contrast_diagnostics.hpp`、`nandina/theme/theme_manager.hpp`、`nandina/scene/node.hpp`
+  （experimental）：`evaluate_contrast()` 将默认构造的无效 `ThemeSchemeId{}` 归一为 `std::nullopt`，
+  `is_contrast_diagnostic_exempt()` 拒绝空规则名与无效 `ThemeSchemeId{}` 哨兵，
+  `describe(ContrastDiagnostic)` 将无效哨兵格式化为 `anonymous`；`ThemeManager` 在共享内容同外观
+  换方案 ID 的 revision 发布时同样回调 `ThemeObserver::on_theme_invalidated()`（全 false 载荷，
+  场景树仍不重解析组件样式）。契约见 [主题设计 §21](theme_authoring_and_state.md#21-p43-d2-收口注册对比度策略与视觉动效窄广播2026-11-29-首版2026-11-30-复核完成并随本批提交)。
+
 2026-11-29 P4.3 D2 注册对比度策略与视觉/动效窄广播（experimental，2026-11-30 复核完成并随本批提交；
 头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
 - `nandina/theme/contrast_diagnostics.hpp`（experimental）：新增
