@@ -572,7 +572,7 @@ namespace nandina::theme
                 }
             }
         };
-        if (invalidation.has_value() && invalidation->any()) {
+        if (invalidation.has_value()) {
             for (const auto& entry: snapshot) {
                 if (entry->observer && observers->manager) {
                     deliver([&] {

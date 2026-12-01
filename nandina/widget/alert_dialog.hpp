@@ -117,6 +117,8 @@ namespace nandina::widget
 
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
         /// 树内回退时提升 z 序，使模态面板压过后续兄弟。
         [[nodiscard]] auto z_index_hint() const -> int override;
         void on_exit_tree() override;

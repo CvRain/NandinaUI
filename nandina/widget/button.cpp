@@ -21,14 +21,6 @@
 namespace nandina::widget
 {
 
-    namespace
-    {
-        [[nodiscard]] auto near(float lhs, float rhs) -> bool {
-            return std::abs(lhs - rhs) <= foundation::nan_epsilon;
-        }
-
-    } // namespace
-
     Button::Button(std::string text, theme::NanTheme theme):
         text_(std::move(text)),
         label_presentation_(*this),
@@ -116,6 +108,10 @@ namespace nandina::widget
             ripple_progress_ = 1.0F;
             mark_paint_dirty();
         }
+    }
+
+    void Button::on_theme_context_removed() {
+        reduced_motion_ = false;
     }
 
     void Button::set_font(theme::FontRequest request) {

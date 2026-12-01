@@ -79,6 +79,7 @@ namespace nandina::widget
 
     void Spinner::on_theme_changed(const theme::ThemeManager& manager) {
         appearance_ = manager.appearance();
+        reduced_motion_ = manager.reduced_motion();
         if (!system_explicit_) {
             system_ = manager.design_system_shared();
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
@@ -86,9 +87,17 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
+    void Spinner::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        reduced_motion_ = manager.reduced_motion();
+    }
+
+    void Spinner::on_theme_context_removed() {
+        reduced_motion_ = false;
+    }
+
     void Spinner::on_process(const float dt) {
-        // Disabled 时不推进，也不请求重绘：指示环冻结在当前角度。
-        if (disabled_) {
+        // Disabled 或减弱动效时不推进，也不请求重绘：指示环冻结在当前角度。
+        if (disabled_ || reduced_motion_) {
             return;
         }
         const float speed = resolved_style().metrics.rotation_speed;

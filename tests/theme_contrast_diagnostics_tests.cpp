@@ -996,3 +996,61 @@ foreground = "Ivory"
     REQUIRE(manager.shadow_contrast_diagnostics().size() == 1);
     CHECK(manager.shadow_contrast_diagnostics()[0].scheme == shadow_id);
 }
+
+TEST_CASE(
+    "contrast exemptions reject empty rules and invalid scheme sentinels, and describe handles empty scheme IDs",
+    "[theme][contrast][gate]"
+) {
+    const auto content = content_of(theme::default_design_system(), theme::ColorAppearance::light);
+    theme::ContrastProfile unnamed_profile {
+        .rules = {
+            {.name = "",
+             .foreground = literal(rgb(0.95F, 0.95F, 0.95F)),
+             .background = {literal(rgb(1.0F, 1.0F, 1.0F))},
+             .required_ratio = foundation::nan_contrast_aa_text,
+             .required = true},
+        },
+    };
+
+    // An engaged default-constructed ThemeSchemeId{} is an invalid sentinel, not a registered ID:
+    // evaluate_contrast() normalizes it to std::nullopt.
+    const auto diagnostics = theme::evaluate_contrast(
+        content,
+        theme::ColorAppearance::light,
+        unnamed_profile,
+        theme::ThemeSchemeId {}
+    );
+    REQUIRE(diagnostics.size() == 1);
+    CHECK_FALSE(diagnostics[0].scheme.has_value());
+    CHECK(theme::describe(diagnostics[0]).find(", anonymous") != std::string::npos);
+
+    // Default-constructed ContrastExemption{} (empty rule) and invalid scheme sentinels never exempt.
+    const std::array<theme::ContrastExemption, 2> invalid_exemptions {{
+        theme::ContrastExemption {},
+        theme::ContrastExemption {.scheme = theme::ThemeSchemeId {}, .rule = ""},
+    }};
+    CHECK_FALSE(theme::is_contrast_diagnostic_exempt(diagnostics[0], invalid_exemptions));
+    CHECK(theme::has_required_contrast_failure(diagnostics, invalid_exemptions));
+
+    // Even a directly constructed ContrastDiagnostic carrying an engaged invalid ThemeSchemeId{}
+    // formats as anonymous and never matches an invalid scheme sentinel exemption.
+    const theme::ContrastDiagnostic raw_invalid {
+        .rule = "foreground/background",
+        .scheme = theme::ThemeSchemeId {},
+        .appearance = theme::ColorAppearance::light,
+        .status = theme::ContrastStatus::failed,
+        .required = true,
+        .required_ratio = foundation::nan_contrast_aa_text,
+        .measured_ratio = 1.1F,
+    };
+    CHECK(theme::describe(raw_invalid).find(", anonymous") != std::string::npos);
+    const std::array<theme::ContrastExemption, 1> bad_scheme_exemption {{
+        theme::ContrastExemption {
+            .scheme = theme::ThemeSchemeId {},
+            .rule = "foreground/background",
+        },
+    }};
+    CHECK_FALSE(theme::is_contrast_diagnostic_exempt(raw_invalid, bad_scheme_exemption));
+    const std::array<theme::ContrastDiagnostic, 1> raw_invalid_span {{raw_invalid}};
+    CHECK(theme::has_required_contrast_failure(raw_invalid_span, bad_scheme_exemption));
+}

@@ -252,3 +252,73 @@ TEST_CASE("spinner is buildable through BuildContext", "[spinner][authoring]") {
     REQUIRE(bare != nullptr);
     REQUIRE(bare->label().empty());
 }
+
+TEST_CASE(
+    "spinner freezes rotation under reduced motion without dirtying layout or paint and resumes on full motion or detach",
+    "[spinner][reduced-motion]"
+) {
+    theme_test::Manager themes;
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    auto spinner = widget::Spinner::create();
+    tree.set_root(spinner);
+    REQUIRE(tree.layout_root(foundation::NanSize(120.0F, 60.0F)) >= 1);
+    REQUIRE_FALSE(spinner->layout_dirty());
+
+    spinner->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(0.25F);
+    REQUIRE(spinner->rotation() == Catch::Approx(1.0F));
+    CHECK(spinner->is_dirty(scene::DirtyFlags::paint));
+
+    // Motion-only toggle pauses rotation without marking layout or per-frame paint dirty.
+    themes.set_motion_preference(theme::MotionPreference::reduced);
+    CHECK_FALSE(spinner->layout_dirty());
+    spinner->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(0.5F);
+    CHECK(spinner->rotation() == Catch::Approx(1.0F));
+    CHECK_FALSE(spinner->is_dirty(scene::DirtyFlags::paint));
+
+    // Re-enabling motion resumes from the paused angle and marks paint dirty again.
+    themes.set_motion_preference(theme::MotionPreference::full);
+    CHECK_FALSE(spinner->layout_dirty());
+    tree.process(0.25F);
+    CHECK(spinner->rotation() == Catch::Approx(2.0F));
+    CHECK(spinner->is_dirty(scene::DirtyFlags::paint));
+
+    // Detach path 1: entering a reduced-motion tree starts frozen; clear_theme_manager() resumes.
+    themes.set_motion_preference(theme::MotionPreference::reduced);
+    auto second = widget::Spinner::create();
+    tree.set_root(second);
+    tree.process(0.5F);
+    CHECK(second->rotation() == Catch::Approx(0.0F));
+
+    tree.clear_theme_manager();
+    tree.process(0.25F);
+    CHECK(second->rotation() == Catch::Approx(1.0F));
+
+    // Detach path 2: destroying the attached ThemeManager resets reduced-motion suppression.
+    auto third = widget::Spinner::create();
+    {
+        theme_test::Manager scoped_themes;
+        scoped_themes.set_motion_preference(theme::MotionPreference::reduced);
+        tree.set_theme_manager(scoped_themes);
+        tree.set_root(third);
+        tree.process(0.5F);
+        CHECK(third->rotation() == Catch::Approx(0.0F));
+    }
+    tree.process(0.25F);
+    CHECK(third->rotation() == Catch::Approx(1.0F));
+
+    // Detach path 3: moving the Spinner into an unmanaged NanSceneTree resets suppression.
+    tree.set_theme_manager(themes);
+    auto fourth = widget::Spinner::create();
+    tree.set_root(fourth);
+    tree.process(0.5F);
+    CHECK(fourth->rotation() == Catch::Approx(0.0F));
+
+    scene::NanSceneTree unmanaged_tree;
+    tree.set_root(nullptr);
+    unmanaged_tree.set_root(fourth);
+    unmanaged_tree.process(0.25F);
+    CHECK(fourth->rotation() == Catch::Approx(1.0F));
+}
