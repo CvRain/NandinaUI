@@ -24,6 +24,7 @@
 #include <chrono>
 #include <concepts>
 #include <exception>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -1910,4 +1911,732 @@ TEST_CASE("pending deferred pumps do not extend the page lifetime", "[app][route
     }
     REQUIRE(page_root.expired());
     REQUIRE(runs == 0);
+}
+
+namespace
+{
+    struct TimingProbeParams {
+        bool fail_page = false;
+        bool fail_second_section = false;
+        bool nest_from_first = false;
+    };
+
+    class TimingProbePage final: public app::Page<TimingProbeParams> {
+    public:
+        explicit TimingProbePage(TimingProbeParams params = {}): Page(params) {}
+
+        [[nodiscard]] auto build(app::PageContext& context) -> widget::View override {
+            if (params().fail_page) {
+                throw std::runtime_error("page build failed");
+            }
+            auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240, 180));
+            root->set_name("timing-root");
+
+            // Section 0: explicit label; optionally registers a nested deferred section.
+            auto slot0 = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            slot0->set_name("slot-0-ignored");
+            root->add_child(slot0);
+            const bool nest = params().nest_from_first;
+            (void)context.defer_section(
+                slot0,
+                [root, nest](app::PageContext& section_ctx) -> widget::View {
+                    if (nest) {
+                        auto nested_slot =
+                            std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+                        root->add_child(nested_slot);
+                        (void)section_ctx.defer_section(
+                            nested_slot,
+                            [](app::PageContext&) -> widget::View {
+                                return std::make_shared<scene::NanControl>(
+                                    foundation::NanSize(40, 20)
+                                );
+                            },
+                            "nested-tail"
+                        );
+                    }
+                    return std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+                },
+                "intro-metrics"
+            );
+
+            // Section 1: empty explicit label falls back to placeholder->name().
+            auto slot1 = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            slot1->set_name("fallback-slot");
+            root->add_child(slot1);
+            const bool fail_second = params().fail_second_section;
+            (void)context.defer_section(slot1, [fail_second](app::PageContext&) -> widget::View {
+                if (fail_second) {
+                    throw std::runtime_error("second section failed");
+                }
+                return std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            });
+
+            // Section 2: unnamed placeholder + omitted label stays empty.
+            auto slot2 = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            root->add_child(slot2);
+            (void)context.defer_section(slot2, [](app::PageContext&) -> widget::View {
+                return std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            });
+
+            return root;
+        }
+    };
+} // namespace
+
+TEST_CASE(
+    "router emits structured timing events for start, coalesced async navigation, and deferred sections",
+    "[app][router][timing]"
+) {
+    reactive::Graph graph;
+    const auto theme = theme::default_theme();
+    app::UiDispatcher dispatcher;
+    scene::NanSceneTree tree;
+    app::NanRouter
+        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    tree.set_root(router.outlet());
+
+    REQUIRE(router.configure(
+        app::Routes {
+            app::route<PlainPage>({.address = "plain"}),
+            app::route<SecondPlainPage>({.address = ""}),
+            app::route<TimingProbePage>({.address = "timing"}),
+        }
+    ));
+
+    std::vector<app::PageTimingEvent> events;
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& event) {
+        events.push_back(event);
+    });
+    REQUIRE(router.has_page_timing_sink());
+
+    // 1. start<PlainPage>() executes synchronously even when a UiDispatcher is present.
+    REQUIRE(router.start<PlainPage>());
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[0].navigation_id == 1);
+    CHECK(events[0].page_key == app::page_key<PlainPage>());
+    CHECK(events[0].route_address == "plain");
+    CHECK(events[0].succeeded);
+    CHECK_FALSE(events[0].async_dispatched);
+    CHECK(events[0].pending_sections == 0);
+    CHECK(events[0].build_ms >= 0.0);
+    CHECK(events[0].mount_ms >= 0.0);
+    CHECK(events[0].total_ms >= events[0].build_ms);
+
+    // 2. Coalesced navigations in one UI task phase emit only for the final executed target.
+    const auto nav = router.navigation();
+    REQUIRE(nav.navigate<SecondPlainPage>());
+    REQUIRE(nav.navigate<TimingProbePage>(TimingProbeParams {.nest_from_first = true}));
+    REQUIRE(events.size() == 1);
+
+    REQUIRE(dispatcher.drain() == 1);
+    REQUIRE(events.size() == 2);
+    CHECK(events[1].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[1].navigation_id == 2);
+    CHECK(events[1].page_key == app::page_key<TimingProbePage>());
+    CHECK(events[1].route_address == "timing");
+    CHECK(events[1].succeeded);
+    CHECK(events[1].async_dispatched);
+    CHECK(events[1].pending_sections == 3);
+
+    // 3. Deferred sections emit one event per drain, preserving explicit/fallback/empty/nested labels.
+    REQUIRE(dispatcher.drain() == 1); // section 0 queues nested section 3
+    REQUIRE(events.size() == 3);
+    CHECK(events[2].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[2].navigation_id == 2);
+    CHECK(events[2].section_index == 0);
+    CHECK(events[2].section_label == "intro-metrics");
+    CHECK(events[2].succeeded);
+    CHECK(events[2].async_dispatched);
+    CHECK(events[2].pending_sections == 3);
+
+    REQUIRE(dispatcher.drain() == 1); // section 1 (placeholder name fallback)
+    REQUIRE(events.size() == 4);
+    CHECK(events[3].section_index == 1);
+    CHECK(events[3].section_label == "fallback-slot");
+    CHECK(events[3].pending_sections == 2);
+
+    REQUIRE(dispatcher.drain() == 1); // section 2 (unnamed)
+    REQUIRE(events.size() == 5);
+    CHECK(events[4].section_index == 2);
+    CHECK(events[4].section_label.empty());
+    CHECK(events[4].pending_sections == 1);
+
+    REQUIRE(dispatcher.drain() == 1); // section 3 (nested)
+    REQUIRE(events.size() == 6);
+    CHECK(events[5].section_index == 3);
+    CHECK(events[5].section_label == "nested-tail");
+    CHECK(events[5].pending_sections == 0);
+    CHECK(dispatcher.pending_count() == 0);
+}
+
+TEST_CASE(
+    "synchronous router emits page_navigation before inline deferred_section events",
+    "[app][router][timing]"
+) {
+    reactive::Graph graph;
+    app::NanRouter router {graph, theme::default_theme()};
+    scene::NanSceneTree tree;
+    tree.set_root(router.outlet());
+    REQUIRE(
+        router.configure(app::Routes {app::route<TimingProbePage>({.address = "sync-timing"})})
+    );
+
+    std::vector<app::PageTimingEvent> events;
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& event) {
+        events.push_back(event);
+    });
+
+    REQUIRE(router.navigation().navigate<TimingProbePage>());
+    REQUIRE(events.size() == 4);
+    CHECK(events[0].kind == app::PageTimingKind::page_navigation);
+    CHECK_FALSE(events[0].async_dispatched);
+    CHECK(events[0].pending_sections == 3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK(events[i + 1].kind == app::PageTimingKind::deferred_section);
+        CHECK(events[i + 1].navigation_id == events[0].navigation_id);
+        CHECK_FALSE(events[i + 1].async_dispatched);
+        CHECK(events[i + 1].section_index == i);
+        CHECK(events[i + 1].pending_sections == 2 - i);
+    }
+}
+
+TEST_CASE(
+    "timing diagnostics record failed builds, drop retired sections, and isolate sink exceptions",
+    "[app][router][timing][error]"
+) {
+    reactive::Graph graph;
+    const auto theme = theme::default_theme();
+    app::UiDispatcher dispatcher;
+    scene::NanSceneTree tree;
+    app::NanRouter
+        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    tree.set_root(router.outlet());
+    REQUIRE(router.configure(
+        app::Routes {
+            app::route<TimingProbePage>({.address = "timing"}),
+            app::route<PlainPage>({.address = "plain"}),
+        }
+    ));
+
+    int error_reports = 0;
+    router.set_page_error_handler([&error_reports](std::string_view, std::exception_ptr) {
+        ++error_reports;
+    });
+
+    std::vector<app::PageTimingEvent> events;
+    bool throw_in_sink = false;
+    router.set_page_timing_sink([&events, &throw_in_sink](const app::PageTimingEvent& event) {
+        events.push_back(event);
+        if (throw_in_sink) {
+            throw std::runtime_error("sink observer boom");
+        }
+    });
+
+    // Enter TimingProbePage (nav_id = 1) with section 1 configured to fail.
+    REQUIRE(router.navigation().navigate<TimingProbePage>(
+        TimingProbeParams {.fail_second_section = true}
+    ));
+    REQUIRE(dispatcher.drain() == 1);
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].navigation_id == 1);
+    CHECK(events[0].succeeded);
+
+    // Attempt a failing navigation to TimingProbePage (nav_id = 2, succeeded = false):
+    // active page stays at nav_id = 1 and its pending deferred sections remain intact!
+    REQUIRE(router.navigation().navigate<TimingProbePage>(TimingProbeParams {.fail_page = true}));
+    // Notice two tasks are now in dispatcher: section-0 pump for nav 1, then flush_pending_navigation for nav 2.
+    throw_in_sink = true; // Sink throws during both section-0 and failed nav-2!
+    REQUIRE(dispatcher.drain() == 2);
+    throw_in_sink = false;
+
+    REQUIRE(
+        error_reports == 1
+    ); // Only fail_page reported to page_error_handler; sink throw isolated!
+    REQUIRE(events.size() == 3);
+    CHECK(events[1].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[1].navigation_id == 1);
+    CHECK(events[1].section_index == 0);
+    CHECK(events[1].succeeded);
+
+    CHECK(events[2].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[2].navigation_id == 2);
+    CHECK_FALSE(events[2].succeeded);
+    CHECK(events[2].mount_ms == 0.0);
+    CHECK(events[2].pending_sections == 0);
+
+    // Next drain runs section-1 of nav 1 (which throws): recorded with succeeded = false, section-2 still queued!
+    REQUIRE(dispatcher.drain() == 1);
+    REQUIRE(error_reports == 2);
+    REQUIRE(events.size() == 4);
+    CHECK(events[3].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[3].navigation_id == 1);
+    CHECK(events[3].section_index == 1);
+    CHECK_FALSE(events[3].succeeded);
+    CHECK(events[3].pending_sections == 1);
+
+    // Retiring the page drops unexecuted section-2 without emitting a timing event for it.
+    router.clear();
+    while (dispatcher.pending_count() != 0) {
+        (void)dispatcher.drain();
+    }
+    CHECK(events.size() == 4);
+}
+
+TEST_CASE(
+    "NANDINA_PAGE_TIMING parser, formatter, and router log toggle handle all edge inputs",
+    "[app][router][timing]"
+) {
+    CHECK(app::parse_page_timing_env("1"));
+    CHECK(app::parse_page_timing_env("true"));
+    CHECK(app::parse_page_timing_env("TRUE"));
+    CHECK(app::parse_page_timing_env(" on \t\n"));
+    CHECK(app::parse_page_timing_env("\v\f            1            \v\f"));
+    CHECK(app::parse_page_timing_env("Yes"));
+
+    CHECK_FALSE(app::parse_page_timing_env(""));
+    CHECK_FALSE(app::parse_page_timing_env("   \v\f "));
+    CHECK_FALSE(app::parse_page_timing_env("0"));
+    CHECK_FALSE(app::parse_page_timing_env("false"));
+    CHECK_FALSE(app::parse_page_timing_env("OFF"));
+    CHECK_FALSE(app::parse_page_timing_env("no"));
+    CHECK_FALSE(app::parse_page_timing_env("verbose"));
+    CHECK_FALSE(app::parse_page_timing_env("true-extra-long"));
+    CHECK_FALSE(app::parse_page_timing_env("是"));
+
+    const auto nav_line = app::format_page_timing(
+        app::PageTimingEvent {
+            .kind = app::PageTimingKind::page_navigation,
+            .navigation_id = 3,
+            .route_address = "label\nspoof",
+            .succeeded = true,
+            .async_dispatched = true,
+            .pending_sections = 8,
+            .build_ms = -0.0,
+            .mount_ms = -2.5,
+            .total_ms = std::numeric_limits<double>::quiet_NaN(),
+        }
+    );
+    CHECK(nav_line.find('\n') == std::string::npos);
+    CHECK(nav_line.find('\r') == std::string::npos);
+    CHECK(nav_line.find("route='label spoof'") != std::string::npos);
+    CHECK(nav_line.find("nav=3") != std::string::npos);
+    CHECK(nav_line.find("status=ok") != std::string::npos);
+    CHECK(nav_line.find("mode=async") != std::string::npos);
+    CHECK(nav_line.find("build=0.000ms") != std::string::npos);
+    CHECK(nav_line.find("mount=0.000ms") != std::string::npos);
+    CHECK(nav_line.find("total=0.000ms") != std::string::npos);
+    CHECK(nav_line.find("deferred=8") != std::string::npos);
+
+    const auto unnamed_sec_line = app::format_page_timing(
+        app::PageTimingEvent {
+            .kind = app::PageTimingKind::deferred_section,
+            .navigation_id = 4,
+            .route_address = "",
+            .succeeded = true,
+            .async_dispatched = true,
+            .section_index = 0,
+            .section_label = "",
+            .pending_sections = 1,
+            .build_ms = std::numeric_limits<double>::infinity(),
+            .mount_ms = 0.5,
+            .total_ms = 1.5,
+        }
+    );
+    CHECK(unnamed_sec_line.find("route=<unnamed>") != std::string::npos);
+    CHECK(unnamed_sec_line.find("section=0 status=ok") != std::string::npos);
+    CHECK(unnamed_sec_line.find("build=0.000ms") != std::string::npos);
+
+    const auto sec_line = app::format_page_timing(
+        app::PageTimingEvent {
+            .kind = app::PageTimingKind::deferred_section,
+            .navigation_id = 3,
+            .route_address = "",
+            .succeeded = false,
+            .async_dispatched = false,
+            .section_index = 2,
+            .section_label = "typography",
+            .pending_sections = 5,
+            .build_ms = 4.0,
+            .mount_ms = 0.0,
+            .total_ms = 4.0,
+        }
+    );
+    CHECK(sec_line.find("route=<unnamed>") != std::string::npos);
+    CHECK(sec_line.find("section=2 ('typography')") != std::string::npos);
+    CHECK(sec_line.find("status=failed") != std::string::npos);
+    CHECK(sec_line.find("mode=sync") != std::string::npos);
+    CHECK(sec_line.find("pending=5") != std::string::npos);
+
+    // Single quotes are escaped and every ASCII control character becomes a space, so a hostile
+    // route/label can never split (or forge) the single-line log record.
+    const auto quoted_line = app::format_page_timing(
+        app::PageTimingEvent {
+            .kind = app::PageTimingKind::deferred_section,
+            .navigation_id = 5,
+            .route_address = "a'b\r\nc",
+            .succeeded = true,
+            .async_dispatched = false,
+            .section_index = 1,
+            .section_label = "it's\tok",
+            .pending_sections = 0,
+            .build_ms = 1.0,
+            .mount_ms = 2.0,
+            .total_ms = 3.0,
+        }
+    );
+    CHECK(quoted_line.find('\n') == std::string::npos);
+    CHECK(quoted_line.find('\r') == std::string::npos);
+    CHECK(quoted_line.find("route='a\\'b  c'") != std::string::npos);
+    CHECK(quoted_line.find("section=1 ('it\\'s ok')") != std::string::npos);
+    CHECK(quoted_line.find("build=1.000ms") != std::string::npos);
+    CHECK(quoted_line.find("mount=2.000ms") != std::string::npos);
+    CHECK(quoted_line.find("total=3.000ms") != std::string::npos);
+
+    // Unknown kinds (e.g. a future enum value seen by an old formatter) degrade to a stable tag.
+    CHECK(
+        app::format_page_timing(app::PageTimingEvent {.kind = static_cast<app::PageTimingKind>(99)})
+        == "unknown_page_timing"
+    );
+
+    reactive::Graph graph;
+    app::NanRouter router {graph, theme::default_theme()};
+    CHECK_FALSE(router.has_page_timing_sink());
+    router.set_page_timing_logging(true);
+    CHECK(router.page_timing_logging());
+    REQUIRE(router.configure(app::Routes {app::route<PlainPage>({.address = "logged"})}));
+    CHECK(router.start<PlainPage>());
+    router.set_page_timing_logging(false);
+    CHECK_FALSE(router.page_timing_logging());
+}
+
+namespace
+{
+    struct MidBuilderRetireParams {
+        app::NanRouter* router = nullptr;
+        reactive::Signal<std::string>* external_signal = nullptr;
+        int* post_retire_effect_runs = nullptr;
+        bool clear_instead_of_navigate = false;
+        bool return_already_mounted = false;
+        bool pre_detach_first_slot = false;
+        bool throw_after_navigate = false;
+    };
+
+    class MidBuilderRetirePage final: public app::Page<MidBuilderRetireParams> {
+    public:
+        explicit MidBuilderRetirePage(MidBuilderRetireParams params): Page(params) {}
+
+        [[nodiscard]] auto build(app::PageContext& context) -> widget::View override {
+            auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240, 180));
+            auto slot0 = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            slot0->set_name("retire-slot-0");
+            if (!params().pre_detach_first_slot) {
+                root->add_child(slot0);
+            }
+            auto external_holder = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            const auto cfg = params();
+            (void)context.defer_section(
+                slot0,
+                [root, external_holder, cfg](app::PageContext& section_ctx) -> widget::View {
+                    if (cfg.return_already_mounted) {
+                        auto mounted_child =
+                            std::make_shared<scene::NanControl>(foundation::NanSize(20, 10));
+                        external_holder->add_child(mounted_child);
+                        return mounted_child;
+                    }
+                    if (cfg.clear_instead_of_navigate) {
+                        cfg.router->clear();
+                    }
+                    else if (cfg.router != nullptr) {
+                        (void)section_ctx.navigation().navigate<PlainPage>();
+                    }
+                    // Accessing `section_ctx.ui()` and `section_ctx.scope()` AFTER synchronous
+                    // mid-builder page replacement/retirement must NEVER trigger heap-UAF, and
+                    // any reactive binding registered after retirement must be cleaned up on exit!
+                    const auto& ui = section_ctx.ui();
+                    if (cfg.external_signal != nullptr && cfg.post_retire_effect_runs != nullptr) {
+                        auto* runs = cfg.post_retire_effect_runs;
+                        auto* sig = cfg.external_signal;
+                        (void)section_ctx.scope().effect([runs, sig] {
+                            (void)sig->get();
+                            ++*runs;
+                        });
+                    }
+                    auto nested_slot =
+                        std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+                    root->add_child(nested_slot);
+                    bool nested_rejected = false;
+                    try {
+                        (void)section_ctx.defer_section(
+                            nested_slot,
+                            [](app::PageContext&) -> widget::View {
+                                return std::make_shared<scene::NanControl>(
+                                    foundation::NanSize(40, 20)
+                                );
+                            }
+                        );
+                    }
+                    catch (const std::runtime_error&) {
+                        nested_rejected = true;
+                    }
+                    REQUIRE(nested_rejected);
+                    if (cfg.throw_after_navigate) {
+                        // Throwing after a synchronous retirement must still report the *old*
+                        // page's identity and leave the replacement page untouched.
+                        throw std::runtime_error("mid-builder retire boom");
+                    }
+                    return ui.make<widget::Label>("retired-view").build();
+                },
+                "mid-retire"
+            );
+
+            auto slot1 = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+            slot1->set_name("retire-slot-1");
+            root->add_child(slot1);
+            (void)context.defer_section(slot1, [](app::PageContext&) -> widget::View {
+                auto v = std::make_shared<scene::NanControl>(foundation::NanSize(40, 20));
+                v->set_name("kept-1");
+                return v;
+            });
+            return root;
+        }
+    };
+} // namespace
+
+TEST_CASE(
+    "pump_deferred_sections safely survives synchronous mid-builder navigation, clear, already-mounted return, and sink reentrancy",
+    "[app][router][timing][reentrancy]"
+) {
+    reactive::Graph graph;
+    reactive::Signal<std::string> external {graph, std::string("v0")};
+    int effect_runs = 0;
+
+    app::NanRouter router {graph, theme::default_theme()};
+    scene::NanSceneTree tree;
+    tree.set_root(router.outlet());
+    REQUIRE(router.configure(
+        app::Routes {
+            app::route<MidBuilderRetirePage>({.address = "retire"}),
+            app::route<PlainPage>({.address = "plain"}),
+        }
+    ));
+
+    std::vector<app::PageTimingEvent> events;
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& event) {
+        events.push_back(event);
+    });
+
+    // 1. Synchronous mid-builder navigate<PlainPage>() on dispatcherless router:
+    //    - section_ctx.ui() / scope() stay valid during builder execution (no UAF),
+    //    - post-retirement effect registered on retired scope is cleaned up immediately on exit,
+    //    - retired section reports succeeded = false, mount_ms == 0, pending_sections == 0,
+    //    - section-1 of the retired page never runs, and PlainPage stays active.
+    REQUIRE(router.navigation().navigate<MidBuilderRetirePage>(MidBuilderRetireParams {
+        .router = &router,
+        .external_signal = &external,
+        .post_retire_effect_runs = &effect_runs,
+    }));
+    CHECK(router.current_address() == "plain");
+    const int runs_after_builder = effect_runs;
+    external.set("v1");
+    graph.flush();
+    CHECK(effect_runs == runs_after_builder); // Retired scope cleared post-builder!
+
+    REQUIRE(events.size() == 3);
+    CHECK(events[0].route_address == "retire");
+    CHECK(events[0].succeeded);
+    CHECK(events[1].route_address == "plain");
+    CHECK(events[1].succeeded);
+    CHECK(events[2].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[2].route_address == "retire");
+    CHECK_FALSE(events[2].succeeded);
+    CHECK(events[2].mount_ms == 0.0);
+    CHECK(events[2].pending_sections == 0);
+
+    // 2. Synchronous mid-builder router.clear() also survives cleanly without UAF.
+    events.clear();
+    REQUIRE(router.navigation().navigate<MidBuilderRetirePage>(MidBuilderRetireParams {
+        .router = &router,
+        .external_signal = &external,
+        .post_retire_effect_runs = &effect_runs,
+        .clear_instead_of_navigate = true,
+    }));
+    CHECK(router.outlet()->page() == nullptr);
+    REQUIRE(events.size() == 2);
+    CHECK_FALSE(events[1].succeeded);
+    CHECK(events[1].mount_ms == 0.0);
+
+    // 3. Returning an already-mounted view fails cleanly BEFORE detaching placeholder,
+    //    excludes slow page_error_handler time from build_ms/total_ms, and survives non-std sink throw & self-clear!
+    events.clear();
+    int errors = 0;
+    router.set_page_error_handler([&errors](std::string_view, std::exception_ptr) {
+        ++errors;
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    });
+    bool threw_non_std = false;
+    router.set_page_timing_sink([&events, &router, &threw_non_std](const app::PageTimingEvent& ev) {
+        events.push_back(ev);
+        if (ev.kind == app::PageTimingKind::deferred_section && !threw_non_std) {
+            threw_non_std = true;
+            throw 42;
+        }
+        if (ev.kind == app::PageTimingKind::deferred_section && ev.section_index == 1) {
+            router.set_page_timing_sink({});
+        }
+    });
+    REQUIRE(router.navigation().navigate<MidBuilderRetirePage>(
+        MidBuilderRetireParams {.return_already_mounted = true}
+    ));
+    CHECK(errors == 1);
+    CHECK_FALSE(router.has_page_timing_sink());
+    auto* active_root = router.outlet()->page();
+    REQUIRE(active_root != nullptr);
+    REQUIRE(active_root->child_count() == 2);
+    CHECK(active_root->get_child(0)->name() == "retire-slot-0"); // Placeholder preserved!
+    CHECK(active_root->get_child(1)->name() == "kept-1");
+    REQUIRE(events.size() == 3);
+    CHECK_FALSE(events[1].succeeded);
+    CHECK(events[1].total_ms < 10.0); // 15ms error handler sleep excluded!
+    CHECK(events[2].succeeded);
+
+    // 4. Pre-detached placeholder skips builder & timing event while keeping registration-time section_index.
+    events.clear();
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& ev) {
+        events.push_back(ev);
+    });
+    REQUIRE(router.navigation().navigate<MidBuilderRetirePage>(
+        MidBuilderRetireParams {.pre_detach_first_slot = true}
+    ));
+    REQUIRE(events.size() == 2);
+    CHECK(events[0].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[1].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[1].section_index == 1);
+    CHECK(events[1].pending_sections == 0);
+}
+
+TEST_CASE(
+    "builder exception after synchronous mid-builder navigation keeps the retired frame identity",
+    "[app][router][timing][reentrancy]"
+) {
+    reactive::Graph graph;
+    app::NanRouter router {graph, theme::default_theme()};
+    scene::NanSceneTree tree;
+    tree.set_root(router.outlet());
+    REQUIRE(router.configure(
+        app::Routes {
+            app::route<MidBuilderRetirePage>({.address = "retire"}),
+            app::route<PlainPage>({.address = "plain"}),
+        }
+    ));
+
+    std::vector<app::PageTimingEvent> events;
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& event) {
+        events.push_back(event);
+    });
+    std::string reported_route;
+    router.set_page_error_handler(
+        [&reported_route](const std::string_view route_address, std::exception_ptr) {
+            reported_route = std::string(route_address);
+        }
+    );
+
+    // The section builder navigates away synchronously and *then* throws. The navigation itself
+    // must win (PlainPage stays active), the error is attributed to the retired route, and the
+    // deferred-section timing event still carries the retired frame's snapshot identity.
+    REQUIRE(router.navigation().navigate<MidBuilderRetirePage>(
+        MidBuilderRetireParams {.router = &router, .throw_after_navigate = true}
+    ));
+    CHECK(router.current_address() == "plain");
+    CHECK(reported_route == "retire");
+
+    REQUIRE(events.size() == 3);
+    CHECK(events[0].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[0].route_address == "retire");
+    CHECK(events[0].succeeded);
+    CHECK(events[1].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[1].route_address == "plain");
+    CHECK(events[1].succeeded);
+    CHECK(events[2].kind == app::PageTimingKind::deferred_section);
+    CHECK(events[2].navigation_id == events[0].navigation_id);
+    CHECK(events[2].route_address == "retire");
+    CHECK_FALSE(events[2].succeeded);
+    CHECK(events[2].mount_ms == 0.0);
+    CHECK(events[2].pending_sections == 0);
+}
+
+TEST_CASE(
+    "throwing page-navigation timing sink does not block inline deferred sections",
+    "[app][router][timing][error]"
+) {
+    reactive::Graph graph;
+    app::NanRouter router {graph, theme::default_theme()};
+    scene::NanSceneTree tree;
+    tree.set_root(router.outlet());
+    REQUIRE(
+        router.configure(app::Routes {app::route<TimingProbePage>({.address = "sync-timing"})})
+    );
+
+    std::vector<app::PageTimingEvent> events;
+    router.set_page_timing_sink([&events](const app::PageTimingEvent& event) {
+        events.push_back(event);
+        if (event.kind == app::PageTimingKind::page_navigation) {
+            throw std::runtime_error("page navigation sink boom");
+        }
+    });
+    int error_reports = 0;
+    router.set_page_error_handler([&error_reports](std::string_view, std::exception_ptr) {
+        ++error_reports;
+    });
+
+    // The sink throws while the successful page_navigation event is delivered. The exception is
+    // isolated: the call still succeeds, the error handler is not invoked, and all three inline
+    // deferred sections are pumped and reported afterwards.
+    REQUIRE(router.navigation().navigate<TimingProbePage>());
+    CHECK(error_reports == 0);
+    REQUIRE(events.size() == 4);
+    CHECK(events[0].kind == app::PageTimingKind::page_navigation);
+    CHECK(events[0].succeeded);
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK(events[i + 1].kind == app::PageTimingKind::deferred_section);
+        CHECK(events[i + 1].section_index == i);
+        CHECK(events[i + 1].succeeded);
+    }
+    CHECK(router.current_address() == "sync-timing");
+}
+
+TEST_CASE(
+    "PageContext keeps the pre-P4.8a constructor and two-argument defer_section source-compatible",
+    "[app][router][deferred]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope(graph);
+    const auto theme = theme::default_theme();
+    // Old construction shape: the defer hook default stays empty, so no scheduling is available.
+    app::PageContext context {graph, scope, theme, nullptr, app::StoreKey {}};
+    CHECK_FALSE(context.supports_deferred_sections());
+
+    auto placeholder = std::make_shared<scene::NanControl>(foundation::NanSize(20, 10));
+    int builds = 0;
+    const auto view = context.defer_section(placeholder, [&builds](app::PageContext&) {
+        ++builds;
+        return widget::View {std::make_shared<scene::NanControl>(foundation::NanSize(20, 10))};
+    });
+    CHECK(builds == 1);
+    REQUIRE(view != nullptr);
+    CHECK(view->parent() == nullptr);
+    CHECK_FALSE(view->is_inside_tree());
+
+    // The optional P4.8a label is ignored on the synchronous fallback but stays source-compatible.
+    const auto labelled = context.defer_section(
+        placeholder,
+        [&builds](app::PageContext&) {
+            ++builds;
+            return widget::View {std::make_shared<scene::NanControl>(foundation::NanSize(20, 10))};
+        },
+        "sync-label"
+    );
+    CHECK(builds == 2);
+    REQUIRE(labelled != nullptr);
+    CHECK_FALSE(labelled->is_inside_tree());
 }

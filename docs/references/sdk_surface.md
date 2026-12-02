@@ -18,6 +18,17 @@
 
 ## 2. 三档分类
 
+2026-12-01 P4.8a `NanRouter` 页面与 `defer_section` 结构化计时诊断（experimental 增量，
+头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
+- `nandina/app/nan_router.hpp`（experimental）：新增 `PageTimingKind::{page_navigation,deferred_section}`、
+  `PageTimingEvent`、`parse_page_timing_env()`、`format_page_timing()`，以及
+  `NanRouter::set_page_timing_sink()` / `has_page_timing_sink()` /
+  `set_page_timing_logging()` / `page_timing_logging()`（构造默认读取 `NANDINA_PAGE_TIMING`）；
+  未启用时无时钟采样与格式化开销，观察者异常在 Router 内部隔离。
+- `nandina/app/nan_page.hpp`（experimental）：新增 `PageContext::DeferredSectionSubmit`（三参数提交回调；`PageContext` 构造器第 15 个默认参数的类型随之更新），`PageContext::defer_section()` 增加默认空串的第三参数
+  `std::string label = {}`（为空时回退注册时刻 `placeholder->name()`），既有双参数 `defer_section` 与未显式传第 15 参数的 `PageContext` 调用点完全源码兼容。
+  契约见 [页面加载响应性 §8](page_load_responsiveness.md#8-p48a-结构化路由与延迟节计时诊断2026-12-01)。
+
 2026-12-01 P4.3 D2 动效生命周期闭环、`Spinner` 减弱动效接入与对比度豁免哨兵补强（experimental 增量，
 头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
 - `nandina/widget/button.hpp`、`nandina/widget/spinner.hpp`、`nandina/widget/alert_dialog.hpp`

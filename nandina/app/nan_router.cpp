@@ -7,8 +7,59 @@
 #include "../foundation/nan_logger.hpp"
 #include "../scene/scene_tree.hpp"
 
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+
 namespace nandina::app
 {
+    namespace
+    {
+        [[nodiscard]] constexpr auto is_ascii_whitespace(const char ch) noexcept -> bool {
+            return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\v' || ch == '\f';
+        }
+
+        [[nodiscard]] constexpr auto ascii_lower(const char ch) noexcept -> char {
+            return (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+        }
+
+        [[nodiscard]] auto sanitize_single_line_token(const std::string_view raw) -> std::string {
+            std::string out;
+            out.reserve(raw.size());
+            for (const unsigned char byte: raw) {
+                if (byte < 0x20U || byte == 0x7FU) {
+                    out.push_back(' ');
+                }
+                else if (byte == '\'') {
+                    out += "\\'";
+                }
+                else {
+                    out.push_back(static_cast<char>(byte));
+                }
+            }
+            return out;
+        }
+
+        [[nodiscard]] constexpr auto sanitize_duration_ms(const double ms) noexcept -> double {
+            return (std::isfinite(ms) && ms > 0.0) ? ms : 0.0;
+        }
+
+        [[nodiscard]] auto env_page_timing_enabled() noexcept -> bool {
+            const char* raw = std::getenv("NANDINA_PAGE_TIMING");
+            return raw != nullptr && parse_page_timing_env(raw);
+        }
+
+        [[nodiscard]] auto elapsed_ms(
+            const std::chrono::steady_clock::time_point start,
+            const std::chrono::steady_clock::time_point end
+        ) noexcept -> double {
+            return sanitize_duration_ms(
+                std::chrono::duration<double, std::milli>(end - start).count()
+            );
+        }
+    } // namespace
+
     NanRouter::NanRouter(
         reactive::Graph& graph,
         const theme::NanTheme& theme,
@@ -31,7 +82,8 @@ namespace nandina::app
         dispatcher_(dispatcher),
         background_executor_(background_executor),
         overlay_host_(overlay_host),
-        host_(std::make_shared<RouterOutlet>()) {
+        host_(std::make_shared<RouterOutlet>()),
+        page_timing_logging_(env_page_timing_enabled()) {
         // 当前路由的响应式来源：外壳可以在任何页面存在之前就绑定它。
         current_page_ = std::make_unique<reactive::Signal<PageKey>>(graph, PageKey {});
 
@@ -237,6 +289,125 @@ namespace nandina::app
         page_error_handler_ = std::move(handler);
     }
 
+    auto parse_page_timing_env(std::string_view value) noexcept -> bool {
+        while (!value.empty() && is_ascii_whitespace(value.front())) {
+            value.remove_prefix(1);
+        }
+        while (!value.empty() && is_ascii_whitespace(value.back())) {
+            value.remove_suffix(1);
+        }
+        if (value.empty() || value.size() > 8) {
+            return false;
+        }
+        char lowered[8] {};
+        for (std::size_t i = 0; i < value.size(); ++i) {
+            lowered[i] = ascii_lower(value[i]);
+        }
+        const std::string_view normalized {lowered, value.size()};
+        return normalized == "1" || normalized == "true" || normalized == "on"
+            || normalized == "yes";
+    }
+
+    auto format_page_timing(const PageTimingEvent& event) -> std::string {
+        const auto route_label = event.route_address.empty()
+            ? std::string("<unnamed>")
+            : "'" + sanitize_single_line_token(event.route_address) + "'";
+        const std::string_view status = event.succeeded ? "ok" : "failed";
+        const std::string_view mode = event.async_dispatched ? "async" : "sync";
+        const double build_ms = sanitize_duration_ms(event.build_ms);
+        const double mount_ms = sanitize_duration_ms(event.mount_ms);
+        const double total_ms = sanitize_duration_ms(event.total_ms);
+        switch (event.kind) {
+            case PageTimingKind::page_navigation:
+                return std::format(
+                    "page_navigation route={} nav={} status={} mode={} build={:.3f}ms "
+                    "mount={:.3f}ms total={:.3f}ms deferred={}",
+                    route_label,
+                    event.navigation_id,
+                    status,
+                    mode,
+                    build_ms,
+                    mount_ms,
+                    total_ms,
+                    event.pending_sections
+                );
+            case PageTimingKind::deferred_section: {
+                const auto section_suffix = event.section_label.empty()
+                    ? std::string {}
+                    : " ('" + sanitize_single_line_token(event.section_label) + "')";
+                return std::format(
+                    "deferred_section route={} nav={} section={}{} status={} mode={} "
+                    "build={:.3f}ms mount={:.3f}ms total={:.3f}ms pending={}",
+                    route_label,
+                    event.navigation_id,
+                    event.section_index,
+                    section_suffix,
+                    status,
+                    mode,
+                    build_ms,
+                    mount_ms,
+                    total_ms,
+                    event.pending_sections
+                );
+            }
+        }
+        return "unknown_page_timing";
+    }
+
+    void NanRouter::set_page_timing_sink(PageTimingSink sink) {
+        page_timing_sink_ = std::move(sink);
+    }
+
+    auto NanRouter::has_page_timing_sink() const noexcept -> bool {
+        return static_cast<bool>(page_timing_sink_);
+    }
+
+    void NanRouter::set_page_timing_logging(const bool enabled) noexcept {
+        page_timing_logging_ = enabled;
+    }
+
+    auto NanRouter::page_timing_logging() const noexcept -> bool {
+        return page_timing_logging_;
+    }
+
+    void NanRouter::emit_page_timing(const PageTimingEvent& event) noexcept {
+        if (page_timing_logging_) {
+            try {
+                log::get("app.router.timing").info("{}", format_page_timing(event));
+            }
+            catch (...) {
+            }
+        }
+        try {
+            if (auto sink = page_timing_sink_) {
+                try {
+                    sink(event);
+                }
+                catch (const std::exception& caught) {
+                    try {
+                        log::get("app.router.timing")
+                            .error(
+                                "NanRouter: page timing sink threw exception: {}",
+                                caught.what()
+                            );
+                    }
+                    catch (...) {
+                    }
+                }
+                catch (...) {
+                    try {
+                        log::get("app.router.timing")
+                            .error("NanRouter: page timing sink threw non-standard exception");
+                    }
+                    catch (...) {
+                    }
+                }
+            }
+        }
+        catch (...) {
+        }
+    }
+
     void
     NanRouter::report_page_error(const std::string_view route_address, std::exception_ptr error) {
         if (page_error_handler_) {
@@ -260,6 +431,7 @@ namespace nandina::app
     }
 
     auto NanRouter::build_frame(
+        const std::uint64_t navigation_id,
         const PageKey page_key,
         std::unique_ptr<detail::PageBase> page,
         std::string route_address
@@ -268,20 +440,24 @@ namespace nandina::app
             throw std::runtime_error("NanRouter::build_frame: page is null");
         }
 
-        auto scope = std::make_unique<reactive::ReactiveScope>(*graph_);
+        auto scope = std::make_shared<reactive::ReactiveScope>(*graph_);
         auto async_scope = dispatcher_ && background_executor_
-            ? std::make_unique<AsyncScope>(*dispatcher_, *background_executor_)
+            ? std::make_shared<AsyncScope>(*dispatcher_, *background_executor_)
             : nullptr;
         std::vector<DeferredSection> deferred_sections;
+        std::size_t next_section_index = 0;
         auto context = make_page_context(
             *scope,
             async_scope.get(),
-            [&deferred_sections](
+            [&deferred_sections, &next_section_index](
                 widget::View placeholder,
-                PageContext::DeferredSectionBuilder builder
+                PageContext::DeferredSectionBuilder builder,
+                std::string label
             ) -> bool {
                 deferred_sections.push_back(
                     DeferredSection {
+                        .index = next_section_index++,
+                        .label = std::move(label),
                         .placeholder = std::move(placeholder),
                         .builder = std::move(builder),
                     }
@@ -305,6 +481,7 @@ namespace nandina::app
 
         root->set_visible(true);
         return Frame {
+            .navigation_id = navigation_id,
             .page_key = page_key,
             .page = std::move(page),
             .root = std::move(root),
@@ -312,14 +489,14 @@ namespace nandina::app
             .async_scope = std::move(async_scope),
             .address = std::move(route_address),
             .deferred_sections = std::move(deferred_sections),
+            .next_section_index = next_section_index,
         };
     }
 
     auto NanRouter::make_page_context(
         reactive::ReactiveScope& scope,
         AsyncScope* async_scope,
-        std::move_only_function<bool(widget::View, PageContext::DeferredSectionBuilder)>
-            defer_sections
+        PageContext::DeferredSectionSubmit defer_sections
     ) -> PageContext {
         return PageContext {
             *graph_,
@@ -398,46 +575,123 @@ namespace nandina::app
             }
             return;
         }
+
+        // Co-own the frame's ReactiveScope and AsyncScope on the stack across `section.builder`:
+        // on dispatcherless hosts, a builder that synchronously calls `navigate()` or `clear()`
+        // replaces/resets `current_` before returning; stack co-ownership prevents heap-UAF on
+        // `PageContext::ui()`/`scope()`/`async_scope()`, and post-retirement cleanup below clears
+        // any late bindings registered after `retire_frame()` already ran.
+        const auto scope = current_->scope;
+        const auto async_scope = current_->async_scope;
+        const std::uint64_t navigation_id = current_->navigation_id;
+        const PageKey page_key = current_->page_key;
+        const std::string route_address = current_->address;
+        const bool collect_timing = timing_enabled();
+        const auto step_start = collect_timing ? std::chrono::steady_clock::now()
+                                               : std::chrono::steady_clock::time_point {};
+        auto build_end = step_start;
+        auto step_end = step_start;
+        bool build_finished = false;
+        bool succeeded = false;
+        bool threw = false;
+
         try {
-            auto submit = [this](
+            auto submit = [this, root](
                               widget::View next_placeholder,
-                              PageContext::DeferredSectionBuilder builder
+                              PageContext::DeferredSectionBuilder builder,
+                              std::string label
                           ) -> bool {
-                if (!current_) {
+                if (!current_ || current_->root != root) {
                     return false;
                 }
                 current_->deferred_sections.push_back(
                     DeferredSection {
+                        .index = current_->next_section_index++,
+                        .label = std::move(label),
                         .placeholder = std::move(next_placeholder),
                         .builder = std::move(builder),
                     }
                 );
                 return true;
             };
-            auto context =
-                make_page_context(*current_->scope, current_->async_scope.get(), std::move(submit));
+            auto context = make_page_context(*scope, async_scope.get(), std::move(submit));
             auto view = section.builder(context);
             if (!view) {
                 throw std::runtime_error("deferred page section builder returned null");
             }
-            if (auto* parent = placeholder->parent(); parent != nullptr) {
-                // replace_child() removes the old node and appends the replacement; deferred
-                // sections must keep their original sibling position, so remove + insert at the
-                // captured index instead.
-                std::size_t index = 0;
-                while (index < parent->child_count() && parent->get_child(index) != placeholder) {
-                    ++index;
+            if (view->parent() != nullptr || view->is_inside_tree()) {
+                throw std::runtime_error(
+                    "deferred page section builder returned an already-mounted view"
+                );
+            }
+            if (collect_timing) {
+                build_end = std::chrono::steady_clock::now();
+                build_finished = true;
+            }
+            bool mounted = false;
+            if (current_ && current_->root == root) {
+                if (auto* parent = placeholder->parent(); parent != nullptr) {
+                    // replace_child() removes the old node and appends the replacement; deferred
+                    // sections must keep their original sibling position, so remove + insert at the
+                    // captured index instead.
+                    std::size_t index = 0;
+                    while (index < parent->child_count() && parent->get_child(index) != placeholder)
+                    {
+                        ++index;
+                    }
+                    if (index < parent->child_count()) {
+                        (void)parent->remove_child(*placeholder);
+                        (void)parent->insert_child(index, std::move(view));
+                        mounted = true;
+                    }
                 }
-                if (index < parent->child_count()) {
-                    (void)parent->remove_child(*placeholder);
-                    (void)parent->insert_child(index, std::move(view));
-                }
+            }
+            succeeded = mounted;
+            if (collect_timing) {
+                step_end = std::chrono::steady_clock::now();
             }
         }
         catch (...) {
-            report_page_error(current_->address, std::current_exception());
+            threw = true;
+            if (collect_timing) {
+                step_end = std::chrono::steady_clock::now();
+            }
+            report_page_error(route_address, std::current_exception());
         }
-        if (schedule_next) {
+
+        const bool still_current = current_ && current_->root == root;
+        if (!still_current) {
+            if (scope != nullptr) {
+                scope->clear();
+            }
+            if (async_scope != nullptr) {
+                async_scope->clear();
+            }
+        }
+
+        if (collect_timing) {
+            const double build_ms = elapsed_ms(step_start, build_finished ? build_end : step_end);
+            const double mount_ms =
+                (build_finished && (succeeded || threw)) ? elapsed_ms(build_end, step_end) : 0.0;
+            emit_page_timing(
+                PageTimingEvent {
+                    .kind = PageTimingKind::deferred_section,
+                    .navigation_id = navigation_id,
+                    .page_key = page_key,
+                    .route_address = route_address,
+                    .succeeded = succeeded,
+                    .async_dispatched = schedule_next,
+                    .section_index = section.index,
+                    .section_label = std::move(section.label),
+                    .pending_sections = still_current ? current_->deferred_sections.size() : 0,
+                    .build_ms = build_ms,
+                    .mount_ms = mount_ms,
+                    .total_ms = elapsed_ms(step_start, step_end),
+                }
+            );
+        }
+
+        if (schedule_next && current_ && current_->root == root) {
             schedule_deferred_pump();
         }
     }
@@ -492,20 +746,34 @@ namespace nandina::app
             navigation_task_posted_ = false;
         }
         if (pending) {
-            (void)apply_navigation(pending->page_key, std::move(pending->page));
+            (void)apply_navigation(pending->page_key, std::move(pending->page), true);
         }
     }
 
-    auto NanRouter::apply_navigation(const PageKey page_key, std::unique_ptr<detail::PageBase> page)
-        -> bool {
+    auto NanRouter::apply_navigation(
+        const PageKey page_key,
+        std::unique_ptr<detail::PageBase> page,
+        const bool async_dispatched
+    ) -> bool {
         const auto* entry = route_mode_ ? routes_.find(page_key) : nullptr;
         if (entry == nullptr || page == nullptr || entry->params_key != page->params_type_key()) {
             return false;
         }
+        const std::uint64_t navigation_id = ++next_navigation_id_;
+        const bool collect_timing = timing_enabled();
+        const auto step_start = collect_timing ? std::chrono::steady_clock::now()
+                                               : std::chrono::steady_clock::time_point {};
+        auto build_end = step_start;
+        bool build_finished = false;
         try {
             // 先把所有可能抛出的事情做完（构建 + 换页前置条件），再退役旧页面。
             // 顺序反过来会出现"旧页面订阅已清、却仍挂在屏幕上"的中间态。
-            auto next = build_frame(page_key, std::move(page), entry->options.address);
+            auto next =
+                build_frame(navigation_id, page_key, std::move(page), entry->options.address);
+            if (collect_timing) {
+                build_end = std::chrono::steady_clock::now();
+                build_finished = true;
+            }
             if (host_->child_count() > 1) {
                 throw std::logic_error("NanRouter: router outlet holds multiple pages");
             }
@@ -519,13 +787,56 @@ namespace nandina::app
             current_ = std::move(next);
             // 换页成功后才发布当前路由：观察者（侧边栏 / 导航栏）据此更新高亮。
             current_page_->set(page_key);
-            // The shell paints this frame; deferred sections start on the next dispatcher drain.
+            if (collect_timing) {
+                const auto mount_end = std::chrono::steady_clock::now();
+                emit_page_timing(
+                    PageTimingEvent {
+                        .kind = PageTimingKind::page_navigation,
+                        .navigation_id = navigation_id,
+                        .page_key = page_key,
+                        .route_address = current_->address,
+                        .succeeded = true,
+                        .async_dispatched = async_dispatched,
+                        .section_index = 0,
+                        .section_label = {},
+                        .pending_sections = current_->deferred_sections.size(),
+                        .build_ms = elapsed_ms(step_start, build_end),
+                        .mount_ms = elapsed_ms(build_end, mount_end),
+                        .total_ms = elapsed_ms(step_start, mount_end),
+                    }
+                );
+            }
+            // The shell paints this frame; deferred sections start on the next dispatcher drain
+            // (or run inline when dispatcher_ == nullptr, strictly after page_navigation timing).
             schedule_deferred_pump();
         }
         catch (...) {
+            const auto fail_end = collect_timing ? std::chrono::steady_clock::now()
+                                                 : std::chrono::steady_clock::time_point {};
             // 失败必须保持当前页面与当前路由不变。这里**不重新抛出**：带 dispatcher
             // 时调用点在 UiDispatcher::drain() 的任务里，抛出去会穿出主循环并终止进程。
             report_page_error(entry->options.address, std::current_exception());
+            if (collect_timing) {
+                const double build_ms =
+                    elapsed_ms(step_start, build_finished ? build_end : fail_end);
+                const double mount_ms = build_finished ? elapsed_ms(build_end, fail_end) : 0.0;
+                emit_page_timing(
+                    PageTimingEvent {
+                        .kind = PageTimingKind::page_navigation,
+                        .navigation_id = navigation_id,
+                        .page_key = page_key,
+                        .route_address = entry->options.address,
+                        .succeeded = false,
+                        .async_dispatched = async_dispatched,
+                        .section_index = 0,
+                        .section_label = {},
+                        .pending_sections = 0,
+                        .build_ms = build_ms,
+                        .mount_ms = mount_ms,
+                        .total_ms = elapsed_ms(step_start, fail_end),
+                    }
+                );
+            }
             return false;
         }
         // 切换完成后把键盘焦点交给新页面；旧页面若持有焦点，此时它已经被摘除，

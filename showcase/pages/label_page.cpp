@@ -515,37 +515,43 @@ namespace nandina::showcase
         // 真实节挂载后由布局自然收回。
         auto defer_section = [&context, &content, &ui](
                                  const float estimated_height,
+                                 std::string_view label,
                                  std::move_only_function<widget::View(app::PageContext&)> builder
                              ) -> void {
             auto placeholder =
                 ui.column().width(widget::authoring::fill).height(estimated_height).build();
-            const auto slot = context.defer_section(placeholder, std::move(builder));
+            // 显式节名让 P4.8a 的逐节 build/mount 采样与 `NANDINA_PAGE_TIMING` 日志自描述；
+            // 不传时框架回退到占位节点 name()，而这里的占位节点是匿名 Column。
+            const auto slot =
+                context.defer_section(placeholder, std::move(builder), std::string(label));
             // Placeholder and every section builder in this page are controls; the deferred API
             // returns the generic View so the router can replace any node.
             content.children(std::static_pointer_cast<scene::NanControl>(slot));
         };
 
         content.children(gen_brief_intro_section(context));
-        defer_section(320.0F, [](app::PageContext& ctx) {
+        defer_section(320.0F, "Typography", [](app::PageContext& ctx) {
             return gen_typography_section(ctx).build();
         });
-        defer_section(340.0F, [](app::PageContext& ctx) {
+        defer_section(340.0F, "Font style", [](app::PageContext& ctx) {
             return gen_font_style_section(ctx).build();
         });
-        defer_section(400.0F, [](app::PageContext& ctx) { return gen_color_section(ctx).build(); });
-        defer_section(260.0F, [](app::PageContext& ctx) {
+        defer_section(400.0F, "Semantic colors", [](app::PageContext& ctx) {
+            return gen_color_section(ctx).build();
+        });
+        defer_section(260.0F, "Wrapping", [](app::PageContext& ctx) {
             return gen_wrapping_section(ctx).build();
         });
-        defer_section(260.0F, [](app::PageContext& ctx) {
+        defer_section(260.0F, "Overflow", [](app::PageContext& ctx) {
             return gen_overflow_section(ctx).build();
         });
-        defer_section(340.0F, [](app::PageContext& ctx) {
+        defer_section(340.0F, "Alignment", [](app::PageContext& ctx) {
             return gen_alignment_section(ctx).build();
         });
-        defer_section(200.0F, [](app::PageContext& ctx) {
+        defer_section(200.0F, "Reactive", [](app::PageContext& ctx) {
             return gen_reactive_section(ctx).build();
         });
-        defer_section(220.0F, [](app::PageContext& ctx) {
+        defer_section(220.0F, "Semantics", [](app::PageContext& ctx) {
             return gen_semantics_section(ctx).build();
         });
 

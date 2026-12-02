@@ -1,8 +1,9 @@
 # 页面加载响应性：文本密集型页面的首帧阻塞
 
-> **状态（2026-11-11）**：**P4.8b 渐进式分节挂载已实施**（`PageContext::defer_section` +
-> Router 泵任务 + showcase Label 页迁移）；诊断输入保留在 §1–§2，实施后测量见 §1 末。
-> P4.8c（opt-in 构建期批量测量）与长期异步整形仍未实施。触发场景：从 Sidebar 进入
+> **状态（2026-12-01）**：**P4.8a 结构化路由/延迟节计时（`PageTimingEvent` / `NANDINA_PAGE_TIMING`）与
+> P4.8b 渐进式分节挂载均已实施**（`PageContext::defer_section` + Router 泵任务 + showcase Label 页迁移
+> + 逐节 `build/mount` 采样）；诊断输入保留在 §1–§2，P4.8b 首帧测量见 §1 末，P4.8a 契约与实测见 §8。
+> P4.8c（opt-in 构建期批量测量）与长期异步整形仍按实测瓶颈按需评估。触发场景：从 Sidebar 进入
 > showcase Label 页（大量 Label/文本段落）时，页面要等构建与首次排版完成才出现，期间
 > UI 线程不可交互。
 
@@ -63,9 +64,10 @@ Linux 短帧 probe 曾在退出时 SIGSEGV（泵任务强引用页面根，页�
 
 ## 4. 实施顺序与当前状态
 
-1. **P4.8a 测量基线**：本轮用 `page_probe` 的进程墙钟差值（轻页/重页、`FRAMES=1/3/30`）
-   建立了可重复的对比口径；独立的 router/page 计时日志（例如 `NANDINA_PAGE_TIMING`）尚未
-   加入，若后续需要逐节预算再补。
+1. **P4.8a 测量基线与结构化计时（2026-11-11 probe 墙钟基线；2026-12-01 结构化计时落地）**：首轮用
+   `page_probe` 的进程墙钟差值（轻页/重页、`FRAMES=1/3/30`）建立了可重复的对比口径；2026-12-01 在
+   `NanRouter` 落地 `PageTimingEvent`、`set_page_timing_sink` / `set_page_timing_logging`、
+   `NANDINA_PAGE_TIMING` 与 `PageContext::defer_section(..., label)` 逐节 `build/mount` 诊断（见 §8）。
 2. **P4.8b 渐进式分节挂载（已实施，2026-11-11）**：`PageContext::defer_section` 注册
    “占位 → builder”的节；Router 在页面首帧后每帧最多构建一节、在原兄弟位置替换占位；
    换页/销毁丢弃未执行节；builder 异常上报；无 dispatcher 宿主同步完成。showcase Label 页
@@ -108,3 +110,45 @@ Step 2b 的视觉迁移之前（P4.7 字重/斜体已完成，视觉验收不受
   Alignment 六节；P4.8b 迁移后为简介节同步构建 + Typography / Font style / Semantic colors /
   Wrapping / Overflow / Alignment / Reactive / Semantics 共 8 个延迟节（各占一个 dispatcher
   drain），构建期节点数与测量次数见 `text_shaping_cost.md` §5.1。
+
+## 8. P4.8a 结构化路由与延迟节计时诊断（2026-12-01）
+
+### 8.1 契约与观测入口
+
+- **事件模型**（`nandina/app/nan_router.hpp`）：
+  - `PageTimingKind::{page_navigation, deferred_section}` 区分同步换页事务（`apply_navigation()`）与单节渐进挂载（`pump_deferred_sections()`）。
+  - `PageTimingEvent` 记录单调递增的 1 基 `navigation_id`、`page_key`、`route_address`、`succeeded`（仅当 `build()`/builder 成功且实际完成 `RouterOutlet`/占位节点替换时为 `true`）、`async_dispatched`（`start()` 或无 `UiDispatcher` 宿主为 `false`，经 `UiDispatcher::drain()` 派发为 `true`）、0 基 `section_index`、`section_label`、本步完成后的 `pending_sections`，以及基于 `std::chrono::steady_clock` 的 `build_ms`、`mount_ms`（旧帧退役 + `RouterOutlet`/占位交换耗时；不含换页泵投递后的新页焦点交接，场景树遍历期若延迟换页则只计排队开销）、`total_ms`（错误处理器 `report_page_error()` 耗时排除在外）。
+  - 无 `UiDispatcher` 同步回退宿主上，`page_navigation` 事件恒先于其内联执行的 `deferred_section` `0..N-1` 事件发出。
+  - 被合并覆盖的未执行 `PendingNavigation`、未进入 `apply_navigation()` 的非法请求、页面退役丢弃的未执行延迟节、以及泵任务到达前占位已脱离父节点（`placeholder->parent() == nullptr`）的节均不执行 builder 也不产生计时事件（后续节仍保留注册期 `section_index`）；构建失败、返回已挂载视图、或构建期间页面已退役/占位脱离的节记录 `succeeded = false`（失败换页分配独立 `navigation_id`，不污染当前活动页仍在途的延迟节序号）。
+- **双通道 opt-in 与零稳态开销**：
+  - 程序化观察：`NanRouter::set_page_timing_sink()` / `has_page_timing_sink()`；回调拷贝、执行与日志记录均在 `emit_page_timing() noexcept` 内多层 `try/catch` 隔离，绝不改变 `start()`/`navigate()` 返回值、不误报给 `page_error_handler`、也不阻断后续延迟节泵任务。
+  - 环境变量与日志开关：`NanRouter` 构造时经无区域设置依赖的纯函数 `parse_page_timing_env()` 解析 `NANDINA_PAGE_TIMING`（剔除首尾 6 类 ASCII 空白后大小写不敏感匹配 `1/true/on/yes`），也可运行期调用 `set_page_timing_logging(bool)`；启用时向 `nandina::log::get("app.router.timing")` 输出 `format_page_timing()` 单行记录（自动转义单引号、将控制字符替换为空格，并将非正数/非有限耗时归一为 `0.000ms`）。两通道均未启用时跳过时钟采样与字符串格式化。
+- **可选节标签与重入守卫**（`nandina/app/nan_page.hpp` / `nan_router.cpp`）：
+  - `PageContext::defer_section(placeholder, builder, label = {})` 新增默认空串标签参数（为空时回退注册时刻 `placeholder->name()`），既有双参数调用点保持 100% 源码兼容。
+  - `Frame` 以 `std::shared_ptr` 持有 `ReactiveScope` 与 `AsyncScope`，`pump_deferred_sections()` 在栈上共同持有二者并在运行 `section.builder` 前快照当前帧身份（`navigation_id`/`page_key`/`route_address`），挂载前校验返回视图未入树、挂载与嵌套提交时复核 `current_ && current_->root == root`，且若构建期页面已被同步替换/清空则在退出时再次 `clear()` 临时存活的作用域，彻底消除无 dispatcher 宿主上 builder 内同步 `navigate()`/`clear()` 的 `PageContext` 悬垂（heap-UAF）与错页挂载。
+
+### 8.2 Showcase `LabelPage` 逐节实测（Linux GNOME Wayland + RADV，Release `-O2`）
+
+运行命令：`NANDINA_PAGE_TIMING=1 NANDINA_PROBE_PAGE=label NANDINA_PROBE_FRAMES=12 ./buildDir-probe/probe/cross_platform/desktop/nandina_sdl_page_probe`（`label_page.cpp` 的 8 个延迟节均通过 `defer_section(..., label)` 显式命名，日志按 `section=0 ('Typography')` 形式输出；下表为 2026-12-01 维护者 Release 会话采集值）：
+
+| 事件 | `section` | `build_ms` | `mount_ms` | `total_ms` | `pending` | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `page_navigation` | — | 3.261 ms | 2.194 ms | 5.455 ms | 8 | 页面壳 + 简介节 + 8 个占位容器 |
+| `deferred_section` | `0`（Typography） | 1.355 ms | 1.248 ms | 2.602 ms | 7 | 字号阶梯标本 |
+| `deferred_section` | `1`（Font style） | 1.334 ms | **18.417 ms** | 19.751 ms | 6 | 首次入树创建合成粗/斜体 `FontPipeline` 与字形图集 |
+| `deferred_section` | `2`（Colors） | 1.011 ms | 1.792 ms | 2.802 ms | 5 | 语义色标本 |
+| `deferred_section` | `3`（Wrapping） | 0.576 ms | 0.990 ms | 1.566 ms | 4 | 折行段落 |
+| `deferred_section` | `4`（Overflow） | 0.888 ms | 1.273 ms | 2.161 ms | 3 | 省略与行数上限 |
+| `deferred_section` | `5`（Alignment） | 0.668 ms | 0.839 ms | 1.507 ms | 2 | 水平/垂直盒内对齐 |
+| `deferred_section` | `6`（Reactive） | 0.511 ms | 0.858 ms | 1.369 ms | 1 | 响应式文本绑定 |
+| `deferred_section` | `7`（Semantics） | 0.597 ms | 0.683 ms | 1.281 ms | 0 | 无障碍属性说明 |
+
+**对 P4.8c 的定量结论**：经过前期 `Text` 输入记忆化、`ResolvedStyleContext::operator==` 子树剪枝与 `default_design_system_shared()` 快照共享后，`LabelPage` 离树 `build_ms` 在首节仅为 `3.26 ms`、8 个延迟节单节仅为 `0.51–1.36 ms`（合计 `6.94 ms`），唯一的单帧峰值在 `section=1` 入树挂载阶段（`mount_ms = 18.42 ms`，源于首次构造合成字重/斜体字体管线与图集，而非离树重复测量）。因此当前无需破坏“离树控件构造即有尺寸”契约去强推构建期批量模式，P4.8c 维持按需留存。
+
+2026-12-02 复核轮以 headless `SDL_VIDEODRIVER=dummy` + `NANDINA_PROBE_RENDERER=sdl2d`（`buildDir-probe`，Debug `-O0`）复跑同一命令：日志按 `section=0 ('Typography')` … `section=7 ('Semantics')` 输出显式节名，逐节 `build_ms` `0.50–1.39 ms`、唯一峰值仍在 `section=1` 的 `mount_ms`（`20.64 ms`；Debug 下略高于上表 Release `18.42 ms`），与上表结论同量级。显式标签只增加一次注册期字符串拷贝，不改变构建/挂载结构与页面 golden。
+
+### 8.3 验证记录
+
+- 红先证明（初版）：先以空实现编译运行 `./buildDir/tests/router_tests "[timing]"`，4 个测试全部失败（`19` 处断言失败，Catch2 `exit 42`）；独立复核轮补充无 dispatcher 宿主同步换页/清空重入测试并在修复 `Frame::scope` 栈共持前实测触发 ASan `heap-use-after-free`；全部修复后 `router` 全套 **48 用例 / 629 断言**通过。
+- 二次复核（2026-12-02）：新增单引号/控制字符格式化、构建期同步换页后再抛异常的帧身份、成功换页 sink 抛异常不阻断内联节、以及 `PageContext` 旧构造与双参数 `defer_section` 源码兼容用例；`router` 全套 **51 用例 / 679 断言**通过，ASan 下 `[app][router][timing]` 5 用例 / 176 断言无 UAF。故障注入（逐项恢复）：去掉单引号转义 → 2 处断言失败；错误处理器改读当前帧地址 → `reported_route "plain" != "retire"`；删除 label 默认参数 → 既有双参数调用点编译失败。
+- 全量门禁（2026-12-02 复核轮，Linux）：主套件 `buildDir` **0 FAIL**（145 OK + 2 SKIP；本会话无 GPU，`sdf-device`/`sdf-state-probe` 按 77 分类；维护者桌面会话记录 147/147）、`buildDir-physics` unit **124/124**、`buildDir-asan` **122 + 1 SKIP**、`buildDir-no-rtti` **124/124**、`buildDir-nosqlite` **119 + 1 SKIP**、`buildDir-tools` **8/8**、`release_check.py --ci` **8/8**、Linux CPU 页面 golden **9/9** `0` 差异（`deterministic=true`）；本会话无 GPU，SDF 页面 golden 仍以维护者桌面 RADV 会话记录 **18/18** 为准。

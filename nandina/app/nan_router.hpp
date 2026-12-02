@@ -106,6 +106,46 @@ namespace nandina::app
     /// 人类可读的失败描述，含条目下标，可直接用作异常信息或日志。
     [[nodiscard]] auto describe(const RoutesError& error) -> std::string;
 
+    /// `NanRouter` 结构化耗时事件的阶段类别（P4.8a）。
+    enum class PageTimingKind : std::uint8_t {
+        /// 页面同步进入事务（`Page::build()` + 旧帧退役与 `RouterOutlet` 换页）。
+        page_navigation,
+        /// 单个 `PageContext::defer_section` 延迟节的构建与原位挂载。
+        deferred_section,
+    };
+
+    /// 一次页面导航或单个延迟节挂载的耗时快照。
+    struct PageTimingEvent {
+        PageTimingKind kind = PageTimingKind::page_navigation;
+        /// 本 `NanRouter` 实例上从 `1` 递增的导航序号；关联同一次进入与其后续 `deferred_section`。
+        std::uint64_t navigation_id = 0;
+        PageKey page_key = {};
+        /// 路由条目的显示地址（`RouteOptions::address`，未设置时可为空）。
+        std::string route_address;
+        /// `build()` / 延迟节 builder 成功并完成挂载时为 `true`；抛出异常或构建期间页面已退役/占位已脱离时为 `false`。
+        bool succeeded = true;
+        /// 经 `UiDispatcher` 任务阶段异步执行时为 `true`；`start()` 或无 dispatcher 同步执行时为 `false`。
+        bool async_dispatched = false;
+        /// 延迟节在本页面内的 0 基序号（`page_navigation` 恒为 `0`）。
+        std::size_t section_index = 0;
+        /// 可选延迟节标签（优先取 `defer_section(..., label)`，为空时回退占位节点 `name()`）。
+        std::string section_label;
+        /// 本步完成后当前页面队列中剩余待挂载的延迟节数量（失败或已退役时为 `0`）。
+        std::size_t pending_sections = 0;
+        /// `Page::build()` 或延迟节 builder 耗时（毫秒，`>= 0`）。
+        double build_ms = 0.0;
+        /// 旧页面退役 + `RouterOutlet`/占位节点交换耗时（毫秒，`>= 0`；不含换页泵投递后的焦点交接，若遇场景树遍历期延迟换页则只含排队开销）。
+        double mount_ms = 0.0;
+        /// 本步总墙钟耗时（毫秒，`>= 0`）。
+        double total_ms = 0.0;
+    };
+
+    /// 解析 `NANDINA_PAGE_TIMING` 环境变量取值：大小写不敏感匹配 `1/true/on/yes`（忽略首尾 ASCII 空白）为真，其余为假。
+    [[nodiscard]] auto parse_page_timing_env(std::string_view value) noexcept -> bool;
+
+    /// 将结构化耗时事件格式化为单行可读文本（同时供 `app.router.timing` 日志输出使用）。
+    [[nodiscard]] auto format_page_timing(const PageTimingEvent& event) -> std::string;
+
     /// 导航分组：同一 `options.nav_group` 的条目全局归为一段，空值为无标题组。
     ///
     /// **分段顺序 = 各 group 首次出现的顺序**，也就是路由表的声明顺序；段内保持路由表顺序。
@@ -425,30 +465,54 @@ namespace nandina::app
             std::function<void(std::string_view route_address, std::exception_ptr error)>;
         void set_page_error_handler(PageErrorHandler handler);
 
+        /// 结构化页面与延迟节耗时回调（opt-in）。
+        ///
+        /// 回调在派发该事件的 UI 线程上同步执行，`event` 只在本次调用内有效（需要留存请拷贝）；
+        /// 回调抛出的异常由 Router 记录后吞掉，不改变 `start()`/`navigate()` 返回值、不交给页面
+        /// 错误处理器，也不阻断后续延迟节。回调内替换/清空 sink 是安全的（派发持有独立副本）。
+        using PageTimingSink = std::function<void(const PageTimingEvent&)>;
+        /// 安装耗时回调；传空 `PageTimingSink{}` 即关闭该通道。安装本身不补发历史事件。
+        void set_page_timing_sink(PageTimingSink sink);
+        [[nodiscard]] auto has_page_timing_sink() const noexcept -> bool;
+
+        /// 控制是否向 `app.router.timing` 记录 info 级耗时日志（构造时默认读取 `NANDINA_PAGE_TIMING`）。
+        /// 两个通道都关闭时不采样时钟、也不格式化事件。
+        void set_page_timing_logging(bool enabled) noexcept;
+        [[nodiscard]] auto page_timing_logging() const noexcept -> bool;
+
     private:
         /// 当前唯一页面。Router 只维护一个当前路由，所以这里是 optional 而不是栈；
         /// 页面身份（page_key）也只存在于此，避免出现第二个"当前"的说法。
         /// One page section deferred to a later frame: the placeholder is already mounted and the
         /// builder produces the view that replaces it in place.
         struct DeferredSection {
+            std::size_t index = 0;
+            std::string label;
             widget::View placeholder;
             PageContext::DeferredSectionBuilder builder;
         };
 
         struct Frame {
+            std::uint64_t navigation_id = 0;
             PageKey page_key = {};
             std::unique_ptr<detail::PageBase> page;
             std::shared_ptr<scene::NanNode2D> root;
-            std::unique_ptr<reactive::ReactiveScope> scope;
-            std::unique_ptr<AsyncScope> async_scope;
+            std::shared_ptr<reactive::ReactiveScope> scope;
+            std::shared_ptr<AsyncScope> async_scope;
             std::string address;
             /// Sections built one per frame after the first paint; cleared on retirement.
             std::vector<DeferredSection> deferred_sections;
+            std::size_t next_section_index = 0;
             bool deferred_pump_posted = false;
         };
 
         /// 把构建期异常交给已安装的处理器；没有处理器时记 error 日志，绝不吞掉。
         void report_page_error(std::string_view route_address, std::exception_ptr error);
+
+        [[nodiscard]] auto timing_enabled() const noexcept -> bool {
+            return page_timing_logging_ || static_cast<bool>(page_timing_sink_);
+        }
+        void emit_page_timing(const PageTimingEvent& event) noexcept;
 
         /// 切换完成后把焦点交给新页面；旧页面持有焦点时先清空，避免焦点留在
         /// 已经拆除的节点上。换页被延迟时改在布局之后交接。
@@ -460,6 +524,7 @@ namespace nandina::app
         /// 构建新页面但**不挂载**：挂载交给 `RouterOutlet` 的原子换页。
         /// 构建失败时抛出，并且不留下任何可见状态，调用方的旧页面保持完整。
         [[nodiscard]] auto build_frame(
+            std::uint64_t navigation_id,
             PageKey page_key,
             std::unique_ptr<detail::PageBase> page,
             std::string route_address
@@ -477,8 +542,11 @@ namespace nandina::app
         [[nodiscard]] auto
         submit_navigation(PageKey page_key, std::unique_ptr<detail::PageBase> page) -> bool;
         void flush_pending_navigation();
-        [[nodiscard]] auto
-        apply_navigation(PageKey page_key, std::unique_ptr<detail::PageBase> page) -> bool;
+        [[nodiscard]] auto apply_navigation(
+            PageKey page_key,
+            std::unique_ptr<detail::PageBase> page,
+            bool async_dispatched = false
+        ) -> bool;
         [[nodiscard]] auto post_ui_task(std::move_only_function<void()> task) -> bool;
 
         /// Build a PageContext for the current frame; the deferred submit hook appends to the
@@ -486,8 +554,7 @@ namespace nandina::app
         [[nodiscard]] auto make_page_context(
             reactive::ReactiveScope& scope,
             AsyncScope* async_scope,
-            std::move_only_function<bool(widget::View, PageContext::DeferredSectionBuilder)>
-                defer_sections
+            PageContext::DeferredSectionSubmit defer_sections
         ) -> PageContext;
         /// Post one pump task for the current frame if deferred sections remain and none is posted.
         void schedule_deferred_pump();
@@ -525,6 +592,9 @@ namespace nandina::app
         bool navigation_task_posted_ = false;
         std::optional<Frame> current_;
         PageErrorHandler page_error_handler_;
+        PageTimingSink page_timing_sink_;
+        bool page_timing_logging_ = false;
+        std::uint64_t next_navigation_id_ = 0;
         std::shared_ptr<void> command_lifetime_ = std::make_shared<int>(0);
     };
 
