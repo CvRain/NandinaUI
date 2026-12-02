@@ -104,12 +104,13 @@ public:
 
 ### 4.1 渐进式分节挂载（`PageContext::defer_section`）
 
-文本密集型页面不应在导航事务里同步构建全部节点。`PageContext::defer_section(placeholder, builder)` 注册一个延迟节：
+文本密集型页面不应在导航事务里同步构建全部节点。`PageContext::defer_section(placeholder, builder, label = {})` 注册一个延迟节：
 
-- `placeholder` 必须是已经加入页面树的控件（建议固定高度，让首帧滚动范围稳定）；`builder` 在页面首帧之后的 dispatcher 任务阶段运行，返回的 `widget::View` 在**原兄弟位置**替换占位，而不是追加到末尾。
+- `placeholder` 必须是已经加入页面树的控件（建议固定高度，让首帧滚动范围稳定）；可选 `label` 为诊断标识（留空时自动回退到注册时刻 `placeholder->name()`）；`builder` 在页面首帧之后的 dispatcher 任务阶段运行，返回的 `widget::View` 在**原兄弟位置**替换占位，而不是追加到末尾。
 - 每帧最多构建一节。Router 在导航提交后投递泵任务，因此首帧只绘制页面壳与已构建节；页面换页/销毁时未执行的节被丢弃，已投递的泵任务按根节点身份失效。**泵任务只捕获页面根的弱引用**（锁后使用），避免页面树在 render device 之后才析构；`pending deferred pumps do not extend the page lifetime` 固定这条生命周期。
 - builder 抛出的异常走 `set_page_error_handler`，后续节继续执行；builder 收到的 `PageContext&` 只在本次调用内有效，不得跨帧捕获。
 - 没有 dispatcher 的宿主（单元测试/离屏探针）在导航调用内同步执行所有节，行为确定；渐进性只影响有任务阶段的真实窗口。
+- `NanRouter` 提供 opt-in 结构化耗时观察（`set_page_timing_sink` / `set_page_timing_logging` 及环境变量 `NANDINA_PAGE_TIMING=1`），分别记录 `page_navigation` 与每节 `deferred_section` 的 `build_ms` / `mount_ms` / `total_ms`（契约与采样见 [页面加载响应性 §8](page_load_responsiveness.md#8-p48a-结构化路由与延迟节计时诊断2026-12-01)）；showcase Label 页 8 个延迟节均已显式传名。
 - 该流程不改变最终场景树：showcase Label 页迁移前后 1200×800 golden 为 0 像素差异。
 
 切换按事务处理：先验证目标并在独立页面作用域中构建新页面；成功后提交新根节点，再使旧页面回调失效、取消旧页面异步任务、关闭它拥有的浮层、解除焦点和响应式订阅，最后拆除旧根节点。Shell 与 Shell 作用域始终保留。若新页面构建失败，保留旧页面及当前路由，清理未提交的新作用域，并将错误交给窗口的错误处理路径；不可留下空白 Outlet 或静默吞掉异常。

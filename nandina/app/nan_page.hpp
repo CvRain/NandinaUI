@@ -25,6 +25,7 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -212,6 +213,11 @@ namespace nandina::app
         /// Builds one deferred page section. The router invokes it after the page's first frame
         /// with a fresh PageContext for the still-current page.
         using DeferredSectionBuilder = std::move_only_function<widget::View(PageContext&)>;
+        /// Router-side submission hook: stores the placeholder, builder and diagnostic label
+        /// until the section's pump runs. Returns false when scheduling is unavailable (e.g. the
+        /// owning page was retired while a builder was still executing).
+        using DeferredSectionSubmit =
+            std::move_only_function<bool(widget::View, DeferredSectionBuilder, std::string)>;
 
         PageContext(
             reactive::Graph& graph,
@@ -228,7 +234,7 @@ namespace nandina::app
             scene::OverlayHost* overlay_host = nullptr,
             widget::DragController* drag_controller = nullptr,
             Navigation navigation = {},
-            std::move_only_function<bool(widget::View, DeferredSectionBuilder)> defer_sections = {}
+            DeferredSectionSubmit defer_sections = {}
         ):
             graph_(&graph),
             scope_(&scope),
@@ -255,10 +261,18 @@ namespace nandina::app
         /// the builder's view (in the same sibling position). Page authors should prefer a
         /// fixed-height placeholder so the first frame's scroll extent is stable.
         ///
+        /// `label` is an optional diagnostic identifier surfaced through
+        /// `PageTimingEvent::section_label` (P4.8a). An empty label falls back to the placeholder's
+        /// registration-time `name()`, so named placeholders are self-describing; both may be
+        /// empty when neither is provided.
+        ///
         /// When the context is not driven by a router (no deferred scheduler), the builder runs
         /// synchronously and its view is returned instead of the placeholder.
-        [[nodiscard]] auto defer_section(widget::View placeholder, DeferredSectionBuilder builder)
-            -> widget::View {
+        [[nodiscard]] auto defer_section(
+            widget::View placeholder,
+            DeferredSectionBuilder builder,
+            std::string label = {}
+        ) -> widget::View {
             if (!placeholder || !builder) {
                 throw std::invalid_argument(
                     "PageContext::defer_section requires a placeholder and a builder"
@@ -267,8 +281,11 @@ namespace nandina::app
             if (!defer_sections_) {
                 return builder(*this);
             }
+            if (label.empty()) {
+                label = std::string(placeholder->name());
+            }
             auto kept = placeholder;
-            if (!defer_sections_(placeholder, std::move(builder))) {
+            if (!defer_sections_(std::move(placeholder), std::move(builder), std::move(label))) {
                 throw std::runtime_error(
                     "PageContext::defer_section: deferred section scheduling is unavailable"
                 );
@@ -407,7 +424,7 @@ namespace nandina::app
         scene::OverlayHost* overlay_host_ = nullptr;
         widget::DragController* drag_controller_ = nullptr;
         Navigation navigation_;
-        std::move_only_function<bool(widget::View, DeferredSectionBuilder)> defer_sections_;
+        DeferredSectionSubmit defer_sections_;
     };
 
     namespace detail
