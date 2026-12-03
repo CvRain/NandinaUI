@@ -44,6 +44,7 @@ namespace nandina::widget
 
     private:
         [[nodiscard]] auto index_of(const RadioButton* radio) const -> int;
+        void sync_focus();
 
         std::vector<RadioButton*> members_;
         // 组内漫游由共享设施负责：注册顺序即视觉顺序，索引 ↔ 控件由本类映射。

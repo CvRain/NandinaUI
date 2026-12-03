@@ -102,6 +102,7 @@ namespace nandina::widget
         void sync_portal();
         void refresh_portal();
         void close_portal();
+        void preview_selected_index(int index);
 
         void rebuild_texts();
         void apply_text_styles();
@@ -113,6 +114,8 @@ namespace nandina::widget
         primitives::Text value_text_;
         std::vector<std::shared_ptr<primitives::Text>> option_texts_;
         int selected_index_ = 0;
+        /// 打开弹窗前已提交的索引：供键盘预览后确认补发事件，或在取消关闭时回退预览。
+        std::optional<int> open_committed_index_;
         bool open_ = false;
         bool disabled_ = false;
         bool focused_ = false;

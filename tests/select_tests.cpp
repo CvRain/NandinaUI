@@ -480,3 +480,328 @@ TEST_CASE("select popup supports home, end and typeahead", "[select][keyboard]")
     tree.dispatch_text_input(scene::TextInputEvent("v"));
     REQUIRE(select->selected_index() == 3);
 }
+
+TEST_CASE(
+    "select keyboard navigation notifies once on confirm and reverts preview on cancel",
+    "[select][keyboard][events]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto& bound_index = ui.signal<int>(0);
+    auto select =
+        ui.make<widget::Select>(bound_index, std::vector<std::string> {"Alpha", "Bravo", "Charlie"})
+            .build();
+
+    std::vector<int> callback_values;
+    std::vector<int> event_values;
+    select->set_on_change([&](const int idx) { callback_values.push_back(idx); });
+    auto sub =
+        select->selection_changed().subscribe([&](const int idx) { event_values.push_back(idx); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(220.0F, 48.0F)) >= 1);
+    tree.set_focus(select.get());
+
+    // 1. Open -> Down (preview only, no event yet) -> Enter confirms and notifies once.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->is_open());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 1);
+    CHECK(callback_values.empty());
+    CHECK(event_values.empty());
+    CHECK(bound_index.peek() == 0);
+
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(select->is_open());
+    REQUIRE(select->selected_index() == 1);
+    CHECK(callback_values == std::vector<int> {1});
+    CHECK(event_values == std::vector<int> {1});
+    CHECK(bound_index.peek() == 1);
+
+    // 2. Open -> Down -> Space confirms and notifies once.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->is_open());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(select->is_open());
+    CHECK(select->selected_index() == 2);
+    CHECK(callback_values == std::vector<int> {1, 2});
+    CHECK(event_values == std::vector<int> {1, 2});
+    CHECK(bound_index.peek() == 2);
+
+    // 3. Open -> typeahead ("a" -> 0) -> Enter confirms and notifies once.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    tree.dispatch_text_input(scene::TextInputEvent("a"));
+    REQUIRE(select->selected_index() == 0);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 0);
+    CHECK(callback_values == std::vector<int> {1, 2, 0});
+    CHECK(event_values == std::vector<int> {1, 2, 0});
+    CHECK(bound_index.peek() == 0);
+
+    // 4. Open -> Down -> Up (back to committed 0) -> Enter emits nothing.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press));
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 0);
+    CHECK(callback_values == std::vector<int> {1, 2, 0});
+    CHECK(event_values == std::vector<int> {1, 2, 0});
+
+    // 5. Open -> Down (preview 1) -> Escape cancels and reverts to committed 0 without notifying.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 1);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(select->is_open());
+    CHECK(select->selected_index() == 0);
+    CHECK(bound_index.peek() == 0);
+    CHECK(callback_values == std::vector<int> {1, 2, 0});
+    CHECK(event_values == std::vector<int> {1, 2, 0});
+
+    // 6. Open -> Down (preview 1) -> external programmatic set_selected_index(2) -> Escape keeps 2.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::space, scene::KeyEvent::Action::press)
+    );
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    select->set_selected_index(2);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 2);
+}
+
+TEST_CASE(
+    "mounted select clicking previewed option notifies once and outside click reverts preview",
+    "[select][overlay][events]"
+) {
+    auto host = scene::OverlayHost::create();
+    auto select = widget::Select::create({"A", "B", "C"});
+    auto content = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 200.0F));
+    content->add_child(select);
+    content->add_child(std::make_shared<scene::NanControl>(foundation::NanSize(1.0F, 1.0F)));
+    host->set_content(content);
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 200.0F)) >= 1);
+
+    std::vector<int> notified;
+    select->set_on_change([&](const int idx) { notified.push_back(idx); });
+
+    // Open -> keyboard Down (preview = 1) -> click option 1 must still emit 1 once.
+    tree.set_focus(select.get());
+    select->open();
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 1);
+    CHECK(notified.empty());
+
+    auto* dismiss = host->layer_at(1)->layout_root()->get_child(0)->as_control();
+    REQUIRE(dismiss != nullptr);
+    auto* popup = dismiss->get_child(0)->as_control();
+    REQUIRE(popup != nullptr);
+    const auto second_option = foundation::NanPoint(
+        popup->global_bounds().get_left() + 10.0F,
+        popup->global_bounds().get_top() + 48.0F
+    );
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            second_option,
+        }
+    );
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 1);
+    CHECK(notified == std::vector<int> {1});
+
+    // Open (committed = 1) -> keyboard Down (preview = 2) -> click outside reverts to 1 silently.
+    select->open();
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            foundation::NanPoint(230.0F, 190.0F),
+        }
+    );
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 1);
+    CHECK(notified == std::vector<int> {1});
+
+    // Focus leave while open reverts uncommitted preview silently.
+    tree.set_focus(select.get());
+    select->open();
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+    tree.set_focus(nullptr);
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 1);
+    CHECK(notified == std::vector<int> {1});
+
+    // Disabling while open reverts uncommitted preview silently.
+    tree.set_focus(select.get());
+    select->open();
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+    select->set_disabled(true);
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 1);
+    CHECK(notified == std::vector<int> {1});
+    select->set_disabled(false);
+
+    // Exiting the scene tree while open closes and reverts preview silently.
+    tree.set_focus(select.get());
+    select->open();
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+    content->remove_child(*select);
+    CHECK_FALSE(select->is_open());
+    CHECK(host->overlay_count() == 0);
+    CHECK(select->selected_index() == 1);
+    CHECK(notified == std::vector<int> {1});
+}
+
+TEST_CASE(
+    "select on_change releasing owner keeps selection_changed safe",
+    "[select][events][lifecycle]"
+) {
+    auto select = widget::Select::create({"A", "B"});
+    std::vector<int> event_values;
+    auto sub =
+        select->selection_changed().subscribe([&](const int idx) { event_values.push_back(idx); });
+    select->set_on_change([&select](const int) { select.reset(); });
+
+    select->open();
+    select->select(1);
+    CHECK(select == nullptr);
+    CHECK(event_values == std::vector<int> {1});
+}
+
+TEST_CASE(
+    "inline select trigger click reverts preview, original option click stays silent, and close "
+    "resets typeahead",
+    "[select][inline][events]"
+) {
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 240.0F));
+    auto select = widget::Select::create({"Avocado", "Banana", "Cherry"});
+    select->set_selected_index(2);
+    root->add_child(select);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 240.0F)) >= 1);
+
+    std::vector<int> notified;
+    select->set_on_change([&](const int idx) { notified.push_back(idx); });
+
+    // 1. Inline mode (no OverlayHost): open -> Up (preview 1) -> click trigger center (y=18)
+    //    must close and revert to 2 silently (must not hit option 0 via negative truncation).
+    tree.set_focus(select.get());
+    select->open();
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press));
+    REQUIRE(select->selected_index() == 1);
+    const auto field_center = foundation::NanPoint(
+        select->global_bounds().get_left() + 10.0F,
+        select->global_bounds().get_top() + 18.0F
+    );
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            field_center,
+        }
+    );
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 2);
+    CHECK(notified.empty());
+
+    // 2. Open -> Up (preview 1) -> click original committed option 2 -> closes silently.
+    select->open();
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press));
+    REQUIRE(select->selected_index() == 1);
+    const auto third_option = foundation::NanPoint(
+        select->global_bounds().get_left() + 10.0F,
+        select->global_bounds().get_top() + 40.0F + 32.0F * 2.0F + 10.0F
+    );
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            third_option,
+        }
+    );
+    CHECK_FALSE(select->is_open());
+    CHECK(select->selected_index() == 2);
+    CHECK(notified.empty());
+
+    // 3. Close clears typeahead buffer so reopening immediately starts a fresh prefix.
+    select->open();
+    tree.dispatch_text_input(scene::TextInputEvent("a"));
+    REQUIRE(select->selected_index() == 0);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 2);
+
+    select->open();
+    tree.dispatch_text_input(scene::TextInputEvent("b"));
+    CHECK(select->selected_index() == 1);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 2);
+
+    // 4. Shrinking set_options while open clamps committed baseline safely.
+    select->open();
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press));
+    select->set_options({"Only"});
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 0);
+    CHECK(notified.empty());
+}

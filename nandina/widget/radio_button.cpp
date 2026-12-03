@@ -193,6 +193,9 @@ namespace nandina::widget
     }
 
     auto RadioButton::on_input(scene::InputEvent& event) -> bool {
+        if (disabled()) {
+            return primitives::Pressable::on_input(event);
+        }
         if (event.type() == scene::EventType::key && group_) {
             auto& key = static_cast<scene::KeyEvent&>(event);
             if (key.is_press_or_repeat()) {

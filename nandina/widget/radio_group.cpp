@@ -19,7 +19,7 @@ namespace nandina::widget
             return;
         }
         members_.push_back(radio);
-        focus_.sync(members_.size());
+        sync_focus();
     }
 
     void RadioGroup::unregister_radio(RadioButton* radio) {
@@ -27,11 +27,11 @@ namespace nandina::widget
             selected_ = nullptr;
         }
         std::erase(members_, radio);
-        focus_.sync(members_.size());
+        sync_focus();
     }
 
     void RadioGroup::select(RadioButton* radio) {
-        if (radio == nullptr || radio == selected_) {
+        if (radio == nullptr || radio == selected_ || radio->disabled() || index_of(radio) < 0) {
             return;
         }
         auto* previous = selected_;
@@ -59,6 +59,8 @@ namespace nandina::widget
         if (current < 0) {
             return false;
         }
+        // 成员的 disabled 状态可在注册后动态变化，每次漫游前按实时状态同步过滤条件。
+        sync_focus();
         focus_.set_movement(RovingMovement::focus_and_selection);
         focus_.set_active_index(current);
         // 方向语义由共享设施统一（step 沿配置轴走一步），这里只负责把索引映射回成员
@@ -68,10 +70,15 @@ namespace nandina::widget
             return false;
         }
         auto* target = members_[static_cast<std::size_t>(intent->index)];
+        if (target == nullptr || target->disabled()) {
+            return false;
+        }
+        // `select()` emits `selection_changed_`, whose subscribers may disable or destroy `target`.
+        const auto target_guard = target->weak_from_this().lock();
         if (intent->selection_follows_focus) {
             select(target);
         }
-        if (intent->move_widget_focus) {
+        if (intent->move_widget_focus && index_of(target) >= 0 && !target->disabled()) {
             target->request_focus();
         }
         return true;
@@ -79,6 +86,13 @@ namespace nandina::widget
 
     auto RadioGroup::selection_changed() const -> const reactive::Event<int>& {
         return selection_changed_;
+    }
+
+    void RadioGroup::sync_focus() {
+        focus_.sync(members_.size(), [this](const std::size_t index) -> bool {
+            const auto* member = members_[index];
+            return member != nullptr && !member->disabled();
+        });
     }
 
     auto RadioGroup::index_of(const RadioButton* radio) const -> int {

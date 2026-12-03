@@ -44,8 +44,8 @@
 | `ui.make<Select>(Signal<int>& selected, options)` | 双向绑定声明式入口（同步 `set_selected_index` 与 `selection_changed`） |
 | `set_options(std::vector<std::string>)` / `option_count()` / `option(std::size_t)` | 设置或查询字符串选项列表 |
 | `set_selected_index(int)` / `selected_index()` / `selected_label()` | 静默设置（夹取至合法范围，默认 `0`）或查询选中下标与文案 |
-| `select(int)` | 非禁用时关闭弹层、更新下标，且仅在下标变化时触发 `on_change` 与 `selection_changed` |
-| `open()` / `close()` / `is_open()` | 弹出或收起选项浮层（禁用时 `open()` 为 no-op） |
+| `select(int)` | 非禁用时关闭弹层、更新下标；相对打开前已提交下标（关闭态下为当前下标）变化时触发一次 `on_change` 与 `selection_changed` |
+| `open()` / `close()` / `is_open()` | 弹出或收起选项浮层（禁用时 `open()` 为 no-op；`open()` 记录已提交下标，未提交预览在 `close()` / 失焦 / 禁用 / 离树时静默回退） |
 | `set_disabled(bool)` / `disabled()` | 禁用态（禁用时关闭弹层并释放焦点） |
 | `set_on_change(std::function<void(int)>)` / `selection_changed()` | 选中下标变更回调与 `const reactive::Event<int>&` |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(SelectRecipeRule)` / `visual_state()` / `resolved_style()` | 主题、实例覆盖与解析样式 |
@@ -67,12 +67,12 @@
 
 | 输入 | 行为 |
 | --- | --- |
-| Tab | `!disabled() && option_count() > 0` 时可聚焦；失焦自动关闭弹层 |
-| Enter / Space | 关闭时打开弹层；打开时对当前 `selected_index()` 调用 `select(...)` 并关闭（方向键移动后确认不会补发事件，见已知空白） |
-| Escape | 打开时关闭弹层 |
-| Up / Down / Home / End / PageUp / PageDown | 打开时经 `RovingFocus`（纵向循环）更新高亮项（调用 `set_selected_index`） |
-| 字符输入（非空格 ASCII） | 打开时前缀 typeahead 匹配（`0.5F` s 超时） |
-| 指针左键 | 点击触发器切换开关；点击浮层内选项行调用 `select(index)`；点击浮层外由 `DismissLayer` 关闭 |
+| Tab | `!disabled() && option_count() > 0` 时可聚焦；失焦自动关闭弹层并静默回退未提交预览 |
+| Enter / Space | 关闭时打开弹层；打开时以当前预览项调用 `select(...)` 提交并关闭（相对打开前已提交下标变化时触发一次 `on_change` 与 `selection_changed`） |
+| Escape | 打开时关闭弹层并静默回退至打开前已提交下标 |
+| Up / Down / Home / End / PageUp / PageDown | 打开时经 `RovingFocus`（纵向循环）更新预览高亮项（不触发变更事件） |
+| 字符输入（非空格 ASCII） | 打开时前缀 typeahead 预览匹配（`0.5F` s 超时，不触发变更事件） |
+| 指针左键 | 点击触发器切换开关（打开态点击触发器或浮层外关闭并静默回退未提交预览）；点击选项行调用 `select(index)` 提交 |
 | disabled 时 | 不可聚焦，`open()` / `select()` 为 no-op，忽略键鼠事件 |
 
 ## 无障碍语义
@@ -105,7 +105,7 @@
 
 ## 常见坑
 
-<!-- TODO: 补充真实踩过的坑（例如打开态下方向键通过静默 `set_selected_index` 移动后再按 Enter 确认的事件行为差异）。 -->
+<!-- TODO: 补充真实踩过的坑（例如未提交预览在取消关闭时会静默回退，以及未挂载 OverlayHost 时的树内回退层级）。 -->
 
 - <!-- TODO -->
 
@@ -117,6 +117,5 @@
 
 ## 已知空白
 
-- 打开态下方向键/typeahead 直接调用静默 `set_selected_index()` 修改 `selected_index_`，随后按 `Enter`/`Space` 调用 `select(selected_index_)` 因 `before == selected_index_` 不会补发 `on_change` / `selection_changed`（点击选项行正常触发）。
 - 无占位文案支持、下拉列表不支持内部滚动、下拉选项行无独立悬停底色。
 - 无 `hovered` / `pressed` 视觉状态，且未覆写 `on_semantics_action()`。
