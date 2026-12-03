@@ -61,8 +61,8 @@
 | --- | --- |
 | `RadioGroup::create()` | 创建共享单选协调器（无独立 `ComponentTraits`） |
 | `register_radio(RadioButton*)` / `unregister_radio(RadioButton*)` | 成员注册/注销（由 `RadioButton` 构造/析构/`set_group` 自动维护，注册序即视觉序） |
-| `select(RadioButton*)` / `selected()` / `selected_index()` | 互斥选中、查询当前选中指针或索引（无选中返回 `-1`） |
-| `move_focus(RadioButton* from, int direction)` | 组内方向键漫游（`-1` 上一项 / `+1` 下一项，在已注册成员间循环移动焦点并同步选中；当前未过滤 `disabled()` 成员，见已知空白） |
+| `select(RadioButton*)` / `selected()` / `selected_index()` | 互斥选中已注册且非禁用的成员（`nullptr`、未注册或 `disabled()` 为 no-op）、查询当前选中指针或索引（无选中返回 `-1`） |
+| `move_focus(RadioButton* from, int direction)` | 组内方向键漫游（`-1` 上一项 / `+1` 下一项，按实时 `!disabled()` 过滤已注册成员循环移动焦点并同步选中；无可用成员返回 `false`） |
 | `selection_changed()` | `const reactive::Event<int>&`（当前选中索引变化事件） |
 
 ## 槽位与组合
@@ -82,10 +82,10 @@
 | --- | --- |
 | Tab | 聚焦可交互的 `RadioButton` |
 | Enter / Space | 继承自 `Pressable`：激活并调用 `select()` |
-| Left / Up | 属于 `RadioGroup` 时循环移动焦点并选中上一个已注册成员（支持 repeat；当前不跳过 `disabled()` 成员，见已知空白） |
-| Right / Down | 属于 `RadioGroup` 时循环移动焦点并选中下一个已注册成员（支持 repeat；当前不跳过 `disabled()` 成员，见已知空白） |
+| Left / Up | 属于 `RadioGroup` 时跳过 `disabled()` 成员循环移动焦点并选中上一个可用成员（支持 repeat） |
+| Right / Down | 属于 `RadioGroup` 时跳过 `disabled()` 成员循环移动焦点并选中下一个可用成员（支持 repeat） |
 | 指针左键 | 点击激活并调用 `select()`（再次点击已选中项不取消选中） |
-| disabled 时 | 不可聚焦，不响应指针与激活按键，`RadioButton::select()` 为 no-op（组级方向键漫游例外，见已知空白） |
+| disabled 时 | 不可聚焦，不响应指针、激活与方向按键，`RadioButton::select()` / `RadioGroup::select()` 均为 no-op |
 
 ## 无障碍语义
 
@@ -130,5 +130,4 @@
 ## 已知空白
 
 - `RadioGroup` 不是场景树节点，不自动在无障碍树中生成 `radiogroup` 容器节点。
-- `RadioGroup::move_focus()` 以 `register_radio()` 注册顺序同步 `RovingFocus` 且未提供 `accepts_focus` 过滤，方向键漫游不会跳过 `disabled()` 成员；`RadioGroup::select()` 本身也不校验目标 `disabled()`，因此漫游可能把禁用项置为选中（其焦点请求被拒，焦点仍留在原项）。`RadioButton::on_input()` 的方向键分支又先于 `Pressable` 的 `disabled()` 判断执行。
 - 成员顺序按 `register_radio()` 注册顺序决定，与视觉排布不一致时需确保创建/加入顺序与布局一致。

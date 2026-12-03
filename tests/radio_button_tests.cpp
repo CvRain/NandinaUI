@@ -301,3 +301,141 @@ TEST_CASE("BuildContext radio button constructs a grouped radio", "[radio][autho
     REQUIRE(radio->checked());
     REQUIRE(group->selected() == radio.get());
 }
+
+TEST_CASE(
+    "radio group skips disabled members during roving and rejects disabled or foreign select",
+    "[radio][disabled][keyboard]"
+) {
+    auto group = widget::RadioGroup::create();
+    auto a = widget::RadioButton::create("A", group);
+    auto b = widget::RadioButton::create("B", group);
+    auto c = widget::RadioButton::create("C", group);
+    auto foreign = widget::RadioButton::create("Foreign");
+    b->set_disabled(true);
+
+    auto column = widget::Column::create();
+    column->add(a).add(b).add(c);
+
+    std::vector<int> group_events;
+    auto sub =
+        group->selection_changed().subscribe([&](const int idx) { group_events.push_back(idx); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(column);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 160.0F)) >= 1);
+
+    // 1. Group-level select() rejects disabled and unregistered radios without notifying.
+    a->select();
+    REQUIRE(group->selected() == a.get());
+    REQUIRE(group_events == std::vector<int> {0});
+
+    group->select(b.get());
+    CHECK(group->selected() == a.get());
+    CHECK(a->checked());
+    CHECK_FALSE(b->checked());
+    CHECK(group_events == std::vector<int> {0});
+
+    group->select(foreign.get());
+    CHECK(group->selected() == a.get());
+    CHECK_FALSE(foreign->checked());
+    CHECK(group_events == std::vector<int> {0});
+
+    // 2. Arrow keys from A skip disabled B and land on C (and Left from C skips B back to A).
+    tree.set_focus(a.get());
+    REQUIRE(tree.focused_node() == a.get());
+
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(c->checked());
+    CHECK_FALSE(b->checked());
+    CHECK_FALSE(a->checked());
+    CHECK(group->selected() == c.get());
+    CHECK(tree.focused_node() == c.get());
+    CHECK(group_events == std::vector<int> {0, 2});
+
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::left, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(a->checked());
+    CHECK_FALSE(b->checked());
+    CHECK(group->selected() == a.get());
+    CHECK(tree.focused_node() == a.get());
+    CHECK(group_events == std::vector<int> {0, 2, 0});
+
+    // 3. Only one enabled member (A): arrow keys never select disabled B or C.
+    c->set_disabled(true);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press)
+    );
+    (void)tree.flush_post_layout_actions();
+    CHECK(a->checked());
+    CHECK_FALSE(b->checked());
+    CHECK_FALSE(c->checked());
+    CHECK(group->selected() == a.get());
+    CHECK(tree.focused_node() == a.get());
+    CHECK(group_events == std::vector<int> {0, 2, 0});
+
+    // 4. Disabled RadioButton ignores arrow keys directly via on_input().
+    scene::KeyEvent right_key(foundation::LogicalKey::right, scene::KeyEvent::Action::press);
+    CHECK_FALSE(b->on_input(right_key));
+    CHECK_FALSE(right_key.is_accepted());
+
+    // 5. All members disabled: move_focus returns false and keeps selection untouched.
+    a->set_disabled(true);
+    CHECK_FALSE(group->move_focus(a.get(), 1));
+    CHECK_FALSE(group->move_focus(b.get(), -1));
+    CHECK(group->selected() == a.get());
+    CHECK(group_events == std::vector<int> {0, 2, 0});
+
+    // 6. select(nullptr) is a no-op; re-enabling C while selected A stays disabled still lets C
+    //    safely handle roving without touching disabled members.
+    group->select(nullptr);
+    CHECK(group->selected() == a.get());
+    c->set_disabled(false);
+    tree.set_focus(c.get());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(group->selected() == c.get());
+    CHECK(c->checked());
+    CHECK_FALSE(a->checked());
+    CHECK(tree.focused_node() == c.get());
+    CHECK(group_events == std::vector<int> {0, 2, 0, 2});
+}
+
+TEST_CASE(
+    "radio group move_focus survives subscriber removing target during selection_changed",
+    "[radio][disabled][lifecycle]"
+) {
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 120.0F));
+    auto group = widget::RadioGroup::create();
+    auto a = widget::RadioButton::create("A", group);
+    auto b = widget::RadioButton::create("B", group);
+    root->add_child(a);
+    root->add_child(b);
+
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 120.0F)) >= 1);
+
+    a->select();
+    tree.set_focus(a.get());
+
+    auto sub = group->selection_changed().subscribe([&](const int idx) {
+        if (idx == 1 && b != nullptr) {
+            root->remove_child(*b);
+            b.reset();
+        }
+    });
+
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press)
+    );
+    (void)tree.flush_post_layout_actions();
+    CHECK(b == nullptr);
+    CHECK(group->selected() == nullptr);
+}

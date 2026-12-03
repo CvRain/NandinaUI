@@ -97,7 +97,10 @@ namespace nandina::widget
                 }
                 const auto local = to_local(mouse.screen_pos());
                 const auto row = style_.metrics.min_height;
-                const auto index = row > 0.0F ? static_cast<int>(local.get_y() / row) : -1;
+                if (local.get_y() < 0.0F || row <= 0.0F) {
+                    return false;
+                }
+                const auto index = static_cast<int>(local.get_y() / row);
                 if (index >= 0 && index < static_cast<int>(options_.size()) && on_select_) {
                     on_select_(index);
                     event.accept();
@@ -166,8 +169,18 @@ namespace nandina::widget
 
     void Select::set_options(std::vector<std::string> options) {
         options_ = std::move(options);
-        if (selected_index_ >= static_cast<int>(options_.size())) {
-            selected_index_ = options_.empty() ? 0 : static_cast<int>(options_.size()) - 1;
+        if (options_.empty()) {
+            selected_index_ = 0;
+            if (open_committed_index_.has_value()) {
+                open_committed_index_ = 0;
+            }
+        }
+        else {
+            const int last = static_cast<int>(options_.size()) - 1;
+            selected_index_ = std::clamp(selected_index_, 0, last);
+            if (open_committed_index_.has_value()) {
+                open_committed_index_ = std::clamp(*open_committed_index_, 0, last);
+            }
         }
         rebuild_texts();
         apply_text_styles();
@@ -184,7 +197,7 @@ namespace nandina::widget
         return index < options_.size() ? options_[index] : std::string_view {};
     }
 
-    void Select::set_selected_index(const int index) {
+    void Select::preview_selected_index(const int index) {
         if (options_.empty()) {
             selected_index_ = 0;
             return;
@@ -203,6 +216,13 @@ namespace nandina::widget
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
 
+    void Select::set_selected_index(const int index) {
+        preview_selected_index(index);
+        if (open_committed_index_.has_value()) {
+            open_committed_index_ = selected_index_;
+        }
+    }
+
     auto Select::selected_index() const -> int {
         return selected_index_;
     }
@@ -215,18 +235,22 @@ namespace nandina::widget
         if (disabled_) {
             return;
         }
-        const int before = selected_index_;
-        // Close before touching the index: `set_selected_index()` refreshes the
-        // portal, and doing that while still open would tear the popup down and
-        // rebuild it only to close it again — and it would destroy the popup from
-        // inside its own input handler.
+        const int before = open_committed_index_.value_or(selected_index_);
+        // Clear committed baseline before closing so close() treats this as a commit
+        // rather than a cancel, and does not revert the previewed index.
+        open_committed_index_.reset();
+        // Close before updating the index so the portal popup is torn down cleanly
+        // before final text styles and change notifications run (and never outlives
+        // its own input handler).
         close();
         set_selected_index(index);
         if (before != selected_index_) {
-            if (on_change_) {
-                on_change_(selected_index_);
+            const auto self = weak_from_this().lock();
+            const int committed = selected_index_;
+            if (auto callback = on_change_) {
+                callback(committed);
             }
-            selection_changed_.emit(selected_index_);
+            selection_changed_.emit(committed);
         }
     }
 
@@ -234,17 +258,24 @@ namespace nandina::widget
         if (disabled_ || open_) {
             return;
         }
+        open_committed_index_ = selected_index_;
         open_ = true;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
 
     void Select::close() {
+        const auto committed = open_committed_index_;
+        open_committed_index_.reset();
         if (!open_) {
             return;
         }
         open_ = false;
+        focus_.reset_typeahead();
         close_portal();
+        if (committed.has_value() && *committed != selected_index_) {
+            preview_selected_index(*committed);
+        }
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
 
@@ -258,8 +289,7 @@ namespace nandina::widget
         }
         disabled_ = disabled;
         if (disabled_) {
-            open_ = false;
-            close_portal();
+            close();
             focused_ = false;
             if (is_inside_tree() && get_tree()->focused_node() == this) {
                 get_tree()->set_focus(nullptr);
@@ -487,7 +517,7 @@ namespace nandina::widget
                 const auto intent = focus_.handle_key(key);
                 if (intent.has_value()) {
                     if (intent->selection_follows_focus) {
-                        set_selected_index(intent->index);
+                        preview_selected_index(intent->index);
                     }
                     event.accept();
                     return true;
@@ -501,7 +531,7 @@ namespace nandina::widget
             const auto intent = focus_.handle_text(static_cast<scene::TextInputEvent&>(event));
             if (intent.has_value()) {
                 if (intent->selection_follows_focus) {
-                    set_selected_index(intent->index);
+                    preview_selected_index(intent->index);
                 }
                 event.accept();
                 return true;
@@ -601,8 +631,7 @@ namespace nandina::widget
     }
 
     void Select::on_exit_tree() {
-        open_ = false;
-        close_portal();
+        close();
     }
 
     void Select::set_overlay_service(scene::OverlayHost* host) noexcept {
@@ -813,6 +842,9 @@ namespace nandina::widget
         const auto style = resolved_style();
         const float popup_top = style.metrics.height + style.metrics.gap;
         const float row_h = style.metrics.min_height;
+        if (local_y < popup_top || row_h <= 0.0F) {
+            return -1;
+        }
         const int index = static_cast<int>((local_y - popup_top) / row_h);
         if (index < 0 || index >= static_cast<int>(options_.size())) {
             return -1;
