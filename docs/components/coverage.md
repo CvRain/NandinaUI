@@ -1,14 +1,15 @@
 # 组件文档覆盖率
 
 > 本文件是**进度看板**，不是组件文档。目的是让"哪些组件还没有使用文档"一眼可见。
-> 写完一个组件文档后，把对应行的 `—` 改成 `✅` 并补上链接。
+> 写完一个组件文档后，把对应行的 `—` 改成 `🟡`（提纲）或 `✅`（完整正文）并补上链接。
 > `🟡` 表示**提纲已建但正文未写**：框架、符号表与默认值已按代码核对，叙述性正文仍待人工补齐。
 > 用它而不是 `✅`，是为了避免本看板出现过的那种"✅ 但正文还是 `<!-- TODO -->`"的假完成。
 
 ## 现状
 
 - 公开组件：**46**（有 `ComponentTraits`、可供应用直接使用）
-- 已有使用文档：**30**（其中 `PointerArea` 与 `GestureArea` 共用一篇，实际组件文档文件 29 篇；Surface 作为布局原语另有提纲，不计入组件数；`Card`、`Image`、`Label`、`CommandPalette`、`HoverCard`、`AlertDialog` 与实验性 `Table`、`Collapsible`、`Accordion`、`AspectRatio`、`Resizable`、`DataTable`、`Sheet` 的框架与符号表已核对、叙述正文待手写）
+- 已建文档：**46 / 46**（`✅` 完整正文 **17** 个 + `🟡` 符号与默认值已核对提纲 **29** 个，`—` 待建 **0** 个；其中 `PointerArea` 与 `GestureArea` 共用一篇，实际组件文档文件 **45** 篇；`Surface` 作为布局原语另有提纲，不计入组件数）
+- 下一步：按下方顺序为 29 篇 `🟡` 提纲手写叙述性正文，并按模板核对清单逐篇升级为 `✅`。
 
 > 计数口径：`公开组件` 只统计 `nandina/widget/builtin_component_traits.hpp` 中有 `ComponentTraits`
 > 特化的类型，它与 `showcase/component_catalog.hpp` 的编译期目录一一对应（该目录带
@@ -45,9 +46,9 @@
 | 组件 | 文档 | 优先级 |
 | --- | --- | --- |
 | `Button` | ✅ [button.md](button.md) | 高 |
-| `TextField` | — | 高 |
+| `TextField` | 🟡 [text_field.md](text_field.md)（接口/输入会话/语义/配方已核对，正文待写） | 高 |
 | `TextArea` | ✅ [text_area.md](text_area.md) | 高 |
-| `Select` | — | 高 |
+| `Select` | 🟡 [select.md](select.md)（接口/浮层/键盘/配方已核对，正文待写） | 高 |
 | `Card` | 🟡 [card.md](card.md)（接口/内容边距已核对，正文待写） | 高 |
 | `Collapsible` | 🟡 [collapsible.md](collapsible.md)（P4.2c API/状态/语义已核对，正文待写） | 中 |
 | `Accordion` | 🟡 [accordion.md](accordion.md)（批 7 API/状态/焦点已核对，正文待写） | 中 |
@@ -55,11 +56,11 @@
 | `Resizable` | 🟡 [resizable.md](resizable.md)（批 9 双栏比例分割/拖拽/键盘/语义接口已核对，正文待写） | 中 |
 | `Table` | 🟡 [table.md](table.md)（P4.2b API/轨道/语义已核对，正文待写） | 中 |
 | `DataTable` | 🟡 [data_table.md](data_table.md)（3b③ + 作者体验批接口/事件/路径已核对，正文待写） | 中 |
-| `ListView` | — | 中 |
-| `TreeView` | — | 中 |
-| `Badge` | — | 高 |
-| `Switch` | — | 高 |
-| `Checkbox` | — | 高 |
+| `ListView` | 🟡 [list_view.md](list_view.md)（批 5 行模型/虚拟化/选择/键盘已核对，正文待写） | 中 |
+| `TreeView` | 🟡 [tree_view.md](tree_view.md)（批 6 树模型/展开态/虚拟化/键盘已核对，正文待写） | 中 |
+| `Badge` | 🟡 [badge.md](badge.md)（接口/语义/配方已核对，正文待写） | 高 |
+| `Switch` | 🟡 [switch.md](switch.md)（接口/Pressable 交互/语义/配方已核对，正文待写） | 高 |
+| `Checkbox` | 🟡 [checkbox.md](checkbox.md)（接口/Pressable 交互/语义/配方已核对，正文待写） | 高 |
 | `Label` | 🟡 [label.md](label.md)（能力表与对齐规则已核对，正文待写） | 高 |
 | `Spinner` | ✅ [spinner.md](spinner.md) | 中 |
 | `Skeleton` | ✅ [skeleton.md](skeleton.md) | 中 |
@@ -70,21 +71,21 @@
 | `Sheet` | 🟡 [sheet.md](sheet.md)（批 8 四边停靠/槽位/模态接口已核对，正文待写） | 中 |
 | `Popover` | ✅ [popover.md](popover.md) | 高 |
 | `DropdownMenu` | ✅ [dropdown_menu.md](dropdown_menu.md) | 高 |
-| `ContextMenu` | — | 高 |
+| `ContextMenu` | 🟡 [context_menu.md](context_menu.md)（接口/右键与键盘触发/配方已核对，正文待写） | 高 |
 | `CommandPalette` | 🟡 [command_palette.md](command_palette.md)（框架与符号表已核对，正文待写） | 高 |
 | `HoverCard` | 🟡 [hover_card.md](hover_card.md)（框架与符号表已核对，正文待写） | 高 |
 | `AlertDialog` | 🟡 [alert_dialog.md](alert_dialog.md)（框架与符号表已核对，正文待写） | 高 |
-| `Combobox` | — | 高 |
-| `Tabs` | — | 中 |
+| `Combobox` | 🟡 [combobox.md](combobox.md)（接口/筛选/键盘/语义/配方已核对，正文待写） | 高 |
+| `Tabs` | 🟡 [tabs.md](tabs.md)（接口/漫游键盘/语义/配方已核对，正文待写） | 中 |
 | `Breadcrumb` | ✅ [breadcrumb.md](breadcrumb.md) | 中 |
 | `Pagination` | ✅ [pagination.md](pagination.md) | 中 |
-| `Tooltip` | — | 中 |
-| `ProgressBar` | — | 中 |
-| `Divider` | — | 中 |
-| `Chip` | — | 中 |
-| `Avatar` | — | 中 |
+| `Tooltip` | 🟡 [tooltip.md](tooltip.md)（接口/悬停延时/浮层定位/配方已核对，正文待写） | 中 |
+| `ProgressBar` | 🟡 [progress_bar.md](progress_bar.md)（接口/夹取/语义/配方已核对，正文待写） | 中 |
+| `Divider` | 🟡 [divider.md](divider.md)（接口/线型/语义/配方已核对，正文待写） | 中 |
+| `Chip` | 🟡 [chip.md](chip.md)（接口/移除交互/语义/配方已核对，正文待写） | 中 |
+| `Avatar` | 🟡 [avatar.md](avatar.md)（接口/首字符提取/语义/配方已核对，正文待写） | 中 |
 | `Image` | 🟡 [image.md](image.md)（接口/cover 锚点已核对，正文待写） | 中 |
-| `RadioButton` | — | 中 |
+| `RadioButton` | 🟡 [radio_button.md](radio_button.md)（`RadioButton`/`RadioGroup` 接口/漫游/配方已核对，正文待写） | 中 |
 | `Toggle` | ✅ [toggle.md](toggle.md) | 高 |
 | `ToggleGroup` | ✅ [toggle_group.md](toggle_group.md) | 高 |
 | `ButtonGroup` | ✅ [button_group.md](button_group.md) | 高 |
@@ -97,7 +98,8 @@
 ## 建议顺序
 
 1. **高优先级正文 + `Tabs`**（最高频，尚需补齐手写正文）：`TextField`、`Select`、`Card`、`Badge`、
-   `Switch`、`Checkbox`、`Label`，以及表格中标为中优先级、但使用频率同样很高的 `Tabs`；
+   `Switch`、`Checkbox`、`ContextMenu`、`Combobox`、`Label`，以及表格中标为中优先级、但使用
+   频率同样很高的 `Tabs`；
 2. 中优先级按实际被示例程序用到的顺序补；
 3. 每补一个组件文档，同步更新本文件的 ✅ 与 `README.md` 索引表。
 
@@ -106,4 +108,6 @@
 - [x] 确认 `docs/components/README.md` 的索引表与本看板一致（2026-10-11 逐行核对：20 个已文档化
       的组件在索引表中均有链接；`Dialog` 补上表内链接，`PointerArea` / `GestureArea` 共用一篇并在
       表下引用；`AlertDialog` 已从索引的"计划补充"移入已落地清单）
+- [x] 16 篇高/中优先级组件提纲建库并同步两处索引（2026-12-03 复核：46 / 46 均有文档，
+      `README` 主表全部为链接，本看板计数与 `🟡` 状态一致；正文仍待人工手写）
 - [ ] 决定是否新增面向"深入使用"的独立文档区（用于放不属于开发手册的内容）
