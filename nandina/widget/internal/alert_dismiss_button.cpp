@@ -77,8 +77,17 @@ namespace nandina::widget::internal
             .role = semantics::Role::button,
             .label = label_,
             .state = {.focusable = !disabled(), .focused = focused(), .disabled = disabled()},
-            .actions = disabled() ? semantics::Action::none : semantics::Action::activate,
+            .actions = disabled() ? semantics::Action::none
+                                  : (semantics::Action::focus | semantics::Action::activate),
         };
+    }
+
+    auto AlertDismissButton::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (disabled() || request.action != semantics::Action::activate) {
+            return false;
+        }
+        activate();
+        return true;
     }
 
     void AlertDismissButton::on_draw(render::DrawContext& context) {

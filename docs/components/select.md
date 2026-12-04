@@ -80,8 +80,8 @@
 - `role`：`semantics::Role::combobox`
 - `label`：当前 `selected_label()`
 - `value`：`std::to_string(selected_index())`
-- `state`：`focusable = !disabled() && option_count() > 0`、`focused`、`disabled`
-- `actions`：`disabled() ? Action::none : Action::focus`
+- `state`：`focusable = !disabled() && option_count() > 0`、`focused`、`disabled`、`expanded = is_open()`
+- `actions`：`(!disabled() && option_count() > 0) ? (Action::focus | Action::activate | Action::increment | Action::decrement | Action::set_value) : Action::none`；已覆写 `on_semantics_action()`（`activate` 切换弹层开关，`increment`/`decrement`/`set_value` 切换并提交下标）
 
 <!-- TODO: 补充无障碍实践说明。 -->
 
@@ -118,4 +118,4 @@
 ## 已知空白
 
 - 无占位文案支持、下拉列表不支持内部滚动、下拉选项行无独立悬停底色。
-- 无 `hovered` / `pressed` 视觉状态，且未覆写 `on_semantics_action()`。
+- 无 `hovered` / `pressed` 视觉状态。

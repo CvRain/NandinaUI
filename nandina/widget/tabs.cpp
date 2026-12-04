@@ -15,6 +15,7 @@
 #include "primitives/focus_ring_painter.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <utility>
 
@@ -38,13 +39,21 @@ namespace nandina::widget
 
     void Tabs::set_labels(std::vector<std::string> labels) {
         labels_ = std::move(labels);
-        if (selected_index_ >= static_cast<int>(labels_.size())) {
-            selected_index_ = labels_.empty() ? 0 : static_cast<int>(labels_.size()) - 1;
+        if (labels_.empty()) {
+            selected_index_ = 0;
+            focused_ = false;
+            if (is_inside_tree() && get_tree()->focused_node() == this) {
+                get_tree()->set_focus(nullptr);
+            }
+        }
+        else if (selected_index_ >= static_cast<int>(labels_.size())) {
+            selected_index_ = static_cast<int>(labels_.size()) - 1;
         }
         rebuild_texts();
         apply_text_styles();
-        mark_layout_dirty();
-        mark_semantics_dirty();
+        mark_dirty(
+            scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
+        );
     }
 
     auto Tabs::label_count() const -> std::size_t {
@@ -87,10 +96,12 @@ namespace nandina::widget
             return;
         }
         sync_indicator(true);
-        if (on_change_) {
-            on_change_(selected_index_);
+        const auto self = weak_from_this().lock();
+        const int committed = selected_index_;
+        if (auto callback = on_change_) {
+            callback(committed);
         }
-        selection_changed_.emit(selected_index_);
+        selection_changed_.emit(committed);
     }
 
     void Tabs::set_disabled(const bool disabled) {
@@ -376,19 +387,48 @@ namespace nandina::widget
     }
 
     auto Tabs::semantics_properties() const -> semantics::Properties {
+        const bool interactive = !disabled_ && !labels_.empty();
         return {
             .role = semantics::Role::tab,
             .label = std::string(selected_label()),
             .value = std::to_string(selected_index_),
             .state =
                 {
-                    .focusable = !disabled_ && !labels_.empty(),
+                    .focusable = interactive,
                     .focused = focused_,
                     .disabled = disabled_,
                     .selected = true,
                 },
-            .actions = disabled_ ? semantics::Action::none : semantics::Action::focus,
+            .actions = interactive ? (semantics::Action::focus | semantics::Action::increment
+                                      | semantics::Action::decrement | semantics::Action::set_value)
+                                   : semantics::Action::none,
         };
+    }
+
+    auto Tabs::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (disabled_ || labels_.empty()) {
+            return false;
+        }
+        if (request.action == semantics::Action::increment) {
+            select(selected_index_ + 1);
+            return true;
+        }
+        if (request.action == semantics::Action::decrement) {
+            select(selected_index_ - 1);
+            return true;
+        }
+        if (request.action != semantics::Action::set_value) {
+            return false;
+        }
+        int requested = 0;
+        const char* begin = request.value.data();
+        const char* end = begin + request.value.size();
+        const auto [parsed, error] = std::from_chars(begin, end, requested);
+        if (error != std::errc {} || parsed != end) {
+            return false;
+        }
+        select(requested);
+        return true;
     }
 
     void Tabs::rebuild_texts() {

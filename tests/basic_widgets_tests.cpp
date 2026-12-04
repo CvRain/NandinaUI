@@ -187,6 +187,54 @@ TEST_CASE("chip reports focused semantics for the focus ring", "[chip][focus][se
     REQUIRE_FALSE(node->properties.state.focused);
 }
 
+TEST_CASE(
+    "chip supports semantics activate, clears focus on set_removable(false), and survives owner "
+    "release",
+    "[chip][semantics][action]"
+) {
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 80.0F));
+    auto chip = widget::Chip::create("Closable", true);
+    root->add_child(chip);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 80.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto* node = tree.semantics_tree().find(chip->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::focus));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::activate));
+
+    // Focus via semantics, then set_removable(false) must clear scene focus and focused state.
+    CHECK(tree.perform_semantics_action(chip->semantics_id(), {semantics::Action::focus}));
+    CHECK(tree.focused_node() == chip.get());
+    chip->set_removable(false);
+    CHECK(tree.focused_node() == nullptr);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(chip->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK_FALSE(node->properties.state.focusable);
+    CHECK_FALSE(node->properties.state.focused);
+    CHECK(node->properties.actions == semantics::Action::none);
+    CHECK_FALSE(tree.perform_semantics_action(chip->semantics_id(), {semantics::Action::activate}));
+
+    // Re-enable removable and activate via semantics; callback detaches & releases chip safely.
+    chip->set_removable(true);
+    int callback_count = 0;
+    int event_count = 0;
+    auto sub = chip->removed().subscribe([&]() { ++event_count; });
+    const auto chip_id = chip->semantics_id();
+    chip->set_on_remove([&]() {
+        ++callback_count;
+        root->remove_child(*chip);
+        chip.reset();
+    });
+    CHECK(tree.perform_semantics_action(chip_id, {semantics::Action::activate}));
+    CHECK(callback_count == 1);
+    CHECK(event_count == 1);
+    CHECK(chip == nullptr);
+}
+
 TEST_CASE("avatar handles CJK initials without corrupting bytes", "[avatar]") {
     auto avatar = widget::Avatar::create("南天竹");
     REQUIRE(avatar->initials() == "南");

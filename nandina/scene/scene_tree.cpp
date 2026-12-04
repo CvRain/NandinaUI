@@ -428,8 +428,18 @@ namespace nandina::scene
         }
         if (request.action == semantics::Action::focus) {
             auto* target = source->as_node2d();
-            if (target == nullptr || !target->is_focusable()) {
+            if (target == nullptr) {
                 return false;
+            }
+            if (!target->is_focusable()) {
+                if (auto* delegate = target->focus_delegate();
+                    delegate != nullptr && delegate->is_focusable())
+                {
+                    target = delegate;
+                }
+                else {
+                    return false;
+                }
             }
             set_focus(target);
             return true;

@@ -230,6 +230,58 @@ TEST_CASE("tabs exposes tab semantics with selected label", "[tabs][semantics]")
     REQUIRE(updated->properties.label == "Appearance");
 }
 
+TEST_CASE(
+    "tabs executes semantics increment, decrement, set_value and clears actions when empty",
+    "[tabs][semantics][action]"
+) {
+    auto tabs = widget::Tabs::create({"One", "Two", "Three"});
+    std::vector<int> changes;
+    tabs->set_on_change([&](const int idx) { changes.push_back(idx); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(tabs);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto* node = tree.semantics_tree().find(tabs->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::focus));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::increment));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::decrement));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::set_value));
+
+    CHECK(tree.perform_semantics_action(tabs->semantics_id(), {semantics::Action::increment}));
+    CHECK(tabs->selected_index() == 1);
+
+    CHECK(tree.perform_semantics_action(tabs->semantics_id(), {semantics::Action::set_value, "2"}));
+    CHECK(tabs->selected_index() == 2);
+
+    CHECK(tree.perform_semantics_action(tabs->semantics_id(), {semantics::Action::decrement}));
+    CHECK(tabs->selected_index() == 1);
+
+    CHECK_FALSE(
+        tree.perform_semantics_action(tabs->semantics_id(), {semantics::Action::set_value, "bad"})
+    );
+    CHECK(changes == std::vector<int> {1, 2, 1});
+
+    tabs->set_disabled(true);
+    CHECK_FALSE(
+        tree.perform_semantics_action(tabs->semantics_id(), {semantics::Action::increment})
+    );
+    tabs->set_disabled(false);
+
+    tree.set_focus(tabs.get());
+    REQUIRE(tree.focused_node() == tabs.get());
+    tabs->set_labels({});
+    CHECK(tree.focused_node() == nullptr);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(tabs->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK_FALSE(node->properties.state.focusable);
+    CHECK_FALSE(node->properties.state.focused);
+    CHECK(node->properties.actions == semantics::Action::none);
+}
+
 TEST_CASE("tabs paints labels plus one indicator", "[tabs][paint]") {
     auto tabs = widget::Tabs::create({"A", "B", "C"});
     scene::NanSceneTree tree;

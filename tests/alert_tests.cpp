@@ -417,6 +417,45 @@ TEST_CASE("alert without a title reports no semantics", "[alert][semantics]") {
     REQUIRE(node == nullptr);
 }
 
+TEST_CASE("alert dismiss button activates via semantics action", "[alert][semantics][action]") {
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(360.0F, 160.0F));
+    auto alert = widget::Alert::create();
+    alert->set_tone(theme::AlertTone::info);
+    alert->set_title("Heads up");
+    alert->set_description("Details");
+    alert->set_dismissible(true);
+    root->add_child(alert);
+
+    int dismiss_count = 0;
+    std::string recorded_tag;
+    auto owned_tag = std::make_shared<std::string>("alert-dismissed-safely");
+    alert->set_on_dismiss([&, owned_tag]() {
+        ++dismiss_count;
+        root->remove_child(*alert);
+        alert.reset();
+        // Reading a heap-backed capture after releasing `alert` catches self-destroying callback UAF.
+        recorded_tag = *owned_tag;
+    });
+
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(360.0F, 160.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto* alert_node = tree.semantics_tree().find(alert->semantics_id());
+    REQUIRE(alert_node != nullptr);
+    REQUIRE(alert_node->children.size() == 1);
+    const auto& dismiss_node = alert_node->children[0];
+    REQUIRE(dismiss_node.properties.role == semantics::Role::button);
+    CHECK(semantics::supports(dismiss_node.properties.actions, semantics::Action::focus));
+    CHECK(semantics::supports(dismiss_node.properties.actions, semantics::Action::activate));
+
+    CHECK(tree.perform_semantics_action(dismiss_node.id, {semantics::Action::activate}));
+    CHECK(dismiss_count == 1);
+    CHECK(alert == nullptr);
+    CHECK(recorded_tag == "alert-dismissed-safely");
+}
+
 TEST_CASE("alert is buildable through BuildContext", "[alert][authoring]") {
     // ComponentTraits 是模板，不实例化就不会被编译；这里真实走一遍 ui.make<>。
     reactive::Graph graph;

@@ -815,6 +815,55 @@ TEST_CASE("dropdown menu exposes menu surface and item semantics", "[dropdown-me
 }
 
 TEST_CASE(
+    "dropdown menu item rows execute semantics activate action",
+    "[dropdown-menu][semantics][action]"
+) {
+    MenuHarness harness;
+    std::vector<std::string> selected;
+    harness.menu->set_on_select([&](const std::string_view id) { selected.emplace_back(id); });
+    (void)harness.open_and_layout();
+    REQUIRE(harness.tree.update_semantics());
+
+    const auto* action =
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "New File");
+    REQUIRE(action != nullptr);
+    const auto action_id = action->id;
+
+    const auto* disabled = find_semantics_role(
+        harness.tree.semantics_tree(),
+        semantics::Role::list_item,
+        "Unavailable"
+    );
+    REQUIRE(disabled != nullptr);
+    CHECK_FALSE(harness.tree.perform_semantics_action(disabled->id, {semantics::Action::activate}));
+    CHECK(selected.empty());
+
+    CHECK(harness.tree.perform_semantics_action(action_id, {semantics::Action::activate}));
+    CHECK(selected == std::vector<std::string> {"new"});
+    CHECK_FALSE(harness.menu->is_open());
+
+    // Releasing the owning DropdownMenu inside on_select during semantics activation stays safe.
+    (void)harness.open_and_layout();
+    REQUIRE(harness.tree.update_semantics());
+    const auto* reopen_action =
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "New File");
+    REQUIRE(reopen_action != nullptr);
+    const auto reopen_action_id = reopen_action->id;
+    auto tag = std::make_shared<std::string>("menu-safe");
+    std::string observed;
+    harness.menu->set_on_select([&, tag](const std::string_view id) {
+        selected.emplace_back(id);
+        harness.body->remove_child(*harness.menu);
+        harness.menu.reset();
+        observed = *tag;
+    });
+    CHECK(harness.tree.perform_semantics_action(reopen_action_id, {semantics::Action::activate}));
+    CHECK(harness.menu == nullptr);
+    CHECK(observed == "menu-safe");
+    CHECK(selected == std::vector<std::string> {"new", "new"});
+}
+
+TEST_CASE(
     "dropdown menu set_items while open resyncs without dangling state",
     "[dropdown-menu][mutation]"
 ) {

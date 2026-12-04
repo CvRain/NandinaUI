@@ -64,8 +64,8 @@
 
 - `role`：`removable() ? semantics::Role::button : semantics::Role::generic`
 - `label`：当前 `text()`
-- `state`：`focusable = removable()`，`focused`
-- `actions`：`removable() ? semantics::Action::activate : semantics::Action::none`
+- `state`：`focusable = removable()`，`focused`（`set_removable(false)` 会清除并释放焦点）
+- `actions`：`removable() ? (semantics::Action::focus | semantics::Action::activate) : semantics::Action::none`；已覆写 `on_semantics_action()` 支持 `Action::activate`（触发移除）
 
 <!-- TODO: 补充无障碍实践说明。 -->
 
@@ -102,5 +102,3 @@
 ## 已知空白
 
 - 无 `disabled` 状态、无悬停/按下视觉态、不支持可勾选/可选中模式。
-- `semantics_properties()` 在可移除时声明了 `Action::activate`，但当前未覆写 `on_semantics_action()`。
-- `set_removable(false)` 尚未主动清除已持有的焦点状态。

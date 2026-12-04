@@ -473,6 +473,81 @@ TEST_CASE("pagination exposes a generic page-position semantics node", "[paginat
     REQUIRE(semantics::supports(node->properties.actions, semantics::Action::focus));
 }
 
+TEST_CASE(
+    "pagination executes semantics increment, decrement, set_value, and activate actions",
+    "[pagination][semantics][action]"
+) {
+    auto pagination = widget::Pagination::create();
+    pagination->set_page_count(10);
+    pagination->set_current_page(3);
+    std::vector<int> visited;
+    pagination->set_on_page_change([&](const int page) { visited.push_back(page); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(pagination);
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 80.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto* node = tree.semantics_tree().find(pagination->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::activate));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::increment));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::decrement));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::set_value));
+
+    CHECK(
+        tree.perform_semantics_action(pagination->semantics_id(), {semantics::Action::increment})
+    );
+    CHECK(pagination->current_page() == 4);
+
+    CHECK(
+        tree.perform_semantics_action(pagination->semantics_id(), {semantics::Action::decrement})
+    );
+    CHECK(pagination->current_page() == 3);
+
+    CHECK(tree.perform_semantics_action(
+        pagination->semantics_id(),
+        {semantics::Action::set_value, "8"}
+    ));
+    CHECK(pagination->current_page() == 8);
+
+    CHECK_FALSE(tree.perform_semantics_action(
+        pagination->semantics_id(),
+        {semantics::Action::set_value, "not-a-page"}
+    ));
+    CHECK(pagination->current_page() == 8);
+
+    // Move roving focus to the previous button (slot 0) and activate via semantics.
+    tree.set_focus(pagination.get());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    CHECK(tree.perform_semantics_action(pagination->semantics_id(), {semantics::Action::activate}));
+    CHECK(pagination->current_page() == 7);
+    CHECK(visited == std::vector<int> {4, 3, 8, 7});
+
+    pagination->set_disabled(true);
+    CHECK_FALSE(
+        tree.perform_semantics_action(pagination->semantics_id(), {semantics::Action::increment})
+    );
+    CHECK(pagination->current_page() == 7);
+    pagination->set_disabled(false);
+
+    // Emptying page_count while focused clears scene focus.
+    tree.set_focus(pagination.get());
+    REQUIRE(tree.focused_node() == pagination.get());
+    pagination->set_page_count(0);
+    CHECK(tree.focused_node() == nullptr);
+
+    // Increment at INT_MAX must stay at INT_MAX without signed overflow.
+    pagination->set_page_count(std::numeric_limits<int>::max());
+    pagination->set_current_page(std::numeric_limits<int>::max());
+    CHECK(
+        tree.perform_semantics_action(pagination->semantics_id(), {semantics::Action::increment})
+    );
+    CHECK(pagination->current_page() == std::numeric_limits<int>::max());
+}
+
 TEST_CASE("pagination paints one glyph per visible slot", "[pagination][paint]") {
     auto pagination = widget::Pagination::create();
     pagination->set_page_count(5);

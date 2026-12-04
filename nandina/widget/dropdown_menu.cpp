@@ -90,6 +90,10 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             }
 
+            void set_row_index(const std::size_t index) noexcept {
+                row_index_ = index;
+            }
+
             /// 指针悬停 / 键盘高亮是两条独立的状态位：鼠标进入时两者同时为真（按悬停
             /// 配色），键盘导航清掉悬停后只剩高亮（按 focus 配色）。
             void set_state(const bool hovered, const bool highlighted) {
@@ -143,6 +147,8 @@ namespace nandina::widget
                     .actions = disabled_ ? semantics::Action::none : semantics::Action::activate,
                 };
             }
+
+            auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
@@ -363,6 +369,7 @@ namespace nandina::widget
                 shortcut_text_.apply_font_context(context);
             }
 
+            std::size_t row_index_ = 0;
             MenuItemKind kind_ = MenuItemKind::action;
             std::string label_;
             std::string shortcut_;
@@ -487,6 +494,14 @@ namespace nandina::widget
                 return focus_.active_index();
             }
 
+            [[nodiscard]] auto activate_index_from_semantics(const std::size_t index) -> bool {
+                if (index >= items_.size() || !menu_item_is_activatable(items_[index])) {
+                    return false;
+                }
+                activate_index(static_cast<int>(index));
+                return true;
+            }
+
             // ─── 输入 ────────────────────────────────────────────────────
 
             [[nodiscard]] auto is_focusable() const -> bool override {
@@ -574,8 +589,10 @@ namespace nandina::widget
                 }
                 item_nodes_.clear();
                 item_nodes_.reserve(items_.size());
-                for (const auto& item: items_) {
+                for (std::size_t i = 0; i < items_.size(); ++i) {
+                    const auto& item = items_[i];
                     auto node = std::make_shared<MenuItemNode>(item.kind);
+                    node->set_row_index(i);
                     node->sync(item);
                     if (style_ready_) {
                         node->set_style(style_, context_);
@@ -638,10 +655,10 @@ namespace nandina::widget
                 if (!menu_item_is_activatable(item)) {
                     return;
                 }
-                // 拷贝 id：用户回调里可能 set_items() 并重建整个列表。
+                // 拷贝 id 与回调：用户回调里可能 set_items() 或替换回调。
                 const std::string id = item.id;
-                if (on_activate_) {
-                    on_activate_(id);
+                if (auto callback = on_activate_) {
+                    callback(id);
                 }
             }
 
@@ -760,6 +777,22 @@ namespace nandina::widget
             std::function<void(std::string_view)> on_hover_;
             std::function<void()> on_close_level_;
         };
+
+        auto MenuItemNode::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+            if (request.action != semantics::Action::activate || disabled_
+                || kind_ == MenuItemKind::separator || kind_ == MenuItemKind::label)
+            {
+                return false;
+            }
+            auto* parent_node = parent();
+            if (parent_node == nullptr) {
+                return false;
+            }
+            const auto self = weak_from_this().lock();
+            const auto surface_guard = parent_node->weak_from_this().lock();
+            return static_cast<MenuSurface*>(parent_node)
+                ->activate_index_from_semantics(row_index_);
+        }
     } // namespace internal
 
     DropdownMenu::DropdownMenu(
@@ -1126,15 +1159,25 @@ namespace nandina::widget
     }
 
     void DropdownMenu::handle_activate(const std::string_view id) {
+        const auto self = weak_from_this().lock();
+        DropdownMenu* root = this;
+        while (root->parent_menu_ != nullptr) {
+            root = root->parent_menu_;
+        }
+        const auto root_guard =
+            root != this ? root->weak_from_this().lock() : std::shared_ptr<scene::NanNode> {};
+
         auto& items = surface_->items_mutable();
         const MenuItem* item = find_menu_item(items, id);
         if (item == nullptr || !menu_item_is_activatable(*item)) {
             return;
         }
+        const std::string owned_id(id);
+        const MenuItemKind kind = item->kind;
 
-        switch (item->kind) {
+        switch (kind) {
             case MenuItemKind::action:
-                notify_select(id);
+                notify_select(owned_id);
                 // 任意深度的动作菜单都关闭整棵菜单。
                 close_menu_tree();
                 break;
@@ -1142,16 +1185,16 @@ namespace nandina::widget
             case MenuItemKind::radio:
                 // toggle 只在 mode 允许且条目可勾选时改变状态；无论是否改变都视为一次
                 // 激活（mode == none 时它是纯动作菜单，仍应通知 on_select）。
-                (void)selection_.toggle(items, id);
+                (void)selection_.toggle(items, owned_id);
                 surface_->refresh_item_states();
-                notify_select(id);
+                notify_select(owned_id);
                 // 勾选 / 单选菜单**保持打开**：用户可以连续改多项，单选的互斥由
                 // MenuSelection 在同层 radio 之间完成。
                 break;
             case MenuItemKind::submenu:
-                handle_hover(id);
-                if (on_submenu_) {
-                    on_submenu_(id);
+                handle_hover(owned_id);
+                if (auto callback = on_submenu_) {
+                    callback(owned_id);
                 }
                 break;
             case MenuItemKind::separator:
@@ -1203,8 +1246,8 @@ namespace nandina::widget
     }
 
     void DropdownMenu::notify_select(const std::string_view id) {
-        if (on_select_) {
-            on_select_(id);
+        if (auto callback = on_select_) {
+            callback(id);
         }
         item_selected_.emit(std::string(id));
     }

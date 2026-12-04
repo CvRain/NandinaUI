@@ -19,6 +19,7 @@
 #include "primitives/focus_ring_painter.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <utility>
 
@@ -171,8 +172,11 @@ namespace nandina::widget
         options_ = std::move(options);
         if (options_.empty()) {
             selected_index_ = 0;
-            if (open_committed_index_.has_value()) {
-                open_committed_index_ = 0;
+            open_committed_index_.reset();
+            close();
+            focused_ = false;
+            if (is_inside_tree() && get_tree()->focused_node() == this) {
+                get_tree()->set_focus(nullptr);
             }
         }
         else {
@@ -184,8 +188,9 @@ namespace nandina::widget
         }
         rebuild_texts();
         apply_text_styles();
-        mark_layout_dirty();
-        mark_semantics_dirty();
+        mark_dirty(
+            scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
+        );
         refresh_portal();
     }
 
@@ -255,7 +260,7 @@ namespace nandina::widget
     }
 
     void Select::open() {
-        if (disabled_ || open_) {
+        if (disabled_ || open_ || options_.empty()) {
             return;
         }
         open_committed_index_ = selected_index_;
@@ -797,18 +802,58 @@ namespace nandina::widget
     }
 
     auto Select::semantics_properties() const -> semantics::Properties {
+        const bool interactive = !disabled_ && !options_.empty();
         return {
             .role = semantics::Role::combobox,
             .label = std::string(selected_label()),
             .value = std::to_string(selected_index_),
             .state =
                 {
-                    .focusable = !disabled_ && !options_.empty(),
+                    .focusable = interactive,
                     .focused = focused_,
                     .disabled = disabled_,
+                    .expanded = open_,
                 },
-            .actions = disabled_ ? semantics::Action::none : semantics::Action::focus,
+            .actions = interactive ? (semantics::Action::focus | semantics::Action::activate
+                                      | semantics::Action::increment | semantics::Action::decrement
+                                      | semantics::Action::set_value)
+                                   : semantics::Action::none,
         };
+    }
+
+    auto Select::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (disabled_ || options_.empty()) {
+            return false;
+        }
+        if (request.action == semantics::Action::activate) {
+            if (open_) {
+                close();
+            }
+            else {
+                open();
+            }
+            return true;
+        }
+        if (request.action == semantics::Action::increment) {
+            select(selected_index_ + 1);
+            return true;
+        }
+        if (request.action == semantics::Action::decrement) {
+            select(selected_index_ - 1);
+            return true;
+        }
+        if (request.action != semantics::Action::set_value) {
+            return false;
+        }
+        int requested = 0;
+        const char* begin = request.value.data();
+        const char* end = begin + request.value.size();
+        const auto [parsed, error] = std::from_chars(begin, end, requested);
+        if (error != std::errc {} || parsed != end) {
+            return false;
+        }
+        select(requested);
+        return true;
     }
 
     void Select::rebuild_texts() {

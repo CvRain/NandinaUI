@@ -59,6 +59,7 @@ namespace nandina::widget
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
+        auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
         void apply_text_style();

@@ -87,7 +87,8 @@
 - `label`：当前 `placeholder()`
 - `value`：当前 `text()`
 - `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked = is_open()`（以 `checked` 表达展开态）
-- `actions`：`disabled() ? Action::none : (Action::focus | Action::set_value | Action::activate)`；已覆写 `on_semantics_action()`（`activate` 打开弹层，`set_value` 静默调用 `set_text()`）
+- `actions`：`disabled() ? Action::none : (Action::focus | Action::set_value | Action::activate)`；已覆写 `on_semantics_action()`（`activate` 打开弹层，`set_value` 静默调用 `set_text()`）；`Action::focus` 经 `focus_delegate()` 落到内部 `TextField`
+- 候选行（`list_item`）各自实现 `on_semantics_action(Action::activate)`，复用与点击/回车相同的选中路径；禁用行不声明 action
 
 <!-- TODO: 补充无障碍实践说明。 -->
 

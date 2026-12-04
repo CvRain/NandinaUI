@@ -10,6 +10,7 @@
 
 #include "../render/draw_context.hpp"
 #include "../scene/input_event.hpp"
+#include "../scene/scene_tree.hpp"
 #include "../theme/theme_manager.hpp"
 #include "primitives/box_painter.hpp"
 #include "primitives/focus_ring_painter.hpp"
@@ -49,9 +50,19 @@ namespace nandina::widget
     }
 
     void Chip::set_removable(const bool removable) {
+        if (removable_ == removable) {
+            return;
+        }
         removable_ = removable;
-        mark_layout_dirty();
-        mark_semantics_dirty();
+        if (!removable_) {
+            focused_ = false;
+            if (is_inside_tree() && get_tree()->focused_node() == this) {
+                get_tree()->set_focus(nullptr);
+            }
+        }
+        mark_dirty(
+            scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
+        );
     }
 
     auto Chip::removable() const -> bool {
@@ -235,8 +246,17 @@ namespace nandina::widget
             .role = removable_ ? semantics::Role::button : semantics::Role::generic,
             .label = text_string_,
             .state = {.focusable = removable_, .focused = focused_},
-            .actions = removable_ ? semantics::Action::activate : semantics::Action::none,
+            .actions = removable_ ? (semantics::Action::focus | semantics::Action::activate)
+                                  : semantics::Action::none,
         };
+    }
+
+    auto Chip::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (!removable_ || request.action != semantics::Action::activate) {
+            return false;
+        }
+        remove();
+        return true;
     }
 
     void Chip::apply_text_style() {
@@ -256,8 +276,9 @@ namespace nandina::widget
     }
 
     void Chip::remove() {
-        if (on_remove_) {
-            on_remove_();
+        const auto self = weak_from_this().lock();
+        if (auto callback = on_remove_) {
+            callback();
         }
         removed_.emit();
     }

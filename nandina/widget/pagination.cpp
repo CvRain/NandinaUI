@@ -16,7 +16,9 @@
 #include "primitives/focus_ring_painter.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -55,9 +57,17 @@ namespace nandina::widget
         }
         page_count_ = next;
         current_page_ = clamp_page(current_page_);
+        if (page_count_ < 1) {
+            hover_index_ = -1;
+            focused_ = false;
+            if (is_inside_tree() && get_tree()->focused_node() == this) {
+                get_tree()->set_focus(nullptr);
+            }
+        }
         model_dirty_ = true;
-        mark_layout_dirty();
-        mark_semantics_dirty();
+        mark_dirty(
+            scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
+        );
         relayout();
     }
 
@@ -137,10 +147,12 @@ namespace nandina::widget
         mark_dirty(
             scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
         );
-        if (on_page_change_) {
-            on_page_change_(current_page_);
+        const auto self = weak_from_this().lock();
+        const int committed = current_page_;
+        if (auto callback = on_page_change_) {
+            callback(committed);
         }
-        page_changed_.emit(current_page_);
+        page_changed_.emit(committed);
         relayout();
     }
 
@@ -241,12 +253,13 @@ namespace nandina::widget
         if (page_count_ < 1) {
             return pages;
         }
-        const int siblings = std::max(0, sibling_count_);
+        const std::int64_t siblings = std::max(0, sibling_count_);
+        const std::int64_t total = page_count_;
         // 总量小的时候直接全展开，避免出现 "1 … 3" 这种只有一个间隙的省略号。
-        if (page_count_ <= siblings * 2 + 5) {
-            pages.reserve(static_cast<std::size_t>(page_count_));
-            for (int page = 1; page <= page_count_; ++page) {
-                pages.push_back(page);
+        if (total <= siblings * 2 + 5) {
+            pages.reserve(static_cast<std::size_t>(total));
+            for (std::int64_t page = 1; page <= total; ++page) {
+                pages.push_back(static_cast<int>(page));
             }
             return pages;
         }
@@ -254,10 +267,12 @@ namespace nandina::widget
         std::vector<int> wanted;
         wanted.push_back(1);
         wanted.push_back(page_count_);
-        for (int page = current_page_ - siblings; page <= current_page_ + siblings; ++page) {
-            if (page >= 1 && page <= page_count_) {
-                wanted.push_back(page);
-            }
+        const std::int64_t begin =
+            std::max<std::int64_t>(1, static_cast<std::int64_t>(current_page_) - siblings);
+        const std::int64_t end =
+            std::min<std::int64_t>(total, static_cast<std::int64_t>(current_page_) + siblings);
+        for (std::int64_t page = begin; page <= end; ++page) {
+            wanted.push_back(static_cast<int>(page));
         }
         std::ranges::sort(wanted);
         const auto unique_end = std::ranges::unique(wanted).begin();
@@ -389,10 +404,14 @@ namespace nandina::widget
         }
         switch (kind) {
             case ItemKind::previous:
-                go_to_page(current_page_ - 1);
+                if (current_page_ > 1) {
+                    go_to_page(current_page_ - 1);
+                }
                 break;
             case ItemKind::next:
-                go_to_page(current_page_ + 1);
+                if (current_page_ < page_count_) {
+                    go_to_page(current_page_ + 1);
+                }
                 break;
             case ItemKind::page:
                 go_to_page(page);
@@ -605,8 +624,50 @@ namespace nandina::widget
                     .disabled = disabled_,
                 },
             .actions = disabled_ ? semantics::Action::none
-                                 : (semantics::Action::focus | semantics::Action::activate),
+                                 : (semantics::Action::focus | semantics::Action::activate
+                                    | semantics::Action::increment | semantics::Action::decrement
+                                    | semantics::Action::set_value),
         };
+    }
+
+    auto Pagination::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (disabled_ || page_count_ < 1) {
+            return false;
+        }
+        if (request.action == semantics::Action::increment) {
+            if (current_page_ < page_count_) {
+                go_to_page(current_page_ + 1);
+            }
+            return true;
+        }
+        if (request.action == semantics::Action::decrement) {
+            if (current_page_ > 1) {
+                go_to_page(current_page_ - 1);
+            }
+            return true;
+        }
+        if (request.action == semantics::Action::activate) {
+            ensure_model();
+            if (focus_index_ < 0 || static_cast<std::size_t>(focus_index_) >= items_.size()
+                || !items_[static_cast<std::size_t>(focus_index_)].enabled)
+            {
+                return false;
+            }
+            activate_item(focus_index_);
+            return true;
+        }
+        if (request.action != semantics::Action::set_value) {
+            return false;
+        }
+        int requested = 0;
+        const char* begin = request.value.data();
+        const char* end = begin + request.value.size();
+        const auto [parsed, error] = std::from_chars(begin, end, requested);
+        if (error != std::errc {} || parsed != end) {
+            return false;
+        }
+        go_to_page(requested);
+        return true;
     }
 
     void Pagination::apply_text_styles() {

@@ -83,7 +83,7 @@
 - `label`：当前 `selected_label()`
 - `value`：`std::to_string(selected_index())`
 - `state`：`focusable = !disabled && !labels.empty()`，`focused`，`disabled`，`selected = true`
-- `actions`：`disabled ? Action::none : Action::focus`
+- `actions`：`(!disabled && !labels.empty()) ? (Action::focus | Action::increment | Action::decrement | Action::set_value) : Action::none`；已覆写 `on_semantics_action()`（`increment`/`decrement`/`set_value` 切换选中标签）
 
 <!-- TODO: 补充无障碍实践说明。 -->
 

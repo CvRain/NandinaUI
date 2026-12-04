@@ -18,6 +18,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -486,4 +487,150 @@ TEST_CASE(
     REQUIRE_FALSE(overridden.scrim == base.scrim);
     REQUIRE_FALSE(overridden.highlight_text == base.highlight_text);
     REQUIRE_FALSE(overridden.checked_indicator == base.checked_indicator);
+}
+
+TEST_CASE(
+    "command palette result rows execute semantics activate action",
+    "[command-palette][semantics][action]"
+) {
+    PaletteHarness harness;
+    std::vector<std::string> selected;
+    harness.palette->set_on_select([&](const std::string_view id) { selected.emplace_back(id); });
+    harness.open();
+    REQUIRE(harness.tree.update_semantics());
+
+    const semantics::Node* open_row = nullptr;
+    const semantics::Node* disabled_row = nullptr;
+    auto walk = [&](auto&& self, const semantics::Node& node) -> void {
+        if (node.properties.role == semantics::Role::list_item) {
+            if (node.properties.label == "打开文件") {
+                open_row = &node;
+            }
+            else if (node.properties.label == "另存为") {
+                disabled_row = &node;
+            }
+        }
+        for (const auto& child: node.children) {
+            self(self, child);
+        }
+    };
+    for (const auto& root: harness.tree.semantics_tree().roots) {
+        walk(walk, root);
+    }
+
+    REQUIRE(open_row != nullptr);
+    REQUIRE(disabled_row != nullptr);
+    CHECK_FALSE(open_row->properties.state.focusable);
+    CHECK_FALSE(disabled_row->properties.state.focusable);
+    CHECK(semantics::supports(open_row->properties.actions, semantics::Action::activate));
+    CHECK_FALSE(semantics::supports(disabled_row->properties.actions, semantics::Action::activate));
+
+    CHECK_FALSE(
+        harness.tree.perform_semantics_action(disabled_row->id, {semantics::Action::activate})
+    );
+    CHECK(selected.empty());
+
+    const auto open_id = open_row->id;
+    CHECK(harness.tree.perform_semantics_action(open_id, {semantics::Action::activate}));
+    CHECK(selected == std::vector<std::string> {"file.open"});
+    CHECK_FALSE(harness.palette->is_open());
+
+    // Reopen and verify mutating items + releasing owner inside on_select stays ASan-safe.
+    harness.open();
+    REQUIRE(harness.tree.update_semantics());
+    const semantics::Node* new_row = nullptr;
+    auto find_new = [&](auto&& self, const semantics::Node& node) -> void {
+        if (node.properties.role == semantics::Role::list_item
+            && node.properties.label == "新建文件")
+        {
+            new_row = &node;
+        }
+        for (const auto& child: node.children) {
+            self(self, child);
+        }
+    };
+    for (const auto& root: harness.tree.semantics_tree().roots) {
+        find_new(find_new, root);
+    }
+    REQUIRE(new_row != nullptr);
+    const auto new_id = new_row->id;
+    auto tag = std::make_shared<std::string>("palette-safe");
+    std::string observed;
+    harness.palette->set_on_select([&, tag](const std::string_view id) {
+        selected.emplace_back(id);
+        harness.palette->set_items({});
+        harness.body->remove_child(*harness.palette);
+        harness.palette.reset();
+        observed = *tag;
+    });
+    CHECK(harness.tree.perform_semantics_action(new_id, {semantics::Action::activate}));
+    CHECK(harness.palette == nullptr);
+    CHECK(observed == "palette-safe");
+    CHECK(selected == std::vector<std::string> {"file.open", "file.new"});
+
+    // In tree-mount fallback (no OverlayHost), root CommandPalette exposes and executes activate.
+    auto tree_palette = widget::CommandPalette::create(sample_items());
+    std::vector<std::string> tree_selected;
+    tree_palette->set_on_select([&](const std::string_view id) { tree_selected.emplace_back(id); });
+    scene::NanSceneTree fallback_tree;
+    fallback_tree.set_root(tree_palette);
+    (void)fallback_tree.layout_root(foundation::NanSize(720.0F, 480.0F));
+    tree_palette->open();
+    (void)fallback_tree.layout_root(foundation::NanSize(720.0F, 480.0F));
+    REQUIRE(fallback_tree.update_semantics());
+    const auto* root_node = fallback_tree.semantics_tree().find(tree_palette->semantics_id());
+    REQUIRE(root_node != nullptr);
+    CHECK(semantics::supports(root_node->properties.actions, semantics::Action::activate));
+    CHECK(fallback_tree.perform_semantics_action(
+        tree_palette->semantics_id(),
+        {semantics::Action::activate}
+    ));
+    CHECK(tree_selected == std::vector<std::string> {"file.new"});
+}
+
+TEST_CASE(
+    "command palette root activate action tracks whether the highlighted row is activatable",
+    "[command-palette][semantics][action]"
+) {
+    // Tree-mount fallback keeps the CommandPalette node itself visible, so its root semantic
+    // node is addressable by `perform_semantics_action()` (overlay mode exposes the panel/dialog
+    // node plus the per-row list items instead).
+    auto palette = widget::CommandPalette::create(
+        std::vector<widget::MenuItem> {
+            widget::MenuItem {.id = "blocked", .label = "禁用项", .disabled = true},
+            widget::MenuItem {.id = "open", .label = "可用项"},
+        }
+    );
+    std::vector<std::string> selected;
+    palette->set_on_select([&selected](const std::string_view id) { selected.emplace_back(id); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(palette);
+    (void)tree.layout_root(foundation::NanSize(720.0F, 480.0F));
+    palette->open();
+    (void)tree.layout_root(foundation::NanSize(720.0F, 480.0F));
+    REQUIRE(tree.update_semantics());
+
+    // Disabled rows stay focusable (menu_model rule 1), so the initial highlight can land on
+    // one; the declared root action must track activatability, not merely "non-empty active id".
+    REQUIRE(palette->active_id() == "blocked");
+    const auto* root = tree.semantics_tree().find(palette->semantics_id());
+    REQUIRE(root != nullptr);
+    CHECK_FALSE(semantics::supports(root->properties.actions, semantics::Action::activate));
+    CHECK_FALSE(
+        tree.perform_semantics_action(palette->semantics_id(), {semantics::Action::activate})
+    );
+    CHECK(selected.empty());
+
+    // Moving to an actionable row restores the declared and executable activate action.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(palette->active_id() == "open");
+    REQUIRE(tree.update_semantics());
+    root = tree.semantics_tree().find(palette->semantics_id());
+    REQUIRE(root != nullptr);
+    CHECK(semantics::supports(root->properties.actions, semantics::Action::activate));
+    CHECK(tree.perform_semantics_action(palette->semantics_id(), {semantics::Action::activate}));
+    CHECK(selected == std::vector<std::string> {"open"});
 }
