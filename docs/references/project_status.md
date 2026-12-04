@@ -133,9 +133,12 @@ showcase 页面的小视口/零尺寸、反复换边和页面销毁回调测试�
 
 兼容层退出会跨多个模块，需跑主套件、ASan/UBSan unit、no-RTTI unit，核对 suite 注册、SDK 导出与独立 include/消费者；构建和测试不得通过管道掩盖失败。anchors 实现还需覆盖重复布局、兄弟依赖、环、重挂载、绘制/命中同序与语义 bounds。真实窗口手感仍由作者在 playground/showcase 验收，自动测试不能替代。
 
-## 应用示例：从 lab 到 notebook（2026-10-28 起）
+## 应用示例：从 lab 到 notebook，并于 2026-12-04 移出主仓
 
-P2.4 的 `examples/lab` 已退役，示例应用改为 `examples/notebook`：目标是一个较完整的个人笔记软件，按批持续演进，而不是一次交付完整产品。
+> **2026-12-04 仓库边界调整**：主仓已移除 `examples/notebook/` 与 Meson `examples` 选项，
+> 完整示例应用迁移至独立仓库 `NandinaExample`（基于 1.0 稳定后的 API 重写）；下文保留历史记录。
+
+P2.4 的 `examples/lab` 已退役，示例应用曾改为 `examples/notebook`：目标是一个较完整的个人笔记软件，按批持续演进，而不是一次交付完整产品。
 
 - **已落地**：SQLite 数据层（连接/statement/事务、`schema_migrations` 与 `PRAGMA user_version`、资源驱动迁移、user/note-group/note/todo 模型与仓储、`DataError` + `std::expected` 错误约定）；`notebook-data` 单元测试覆盖迁移顺序/缺口/重命名、CRUD、所有权与级联。账户侧已接入 `AuthService`（PBKDF2-HMAC-SHA256，版本化盐/迭代参数）、`UserService` 注册与登录校验、`NotebookStore` 当前用户信号，以及登录/注册/占位工作区三条路由；`notebook-data` 同时覆盖哈希、错误口令、未知账户与重复注册。
 - **已落地（B3 最小垂直切片，2026-11-13）**：签入工作区三栏（分组筛选/新建、笔记列表、标题/正文编辑器、新建/保存/删除），`NotebookStore` 暴露 `group_list()`/`note_list()`/`selected_group()`/`selected_note()` 与笔记/分组 CRUD；`notebook-data` 新增 `[notebook][store]` 覆盖列表、选择、CRUD 与登出清理。**后续**：UI 交互/视觉验收（playground）、todo UI、富文本、分组改名/删除、删除确认与错误重试；页面组件先在 `showcase/` 编写并做视觉验收，notebook 负责组合。

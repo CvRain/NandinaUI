@@ -86,7 +86,7 @@ jobs:
             -Dlinux_window_system=x11 -Dsdl_backend=enabled \
             -Dsdl3_source=vendored -Dsdl3_linkage=static \
             -Dsdl_page_probe=true -Dbuild_tests=false -Dshowcase=false \
-            -Dexamples=false -Dresource_tools=false -Dresource_sqlite=disabled
+            -Dresource_tools=false -Dresource_sqlite=disabled
       - name: Build the page probe
         run: meson compile -C buildDir-visual nandina_sdl_page_probe
       - name: Capture twice, check determinism and compare approved CPU goldens

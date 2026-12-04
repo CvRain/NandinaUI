@@ -18,6 +18,11 @@
 
 ## 2. 三档分类
 
+2026-12-04 主仓移除 `examples/`（构建侧变化，非 SDK API）：原 `examples/notebook/` 与
+Meson `examples` 选项从主仓移除，完整示例与综合应用迁移至独立仓库 `NandinaExample` 重写；
+主仓保留核心库、资源工具、`showcase/` 参考应用、`tests/fixtures/sdk_app` 下游消费契约与文档。
+头文件总数不变（220 = 202 experimental + 18 internal）。
+
 2026-12-04 组件桌面交互收口：焦点环独立解析、Tooltip 键盘可达性、展开语义收敛与表单体验补齐
 （experimental 行为增量，头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
 - `nandina/widget/switch.hpp`、`checkbox.hpp`、`radio_button.hpp`、`slider.hpp`、`toggle.hpp`
