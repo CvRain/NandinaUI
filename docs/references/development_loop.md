@@ -19,8 +19,8 @@
 文档提交只推进文档状态；历史日志不计为本轮测试，shader 生成也不计为目标设备加载。
 未定行为先收敛，未具备设备的验收保留限制，不能勾选为全部完成。
 
-`examples/notebook` 的服务与 UI、`showcase/` 的组件由维护者手工编写；框架改动不代写这些正文。
-Showcase 仍承担组件视觉验收职责，历史 `examples/lab` 记录不代表当前 notebook UI 已完成。
+`showcase/` 的组件正文由维护者手工编写；框架改动不代写这些正文。
+Showcase 承担组件视觉验收职责；示例应用已独立迁至外部仓库 `NandinaExample`（历史 `examples/lab` 与 `examples/notebook` 记录保留归档）。
 
 纯文档轮检查相对链接/锚点、专题状态与主排期一致性、`git diff --check` 和提交范围；
 不为计划变更重跑整套 C++ 构建。代码轮继续遵守下列三套验证与专项关口。
@@ -46,10 +46,10 @@ meson compile -C buildDir && meson test -C buildDir
 # 注意：先编译再测试，且用 && 连起来
 meson compile -C buildDir-asan && \
   LSAN_OPTIONS=detect_leaks=0 meson test -C buildDir-asan --suite unit --print-errorlogs
-# 精简/sanitizer 配置若用 -Dresource_tools=false，必须同时加 -Dshowcase=false
-# 和 -Dexamples=false：两者都构建资源包，没有资源工具链时配置阶段直接报错
-# （或用 -Dexternal_nanres=<nanres> 保留它们）。
-# 无 SDL 的 headless 配置同样要 -Dshowcase=false -Dexamples=false。
+# 精简/sanitizer 配置若用 -Dresource_tools=false，必须同时加 -Dshowcase=false：
+# showcase 构建资源包，没有资源工具链时配置阶段直接报错
+# （或用 -Dexternal_nanres=<nanres> 保留它）。
+# 无 SDL 的 headless 配置同样要 -Dshowcase=false。
 
 meson compile -C buildDir-no-rtti && \
   meson test -C buildDir-no-rtti --suite unit --print-errorlogs

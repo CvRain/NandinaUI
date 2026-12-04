@@ -98,7 +98,8 @@ application shell. Version `0.1.0-alpha.1`.
 - **`Select` 键盘确认/取消通知与 `RadioGroup` 禁用成员防护修复 (2026-12-03; `docs/components/select.md`, `docs/components/radio_button.md`)**: (1) `Select` 增加打开态已提交基线 `open_committed_index_` 与 `preview_selected_index()`：打开态方向键/typeahead 仅更新预览高亮（不触发事件），`Enter`/`Space`/点击选项行经 `select()` 与打开前基线比较并在变更时触发恰好一次 owner-release 安全的 `on_change` + `selection_changed`，而 `Escape`/点击外部/失焦/`set_disabled(true)`/`on_exit_tree()` 通过 `close()` 静默回退未提交预览，程序化 `set_selected_index()` 同步更新基线；(2) `RadioGroup` 通过实时 `!disabled()` 过滤同步 `RovingFocus` 并在 `move_focus()` 前重同步，`RadioGroup::select()` 拒绝 `nullptr`/未注册/`disabled()` 成员，`RadioButton::on_input()` 在方向键分支前优先守卫 `disabled()`；两篇组件文档同步移除对应「已知空白」。
 - **组件无障碍语义动作（`on_semantics_action`）与声明一致性收口 (2026-12-04; `docs/components/{chip,select,tabs,alert,dropdown_menu,combobox,command_palette}.md`)**: 清零“声明 `Action::activate` 但未覆写 `on_semantics_action()`”的组件缺口并补齐交互语义动作、空态焦点清理与全链路 owner-release 安全：(1) `Chip` 实现 `on_semantics_action(Action::activate)`、声明 `focus|activate`、`set_removable(false)` 主动清焦并释放场景树焦点、`remove()` 保活回调；(2) `AlertDismissButton` / `BreadcrumbLink` 声明 `focus|activate` 并实现 `on_semantics_action(Action::activate)`，`Pressable::emit_click()` 与 `Alert::set_dismissible()` 均保活宿主并拷贝回调；(3) `Pagination` 实现 `activate`/`increment`/`decrement`/`set_value`（严格 `std::from_chars` 解析、防 `INT_MAX` 溢出）、`set_page_count(0)` 清焦且 `go_to_page()` 保活回调；(4) `Select` 暴露 `state.expanded = open_`、空选项时关闭弹层并清焦/清空 `actions` 并实现 `activate`/`increment`/`decrement`/`set_value`；(5) `Tabs` 空标签时清焦/清空 `actions` 并实现 `increment`/`decrement`/`set_value` 且 `select()` 保活回调；(6) `DropdownMenu::MenuItemNode` / `Combobox::ComboboxOptionNode` / `CommandPalette::CommandPaletteRow` 实现 `on_semantics_action(Action::activate)`，`DropdownMenu::handle_activate` / `Combobox::activate_id` / `CommandPalette::activate_id` 全链路保活宿主并快照字段/回调，`CommandPalette` 补齐根 `Action::activate` 声明并同步行禁用态；(7) `NanSceneTree::perform_semantics_action(Action::focus)` 支持 `focus_delegate()` 且 `Combobox::focus_delegate()` 指向内嵌 `TextField`。二次复核补齐：`CommandPalette` 根 `Action::activate` 只在当前高亮条目可激活时声明（与 `on_semantics_action` 实际可执行性一致），并同步菜单族条目行/面板激活分发文档与 `[command-palette][semantics][action]` 回归用例。
 - **组件桌面交互收口：焦点环独立解析、Tooltip 键盘可达性与展开语义收敛 (2026-12-04; `docs/components/{slider,switch,checkbox,radio_button,toggle,tooltip,popover,dropdown_menu,context_menu,combobox,text_field}.md`, `docs/components/selection_and_navigation.md`, `docs/references/sdk_surface.md`)**: (1) `Switch`/`Checkbox`/`RadioButton`/`Slider`/`Toggle` 的焦点环改为按 focused 状态独立解析（`focused() && !disabled() && focus_hint_visible()`），不再被互斥 `visual_state()` 的 hovered/pressed/dragging 吃掉；未聚焦静态渲染不变，Linux CPU+SDF golden 0 差异；(2) `Tooltip` 经 `on_input_capture()` 支持键盘/程序化 focus-show（兼容 `TextField`/`TextArea`/`Combobox`，同步修正 `EditableText` 不再吞掉 `focus_enter`/`focus_leave`）与 Escape 关闭（冒泡阶段，触发控件持有焦点时消费且不移动焦点），区分指针点击焦点（不抢先弹出且移出正常隐藏）与键盘焦点（组合条件），Escape 后遵守 hover `delay()` 并在替换活动触发控件时清理悬停/焦点态；(3) `Popover`/`DropdownMenu`/`ContextMenu`/`Combobox` 的展开态收敛为 `semantics::State::expanded`，不再以 `state.checked` 承载展开/收起（语义破坏性变更，测试/文档/`sdk_surface.md` 同步）；(4) `NodeBuilder` 新增 `.placeholder(std::string)` / `.read_only(bool)` / `.invalid(bool)` 简写；(5) `RadioGroup::handle_key()` 把方向键 / Home / End / PageUp / PageDown 交给共享 `RovingFocus`，`RadioButton::on_input` 转发导航键（成员 typeahead 仍未提供）。无新头文件，头文件总数保持 220。
-- **Baseline counts**: 147 tests (124 unit + 23 integration), 220 headers (202 experimental +
+- **主仓移除 `examples/`（2026-12-04；独立至 `NandinaExample`）**: 删除 `examples/notebook/` 与 Meson `examples` 选项，移除 `meson.build` / `.github/workflows/{ci,visual-golden}.yml` / `tests/resource_build_matrix_test.py` 中的 `examples` 入口（`tests/fixtures/sdk_app` 保留作为最小下游消费契约；历史 P2.4 `lab`/`notebook` 验收记录保留归档）。主套件基线调整为 **146**（123 unit + 23 integration）。
+- **Baseline counts**: 146 tests (123 unit + 23 integration), 220 headers (202 experimental +
   18 internal), 32 approved page goldens (Linux 9 pages × CPU/SDF = 18 + Windows 7 pages × CPU/SDF = 14), 46 public
   components; the CPU page-golden CI gate is blocking (9 Linux CPU pages).
 - **Do not over-claim**: Windows is experimental (only real exit codes/logs count; GPU/SDF and
@@ -106,7 +107,7 @@ application shell. Version `0.1.0-alpha.1`.
   macOS unsupported. Open: real IME candidate placement / standalone Xorg / Windows
   interaction, Wayland fractional scaling, display hot-plug and online scale changes,
   app-level text-scale persistence & Windows appearance live re-verification, Theme Shell page and remaining
-  probe/golden coverage, notebook UI visual acceptance / todo / rich text, P4.8c build-time
+  probe/golden coverage, P4.8c build-time
   measurement batching. The registration contrast policy is wired (`shadow` default;
   `enforce`/`strict` opt-in) and encoded-sRGB offscreen + default-swapchain readback is verified
   on Windows 11 D3D12 and Linux Wayland Vulkan (RADV), but that is not a full color/accessibility
@@ -142,10 +143,9 @@ application shell. Version `0.1.0-alpha.1`.
     platforms) with a blocking CPU gate; fixed measure-time flex distribution, GlyphAtlas
     two-axis growth and 175% dropdown-menu text regressions. See `visual_regression.md`,
     `text_shaping_cost.md` §11.
-- **Data/resources and examples**: P1/P2 closed (scoped manager results, cache identity and
-  reclamation, resource identity/lock, `nanres keys` header). `examples/notebook` has its SQLite
-  data layer, account service, login/registration/home routes and a real workspace (group
-  filter + note list + editor; `notebook-data` 228 assertions). See
+- **Data/resources**: P1/P2 closed (scoped manager results, cache identity and
+  reclamation, resource identity/lock, `nanres keys` header). Standalone example apps now live in
+  the external `NandinaExample` repository (in-tree `examples/notebook` retired 2026-12-04). See
   `resource_build_and_deployment.md` §8.
 - The plan and exit criteria are **not** owned by this file: read
   `docs/references/development_roadmap.md` and the D5 contract
@@ -250,7 +250,6 @@ traversal. Use `defer_tree_mutation`, `queue_delete`, `post_layout`, or the anim
 | `docs/components/`, `docs/getting_started/`, `docs/guide/` | Component docs, tutorial, topic guides |
 | `stories/` | Narrative “why” and root-cause history |
 | `showcase/` | Reference application and visual acceptance target |
-| `examples/notebook/` | Integrated notebook example: SQLite data layer with resource-driven migrations, then services/UI. Data-layer tests sit beside it; UI tests live in untracked `playground/` |
 | `subprojects/`, `third_party/` | Vendored dependencies; do not edit or reformat |
 
 ## Development Commands
@@ -275,10 +274,7 @@ meson compile -C buildDir-asan && \
 meson compile -C buildDir-no-rtti && \
   meson test -C buildDir-no-rtti --suite unit --print-errorlogs
 
-# Notebook example participates in normal UI builds; disable with -Dexamples=false
-meson setup --reconfigure buildDir
-meson compile -C buildDir nandina_examples_notebook
-meson test -C buildDir notebook-data --print-errorlogs
+# Alternate configurations (no-SQLite, pure tools)
 meson compile -C buildDir-nosqlite && meson test -C buildDir-nosqlite --suite unit
 meson compile -C buildDir-tools && meson test -C buildDir-tools
 
@@ -293,16 +289,12 @@ python3 tools/check_test_suites.py buildDir
 python3 tools/release_check.py --ci --build-dir buildDir
 ```
 
-Useful options: `-Dbuild_ui=false` (resource tools only; examples are skipped), `-Dresource_sqlite=disabled`,
+Useful options: `-Dbuild_ui=false` (resource tools only), `-Dresource_sqlite=disabled`,
 `-Dresource_tools=false -Dexternal_nanres=/path/to/nanres`, `-Dsdl_backend=disabled
--Dshowcase=false -Dexamples=false` (headless), `-Dphysics2d=enabled`, `-Dcpp_rtti=false`.
-`examples` is true by default for UI builds and can be disabled explicitly; `build_ui=false`
-skips it. The notebook example needs the resource toolchain **and** `resource_sqlite=enabled`
-(it stores the app database and mounts the migration package through SQLite), so headless,
-tools-free and SQLite-disabled configurations pass `-Dexamples=false`. `resource_sqlite=auto`
-equals enabled. `showcase` and `examples` build resource packages, so
-`-Dresource_tools=false` without `-Dexternal_nanres` requires `-Dshowcase=false
--Dexamples=false` (otherwise configure stops with an explanatory error). Keep that in mind when
+-Dshowcase=false` (headless), `-Dphysics2d=enabled`, `-Dcpp_rtti=false`.
+`resource_sqlite=auto` equals enabled. `showcase` builds resource packages, so
+`-Dresource_tools=false` without `-Dexternal_nanres` requires `-Dshowcase=false`
+(otherwise configure stops with an explanatory error). Keep that in mind when
 configuring a tools-free sanitizer or minimal build directory.
 
 Gotchas: `meson test` does not rebuild; do not edit the workspace while the full suite runs
@@ -555,11 +547,10 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
 - **Coverage expectation**: no numeric percentage gate; require behavioral coverage of new public
   API/boundaries and configuration-specific builds. Do not edit tracked files during a full suite
   run, and do not trust a green `release_check` that reports SKIPs for unavailable tools.
-- **Example app test placement**: deterministic data-layer tests stay in the repository
-  (`examples/notebook/tests/`, registered as `notebook-data` on the `unit` suite so CI and Windows
-  cover them); UI/interaction and long-running app tests live in the untracked `playground/` and
-  are never cited as CI evidence. Reusable widgets are authored in `showcase/` with its visual
-  acceptance, then composed by the notebook.
+- **Standalone examples & playground boundary**: full example apps live in the external
+  `NandinaExample` repository (in-tree `examples/notebook` retired 2026-12-04); UI/interaction
+  experiments live in the untracked `playground/` and are never cited as CI evidence. Reusable
+  widgets and visual baselines live in `showcase/` and `tests/`.
 
 ### D2 review history
 

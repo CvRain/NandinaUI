@@ -44,11 +44,9 @@ NandinaUI（南天竹）是一个用 **C++26** 编写、基于 **Meson** 构建�
 - **可选 2D 物理** —— 基于 Box2D 3.x 的轻量物理桥（默认关闭）。
 - **无障碍语义** —— 控件语义树导出，为可访问性工具铺路。
 
-资源构建工具已与 UI 目标解耦，P2 闭环（工具拆分、作用域查询、身份/常量头、构建 lock 与示例
-资源链）已落地；综合示例应用 `examples/notebook` 随普通 UI 构建默认参与，可用 `-Dexamples=false`
-关闭。2026-10-28 起示例应用由 P2.4 的 `examples/lab` 改造为 notebook（个人笔记软件）；当前已落地
-SQLite 数据层与资源驱动的迁移、账户服务与登录/注册，以及签入工作区第一切片（分组筛选、笔记
-列表与标题/正文编辑器 CRUD）。UI 视觉验收与更多业务页按批推进。
+资源构建工具已与 UI 目标解耦，P2 闭环（工具拆分、作用域查询、身份/常量头与构建 lock）已落地；
+2026-12-04 起主仓移除 `examples/`（原 `examples/notebook` 及后续综合示例迁移至独立仓库
+`NandinaExample` 重写，主仓专注核心库、`showcase` 视觉回归参考应用、测试与文档）。
 [D5 资源构建与部署](docs/references/resource_build_and_deployment.md) 记录完整契约与剩余部署边界。
 
 ## 🧱 架构
@@ -108,7 +106,7 @@ SQLite 数据层与资源驱动的迁移、账户服务与登录/注册，以及
 raylib 已完整退出源码和依赖闭包，不提供 `raylib_backend` 开关。
 默认 `sdl_backend=enabled`、vendored SDL3 静态链接；`-Dsdl3_linkage=shared` 可选共享模式。
 静态 SDL3 只免除 SDL3 自身的 DSO 分发，不表示系统运行库或图形驱动也静态打包。
-无窗口后端构建使用 `-Dsdl_backend=disabled -Dshowcase=false -Dexamples=false`；打开窗口须自行注入平台。
+无窗口后端构建使用 `-Dsdl_backend=disabled -Dshowcase=false`；打开窗口须自行注入平台。
 未追踪的本地 playground 仅在 `-Dplayground=true` 时构建；旧 raylib bench 已从本地目标移除，源码保留作历史记录。
 
 资源工具可独立于 UI 构建：
@@ -122,9 +120,9 @@ meson compile -C build-resources nanres
 `resource_tools=false` 关闭本地工具及其 OpenSSL 依赖；`resource_sqlite=disabled` 只关闭
 运行时 SQLite 后端，打包工具仍可使用 SQLite。两者同时关闭时不构建 SQLite，仍可运行
 内存/目录/内置资源后端。`resource_sqlite=auto` 在当前 vendored 策略下等价于 enabled。
-纯资源配置自动排除 showcase、playground、窗口探针和 `examples/notebook`；普通 UI 构建中
-`examples` 默认开启，要求 SDL3、资源工具链与 `resource_sqlite=enabled`；headless、关闭工具或
-关闭 SQLite 的配置显式加 `-Dexamples=false`。
+纯资源配置自动排除 showcase、playground 与窗口探针；普通 UI 构建中
+`showcase` 默认开启，要求 SDL3 与资源工具链；headless 或关闭工具（且未提供 `-Dexternal_nanres`）
+的配置显式加 `-Dshowcase=false`。
 
 **启动策略（P2.1b）**：`NanApplicationConfig::resource_package` 默认为空，启动不自动发现或
 打开资源包；需要自动开包时显式设为 `"resources.db"`，否则用
