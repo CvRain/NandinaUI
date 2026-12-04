@@ -75,7 +75,7 @@ namespace nandina::scene
     /// 节点每一轮布局都被判为"改了尺寸"，次次把祖先链标脏 —— 布局永不收敛。
     /// 千分之一逻辑像素在任何显示尺度下都不可见，作为「几何是否变化」的门槛是安全的。
     /// 注意：阈值只影响**是否标脏**，不影响尺寸本身的取值（见 `NanControl::set_size`）。
-    /// 见 docs/references/layout_convergence_and_text_measurement.md §4.1。
+    /// 见 docs/engineering/layout_convergence_and_text_measurement.md §4.1。
     inline constexpr float layout_size_epsilon = 0.001F;
 
 } // namespace nandina::scene

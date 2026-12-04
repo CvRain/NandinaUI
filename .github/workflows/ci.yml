@@ -173,7 +173,7 @@ jobs:
       - name: Prewarm wrap dependencies
         run: meson subprojects download
       # 本机 vendored 共享 SDL3 在 ASan 下会撞 ld.bfd 的 DWARF bug（见
-      # docs/references/dependency_policy.md §2.5）。sanitizer 的职责是检查本项目代码，
+      # docs/engineering/dependency_policy.md §2.5）。sanitizer 的职责是检查本项目代码，
       # 因此这里把固定源码装到 prefix、以 system 来源链接；vendored + lld 的实验另有一个
       # 非阻断任务（sanitize-vendored-lld）。
       - name: Install the pinned SDL3 into a prefix

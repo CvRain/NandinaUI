@@ -9,7 +9,7 @@
 // First version: uniform row height, own vertical viewport, expand/collapse + selection +
 // indentation, no lazy child loading, no variable-height rows and no tree semantics roles.
 //
-// Rules and boundaries: docs/references/data_components_and_virtualization.md §10.
+// Rules and boundaries: docs/engineering/data_components_and_virtualization.md §10.
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_TREE_VIEW_HPP

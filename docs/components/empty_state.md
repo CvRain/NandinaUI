@@ -52,7 +52,7 @@ empty->set_override(theme::EmptyStateRecipeRule {
 const auto style = empty->resolved_style();
 ```
 
-解析顺序遵循[组件公共契约](../references/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。默认值只用语义角色：`title` 取 `foreground` + `typography_label_lg`，`description` 取 `muted_foreground` + `typography_label_sm`，间距取 `spacing_md` / `spacing_lg`，容器默认透明（空状态通常嵌在卡片或列表内部，避免"框中框"）。
+解析顺序遵循[组件公共契约](../engineering/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。默认值只用语义角色：`title` 取 `foreground` + `typography_label_lg`，`description` 取 `muted_foreground` + `typography_label_sm`，间距取 `spacing_md` / `spacing_lg`，容器默认透明（空状态通常嵌在卡片或列表内部，避免"框中框"）。
 
 ## 无障碍
 

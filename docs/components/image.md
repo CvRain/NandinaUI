@@ -30,4 +30,4 @@
 
 <!-- TODO: 维护者补 Image/Surface/Card 组合 Showcase；现有自动与页面回归见 D6 §18。 -->
 
-实验性规则见 [D6 §18](../references/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。
+实验性规则见 [D6 §18](../engineering/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。

@@ -159,7 +159,7 @@ namespace nandina::widget
             // 若这里只给上界（min = 0），内容会在「自己的 max_width 生效」与「被父级 min
             // 强制拉宽」两个宽度之间来回跳变：每个布局周期产生两次尺寸写入，每次都把祖先链
             // 标脏，整棵树永不收敛，文本每帧重新整形。
-            // 见 docs/references/layout_convergence_and_text_measurement.md §2。
+            // 见 docs/engineering/layout_convergence_and_text_measurement.md §2。
             const auto cross_width = width() > 0.0F ? width() : constraints.max_width;
             if (std::isfinite(cross_width)) {
                 child_limits.min_width = cross_width;

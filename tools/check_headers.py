@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """头文件表面与模块分层门禁：分类完整性、包含方向、模块单向 DAG、第三方头隔离、独立可包含。
 
-对应 docs/references/sdk_surface.md §4 与 docs/references/module_dependency.md 的门禁：
+对应 docs/engineering/sdk_surface.md §4 与 docs/engineering/module_dependency.md 的门禁：
 
 1. **分类完整**：`nandina/` 下每个头文件在 `tools/header_surface.toml` 里恰好一条；多陈述/漏列/
    陈旧条目都失败。
@@ -42,7 +42,7 @@ HEADER_GLOB = "**/*.hpp"
 SOURCE_GLOBS = ("**/*.hpp", "**/*.cpp")
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
 
-# 严格单向模块依赖有向无环图（docs/references/module_dependency.md）：
+# 严格单向模块依赖有向无环图（docs/engineering/module_dependency.md）：
 #   app -> { widget, physics2d } -> { scene, semantics, text, render }
 #       -> theme -> { foundation, reactive, resource }
 ALLOWED_MODULE_DEPS: dict[str, set[str]] = {
@@ -275,7 +275,7 @@ def load_manifest(path: pathlib.Path) -> dict[str, dict[str, str]]:
 
 def render_manifest(source: pathlib.Path, headers: dict[str, dict[str, str]]) -> str:
     lines = [
-        "# 框架头文件的公共表面分类（docs/references/sdk_surface.md §4）。",
+        "# 框架头文件的公共表面分类（docs/engineering/sdk_surface.md §4）。",
         "#",
         "# 等级：public（推荐使用）/ experimental（允许使用，可能调整）/ internal（仅构建与内部实现）。",
         "# 新增头文件必须在这里登记：`tools/check_headers.py --write` 会补一条 experimental/internal 默认项，",
@@ -593,7 +593,7 @@ def main() -> int:
                     f"{entry['level']} header includes an internal header: {relative} -> {target}"
                 )
 
-    # 门禁 2b：单向模块依赖 DAG 与公开头第三方头文件隔离（docs/references/module_dependency.md）
+    # 门禁 2b：单向模块依赖 DAG 与公开头第三方头文件隔离（docs/engineering/module_dependency.md）
     problems.extend(check_module_and_third_party_rules(source, headers))
 
     # 门禁 3：独立可包含

@@ -3,8 +3,8 @@
 > 2026 年 10 月，紧接 [006](006-the-animation-that-could-not-fire.md)。
 > 起因是一轮使用反馈：六条抱怨加一条"想给文字加下划线但很难做"。
 > 结果不是修六个 bug，而是**两次推翻我自己的设计框架** —— 而且两次都是被同一个角度纠正的。
-> 状态：决定已归档到 [节点表现层](../docs/references/node_presentation.md) 与
-> [配置与开发体验](../docs/references/authoring_configuration.md)；代码尚未动。
+> 状态：决定已归档到 [节点表现层](../docs/engineering/node_presentation.md) 与
+> [配置与开发体验](../docs/engineering/authoring_configuration.md)；代码尚未动。
 
 ## 一、七条抱怨，第一次分类
 
@@ -215,8 +215,8 @@ return [lifetime = callback_lifetime_, handler = ...](auto&&... args) mutable {
 
 | 产出 | 内容 |
 | --- | --- |
-| [节点表现层](../docs/references/node_presentation.md) | 属性代价分级、锚定作为对等系统（anchor 为主）、形状家族、盒子模型、`visual::Path` 补全范围、交付顺序、非目标、验收（markdown 编辑器 + 下划线冒烟） |
-| [配置与开发体验](../docs/references/authoring_configuration.md) | 回调两类与 `guarded()` 边界、handler 的 concept 化设计、组件公开 API 表面、样式优先级两条规则 |
+| [节点表现层](../docs/engineering/node_presentation.md) | 属性代价分级、锚定作为对等系统（anchor 为主）、形状家族、盒子模型、`visual::Path` 补全范围、交付顺序、非目标、验收（markdown 编辑器 + 下划线冒烟） |
+| [配置与开发体验](../docs/engineering/authoring_configuration.md) | 回调两类与 `guarded()` 边界、handler 的 concept 化设计、组件公开 API 表面、样式优先级两条规则 |
 
 **代码一行没动。** 先有设计文档再动手，是因为这一轮改的是"开发者怎么写 UI"，
 不是某个组件的实现细节 —— 它值得先被写下来、被反对过、再落地。

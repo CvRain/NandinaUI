@@ -32,7 +32,7 @@ def current_platform() -> str:
 
 def render_manifest(entries: dict[tuple[str, str, str], dict[str, object]], protocol: str) -> str:
     lines = [
-        "# 页面 golden 清单（docs/references/visual_regression.md 的候选层）。",
+        "# 页面 golden 清单（docs/engineering/visual_regression.md 的候选层）。",
         "# 候选图由 tools/capture_backend_golden.py 生成；只有维护者把 status 改成",
         "# \"approved\" 之后才可作为基线，比较器也只对 approved 条目判失败。",
         "",

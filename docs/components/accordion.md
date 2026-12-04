@@ -43,4 +43,4 @@ ui.connect(accordion->open_changed(), [accordion] {
 
 <!-- TODO: 维护者补充分隔线组合、Surface 外框与 Showcase 验收。 -->
 
-契约与回归见 [折叠内容组件](../references/disclosure_components.md) §7。
+契约与回归见 [折叠内容组件](../engineering/disclosure_components.md) §7。

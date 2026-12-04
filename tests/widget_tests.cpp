@@ -3112,7 +3112,7 @@ TEST_CASE("Text memoizes layout for identical inputs", "[widget][text][cache]") 
     // 容器每加一个子项就 relayout() 一次，整棵子树被反复测量：showcase 的 Label 页在
     // 构建期产生约 1.4 万次测量。Text 因此按**完整排版输入**记忆化 —— 命中意味着输入逐
     // 字段相同，结果必然相同，所以不存在「忘了失效」这类静默错误（颜色不进键，它不影响
-    // 排版）。见 docs/references/text_shaping_cost.md §5.1。
+    // 排版）。见 docs/engineering/text_shaping_cost.md §5.1。
     FixedTextLayoutBackend backend;
     auto text = std::make_shared<widget::primitives::Text>("source", backend);
 

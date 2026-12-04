@@ -2,7 +2,7 @@
 // theme_palette_contrast_tests — 默认主题的对比度与层级硬门槛。
 //
 // 默认主题（shadcn/ui 对齐）是框架的开箱即用观感，它的可读性不能靠人工目测。
-// 本文件把 docs/references/design_tokens.md 里声明的对比度门槛固化下来：
+// 本文件把 docs/engineering/design_tokens.md 里声明的对比度门槛固化下来：
 //
 //   * 文字与其底 ≥ 4.5:1（WCAG AA 正文）；
 //   * 焦点环、语义状态色等非文本信号 ≥ 3:1；

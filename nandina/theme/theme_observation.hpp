@@ -10,7 +10,7 @@
  *
  * All channels follow the D2 publication protocol: staged writes, synchronous delivery,
  * reentrancy rejection before mutation, and callback exceptions isolated per subscriber.
- * Contract: docs/references/theme_authoring_and_state.md §5.1–§5.4, §14.
+ * Contract: docs/engineering/theme_authoring_and_state.md §5.1–§5.4, §14.
  */
 
 #ifndef NANDINA_EXPERIMENT_THEME_THEME_OBSERVATION_HPP

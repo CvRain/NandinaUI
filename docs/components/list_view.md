@@ -1,7 +1,7 @@
 # ListView（experimental）
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 契约见 [数据组件与虚拟化 §9](../references/data_components_and_virtualization.md#9-p42d-数据视图契约datatable-与-listviewv31-定稿)。
+> 契约见 [数据组件与虚拟化 §9](../engineering/data_components_and_virtualization.md#9-p42d-数据视图契约datatable-与-listviewv31-定稿)。
 
 <!-- TODO: 一句话说明 ListView（基于 IRowModel 的一维等高虚拟化列表）解决什么问题，以及与 ForEach / DataTable / TreeView 的分界。 -->
 

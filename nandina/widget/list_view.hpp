@@ -9,7 +9,7 @@
 //   * ForEach stays the declarative full-list keyed region.
 //   * ListView (this class) is the virtualized data view; it does not wrap ForEach.
 //
-// Rules and boundaries: docs/references/data_components_and_virtualization.md §9.
+// Rules and boundaries: docs/engineering/data_components_and_virtualization.md §9.
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_LIST_VIEW_HPP

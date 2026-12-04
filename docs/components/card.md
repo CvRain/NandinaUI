@@ -24,4 +24,4 @@
 
 <!-- TODO: 手写外观与阴影/边框/内容之间的关系；新 Showcase 组合留待人工验收。 -->
 
-实验性边界见 [D6 §18](../references/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。
+实验性边界见 [D6 §18](../engineering/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。

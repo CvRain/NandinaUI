@@ -229,7 +229,7 @@ namespace nandina::widget::primitives
         ///
         /// 为什么需要：容器每加一个子项就 `relayout()` 一次，整棵子树被反复测量 ——
         /// showcase 的 Label 页因此在构建期产生约 1.4 万次测量（见
-        /// docs/references/text_shaping_cost.md §5.1）。
+        /// docs/engineering/text_shaping_cost.md §5.1）。
         ///
         /// 为什么是 8 条：同一个 Text 在一个周期里会被交替用多种约束测量/摆放
         /// （父级 measure 用 loose，arrange 用 tight，横向拉伸后 tight 的宽度还会变），

@@ -1,7 +1,7 @@
 # DSL 一边提供链式 API，一边把作者送回 configure
 
 > 2026-10-12，D6 设计讨论归档。**本文记录方向和边界，不代表方案已经实现。**
-> 作者侧设计与分期验收见 [作者 DSL、文本能力与内容测量](../docs/references/authoring_dsl_and_content_measurement.md)。
+> 作者侧设计与分期验收见 [作者 DSL、文本能力与内容测量](../docs/engineering/authoring_dsl_and_content_measurement.md)。
 > 本篇依据当前工作区的 Label showcase 和 `ComponentInfoTable` 讨论；它们是作者的在研改动，
 > 不在本次文档整理中改写。
 

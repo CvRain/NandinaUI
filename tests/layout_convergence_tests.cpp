@@ -5,7 +5,7 @@
 // （实测 80.4 ms/帧）。根因不是渲染，而是布局永不收敛：子项在 measure 阶段与 arrange
 // 阶段被指派了不同尺寸，每次 `set_size()` 都会把祖先链重新标脏，而父级是在
 // `layout_to()` 里刚清完标记之后被标脏的。
-// 设计与取舍见 docs/references/layout_convergence_and_text_measurement.md。
+// 设计与取舍见 docs/engineering/layout_convergence_and_text_measurement.md。
 //
 
 #include <nandina/foundation/layout_constraints.hpp>

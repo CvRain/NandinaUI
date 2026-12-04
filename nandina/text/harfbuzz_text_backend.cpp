@@ -774,7 +774,7 @@ namespace nandina::text
             //
             // 原实现按 x 排序后，对**已收敛结果**做线性查找；这与停靠点数成 O(n²)：
             // 一行 5000 字时约有 1 万个停靠点，仅这一步就要数秒（见
-            // docs/references/text_shaping_cost.md）。这里改为三趟 O(n log n)：
+            // docs/engineering/text_shaping_cost.md）。这里改为三趟 O(n log n)：
             //   1. 按 (source_offset, x) 排序，使同一 offset 的停靠点连续且组内保持 x 序；
             //   2. 逐组去重 —— 组内只需与**本组**已收敛项比较，这正是原条件
             //      `existing.source_offset == stop.source_offset` 的含义；

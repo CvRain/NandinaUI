@@ -1,7 +1,7 @@
 # ContextMenu
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 条目模型与菜单族约束见 [菜单族条目模型](../references/menu_model.md)。
+> 条目模型与菜单族约束见 [菜单族条目模型](../engineering/menu_model.md)。
 
 <!-- TODO: 一句话说明 ContextMenu（右键 / 菜单键在指针处打开的上下文菜单，包装 DropdownMenu）解决什么问题。 -->
 

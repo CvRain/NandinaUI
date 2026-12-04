@@ -8,7 +8,7 @@
 - CI 需要的是：多页批量、**同一输入连续采两次必须逐字节一致**、每个 approved 条目都判
   失败，且失败时仍把候选图/差异图/统计留在 artifact 里。这里不写 manifest、不 approve。
 
-安全边界（与 docs/references/visual_regression.md §4/§7 一致）：
+安全边界（与 docs/engineering/visual_regression.md §4/§7 一致）：
 
 - 只比较**当前平台**的 manifest 条目；`--platform` 与检测值不同直接拒绝，杜绝跨平台像素比较；
 - 只读 manifest 与仓库内 approved 图，全部输出写到 `--work-dir`，绝不修改基线；
@@ -217,7 +217,7 @@ def main() -> int:
     if options.platform and options.platform != detected:
         raise SystemExit(
             f"refusing to compare across platforms: --platform {options.platform!r} != detected "
-            f"{detected!r} (docs/references/visual_regression.md §7)"
+            f"{detected!r} (docs/engineering/visual_regression.md §7)"
         )
     platform = detected
     probe = options.probe.resolve()

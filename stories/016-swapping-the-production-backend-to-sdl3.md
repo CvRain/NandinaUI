@@ -2,8 +2,8 @@
 
 > 2026-10-16，D4 后端替换落地。**P3 已完成**：装了 SDL3 的构建默认走 SDL3，真实应用在 SDL
 > 宿主下运行并通过三套验证；P1 的多后端 shader 产物与若干 P2 消费者面仍在收尾。
-> 正式契约见[平台与后端契约](../docs/references/platform_backend_contract.md)，
-> 探测证据见[跨平台后端探测](../docs/references/cross_platform_backend_probe.md)，
+> 正式契约见[平台与后端契约](../docs/engineering/platform_backend_contract.md)，
+> 探测证据见跨平台后端探测（已归档于 git 历史），
 > 前情（探测入库与真实页面渲染）见 [story 015](015-the-probe-that-was-not-in-version-control.md)。
 
 ## 一、动手前已知的两个代价

@@ -1,8 +1,9 @@
 # Repository Guidelines
 
-> Fast orientation for AI assistants. Authoritative contracts live in `docs/references/`
-> (start at `README.md`, `development_loop.md`, `coding_conventions.md`); this file is the
-> working summary. Source and gate output override stale prose.
+> Fast orientation for AI assistants. Authoritative engineering contracts live in `docs/engineering/`
+> (start at `README.md`, `development_roadmap.md`, `development_loop.md`, `coding_conventions.md`);
+> `docs/references/` is reserved for hand-written, human-friendly developer reference docs.
+> Source and gate output override stale prose.
 
 ## Project Overview
 
@@ -15,13 +16,16 @@ application shell. Version `0.1.0-alpha.1`.
 - Experimental: Windows (MSYS2 UCRT64). Unsupported: macOS.
 - Not a Node/Bun project; there is no JavaScript runtime or package manager.
 
-### Current milestone state (2026-12-03)
+### Current milestone state (2026-12-04)
 
 - **Phase state**: P1/P2 closed; P3 body delivered (P3.3b2b platform IME / standalone Xorg /
-  Windows candidate-window acceptance still open); P4 in progress. Authoritative per-batch
-  status, contracts and evidence live in `docs/references/` — start at
-  `development_roadmap.md`, `project_status.md`, `component_roadmap.md`; `stories/` keeps
-  root-cause narratives.
+  Windows candidate-window acceptance still open); P4 core delivered; **active mainline is now
+  the v1.0 convergence roadmap** (`docs/engineering/development_roadmap.md`: Stage 0 slimming &
+  docs reorg done → Stage 1 three pre-1.0 freeze batches → Stage 2 showcase rewrite & golden
+  recapture → Stage 3 human docs & `NandinaExample`/`NandinaExtension` → Stage 4 platform
+  acceptance & `1.0.0`). Authoritative per-batch status, contracts and evidence live in
+  `docs/engineering/` — start at `development_roadmap.md`, `project_status.md`,
+  `component_roadmap.md`; `stories/` keeps root-cause narratives.
 - **Data-view contract (§9 v3.1, `data_components_and_virtualization.md`)**: non-template
   `DataTable` / `ListView` / `TreeView` over `IRowModel` + `DataTableColumn` +
   `IItemDelegate` + explicit selection; `ForEach` stays as the declarative full-list region.
@@ -97,8 +101,9 @@ application shell. Version `0.1.0-alpha.1`.
 - **组件文档覆盖：16 篇 🟡 提纲与两处索引 (2026-12-03; `docs/components/coverage.md`, `docs/components/README.md`)**: 为最后 16 个公开组件补齐模板化提纲（`TextField`/`Select`/`Badge`/`Switch`/`Checkbox`/`ContextMenu`/`Combobox`/`ListView`/`TreeView`/`Tabs`/`Tooltip`/`ProgressBar`/`Divider`/`Chip`/`Avatar`/`RadioButton`），符号名、默认配方值、键盘/语义行为逐项对照源码核对；叙述性正文仍按分工由维护者手写。公开组件文档覆盖 **46/46**（17 ✅ + 29 🟡 + 0 —，45 个组件文件，`PointerArea`/`GestureArea` 共用一篇）。复核修正索引一致性（README 主表全部带链接、coverage 图例/建议顺序/待办同步、docs 首页说明 `🟡` 提纲的完成度），并记录了两处既有组件缺陷（已在随后批次修复）。`release_check --ci` 8/8（docs 116）。
 - **`Select` 键盘确认/取消通知与 `RadioGroup` 禁用成员防护修复 (2026-12-03; `docs/components/select.md`, `docs/components/radio_button.md`)**: (1) `Select` 增加打开态已提交基线 `open_committed_index_` 与 `preview_selected_index()`：打开态方向键/typeahead 仅更新预览高亮（不触发事件），`Enter`/`Space`/点击选项行经 `select()` 与打开前基线比较并在变更时触发恰好一次 owner-release 安全的 `on_change` + `selection_changed`，而 `Escape`/点击外部/失焦/`set_disabled(true)`/`on_exit_tree()` 通过 `close()` 静默回退未提交预览，程序化 `set_selected_index()` 同步更新基线；(2) `RadioGroup` 通过实时 `!disabled()` 过滤同步 `RovingFocus` 并在 `move_focus()` 前重同步，`RadioGroup::select()` 拒绝 `nullptr`/未注册/`disabled()` 成员，`RadioButton::on_input()` 在方向键分支前优先守卫 `disabled()`；两篇组件文档同步移除对应「已知空白」。
 - **组件无障碍语义动作（`on_semantics_action`）与声明一致性收口 (2026-12-04; `docs/components/{chip,select,tabs,alert,dropdown_menu,combobox,command_palette}.md`)**: 清零“声明 `Action::activate` 但未覆写 `on_semantics_action()`”的组件缺口并补齐交互语义动作、空态焦点清理与全链路 owner-release 安全：(1) `Chip` 实现 `on_semantics_action(Action::activate)`、声明 `focus|activate`、`set_removable(false)` 主动清焦并释放场景树焦点、`remove()` 保活回调；(2) `AlertDismissButton` / `BreadcrumbLink` 声明 `focus|activate` 并实现 `on_semantics_action(Action::activate)`，`Pressable::emit_click()` 与 `Alert::set_dismissible()` 均保活宿主并拷贝回调；(3) `Pagination` 实现 `activate`/`increment`/`decrement`/`set_value`（严格 `std::from_chars` 解析、防 `INT_MAX` 溢出）、`set_page_count(0)` 清焦且 `go_to_page()` 保活回调；(4) `Select` 暴露 `state.expanded = open_`、空选项时关闭弹层并清焦/清空 `actions` 并实现 `activate`/`increment`/`decrement`/`set_value`；(5) `Tabs` 空标签时清焦/清空 `actions` 并实现 `increment`/`decrement`/`set_value` 且 `select()` 保活回调；(6) `DropdownMenu::MenuItemNode` / `Combobox::ComboboxOptionNode` / `CommandPalette::CommandPaletteRow` 实现 `on_semantics_action(Action::activate)`，`DropdownMenu::handle_activate` / `Combobox::activate_id` / `CommandPalette::activate_id` 全链路保活宿主并快照字段/回调，`CommandPalette` 补齐根 `Action::activate` 声明并同步行禁用态；(7) `NanSceneTree::perform_semantics_action(Action::focus)` 支持 `focus_delegate()` 且 `Combobox::focus_delegate()` 指向内嵌 `TextField`。二次复核补齐：`CommandPalette` 根 `Action::activate` 只在当前高亮条目可激活时声明（与 `on_semantics_action` 实际可执行性一致），并同步菜单族条目行/面板激活分发文档与 `[command-palette][semantics][action]` 回归用例。
-- **组件桌面交互收口：焦点环独立解析、Tooltip 键盘可达性与展开语义收敛 (2026-12-04; `docs/components/{slider,switch,checkbox,radio_button,toggle,tooltip,popover,dropdown_menu,context_menu,combobox,text_field}.md`, `docs/components/selection_and_navigation.md`, `docs/references/sdk_surface.md`)**: (1) `Switch`/`Checkbox`/`RadioButton`/`Slider`/`Toggle` 的焦点环改为按 focused 状态独立解析（`focused() && !disabled() && focus_hint_visible()`），不再被互斥 `visual_state()` 的 hovered/pressed/dragging 吃掉；未聚焦静态渲染不变，Linux CPU+SDF golden 0 差异；(2) `Tooltip` 经 `on_input_capture()` 支持键盘/程序化 focus-show（兼容 `TextField`/`TextArea`/`Combobox`，同步修正 `EditableText` 不再吞掉 `focus_enter`/`focus_leave`）与 Escape 关闭（冒泡阶段，触发控件持有焦点时消费且不移动焦点），区分指针点击焦点（不抢先弹出且移出正常隐藏）与键盘焦点（组合条件），Escape 后遵守 hover `delay()` 并在替换活动触发控件时清理悬停/焦点态；(3) `Popover`/`DropdownMenu`/`ContextMenu`/`Combobox` 的展开态收敛为 `semantics::State::expanded`，不再以 `state.checked` 承载展开/收起（语义破坏性变更，测试/文档/`sdk_surface.md` 同步）；(4) `NodeBuilder` 新增 `.placeholder(std::string)` / `.read_only(bool)` / `.invalid(bool)` 简写；(5) `RadioGroup::handle_key()` 把方向键 / Home / End / PageUp / PageDown 交给共享 `RovingFocus`，`RadioButton::on_input` 转发导航键（成员 typeahead 仍未提供）。无新头文件，头文件总数保持 220。
+- **组件桌面交互收口：焦点环独立解析、Tooltip 键盘可达性与展开语义收敛 (2026-12-04; `docs/components/{slider,switch,checkbox,radio_button,toggle,tooltip,popover,dropdown_menu,context_menu,combobox,text_field}.md`, `docs/components/selection_and_navigation.md`, `docs/engineering/sdk_surface.md`)**: (1) `Switch`/`Checkbox`/`RadioButton`/`Slider`/`Toggle` 的焦点环改为按 focused 状态独立解析（`focused() && !disabled() && focus_hint_visible()`），不再被互斥 `visual_state()` 的 hovered/pressed/dragging 吃掉；未聚焦静态渲染不变，Linux CPU+SDF golden 0 差异；(2) `Tooltip` 经 `on_input_capture()` 支持键盘/程序化 focus-show（兼容 `TextField`/`TextArea`/`Combobox`，同步修正 `EditableText` 不再吞掉 `focus_enter`/`focus_leave`）与 Escape 关闭（冒泡阶段，触发控件持有焦点时消费且不移动焦点），区分指针点击焦点（不抢先弹出且移出正常隐藏）与键盘焦点（组合条件），Escape 后遵守 hover `delay()` 并在替换活动触发控件时清理悬停/焦点态；(3) `Popover`/`DropdownMenu`/`ContextMenu`/`Combobox` 的展开态收敛为 `semantics::State::expanded`，不再以 `state.checked` 承载展开/收起（语义破坏性变更，测试/文档/`sdk_surface.md` 同步）；(4) `NodeBuilder` 新增 `.placeholder(std::string)` / `.read_only(bool)` / `.invalid(bool)` 简写；(5) `RadioGroup::handle_key()` 把方向键 / Home / End / PageUp / PageDown 交给共享 `RovingFocus`，`RadioButton::on_input` 转发导航键（成员 typeahead 仍未提供）。无新头文件，头文件总数保持 220。
 - **主仓移除 `examples/`（2026-12-04；独立至 `NandinaExample`）**: 删除 `examples/notebook/` 与 Meson `examples` 选项，移除 `meson.build` / `.github/workflows/{ci,visual-golden}.yml` / `tests/resource_build_matrix_test.py` 中的 `examples` 入口（`tests/fixtures/sdk_app` 保留作为最小下游消费契约；历史 P2.4 `lab`/`notebook` 验收记录保留归档）。主套件基线调整为 **146**（123 unit + 23 integration）。
+- **文档重组与 1.0 路线图更新（2026-12-04）**: 原 `docs/references/` 中的工程契约与 AI 协作设计文档整体迁至 `docs/engineering/`，剔除 7 份过期一次性草稿与 `docs/images/` 下 7 个历史调试/旧验收截图目录；`docs/references/` 重置为空白起点供维护者手工编写面向人类读者的参考手册；重写 `README.md` 与 `docs/README.md` 为人类友好表述，并在 `docs/engineering/development_roadmap.md` / `development_loop.md` 固化迈向 1.0 的推进主线。
 - **Baseline counts**: 146 tests (123 unit + 23 integration), 220 headers (202 experimental +
   18 internal), 32 approved page goldens (Linux 9 pages × CPU/SDF = 18 + Windows 7 pages × CPU/SDF = 14), 46 public
   components; the CPU page-golden CI gate is blocking (9 Linux CPU pages).
@@ -114,10 +119,7 @@ application shell. Version `0.1.0-alpha.1`.
   certification — never claim the full color gate passes across untested GPU drivers, X11, or
   non-8-bit-sRGB/HDR targets. P4.7 real multi-face assets are deferred (synthetic fallback is the
   default). Page goldens are platform-isolated; never copy baselines across platforms.
-- **Linux verification**: the second machine is reachable via the local SSH alias
-  (`nandina-linux`); session setup, golden capture/approval rules and security boundaries live
-  in `docs/references/dual_platform_verification.md`. Run commits from Windows and `git pull`
-  on Linux; never commit remote credentials.
+- **Dual-platform workflow**: Windows and Linux share `main`; never commit remote credentials. Page goldens remain platform-isolated.
 - **Capability snapshot** (review records and exact evidence live in the linked docs):
   - Text/label: typography scale (`TextSize`/`Leading`/`NanTypeScale`), `TypographyRole`,
     user text scaling + cap, overflow/max-lines, box vertical alignment, derived-style baseline vs
@@ -148,7 +150,7 @@ application shell. Version `0.1.0-alpha.1`.
   the external `NandinaExample` repository (in-tree `examples/notebook` retired 2026-12-04). See
   `resource_build_and_deployment.md` §8.
 - The plan and exit criteria are **not** owned by this file: read
-  `docs/references/development_roadmap.md` and the D5 contract
+  `docs/engineering/development_roadmap.md` and the D5 contract
   (`resource_build_and_deployment.md` §8) before claiming a sub-batch is complete.
 
 ## Architecture & Data Flow
@@ -246,7 +248,8 @@ traversal. Use `defer_tree_mutation`, `queue_delete`, `post_layout`, or the anim
 | `nandina/physics2d/` | Optional Box2D bridge (`-Dphysics2d=enabled`) |
 | `tests/` | Catch2 unit tests, Python integration tests, fixtures, golden manifest |
 | `tools/` | Gates, packaging, resource tools, golden/performance harnesses |
-| `docs/references/` | Maintainer contracts, roadmaps, architecture, verification records |
+| `docs/engineering/` | Maintainer & AI engineering contracts, 1.0 roadmap, architecture, verification records |
+| `docs/references/` | Hand-written, human-friendly developer reference docs (maintained by author; AI polishes on request) |
 | `docs/components/`, `docs/getting_started/`, `docs/guide/` | Component docs, tutorial, topic guides |
 | `stories/` | Narrative “why” and root-cause history |
 | `showcase/` | Reference application and visual acceptance target |
@@ -382,7 +385,7 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
   (`sdk-vendored-consumer`) is registered on Linux only: its `ldd`/rpath assertions are Linux
   loader semantics, and a deep Windows temp build path hits the 32K `CreateProcess` command-line
   limit. Windows SDK consumer delivery stays unverified. Record:
-  `docs/references/windows_acceptance.md` §9.
+  `docs/engineering/windows_acceptance.md` §9.
 - **High-DPI content scaling (P4.5a, 2026-11-09) and mixed-DPI multi-monitor (P4.5b, 2026-11-10)
   are implemented and verified on this machine** (primary 2880×1800@175%, second 2560×1440@125%).
   `WindowConfig::width/height` and the whole scene/input/IME seam are logical units; the SDL
@@ -398,15 +401,15 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
   logical=… native=… pixels=… render_scale=…`. Tests/probes/goldens must use
   `WindowConfig::high_dpi=false` (fixed 1×) — the page probe has its own 1× host, so existing
   goldens are unaffected; do not compare goldens across DPI. Contract, evidence and residual
-  mixed-DPI items: `docs/references/high_dpi_and_multi_display.md`. Real IME candidate placement,
+  mixed-DPI items: `docs/engineering/high_dpi_and_multi_display.md`. Real IME candidate placement,
   Linux Wayland fractional scaling remain unverified; do not claim full high-DPI support.
 - **Manual visual acceptance (2026-11-10) passed for the showcase**: the maintainer reviewed
-  10 page captures (5 pages × light/dark) plus 6 interaction states at 175% (evidence:
-  `docs/images/windows_visual_2026-11-10/`, record in `windows_acceptance.md` §8). Two findings:
+  10 page captures (5 pages × light/dark) plus 6 interaction states at 175% (record in
+  `docs/engineering/windows_acceptance.md` §8; historical screenshots archived in git). Two findings:
   the Label page "Font style" specimens look identical because the builtin default family ships a
   single face (Caskaydia Cove Regular) and there is no synthetic bold/italic — **fixed by P4.7 on
   2026-11-10** (graded synthetic bold + oblique, page goldens unchanged; see
-  `docs/references/font_synthesis.md`); and editable `TextField`s had no hover feedback — the
+  `docs/engineering/font_synthesis.md`); and editable `TextField`s had no hover feedback — the
   default recipe now paints an accent hover fill plus a ring border (focused resets both), covered
   by `[widget][text-field][hover]` and `[theme][text-field][hover]` tests. Re-check the visual
   evidence before changing that rule.
@@ -473,7 +476,7 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
   escaped as `DOT`/`DASH`/`UNDERSCORE`), alias constants included, symbol collisions fail loudly,
   and an unchanged header is not rewritten. Treat it as a build-side generated input, never as a
   hand-maintained source of truth.
-- **Components**: follow `docs/references/adding_a_component.md`; recipe/default/style edits span
+- **Components**: follow `docs/engineering/adding_a_component.md`; recipe/default/style edits span
   `theme/visual_state.hpp`, `design_system.hpp/.cpp`, and component code. Use semantic tokens.
 - **Formatting**: clang-format 23.1.1 only, column limit 100, 4-space indent, namespace
   indentation, pointer-left. Format changed files only; never reformat the repo.
@@ -499,7 +502,7 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
   `tools/check_test_suites.py`, `tools/release_check.py`, `tools/check_tool_dependencies.py`,
   `tools/capture_backend_golden.py`, `tools/compare_backend_golden.py`,
   `tools/approve_backend_golden.py`, `tools/check_backend_budget.py`, `tools/copy_runtime_dlls.py`
-- `docs/references/development_loop.md`, `coding_conventions.md`, `module_dependency.md`,
+- `docs/engineering/development_loop.md`, `coding_conventions.md`, `module_dependency.md`,
   `sdk_surface.md`, `dependency_policy.md`, `adding_a_component.md`
 
 ## Runtime/Tooling Preferences
@@ -541,7 +544,7 @@ meson test -C buildDir --print-errorlogs   # full suite: unit + integration (lat
 - **Golden/visual**: page goldens compare per-channel tolerances against approved entries; capture
   never overwrites approved baselines, and approval needs human review metadata. Never copy
   baselines across platforms. The plain-language overview and the full capture/approve workflow
-  live in `docs/references/visual_regression.md` §0; a new page only gets a baseline after it is
+  live in `docs/engineering/visual_regression.md` §0; a new page only gets a baseline after it is
   registered in `probe/cross_platform/desktop/page_probe.cpp` (with a mounted resource package
   when it uses `res://`), captured per platform/render path, reviewed and approved.
 - **Coverage expectation**: no numeric percentage gate; require behavioral coverage of new public
@@ -558,6 +561,6 @@ D2 step-3/4/4a–4d/Shell review cycles are closed (commits `995e6ae`, `4746173`
 `3e2542a`, `f383201`, `5061b39`, `f821f40`, `d9d234c`), and the D2 closure + reduced-motion
 lifecycle hardening batches (`878c960`, 2026-12-01; §21) are reviewed. Per-step evidence, Windows
 D3D12 + Linux Wayland/Vulkan (RADV) offscreen & default-swapchain readback, and the remaining
-color-gate boundaries live in [theme_authoring_and_state.md](docs/references/theme_authoring_and_state.md);
+color-gate boundaries live in [theme_authoring_and_state.md](docs/engineering/theme_authoring_and_state.md);
 the registration policy is wired (`shadow` default) but is not a full color/accessibility
 certification, and untested GPU drivers, X11, and non-8-bit-sRGB/HDR targets remain open.

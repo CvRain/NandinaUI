@@ -169,7 +169,7 @@ for (const auto* entry: context.routes().nav_entries()) {
 
 `navigate<PageT>()` 仍然返回 `bool`：页面类型在编译期确定，失败只可能是"忘了注册"这类
 编程错误；只有运行时键的路径需要 `expected` 来说明原因。这个分工写进了
-[Page / Router 合约](../docs/references/page_and_router.md) 第 3 节。
+[Page / Router 合约](../docs/engineering/page_and_router.md) 第 3 节。
 
 ## 八、给下一个人的话
 

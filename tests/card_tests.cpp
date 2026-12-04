@@ -203,7 +203,7 @@ TEST_CASE(
     "[card][shadow]"
 ) {
     // 能力查询驱动的降级：不能画软边时，至少保留「盒子后面有一层偏移的暗色圆角」，
-    // 而不是什么都不画（见 docs/references/platform_backend_contract.md §3）。
+    // 而不是什么都不画（见 docs/engineering/platform_backend_contract.md §3）。
     auto card = widget::Card::create();
     card->set_override(
         theme::CardRecipeRule {

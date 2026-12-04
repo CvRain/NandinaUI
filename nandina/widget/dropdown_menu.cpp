@@ -389,7 +389,7 @@ namespace nandina::widget
          * 键盘模型 = Select 弹出列表：容器自身可聚焦（打开时 FocusScope 把焦点交给
          * 它），`RovingFocus` 用 selection_only 走位，`active_index()` 就是高亮项。
          * 方向键只移动高亮，不改任何条目的 `checked` —— 勾选是 Enter / Space / 点击
-         * 这类显式激活的结果（见 docs/references/menu_model.md）。
+         * 这类显式激活的结果（见 docs/engineering/menu_model.md）。
          */
         class MenuSurface final: public scene::NanControl {
         public:

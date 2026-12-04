@@ -1,7 +1,7 @@
 # Combobox
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 条目模型与浮层键盘约定见 [菜单族条目模型](../references/menu_model.md) 与 [选择与导航的键盘模型](selection_and_navigation.md)。
+> 条目模型与浮层键盘约定见 [菜单族条目模型](../engineering/menu_model.md) 与 [选择与导航的键盘模型](selection_and_navigation.md)。
 
 <!-- TODO: 一句话说明 Combobox（组合 TextField 与 Popover 的可筛选下拉选择框，可选自由文本）解决什么问题。 -->
 

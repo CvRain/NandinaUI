@@ -3,7 +3,7 @@
 //
 // 数据组件（列表、表格等）共享的选中状态依据：以稳定 Key 为身份，不持有控件、
 // 不依赖布局或窗口，可脱离场景树单测。规则见
-// docs/references/data_components_and_virtualization.md §选择模型。
+// docs/engineering/data_components_and_virtualization.md §选择模型。
 //
 // 与 MenuSelection 的分工：MenuSelection 面向菜单条目（checkbox/radio kind、disabled
 // 规则、MenuItem::checked 唯一事实来源）；SelectionModel 面向数据行，身份是键而不是

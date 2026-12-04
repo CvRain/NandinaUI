@@ -674,7 +674,7 @@ namespace nandina::app
         // 注意：FontPipeline 析构会对 atlas 纹理调用 device.destroy_texture()，
         // 因此所有持有 FontPipeline 的对象必须在此之前析构。当前实现下仍有
         // 个别控件 Text 晚于 device_ 释放，导致关闭后 ~GlyphAtlasTexture 解引用
-        // 已销毁的 device（已知缺陷，见 docs/references/design_tokens.md）。
+        // 已销毁的 device（已知缺陷，见 docs/engineering/design_tokens.md）。
         on_teardown();
         drag_controller_.cancel();
         if (router_) {

@@ -1,7 +1,7 @@
 # Surface
 
 > 🟡 布局/绘制原语的使用手册提纲；符号和边界已核对，正文待维护者手写。
-> experimental；契约见 [D6 §18](../references/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。
+> experimental；契约见 [D6 §18](../engineering/authoring_dsl_and_content_measurement.md#18-p41b-视觉表面与图片裁剪锚点契约2026-11-03实施中)。
 
 ## 入口与核对表
 

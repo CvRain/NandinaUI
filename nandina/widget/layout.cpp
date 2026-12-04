@@ -123,7 +123,7 @@ namespace nandina::widget
         /// 原因：arrange 若越过子项自己的尺寸规格，子项就会在「measure 得到的宽度」与
         /// 「arrange 指派的宽度」之间每个布局周期来回改写尺寸；`set_size()` 每次都会把
         /// 父级标脏，而父级是在 `layout_to()` 里刚清完标记之后被标脏的，于是整棵树永不收敛。
-        /// 见 docs/references/layout_convergence_and_text_measurement.md §2。
+        /// 见 docs/engineering/layout_convergence_and_text_measurement.md §2。
         ///
         /// @param axis 容器的**主轴**；交叉轴由它推出（`cross_extent` 的既有语义）。
         [[nodiscard]] auto cross_target_extent(

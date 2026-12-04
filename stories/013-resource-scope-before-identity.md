@@ -1,7 +1,7 @@
 # 资源自动构建之前，先找回查询丢掉的作用域
 
 > 2026-10-11，D5 讨论归档。设计已冻结，运行时与构建拆分尚未实施。
-> 正式契约见 [资源构建、部署与运行时定位](../docs/references/resource_build_and_deployment.md)。
+> 正式契约见 [资源构建、部署与运行时定位](../docs/engineering/resource_build_and_deployment.md)。
 > 本篇记录推翻过的判断；未来验收要求不等于本轮已通过测试。
 
 ## 起点是多跑了一次命令

@@ -1,7 +1,7 @@
 # Tooltip
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 浮层迁移与定位契约见 [Tooltip 迁移契约](../references/tooltip_migration.md)。
+> 浮层定位与生命周期契约见 [浮层架构](../engineering/overlay_architecture.md)。
 
 <!-- TODO: 一句话说明 Tooltip（悬停短文本提示）解决什么问题，以及与 HoverCard / Popover 的分界。 -->
 

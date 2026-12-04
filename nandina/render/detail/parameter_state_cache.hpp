@@ -1,7 +1,7 @@
 //
 // render/detail/parameter_state_cache — 有界 LRU：把参数块映射到设备句柄。
 //
-// 生产 SDF 路径的提交策略（docs/references/render_device_path_contract.md §9）：
+// 生产 SDF 路径的提交策略（docs/engineering/render_device_path_contract.md §9）：
 // 参数块是不可变的，同一块只创建/播种一次，之后按"连续段"绑定。这里只做缓存与淘汰，
 // 句柄的创建/销毁由使用方注入，因此本头不依赖任何图形 API，可以直接单测。
 //

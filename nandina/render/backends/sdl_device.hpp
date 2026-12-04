@@ -7,7 +7,7 @@
 //
 // 为什么先做「几何路径」而不是把生产的 SDF fragment shader 搬过来：
 //
-//   1. 探测记录（docs/references/cross_platform_backend_probe.md §4）把「让探测走一次真实的
+//   1. 探测记录（docs/engineering/cross_platform_backend_probe.md §4）把「让探测走一次真实的
 //      IRenderDevice」列为 P1 的前置条件 —— 只有这样测到的才是框架行为（接口的默认实现、
 //      capability 查询、clip 语义），而不是另一个程序的渲染。
 //   2. 同一份记录 §2.1 的暂定 Web 路线是「CPU 生成几何/覆盖率 + 独立的 Web 设备」，

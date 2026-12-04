@@ -75,7 +75,7 @@ dialog->set_override(theme::DialogRecipeRule {
 const auto style = dialog->resolved_style();
 ```
 
-解析顺序遵循[组件公共契约](../references/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。遮罩取 `style.scrim`，面板外观取 `style.panel`，标题排版取 `style.title`。
+解析顺序遵循[组件公共契约](../engineering/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。遮罩取 `style.scrim`，面板外观取 `style.panel`，标题排版取 `style.title`。
 
 ## 无窗口上下文
 
