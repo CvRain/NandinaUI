@@ -1,7 +1,7 @@
 # TextField
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 输入会话与预编辑契约见 [统一输入、焦点与文本编辑](../references/focus_and_input.md)。
+> 输入会话与预编辑契约见 [统一输入、焦点与文本编辑](../engineering/focus_and_input.md)。
 
 <!-- TODO: 一句话说明 TextField（单行文本输入框）解决什么问题，以及与 TextArea / Combobox 的分界。 -->
 

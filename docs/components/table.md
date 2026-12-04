@@ -35,4 +35,4 @@
 需要行模型、虚拟化、选择或排序时使用 [`DataTable`](data_table.md)；`Table` 保持静态、全量物化，
 适合内容数量和结构在构建时已知的小型表格。
 
-实现契约见 [数据组件 §8](../references/data_components_and_virtualization.md#8-p42b-静态-table布局契约)。
+实现契约见 [数据组件 §8](../engineering/data_components_and_virtualization.md#8-p42b-静态-table布局契约)。

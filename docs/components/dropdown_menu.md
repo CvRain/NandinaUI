@@ -55,7 +55,7 @@ auto menu = ui.make<widget::DropdownMenu>(
 | `checked` | checkbox/radio 的唯一状态来源 |
 | `children` | submenu 的子条目 |
 
-结构条目 `separator` 和 `label` 不参与键盘漫游。详细规则见[菜单族条目模型](../references/menu_model.md)。
+结构条目 `separator` 和 `label` 不参与键盘漫游。详细规则见[菜单族条目模型](../engineering/menu_model.md)。
 
 `set_on_select()`、`item_selected()` 与 `set_on_submenu()` 当前返回被激活条目的 leaf id，不携带完整路径。同一层必须保持 id 唯一；若多个层级共用一个集中式回调，建议让 id 在整棵菜单中唯一，避免业务侧歧义。
 

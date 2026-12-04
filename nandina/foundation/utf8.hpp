@@ -99,7 +99,7 @@ namespace nandina::foundation::utf8
      * 与 `grapheme_ranges()` 使用同一个 UAX #29 状态机，但**只解码到边界为止**：
      * 不分配，也不对整段剩余文本重新分段。循环里逐簇推进必须用这个入口 ——
      * 每次调用 `grapheme_ranges(text.substr(offset))` 会让整段文本退化成 O(n²)，
-     * 而且每次都要分配一个 vector（见 docs/references/text_shaping_cost.md）。
+     * 而且每次都要分配一个 vector（见 docs/engineering/text_shaping_cost.md）。
      *
      * `offset` 越界时返回 `text.size()`。
      */

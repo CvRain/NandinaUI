@@ -6,7 +6,7 @@
 // 本文件把「条目长什么样」与「哪些条目能被聚焦/激活、勾选如何变化」收敛成一份模型，
 // 组件只负责渲染与定位，不再各自定义选项结构。
 //
-// 设计规则见 docs/references/menu_model.md。本文件不依赖 scene / render，可脱离窗口单测。
+// 设计规则见 docs/engineering/menu_model.md。本文件不依赖 scene / render，可脱离窗口单测。
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_MENU_ITEM_HPP

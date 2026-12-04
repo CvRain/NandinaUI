@@ -1,4 +1,4 @@
-# 框架头文件的公共表面分类（docs/references/sdk_surface.md §4）。
+# 框架头文件的公共表面分类（docs/engineering/sdk_surface.md §4）。
 #
 # 等级：public（推荐使用）/ experimental（允许使用，可能调整）/ internal（仅构建与内部实现）。
 # 新增头文件必须在这里登记：`tools/check_headers.py --write` 会补一条 experimental/internal 默认项，

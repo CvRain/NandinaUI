@@ -117,4 +117,4 @@ protected:
 `std::hash<RowId/ColumnId/CellId>` 可直接用于 `unordered_map`/`unordered_set`。它只保证
 相等身份得到相等哈希；哈希数值不是跨进程、跨标准库版本或跨框架版本的持久身份。
 
-完整契约见[数据组件 §9](../references/data_components_and_virtualization.md#9-p42d-数据视图契约datatable-与-listviewv31-定稿)。
+完整契约见[数据组件 §9](../engineering/data_components_and_virtualization.md#9-p42d-数据视图契约datatable-与-listviewv31-定稿)。

@@ -88,7 +88,7 @@ namespace nandina::render
     } // namespace
 
     // SDF 路径（不可变参数 state + 有界 LRU，策略见
-    // docs/references/render_device_path_contract.md §9）。
+    // docs/engineering/render_device_path_contract.md §9）。
     struct SdlRenderDevice::SdfPath {
         using Cache = detail::ParameterStateCache<SDL_GPURenderState*, 12>;
         using Key = Cache::Key;

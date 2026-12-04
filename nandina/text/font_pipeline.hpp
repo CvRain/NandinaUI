@@ -20,7 +20,7 @@ namespace nandina::text
         /// （SDL3 后端把 alpha 展开成 RGBA8）；showcase 的 Label 页用到 4 条管线 ×
         /// 2 个 face，光这一项约 8 MB + 32 MB，而实际用到的字形只填满几百 KB。
         /// 256² 起步时同样的页面约 0.5 MB + 2 MB，需要更多时再增长。
-        /// 见 docs/references/text_shaping_cost.md §7.2。
+        /// 见 docs/engineering/text_shaping_cost.md §7.2。
         int atlas_width = 256;
         int atlas_height = 256;
         int atlas_padding = 1;

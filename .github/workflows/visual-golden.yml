@@ -1,6 +1,6 @@
 # 无 GPU 的 CPU 页面视觉门禁（阻断门禁；2026-11-14 由非阻断 spike 升级）。
 #
-# 背景：[visual_regression.md](../docs/references/visual_regression.md) §0 说明页面 golden
+# 背景：[visual_regression.md](../docs/engineering/visual_regression.md) §0 说明页面 golden
 # 一直是"本地/发布机人工命令"，CI 只校验清单。本 workflow 把 **CPU 几何路径**
 # （`NANDINA_PROBE_RENDERER=sdl2d` + `SDL_VIDEODRIVER=dummy`，无需窗口/GPU/swapchain）搬进
 # GitHub Actions：采集 → 两次采集逐字节一致（确定性）→ 与当前平台 approved 基线逐像素比较。

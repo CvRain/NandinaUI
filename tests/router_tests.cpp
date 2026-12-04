@@ -39,7 +39,7 @@ namespace
     // PageContext 只暴露弱 `Navigation` 句柄：它是可安全按值捕获的导航入口。
     // 不得再退回"把 NanRouter& 交给页面"的旧形态——那既是封装泄漏（页面可以
     // 调 clear()/start() 重置路由），也让构建期 Context 的悬垂捕获重新变得可能。
-    // 见 docs/references/page_and_router.md 第 8 节。
+    // 见 docs/engineering/page_and_router.md 第 8 节。
     //
     // 断言必须写成受 Context 参数化的 concept：非模板里的 requires 表达式对
     // 非法成员是硬错误，而不是"不满足"。

@@ -1,7 +1,7 @@
 # TreeView（experimental）
 
 > 🟡 本文档的框架、符号表与默认值已按代码核对；带 `<!-- TODO -->` 的叙述性正文待人工手写。
-> 契约见 [数据组件与虚拟化 §10](../references/data_components_and_virtualization.md#10-treeview-契约批-6v1)。
+> 契约见 [数据组件与虚拟化 §10](../engineering/data_components_and_virtualization.md#10-treeview-契约批-6v1)。
 
 <!-- TODO: 一句话说明 TreeView（基于 ITreeModel、视图持有展开态的统一行高虚拟化树）解决什么问题。 -->
 

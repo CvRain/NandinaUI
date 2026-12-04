@@ -4,7 +4,7 @@
 // Authoring sizes are logical (DIP) pixels: the platform content scale always maps them to
 // physical pixels (P4.5a/b). The scale itself is expressed as ratios over a themeable root
 // base so a theme can shift every step at once; there is no pt conversion and no physical-pixel
-// font size. See docs/references/typography_scale.md.
+// font size. See docs/engineering/typography_scale.md.
 //
 
 #ifndef NANDINA_EXPERIMENT_THEME_TYPOGRAPHY_SCALE_HPP

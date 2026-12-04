@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """比较页面截图与 golden 候选/基线，输出差异统计与差异图。
 
-规则（见 docs/references/visual_regression.md 与路径契约 §12）：
+规则（见 docs/engineering/visual_regression.md 与路径契约 §12）：
 - `status = "candidate"`：只报告，不判失败（候选还不是基线）；
 - `status = "approved"`：差异像素比例超过 `--max-changed-fraction` 时退出码 1；
 - 差异图把变化像素标红，其余保留 golden 的灰度，便于人工审阅。

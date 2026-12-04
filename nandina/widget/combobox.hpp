@@ -19,7 +19,7 @@
 // 空格键码也被消费，目的是阻止 Popover 的“触发键切换”把输入空格当成开合开关；字符本身
 // 由平台的 TextInputEvent 送达（EditableText 只从 text_input 插入文本）。
 //
-// 条目模型与规则见 docs/references/menu_model.md。
+// 条目模型与规则见 docs/engineering/menu_model.md。
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_COMBOBOX_HPP

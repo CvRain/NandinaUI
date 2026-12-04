@@ -2,7 +2,7 @@
 
 > 历史记录：本文记录当时把分组拼写视为库级类型安全问题的判断。2026-10-12 讨论后，初步方向已调整为
 > **不由框架校验开放分组命名**；route identity 与导航分组的区别、仍待确认的字段/标题边界见
-> [待决设计草案 D3](../docs/references/reference_draft.md)。
+> 待决设计草案 D3（已归档于 git 历史）。
 
 侧边栏要按 `RouteOptions::type` 分段（作者给的参考图是 BUTTON / DATA / PANEL 那种小标题分组）。
 作者的初始思路是 `unordered_map`，key 是 type、value 是条目数组，分块构造再拼接。我没按这个写，
@@ -63,7 +63,7 @@ for (const auto* entry: nav_entries()) {
 2. 若是枚举，第三方或扩展分组怎么容纳（枚举 + 自定义标签？固定集合？）；
 3. 分组顺序是否要一个显式声明处（现在是"首次出现顺序"，靠声明位置隐含表达）。
 
-细节见 [待决设计草案](../docs/references/reference_draft.md)。
+细节见 待决设计草案（已归档于 git 历史）。
 
 ## 五、后续讨论：错误不一定属于框架
 
@@ -88,4 +88,4 @@ for (const auto* entry: nav_entries()) {
 本轮补充真实 Sidebar 的 unit 回归：未分组项仍可激活，空标题消失时组间分隔线仍保留，
 多个交错的空组不会产生重复分隔线。维护者已逐条复核契约并独立验证，未发现实现缺陷；
 已随 `095336b` 提交推送；桌面/GPU 与视觉验收仍待补齐，完整契约与两轮验证见
-[D3 实施记录](../docs/references/reference_draft.md#d3-路由身份与导航分组开放到哪一层)。
+D3 实施记录（已归档于 git 历史）。

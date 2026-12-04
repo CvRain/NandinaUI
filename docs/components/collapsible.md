@@ -31,4 +31,4 @@
 
 <!-- TODO: 维护者补充 typed override、visual part、ScrollView 组合及 Showcase 验收。 -->
 
-契约与回归见 [折叠内容组件](../references/disclosure_components.md)。
+契约与回归见 [折叠内容组件](../engineering/disclosure_components.md)。

@@ -2,7 +2,7 @@
 #
 # tools/verify_shadercross.sh — 用 SDL_shadercross 实际生成**每个承诺的后端格式**并校验。
 #
-# 为什么单独一个脚本：契约（docs/references/platform_backend_contract.md §5 的 P1 验收）要求
+# 为什么单独一个脚本：契约（docs/engineering/platform_backend_contract.md §5 的 P1 验收）要求
 # 「CI 需对每个承诺格式实际生成并**加载**」。生成这一步可以在一台 Linux 机器上做完，加载需要
 # 各自的设备（D3D12 / Metal）。本脚本把「生成 + 能做的校验」固定下来，让 CI 或有对应平台的
 # 机器只补最后一步。

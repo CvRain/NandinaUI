@@ -3,7 +3,7 @@
  *
  * 载荷只有两项：当前**有效**外观（不是用户偏好）与不透明呈现修订标记。写入仍统一经
  * ThemeManager；本适配器只观察，不提供任何写入口，也不冒充选择状态或纯主题内容事件。
- * 契约见 docs/references/theme_authoring_and_state.md §5.2–§5.5。
+ * 契约见 docs/engineering/theme_authoring_and_state.md §5.2–§5.5。
  *
  * 生命周期：投影必须由 ReactiveScope 持有（`ui.theme_state()` 或 `scope.own<T>()`），
  * 随作用域销毁并注销观察者；ThemeManager 先销毁时投影只失效、不悬垂访问。

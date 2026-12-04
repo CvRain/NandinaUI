@@ -35,11 +35,12 @@
 | 目录 | 面向 | 性质 |
 | --- | --- | --- |
 | `docs/getting_started/` | 初次使用者 | 循序渐进的学习路径 |
+| `docs/guide/` | 使用者 | 按主题深入的实践指南 |
 | `docs/components/` | 使用者 | 组件使用手册（本看板覆盖的范围） |
-| `docs/references/` | 框架开发者 | **开发手册**：架构决策、契约、迁移记录、构建约束 |
+| `docs/references/` | 使用者 | 面向人类读者的概念与机制参考手册 |
+| `docs/engineering/` | 框架维护者 | **工程文档**：架构契约、路线图、验收记录、构建约束 |
 
-> `docs/references/` 不是给框架使用者深入学习的材料。面向使用者的深入内容应有独立归属，
-> 不要塞进 references。
+> `docs/engineering/` 是给框架维护者与 AI 协作使用的工程文档；面向使用者的说明应放在 `docs/references/`、`docs/guide/` 或 `docs/components/`。
 
 ## 覆盖情况
 

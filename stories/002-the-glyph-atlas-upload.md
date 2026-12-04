@@ -107,7 +107,7 @@ if (width > width_ || cursor_y_ + height > height_) {
 约三四千字形的容量；作者试长 README 时只是卡、没崩，说明还在容量内——但这是运气，不是设计。
 
 这和我在 Page / Router 那轮修的第 1 项是同一类问题：**在没人能接住的地方抛异常**。
-（见 [001](001-the-router-detour.md)，以及 `docs/references/page_and_router.md` 第 4 节。）
+（见 [001](001-the-router-detour.md)，以及 `docs/engineering/page_and_router.md` 第 4 节。）
 
 ## 六、我在自己的修复里捅了一个洞
 

@@ -30,7 +30,7 @@
 提供这些回调的）。
 
 **但"为什么没有现成的信号"，我后来才想明白。** 读
-[组件公共契约](../docs/references/component_contract.md) 第 2 节才知道，`hovered` /
+[组件公共契约](../docs/engineering/component_contract.md) 第 2 节才知道，`hovered` /
 `pressed` / `focused` 被明确归为**瞬时状态 —— 由输入系统维护**，而"派生视觉状态由前三者
 解析，不单独作为应用事实来源"。也就是说 `Pressable::hovered()` 是普通 getter **是有意
 的**：把悬停暴露成 Signal，等于邀请应用把业务逻辑挂到 hover 上，与这条设计相悖。
@@ -211,7 +211,7 @@ copyable+equality_comparable（`NanColor` 可用，所以颜色关键帧是通�
 opacity / position / size 都没有路径。`NanNode2D::set_local_opacity` 存在
 （`scene/node2d.hpp:95`）却不可动画。
 
-这条会直接挡住已经写进合约的未来方向：[Page / Router 合约](../docs/references/page_and_router.md)
+这条会直接挡住已经写进合约的未来方向：[Page / Router 合约](../docs/engineering/page_and_router.md)
 §7 提到页面转场要由 Outlet "在有限时段内同时持有新旧根节点完成动画" —— 面板滑入、淡出，
 需要的正是 position / opacity。
 
@@ -242,7 +242,7 @@ opacity / position / size 都没有路径。`NanNode2D::set_local_opacity` 存�
 所以"用动画进度驱动别的量"只对 tween 有意义。值得写进头文件，否则下一个人会以为
 能拿 spring 的进度做联动。
 
-### 顺带：`docs/references/` 没有 animation 专题
+### 顺带：`docs/engineering/` 没有 animation 专题
 
 其他模块都有：`reactive_model.md`、`design_tokens.md`、`module_dependency.md`……
 只有 `animation` 没有。它的知识目前只存在于 11 个头文件的注释与 `animation_tests.cpp`

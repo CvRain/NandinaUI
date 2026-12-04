@@ -1,7 +1,7 @@
 //
 // scene/text_input_service — platform-neutral text input session protocol (D1 phase 2).
 //
-// 方向约定（见 docs/references/focus_and_input.md §5.1）：
+// 方向约定（见 docs/engineering/focus_and_input.md §5.1）：
 //   scene → service：开始/结束会话、更新输入区域、请求键盘可见性；
 //   service → scene：组合更新/提交/取消、键盘可见性回报，经受保护的 sink 进入场景。
 // 会话身份由 scene 分配；迟到的旧会话事件不得写入新目标。

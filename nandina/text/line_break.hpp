@@ -23,7 +23,7 @@ namespace nandina::text
      *      就允许在任意字符之间断行，所以每个字符都是断点。
      *
      * 找不到断点时会退回「按簇断行」：像超长 URL 或不可分割的长单词，必须能在词中间
-     * 断开，否则会溢出盒子（见 docs/references/text_shaping_cost.md §8）。
+     * 断开，否则会溢出盒子（见 docs/engineering/text_shaping_cost.md §8）。
      *
      * @param cluster_utf8 单个 grapheme cluster 的 UTF-8 字节
      */

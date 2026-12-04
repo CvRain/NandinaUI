@@ -1,6 +1,6 @@
 # 主题变化发不出去：一个只能写的开关
 
-> 状态：待决，未动代码。决定见 [待决设计草案](../docs/references/reference_draft.md)。
+> 状态：待决，未动代码。决定见 待决设计草案（已归档于 git 历史）。
 
 给侧边栏 footer 做亮/暗切换时，我写了一个看起来很干净的开关：
 
@@ -50,12 +50,12 @@ auto appearance_switch = ui.make<widget::Switch>("暗色模式", dark_now)
 3. `reduced_motion` 是否走同一条通道（它同样是偏好驱动的解析结果）；
 4. 信号与 `SceneTree` 已有的广播如何避免重复通知。
 
-细节写在 [待决设计草案](../docs/references/reference_draft.md)。顺带一句：这个口子补上之后，
+细节写在 待决设计草案（已归档于 git 历史）。顺带一句：这个口子补上之后，
 story 009 里那个开关的"已知边界"就能删掉 —— 两件事共用同一条通道。
 
 ## 七、P4.3 D2 首批实施（2026-11-05）
 
-首批按[主题方案、作者入口与状态订阅](../docs/references/theme_authoring_and_state.md) §5.5
+首批按[主题方案、作者入口与状态订阅](../docs/engineering/theme_authoring_and_state.md) §5.5
 只交付两个字段的只读窄投影：当前有效外观 + 不透明呈现修订标记。`ThemePresentation` 由
 `ThemeManager` 观察者驱动、经 `Signal` 桥接 reactive，作用域持有并双向安全销毁；外壳开关
 改为跟随投影，外部外观变化会回写勾选状态。选择状态、方案身份、纯主题事件与作者颜色入口

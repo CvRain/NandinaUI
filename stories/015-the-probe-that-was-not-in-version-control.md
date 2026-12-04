@@ -1,8 +1,8 @@
 # 探针在版本控制之外待了两周，然后我们决定换掉生产后端
 
 > 2026-10-15，D4 记录归档。**方向已定：先补齐 D4 计划内容，再把生产后端替换为 SDL3；
-> 迁移尚未开始。** 正式契约见[平台与后端契约](../docs/references/platform_backend_contract.md)，
-> 探测证据见[跨平台后端探测](../docs/references/cross_platform_backend_probe.md)，
+> 迁移尚未开始。** 正式契约见[平台与后端契约](../docs/engineering/platform_backend_contract.md)，
+> 探测证据见跨平台后端探测（已归档于 git 历史），
 > 源码与构建方式见 [probe/cross_platform/](../probe/cross_platform/README.md)。
 > 本篇写的是过程，包括当时的错判。
 

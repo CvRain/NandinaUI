@@ -1,7 +1,7 @@
 # Sheet
 
 > 🟡 实验性（experimental）组件使用手册提纲；框架、符号表与默认值已按代码核对，叙述性正文待维护者手写。
-> 契约见 [Dialog 与 Sheet 契约](../references/dialog_migration.md#sheet贴边模态抽屉v1)。
+> 契约见 [Dialog 与 Sheet 契约](../engineering/dialog_migration.md#sheet贴边模态抽屉v1)。
 
 <!-- TODO: 一句话说明 Sheet（贴边模态抽屉）与 Dialog 的分界：Dialog 在视口居中聚焦短决策，Sheet 从视口四边停靠承载详单检查器、设置面板或二级导航抽屉。 -->
 

@@ -2,7 +2,7 @@
 
 > 历史记录：本文的几何修复和测试数值来自作者此前的工作区记录，相关代码不随本次文档提交；
 > 本轮没有重新执行这些实验。D1 策略已定案但尚未实现，正式依据见
-> [统一输入、焦点与文本编辑](../docs/references/focus_and_input.md)，后续讨论见
+> [统一输入、焦点与文本编辑](../docs/engineering/focus_and_input.md)，后续讨论见
 > [story 012](012-from-focus-rings-to-input-sessions.md)。下文保留当时的判断，并标注被取代的结论。
 
 作者说按钮和 Badge/Chip 获得焦点后外面套的方框很丑，想取消。我按"先核实再动手"走了一遍，
@@ -82,7 +82,7 @@ bug；现在编译器逼着 14 个调用点各自表态在给什么形状描边�
 ## 五、留下的决定
 
 我当时的建议是"focus-visible 打底 + 实例级 `.focus_ring(false)` 逃生门"。**这个建议后来被
-推翻了**：作者把它展开成了 [统一输入、焦点与文本编辑](../docs/references/focus_and_input.md)，
+推翻了**：作者把它展开成了 [统一输入、焦点与文本编辑](../docs/engineering/focus_and_input.md)，
 改成按**交互意图**（指向定位 / 焦点导航 / 编辑输入）而不是按设备决定呈现策略，并且明确
 第一阶段**不**增加通用 `.focus_ring(false)`。
 

@@ -68,7 +68,7 @@ skeleton->set_override(theme::SkeletonRecipeRule {
 const auto style = skeleton->resolved_style();
 ```
 
-解析顺序遵循[组件公共契约](../references/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。默认值只用语义角色：`surface` 取 `muted` 底色、`radius_md` 圆角；高度 / 行距 / 末行比例是字面量（没有对应尺度 token，末行比例是比例值只能字面表达）。
+解析顺序遵循[组件公共契约](../engineering/component_contract.md)：DesignSystem 默认值 → recipe → 实例覆盖。默认值只用语义角色：`surface` 取 `muted` 底色、`radius_md` 圆角；高度 / 行距 / 末行比例是字面量（没有对应尺度 token，末行比例是比例值只能字面表达）。
 
 ## 完整公开 API
 

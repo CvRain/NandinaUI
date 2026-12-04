@@ -10,9 +10,10 @@ Getting Started 带你跑通第一个界面；本目录解决**入门之后**的
 | [`getting_started/`](../getting_started/README.md) | 初次使用者 | 第一次接触本项目 |
 | **`guide/`**（本目录） | 使用者 | 已经能跑起来，要系统掌握某类能力 |
 | [`components/`](../components/README.md) | 使用者 | 查某个组件怎么用 |
-| [`references/`](../references/README.md) | **框架开发者** | 改框架本身、理解架构决策 |
+| [`references/`](../references/README.md) | 使用者 | 面向人类读者的概念与机制参考手册 |
+| [`engineering/`](../engineering/README.md) | **框架维护者** | 内部架构契约、开发流程与路线图 |
 
-> `references/` 是开发手册（记录架构决策与迁移），不是使用者的学习材料。
+> `engineering/` 是内部工程文档（记录架构决策与门禁），不是使用者的学习材料。
 
 ## 建议的篇目
 
@@ -36,4 +37,4 @@ Getting Started 带你跑通第一个界面；本目录解决**入门之后**的
 - 按**读者要达成的事**命名篇目，不要按框架内部模块命名；
 - 示例必须可编译；只使用 recommended API；
 - 必写「什么时候不要这样做」一节；
-- 需要解释框架内部时，链接到 `references/`，不要在本目录重复架构说明。
+- 需要解释框架内部机制时，链接到 `references/` 或 `engineering/`，不要在本目录重复说明。

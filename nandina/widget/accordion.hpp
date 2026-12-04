@@ -6,7 +6,7 @@
 // an aggregate open event. It does not add a recipe: section separators are author-composed
 // with Surface/Divider or custom nodes.
 //
-// Contract: docs/references/disclosure_components.md §7.
+// Contract: docs/engineering/disclosure_components.md §7.
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_ACCORDION_HPP

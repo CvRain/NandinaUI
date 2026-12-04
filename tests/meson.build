@@ -142,7 +142,7 @@ test('font', font_tests, suite: 'unit')
 
 # 手工/release 文本性能基准：不注册为 meson test，因此不进入 CI 矩阵。
 # 单测只断言结构契约；耗时用预热 + 多次采样 + p95 独立衡量（见程序头注释与
-# docs/references/text_shaping_cost.md）。
+# docs/engineering/text_shaping_cost.md）。
 text_performance_benchmark = executable(
     'text_performance_benchmark',
     files('benchmarks/text_performance_benchmark.cpp'),
@@ -1004,7 +1004,7 @@ test(
     suite: 'integration',
 )
 
-# 头文件表面门禁（docs/references/sdk_surface.md §4）：分类完整性、包含方向、独立可包含。
+# 头文件表面门禁（docs/engineering/sdk_surface.md §4）：分类完整性、包含方向、独立可包含。
 # 独立可包含检查会编译每个 public/experimental 头（当前 197 个），可选功能关闭时按配置跳过。
 header_surface_gate = find_program('../tools/check_headers.py')
 test(
@@ -1061,12 +1061,12 @@ if sdl3_origin == 'vendored'
     endif
     # SDK 下游 vendored SDL 消费：解压到全新目录、断网配置/编译/链接/运行。
     # 与资源 fixture 分开，因为后者用 sdl_backend=disabled 控制时长，不覆盖 SDL 交付路径；
-    # 这里跑一次完整 SDK 打包 + 带 SDL3 的下游构建（实测见 docs/references/dependency_policy.md §2.5）。
+    # 这里跑一次完整 SDK 打包 + 带 SDL3 的下游构建（实测见 docs/engineering/dependency_policy.md §2.5）。
     # 消费断言的核心是 Linux 加载器语义：`ldd` 期望 `libSDL3` 并核对共享 DSO 的 rpath
     # 解析（sdk_vendored_consumer_test.py 的 loader 段）。Windows 上 MSYS2 虽可能带 `ldd`，
     # 但 DLL 搜索不是 rpath 语义；同时深层临时构建路径会把 DLL 链接命令行推到 CreateProcess
     # 的 32K 上限。夹具中与平台无关的 manifest/断网构建断言暂不单独拆出，Windows SDK 消费
-    # 交付仍是未验收边界，见 docs/references/windows_acceptance.md §9。这里只注册 Linux 变体。
+    # 交付仍是未验收边界，见 docs/engineering/windows_acceptance.md §9。这里只注册 Linux 变体。
     if host_machine.system() == 'linux'
         sdk_vendored_consumer_test = find_program('sdk_vendored_consumer_test.py')
         test(

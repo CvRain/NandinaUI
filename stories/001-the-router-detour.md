@@ -208,6 +208,6 @@ Shell 中只有一个 Outlet，Router 只替换 Outlet 内的页面。Shell 的�
 测试、playground、showcase、教程都要一起迁移。将来的页面转场可以由 Outlet 短暂保留两棵根树完成，
 不需要重新引入无限期的 keep-alive 栈。
 
-下一步按 [`docs/references/page_and_router.md`](../docs/references/page_and_router.md) 的验收清单实施：
+下一步按 [`docs/engineering/page_and_router.md`](../docs/engineering/page_and_router.md) 的验收清单实施：
 先打通 Routes、Shell、Outlet 和 Navigation 的闭环，再用真正的 A → B → A 场景检查 Store、
 作用域、焦点与浮层的生命周期，最后回到 showcase。

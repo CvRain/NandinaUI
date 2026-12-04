@@ -5,7 +5,7 @@
 // 静态 Table 的列轨道解算原先内嵌在 table.cpp::geometry() 里：固定列保留宽度、flex 列按权重
 // 分剩余空间、无界宽度下取内容 intrinsic 最大值、gap 参与总宽并做有限性校验。DataTable 也
 // 需要同一套数学，因此这里提取为**无状态纯函数**：不测量任何节点，intrinsic 由调用方测量后
-// 传入。规则与错误消息保持与 Table 既有行为一致（见 docs/references/
+// 传入。规则与错误消息保持与 Table 既有行为一致（见 docs/engineering/
 // data_components_and_virtualization.md §8.2、§9.9）。
 //
 

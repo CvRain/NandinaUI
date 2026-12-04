@@ -91,7 +91,7 @@
 
 浮层组件族已全部落地：基座 `Popover`、统一 MenuItem model、`DropdownMenu`、`ContextMenu`、
 `Combobox`、`CommandPalette`、`HoverCard` 与 `AlertDialog`
-（见 [菜单族条目模型](../references/menu_model.md)）。
+（见 [菜单族条目模型](../engineering/menu_model.md)）。
 
 已落地的阶段 5 组件：[`AspectRatio`](aspect_ratio.md) 与 [`Resizable`](resizable.md)（批 9 v1，固定宽高比单子项容器与双栏可调分割容器）、
 [`Sheet`](sheet.md)（批 8 v1，四边停靠模态抽屉，统一覆盖桌面 Sheet/Drawer 场景）、
@@ -100,7 +100,7 @@
 [`TreeView`](tree_view.md)（批 6 v1，`ITreeModel` + 视图持有展开 + 统一行高虚拟化）与 [`DataTable`](data_table.md)
 （公开头已迁至 `widget/`）；旧模板 `VirtualListView` 已退役。阶段 5 规划组件已全部落地。
 
-计划顺序与依赖关系见 [组件开发路线图](../references/component_roadmap.md)。
+计划顺序与依赖关系见 [组件开发路线图](../engineering/component_roadmap.md)。
 
 ## 组件文档模板
 

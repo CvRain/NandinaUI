@@ -22,7 +22,7 @@
 // 就是过滤器，因此漫游**不启用 typeahead**（`menu_item_typeahead_text` 一律返回空串），
 // 否则输入的字母会既进输入框又跳转高亮。
 //
-// 条目模型与规则见 docs/references/menu_model.md：复用 `MenuItem` 与 `MenuSelection`，
+// 条目模型与规则见 docs/engineering/menu_model.md：复用 `MenuItem` 与 `MenuSelection`，
 // 不新增平行的选项类型；`disabled` 条目仍可聚焦但不可激活。
 //
 
