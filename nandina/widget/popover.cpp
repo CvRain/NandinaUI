@@ -780,12 +780,12 @@ namespace nandina::widget
     }
 
     auto Popover::semantics_properties() const -> semantics::Properties {
-        // 非模态容器的状态就是展开 / 收起。语义树没有 expanded 位，`checked` 是最接近
-        // 的可选布尔状态；触发控件是独立节点，自己暴露 action。
+        // 非模态容器的状态就是展开 / 收起，用结构化 expanded 表达；checked 只属于
+        // 可勾选控件，不再借用来承载展开态。触发控件是独立节点，自己暴露 action。
         return {
             .role = semantics::Role::generic,
             .value = open_ ? "expanded" : "collapsed",
-            .state = {.checked = open_},
+            .state = {.expanded = open_},
         };
     }
 } // namespace nandina::widget

@@ -461,15 +461,18 @@ TEST_CASE("popover exposes expanded / collapsed semantics", "[popover][semantics
     const auto* node = harness.tree.semantics_tree().find(harness.popover->semantics_id());
     REQUIRE(node != nullptr);
     REQUIRE(node->properties.role == semantics::Role::generic);
-    REQUIRE(node->properties.state.checked.has_value());
-    REQUIRE_FALSE(*node->properties.state.checked);
+    REQUIRE(node->properties.state.expanded.has_value());
+    REQUIRE_FALSE(*node->properties.state.expanded);
+    // 展开态不再借用 checked：checked 只属于可勾选控件。
+    REQUIRE_FALSE(node->properties.state.checked.has_value());
 
     harness.popover->open();
     harness.layout();
     REQUIRE(harness.tree.update_semantics());
     node = harness.tree.semantics_tree().find(harness.popover->semantics_id());
     REQUIRE(node != nullptr);
-    REQUIRE(*node->properties.state.checked);
+    REQUIRE(*node->properties.state.expanded);
+    REQUIRE_FALSE(node->properties.state.checked.has_value());
     // 触发控件自己仍是独立节点，暴露可激活的 action。
     const auto* trigger_node = harness.tree.semantics_tree().find(harness.trigger->semantics_id());
     REQUIRE(trigger_node != nullptr);

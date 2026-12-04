@@ -76,6 +76,7 @@ namespace nandina::widget
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
 
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
         void on_process(float dt) override;
         auto on_draw(render::DrawContext& context) -> void override;
@@ -115,6 +116,12 @@ namespace nandina::widget
         float delay_ = 0.4F;
         float hover_time_ = 0.0F;
         bool hovered_ = false;
+        /// 焦点落在触发控件（或其后代）上（用于 Escape 守卫）。
+        bool focus_within_ = false;
+        /// 当前焦点来自键盘/程序化导航（非指针点击）；与 `hovered_` 组合成可见条件。
+        bool keyboard_focus_ = false;
+        /// Escape 显式关闭后置位：焦点/悬停未重新进入前不再自动弹出。
+        bool suppressed_ = false;
         bool visible_ = false;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。
         std::shared_ptr<const theme::DesignSystem> system_;

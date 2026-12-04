@@ -468,12 +468,10 @@ namespace nandina::widget::primitives
         switch (event.type()) {
             case scene::EventType::focus_enter:
                 focused_ = true;
-                event.accept();
-                return true;
+                return false;
             case scene::EventType::focus_leave:
                 focused_ = false;
-                event.accept();
-                return true;
+                return false;
             case scene::EventType::text_input: {
                 if (read_only_) {
                     event.accept();

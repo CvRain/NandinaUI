@@ -514,3 +514,110 @@ TEST_CASE("tooltip leaves the rest of the page interactive", "[tooltip][overlay]
     REQUIRE(hit != nullptr);
     REQUIRE_FALSE(host->layer_at(1)->is_ancestor_of(*hit));
 }
+
+TEST_CASE("tooltip shows on keyboard focus and Escape dismisses it", "[tooltip][keyboard]") {
+    auto trigger = widget::Button::create("Save");
+    auto tooltip = widget::Tooltip::create("Saves preferences", trigger);
+    // Hover delay must not gate the keyboard path: focus shows immediately.
+    tooltip->set_delay(10.0F);
+
+    scene::NanSceneTree tree;
+    tree.set_root(tooltip);
+    REQUIRE(tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+
+    tree.set_focus(trigger.get());
+    REQUIRE(tree.focused_node() == trigger.get());
+    REQUIRE(tooltip->visible());
+
+    // Escape dismisses the tooltip without moving focus.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(tooltip->visible());
+    REQUIRE(tree.focused_node() == trigger.get());
+
+    // While focus stays on the trigger, the dismissed tooltip must not pop back up.
+    tooltip->on_process(1.0F);
+    REQUIRE_FALSE(tooltip->visible());
+
+    // Leaving and re-entering focus re-arms the tooltip.
+    tree.set_focus(nullptr);
+    tree.set_focus(trigger.get());
+    REQUIRE(tooltip->visible());
+
+    // Hover and keyboard focus combine: dropping hover keeps the focused tooltip visible.
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)tooltip->on_input(enter);
+    scene::MouseLeaveEvent leave {foundation::NanPoint(1.0F, 1.0F)};
+    (void)tooltip->on_input(leave);
+    REQUIRE(tooltip->visible());
+
+    tree.set_focus(nullptr);
+    REQUIRE_FALSE(tooltip->visible());
+}
+
+TEST_CASE(
+    "tooltip works with TextField triggers, ignores pointer-click focus, and preserves hover delay",
+    "[tooltip][keyboard][pointer]"
+) {
+    // 1. TextField trigger: EditableText must not swallow focus_enter/focus_leave from Tooltip.
+    auto field = widget::TextField::create("", "Search");
+    auto field_tip = widget::Tooltip::create("Type to filter", field);
+    field_tip->set_delay(5.0F);
+    scene::NanSceneTree field_tree;
+    field_tree.set_root(field_tip);
+    REQUIRE(field_tree.layout_root(foundation::NanSize(200.0F, 48.0F)) >= 1);
+
+    field_tree.set_focus(field.get());
+    CHECK(field_tip->visible());
+    field_tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    CHECK_FALSE(field_tip->visible());
+    CHECK(field_tree.focused_node() == field.get());
+
+    // After Escape dismissal, hovering the focused trigger must still respect delay().
+    scene::MouseEnterEvent enter {foundation::NanPoint(10.0F, 10.0F)};
+    (void)field_tip->on_input(enter);
+    field_tip->on_process(0.1F);
+    CHECK_FALSE(field_tip->visible());
+
+    // Replacing an active trigger clears stale focus/visibility state.
+    field_tree.set_focus(nullptr);
+    field_tree.set_focus(field.get());
+    REQUIRE(field_tip->visible());
+    auto replacement = widget::Button::create("Next");
+    field_tip->set_trigger(replacement);
+    CHECK_FALSE(field_tip->visible());
+
+    // 2. Clicking a Button trigger uses pointer modality: must not flash tooltip open on click,
+    //    and once shown via hover, mouse_leave must still hide it even though the button stays
+    //    focused.
+    auto button = widget::Button::create("Save");
+    auto btn_tip = widget::Tooltip::create("Saves preferences", button);
+    btn_tip->set_delay(0.5F);
+    scene::NanSceneTree btn_tree;
+    btn_tree.set_root(btn_tip);
+    REQUIRE(btn_tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+
+    const auto center = button->global_bounds().get_center();
+    btn_tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            center,
+        }
+    );
+    REQUIRE(btn_tree.focused_node() == button.get());
+    CHECK_FALSE(btn_tip->visible());
+
+    btn_tree.dispatch_mouse_move(scene::MouseMoveEvent {center, foundation::NanPoint::zero()});
+    btn_tip->on_process(0.6F);
+    CHECK(btn_tip->visible());
+
+    // Moving the pointer outside the trigger must hide the pointer-hovered tooltip.
+    btn_tree.dispatch_mouse_move(
+        scene::MouseMoveEvent {foundation::NanPoint(300.0F, 300.0F), foundation::NanPoint::zero()}
+    );
+    CHECK_FALSE(btn_tip->visible());
+}

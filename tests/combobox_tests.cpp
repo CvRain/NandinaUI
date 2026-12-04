@@ -794,8 +794,9 @@ TEST_CASE("combobox exposes combobox and option semantics", "[combobox][semantic
     REQUIRE(node->properties.role == semantics::Role::combobox);
     REQUIRE(node->properties.label == "Search");
     REQUIRE(node->properties.value.empty());
-    REQUIRE(node->properties.state.checked.has_value());
-    REQUIRE_FALSE(*node->properties.state.checked); // collapsed
+    REQUIRE(node->properties.state.expanded.has_value());
+    REQUIRE_FALSE(*node->properties.state.expanded); // collapsed
+    REQUIRE_FALSE(node->properties.state.checked.has_value());
     REQUIRE(semantics::supports(node->properties.actions, semantics::Action::activate));
 
     harness.combo->open();
@@ -804,8 +805,9 @@ TEST_CASE("combobox exposes combobox and option semantics", "[combobox][semantic
 
     node = harness.tree.semantics_tree().find(harness.combo->semantics_id());
     REQUIRE(node != nullptr);
-    REQUIRE(node->properties.state.checked.has_value());
-    REQUIRE(*node->properties.state.checked); // expanded
+    REQUIRE(node->properties.state.expanded.has_value());
+    REQUIRE(*node->properties.state.expanded); // expanded
+    REQUIRE_FALSE(node->properties.state.checked.has_value());
 
     const auto& tree = harness.tree.semantics_tree();
     const auto* list = find_semantics_role(tree, semantics::Role::list, "options");

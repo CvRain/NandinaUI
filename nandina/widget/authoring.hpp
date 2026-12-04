@@ -590,6 +590,27 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto placeholder(std::string value) -> NodeBuilder&
+            requires requires(Node& node) { node.set_placeholder(std::move(value)); }
+        {
+            node_->set_placeholder(std::move(value));
+            return *this;
+        }
+
+        auto read_only(bool value) -> NodeBuilder&
+            requires requires(Node& node) { node.set_read_only(value); }
+        {
+            node_->set_read_only(value);
+            return *this;
+        }
+
+        auto invalid(bool value) -> NodeBuilder&
+            requires requires(Node& node) { node.set_invalid(value); }
+        {
+            node_->set_invalid(value);
+            return *this;
+        }
+
         template<typename Source>
             requires requires(Node& node, reactive::ReactiveScope& scope, Source& source) {
                 node.bind_text(source);

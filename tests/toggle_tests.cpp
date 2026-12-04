@@ -4,6 +4,7 @@
 //
 
 #include <nandina/reactive/scope.hpp>
+#include <nandina/render/render_device.hpp>
 #include <nandina/scene/input_event.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/design_system.hpp>
@@ -38,6 +39,44 @@ namespace
             state
         );
     }
+} // namespace
+
+namespace
+{
+    /// Minimal recorder: the only primitive these tests care about is the focus ring,
+    /// which `FocusRingPainter` emits as a rounded-rect outline (falling back to
+    /// `draw_rect_outline` for recording devices).
+    class OutlineRecordingDevice final: public render::IRenderDevice {
+    public:
+        int outlines = 0;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+            ++outlines;
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            std::string_view,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+    };
 } // namespace
 
 TEST_CASE("toggle checked and unchecked styles are clearly different", "[toggle][theme]") {
@@ -398,4 +437,28 @@ TEST_CASE("toggle builder forwards checked tone and treatment", "[toggle][author
         toggle->resolved_style().container.fill.oklch().light
         == Catch::Approx(theme::default_design_system().light.error.oklch().light)
     );
+}
+
+TEST_CASE("toggle keeps its focus ring while pointer-hovered", "[toggle][paint][focus]") {
+    auto toggle = widget::Toggle::create("Bold");
+    scene::NanSceneTree tree;
+    tree.set_root(toggle);
+    REQUIRE(tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+    tree.set_focus_hint_always_visible(true);
+    tree.set_focus(toggle.get());
+    REQUIRE(tree.focused_node() == toggle.get());
+
+    OutlineRecordingDevice focused_only;
+    tree.draw(focused_only);
+    REQUIRE(focused_only.outlines == 1);
+
+    // Toggle keeps its input override protected; route hover through the scene tree.
+    tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(foundation::NanPoint(1.0F, 1.0F), foundation::NanPoint::zero())
+    );
+    REQUIRE(tree.hovered_node() == toggle.get());
+
+    OutlineRecordingDevice hovered_focused;
+    tree.draw(hovered_focused);
+    REQUIRE(hovered_focused.outlines == 1);
 }

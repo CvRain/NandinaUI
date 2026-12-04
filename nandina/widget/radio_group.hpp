@@ -13,7 +13,13 @@
 #include "roving_focus.hpp"
 
 #include <memory>
+#include <optional>
 #include <vector>
+
+namespace nandina::scene
+{
+    class KeyEvent;
+} // namespace nandina::scene
 
 namespace nandina::widget
 {
@@ -39,12 +45,18 @@ namespace nandina::widget
         /// 内部走共享的 RovingFocus（focus_and_selection 模式），语义与迁移前一致。
         [[nodiscard]] auto move_focus(RadioButton* from, int direction) -> bool;
 
+        /// 键盘导航入口：把方向键 / Home / End / PageUp / PageDown 交给共享漫游设施，
+        /// 按 focus_and_selection 模式落地。RadioButton::on_input 转发真实按键。
+        [[nodiscard]] auto handle_key(RadioButton* from, const scene::KeyEvent& event) -> bool;
+
         /// 选中索引变化事件（用户或程序触发）。
         [[nodiscard]] auto selection_changed() const -> const reactive::Event<int>&;
 
     private:
         [[nodiscard]] auto index_of(const RadioButton* radio) const -> int;
         void sync_focus();
+        /// 把 RovingFocus 的 Intent 映射回成员：选中跟随 + 控件焦点移动（含重入守卫）。
+        [[nodiscard]] auto apply_intent(const std::optional<RovingFocus::Intent>& intent) -> bool;
 
         std::vector<RadioButton*> members_;
         // 组内漫游由共享设施负责：注册顺序即视觉顺序，索引 ↔ 控件由本类映射。

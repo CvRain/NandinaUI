@@ -77,7 +77,7 @@
 
 - `role`：`semantics::Role::generic`
 - `value`：`is_open() ? "expanded" : "collapsed"`
-- `state`：`checked = is_open()`（沿用 `Popover`/`DropdownMenu` 表达，内部浮层条目语义由 `DropdownMenu` 提供）
+- `state`：`expanded = is_open()`（沿用 `Popover`/`DropdownMenu` 的结构化展开态；内部浮层条目语义由 `DropdownMenu` 提供）
 
 <!-- TODO: 补充上下文菜单无障碍使用说明。 -->
 

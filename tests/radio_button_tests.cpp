@@ -439,3 +439,63 @@ TEST_CASE(
     CHECK(b == nullptr);
     CHECK(group->selected() == nullptr);
 }
+
+TEST_CASE("radio button keeps its focus ring while pointer-hovered", "[radio][paint][focus]") {
+    auto radio = widget::RadioButton::create("Keyboard option");
+    scene::NanSceneTree tree;
+    tree.set_root(radio);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 48.0F)) >= 1);
+    tree.set_focus_hint_always_visible(true);
+    tree.set_focus(radio.get());
+    REQUIRE(radio->focused());
+
+    RecordingDevice focused_only;
+    tree.draw(focused_only);
+    // Indicator border + focus ring.
+    REQUIRE(focused_only.rounded_rect_outlines == 2);
+
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)radio->on_input(enter);
+    REQUIRE(radio->hovered());
+
+    RecordingDevice hovered_focused;
+    tree.draw(hovered_focused);
+    REQUIRE(hovered_focused.rounded_rect_outlines == 2);
+}
+
+TEST_CASE("radio group Home and End jump between enabled members", "[radio][keyboard]") {
+    auto group = widget::RadioGroup::create();
+    auto first = widget::RadioButton::create("First", group);
+    auto second = widget::RadioButton::create("Second", group);
+    auto third = widget::RadioButton::create("Third", group);
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 160.0F));
+    root->add_child(first);
+    root->add_child(second);
+    root->add_child(third);
+
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 160.0F)) >= 1);
+    tree.set_focus(second.get());
+    REQUIRE(tree.focused_node() == second.get());
+
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(tree.flush_post_layout_actions());
+    REQUIRE(first->checked());
+    REQUIRE(tree.focused_node() == first.get());
+
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press));
+    REQUIRE(tree.flush_post_layout_actions());
+    REQUIRE(tree.focused_node() == third.get());
+    REQUIRE(third->checked());
+
+    // Disabled members stay out of the edge jumps.
+    third->set_disabled(true);
+    tree.set_focus(first.get());
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press));
+    REQUIRE(tree.flush_post_layout_actions());
+    REQUIRE(tree.focused_node() == second.get());
+    REQUIRE(second->checked());
+}

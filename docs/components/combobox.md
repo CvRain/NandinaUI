@@ -41,7 +41,7 @@
 | 成员 | 说明 |
 | --- | --- |
 | `Combobox::create(items = {}, value = {}, placeholder = {}, theme = default_theme())` | 工厂入口 |
-| `ui.make<Combobox>(items = {}, value = {}, placeholder = {})` | 声明式入口（自动注入 `OverlayHost`）；支持 `.text(std::string)`、`.on_change(...)`、`.disabled(bool)` |
+| `ui.make<Combobox>(items = {}, value = {}, placeholder = {})` | 声明式入口（自动注入 `OverlayHost`）；支持 `.text(std::string)`、`.placeholder(std::string)`、`.on_change(...)`、`.disabled(bool)` |
 | `set_items(std::vector<MenuItem>)` / `items()` / `item_count()` / `filtered_ids()` | 设置/查询全部条目与当前筛选后的可见条目 ID 列表（大小写不敏感子串匹配） |
 | `set_text(std::string)` / `text()` | 静默设置（若恰好匹配某可激活条目 `label` 则同步 `selected_id()`）或查询输入框文本 |
 | `set_placeholder(std::string)` / `placeholder()` | 设置或查询输入框占位文案（亦作无障碍 `label`） |
@@ -86,7 +86,7 @@
 - `role`：`semantics::Role::combobox`（内部 `TextField` 从语义树隐藏，由 `Combobox` 统一暴露）
 - `label`：当前 `placeholder()`
 - `value`：当前 `text()`
-- `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked = is_open()`（以 `checked` 表达展开态）
+- `state`：`focusable = !disabled()`、`focused`、`disabled`、`expanded = is_open()`（结构化展开态；`checked` 只属于可勾选控件）
 - `actions`：`disabled() ? Action::none : (Action::focus | Action::set_value | Action::activate)`；已覆写 `on_semantics_action()`（`activate` 打开弹层，`set_value` 静默调用 `set_text()`）；`Action::focus` 经 `focus_delegate()` 落到内部 `TextField`
 - 候选行（`list_item`）各自实现 `on_semantics_action(Action::activate)`，复用与点击/回车相同的选中路径；禁用行不声明 action
 
@@ -127,4 +127,4 @@
 
 - 过滤列表中的 `separator` / `label` 分组条目会被跳过不显示；子菜单（`submenu`）不在下拉列表内展开。
 - 候选浮层暂不支持长列表内部滚动虚拟化。
-- 无障碍 `State` 暂无独立 `expanded` 字段，当前以 `state.checked` 承载展开态。
+- 展开态已迁移到结构化 `state.expanded`，不再借 `state.checked`；依赖旧映射的读屏适配需同步。

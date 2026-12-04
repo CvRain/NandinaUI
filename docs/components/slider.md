@@ -58,7 +58,7 @@ slider->set_on_change([](float value) { /* ... */ });
 
 ## 主题与配方字段
 
-配方遵循组件四步同步：`SliderVisualState` → `SliderRecipe` / `SliderRecipeRule` / `ResolvedSliderStyle` / `SliderRecipes` → `resolve_slider()` → `default_slider_recipe()`。`SliderVisualState` 为 `normal` / `hovered` / `dragging` / `focused` / `disabled`（优先级：disabled > dragging > hovered > focused）。
+配方遵循组件四步同步：`SliderVisualState` → `SliderRecipe` / `SliderRecipeRule` / `ResolvedSliderStyle` / `SliderRecipes` → `resolve_slider()` → `default_slider_recipe()`。`SliderVisualState` 为 `normal` / `hovered` / `dragging` / `focused` / `disabled`（优先级：disabled > dragging > hovered > focused）。焦点环独立按 `focused() && !disabled() && focus_hint_visible()` 解析 focused 规则，不会被 hovered/dragging 的互斥状态吃掉。
 
 | 配方字段 | 默认值 | 语义 |
 | --- | --- | --- |
@@ -91,7 +91,6 @@ slider->set_override(theme::SliderRecipeRule {
 ## 已知空白
 
 - `thumb_radius` 没有对应的尺度 token（语义上就是组件几何），只能用 `literal`；这是刻意的。
-- 聚焦且同时 hover 时解析到 `hovered` 状态，而 hovered 规则不设置焦点环宽度，因此**鼠标停在已聚焦的滑块上时焦点环不可见**。
 - 无垂直方向、无双拇指区间、无刻度/吸附点、无 `prefers-reduced-motion` 相关行为（拖动本身无动画）。
 - 值标签只能显示原始数字，不支持单位、小数位或自定义格式化；`semantics` 的 `value` 同样是无格式数字。
 - 滚轮不调节数值。

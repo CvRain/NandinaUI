@@ -40,7 +40,7 @@
 | 成员 | 说明 |
 | --- | --- |
 | `TextField::create(value = {}, placeholder = {}, theme = default_theme())` | 工厂入口 |
-| `ui.make<TextField>(value, placeholder)` | 声明式入口（`ComponentTraits<TextField>` 需显式传 `value` 与 `placeholder`）；支持 `.on_change(...)`、`.on_submit(...)`、`.disabled(bool)` 及 `.font*` |
+| `ui.make<TextField>(value, placeholder)` | 声明式入口（`ComponentTraits<TextField>` 需显式传 `value` 与 `placeholder`）；支持 `.placeholder(std::string)`、`.read_only(bool)`、`.invalid(bool)`、`.on_change(...)`、`.on_submit(...)`、`.disabled(bool)` 及 `.font*` |
 | `ui.make<TextField>(Signal<std::string>& value, placeholder)` | 双向绑定声明式入口（同步 `set_value` 与 `value_changed`） |
 | `set_value(std::string)` / `value()` | 静默设置（清空撤销栈与组合态，不触发 `on_change` / `value_changed`）或查询原始文本 |
 | `set_placeholder(std::string)` / `placeholder()` | 设置或查询单行省略占位文本（亦作无障碍 `label`） |
@@ -127,4 +127,3 @@
 
 - `TextFieldVisualState` 无独立的 `read_only` 状态位。
 - `TextInputPurpose::password` 仅做视觉掩码，`value()`、剪贴板操作与 `semantics_properties().value` 仍返回原文；且 `set_input_purpose()` 为会话启动提示，不会过滤输入字符。
-- 无 `NodeBuilder` 专用的 `.placeholder()` / `.read_only()` / `.invalid()` 简写，需通过 `.configure(...)` 配置。

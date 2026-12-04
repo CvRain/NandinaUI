@@ -1447,3 +1447,22 @@ TEST_CASE(
     CHECK(expanded_label->global_bounds().get_width() == Catch::Approx(160.0F));
     CHECK(expanded_tail->global_bounds().get_left() == Catch::Approx(160.0F));
 }
+
+TEST_CASE(
+    "authoring text field exposes placeholder, read-only, and invalid shorthands",
+    "[authoring][text-field]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+
+    auto field = ui.make<widget::TextField>("value", "initial")
+                     .placeholder("Enter a value")
+                     .read_only(true)
+                     .invalid(true)
+                     .build();
+    REQUIRE(field->placeholder() == "Enter a value");
+    REQUIRE(field->read_only());
+    REQUIRE(field->invalid());
+}

@@ -18,6 +18,30 @@
 
 ## 2. 三档分类
 
+2026-12-04 组件桌面交互收口：焦点环独立解析、Tooltip 键盘可达性、展开语义收敛与表单体验补齐
+（experimental 行为增量，头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
+- `nandina/widget/switch.hpp`、`checkbox.hpp`、`radio_button.hpp`、`slider.hpp`、`toggle.hpp`
+  （experimental，行为修正）：焦点环改为按 `focused() && !disabled() && focus_hint_visible()`
+  独立解析 focused 规则，不再被互斥的 `visual_state()`（hovered/pressed/dragging）吃掉；
+  静态（未聚焦）渲染不变，Linux CPU golden 0 像素差异。无公开签名变化。
+- `nandina/widget/tooltip.hpp`（experimental，行为增量）：经 `on_input_capture()` 观察触发子树焦点
+  （兼容 `TextField`/`TextArea`/`Combobox` 等子控件，同步修正 `EditableText` 不再吞掉 `focus_enter`/`focus_leave`），
+  键盘/程序化焦点进入时立即显示（不受 hover `delay()` 限制；鼠标点击产生的指针焦点不抢先弹出，移出时正常收起），
+  Escape 在触发控件持有焦点时关闭并消费事件；悬停与键盘焦点是组合条件，替换活动触发控件时重置交互态。
+- `nandina/widget/popover.cpp`、`dropdown_menu.cpp`、`context_menu.cpp`、`combobox.cpp`
+  （experimental，语义破坏性收敛）：展开态统一使用 `semantics::State::expanded`，
+  不再以 `state.checked` 承载展开/收起；依赖旧 `checked` 映射的读屏或测试需迁移。
+  `value` 的 `expanded`/`collapsed` 文本与 Combobox 当前文本值保持不变。
+- `nandina/widget/radio_group.hpp`（experimental）：新增
+  `RadioGroup::handle_key(RadioButton*, const scene::KeyEvent&)`，把方向键 /
+  Home / End / PageUp / PageDown 交给共享 `RovingFocus`；`RadioButton::on_input` 转发真实
+  按键，`move_focus()` 保持源码兼容。成员 typeahead 仍未提供。
+- `nandina/widget/authoring.hpp`（experimental）：`NodeBuilder` 新增
+  `.placeholder(std::string)` / `.read_only(bool)` / `.invalid(bool)` 简写（按 setter 能力约束）。
+契约见 [选择与导航的键盘模型](../components/selection_and_navigation.md)、
+[Tooltip](../components/tooltip.md)、[Popover](../components/popover.md) 与
+[DropdownMenu](../components/dropdown_menu.md)。
+
 2026-12-01 P4.8a `NanRouter` 页面与 `defer_section` 结构化计时诊断（experimental 增量，
 头文件总数不变，仍为 220 = 202 experimental + 18 internal）：
 - `nandina/app/nan_router.hpp`（experimental）：新增 `PageTimingKind::{page_navigation,deferred_section}`、
@@ -327,7 +351,7 @@ std::uint64_t revision; }` 与作用域绑定的只读 `ThemePresentation`（`ge
 导出 Collapsible（Button trigger + retained 内容）；`ui.make<Collapsible>(text)` / Signal<bool>
 重载、`.child()` / `.open()` / `.on_change()` / `.gap()`。`set_open` 静默，用户 toggle 才发事件，
 trigger typed override 和 container/label visual part 沿用 Button；不新增配方。
-`semantics::State` 新增可选 expanded，合并语义迁移至同一规则；现有非折叠控件该值为空。
+`semantics::State` 新增可选 expanded，合并语义迁移至同一规则；Collapsible/Accordion 触发器、Select、Popover、DropdownMenu、ContextMenu、Combobox 等展开容器均设置该值（不再以 checked 承载展开态），其余非折叠控件该值为空。
 契约与边界见 [折叠内容组件](disclosure_components.md)。
 
 2026-11-05 P4.2b（experimental，代码复核完成、视觉验收待完成）：新增 `widget/table.hpp`，

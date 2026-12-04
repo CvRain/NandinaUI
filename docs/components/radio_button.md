@@ -36,6 +36,9 @@
 | `focused` | 开启焦点环（`border_focus_ring = 2.0F`） |
 | `disabled` | 禁用态（`indicator`、`dot`、`label` alpha 乘 `opacity_disabled = 0.45F`） |
 
+焦点环独立按 `RadioButtonVisualState::focused` 规则解析：鼠标悬停/按下不会让已聚焦选项的
+焦点环消失（与 Switch / Checkbox / Slider / Toggle 同一约定）。
+
 ## 公开 API
 
 头文件：`nandina/widget/radio_button.hpp`（`RadioButton` 继承 `primitives::Pressable`）与 `nandina/widget/radio_group.hpp`（`RadioGroup` 为非节点协调对象）。
@@ -63,6 +66,7 @@
 | `register_radio(RadioButton*)` / `unregister_radio(RadioButton*)` | 成员注册/注销（由 `RadioButton` 构造/析构/`set_group` 自动维护，注册序即视觉序） |
 | `select(RadioButton*)` / `selected()` / `selected_index()` | 互斥选中已注册且非禁用的成员（`nullptr`、未注册或 `disabled()` 为 no-op）、查询当前选中指针或索引（无选中返回 `-1`） |
 | `move_focus(RadioButton* from, int direction)` | 组内方向键漫游（`-1` 上一项 / `+1` 下一项，按实时 `!disabled()` 过滤已注册成员循环移动焦点并同步选中；无可用成员返回 `false`） |
+| `handle_key(RadioButton* from, const scene::KeyEvent&)` | 组内键盘导航入口（方向键 / Home / End / PageUp / PageDown），由 `RadioButton::on_input` 转发；非导航键返回 `false` |
 | `selection_changed()` | `const reactive::Event<int>&`（当前选中索引变化事件） |
 
 ## 槽位与组合
@@ -84,6 +88,8 @@
 | Enter / Space | 继承自 `Pressable`：激活并调用 `select()` |
 | Left / Up | 属于 `RadioGroup` 时跳过 `disabled()` 成员循环移动焦点并选中上一个可用成员（支持 repeat） |
 | Right / Down | 属于 `RadioGroup` 时跳过 `disabled()` 成员循环移动焦点并选中下一个可用成员（支持 repeat） |
+| Home / End | 跳到首个 / 最后一个可用成员（跳过 `disabled()`），焦点与选中一起移动 |
+| PageUp / PageDown | 无可见项高度信息，语义等价于 Home / End |
 | 指针左键 | 点击激活并调用 `select()`（再次点击已选中项不取消选中） |
 | disabled 时 | 不可聚焦，不响应指针、激活与方向按键，`RadioButton::select()` / `RadioGroup::select()` 均为 no-op |
 

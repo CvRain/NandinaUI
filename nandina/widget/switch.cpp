@@ -109,7 +109,12 @@ namespace nandina::widget
     }
 
     auto Switch::resolved_style() const -> theme::ResolvedSwitchStyle {
-        auto style = theme::resolve_switch(*system_, appearance_, checked_, visual_state());
+        return resolved_style(visual_state());
+    }
+
+    auto Switch::resolved_style(const theme::SwitchVisualState state) const
+        -> theme::ResolvedSwitchStyle {
+        auto style = theme::resolve_switch(*system_, appearance_, checked_, state);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -182,13 +187,14 @@ namespace nandina::widget
         );
         text_.draw_at(context, text_position);
 
-        if (focused() && !disabled() && style.focus.width > 0.0F
-            && primitives::focus_hint_visible(*this))
-        {
+        if (focused() && !disabled() && primitives::focus_hint_visible(*this)) {
+            // 焦点环按 focused 状态独立解析：hovered / pressed / dragging 只决定控件的
+            // 指针反馈，不能把键盘焦点提示吃掉。
+            const auto focused_style = resolved_style(theme::SwitchVisualState::focused);
             primitives::FocusRingPainter::paint(
                 context,
                 track,
-                style.focus,
+                focused_style.focus,
                 opacity,
                 style.track.radius
             );
