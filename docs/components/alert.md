@@ -107,7 +107,7 @@
 
 标题为空时返回 `{}`（`role none`），该节点不会进入语义树。
 
-关闭按钮是独立暴露的子节点：`role = semantics::Role::button`，`label = "Dismiss"`，`actions = semantics::Action::activate`，`state.focusable` 为真。
+关闭按钮是独立暴露的子节点：`role = semantics::Role::button`，`label = "Dismiss"`，`actions = semantics::Action::focus | semantics::Action::activate`（已覆写 `on_semantics_action()`），`state.focusable` 为真。
 
 ## 主题与覆盖
 

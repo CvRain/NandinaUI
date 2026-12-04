@@ -116,6 +116,10 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             }
 
+            void set_row_index(const std::size_t index) noexcept {
+                row_index_ = index;
+            }
+
             [[nodiscard]] auto is_focusable() const -> bool override {
                 return false;
             }
@@ -138,6 +142,8 @@ namespace nandina::widget
                     .actions = disabled_ ? semantics::Action::none : semantics::Action::activate,
                 };
             }
+
+            auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
@@ -201,6 +207,7 @@ namespace nandina::widget
                 }
             }
 
+            std::size_t row_index_ = 0;
             std::string label_;
             bool disabled_ = false;
             bool hovered_ = false;
@@ -324,6 +331,14 @@ namespace nandina::widget
                 }
             }
 
+            [[nodiscard]] auto activate_index_from_semantics(const std::size_t index) -> bool {
+                if (index >= items_.size() || !menu_item_is_activatable(items_[index])) {
+                    return false;
+                }
+                activate_index(static_cast<int>(index));
+                return true;
+            }
+
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
                 -> foundation::NanSize override {
@@ -383,8 +398,10 @@ namespace nandina::widget
                 }
                 item_nodes_.clear();
                 item_nodes_.reserve(items_.size());
-                for (const auto& item: items_) {
+                for (std::size_t i = 0; i < items_.size(); ++i) {
+                    const auto& item = items_[i];
                     auto node = std::make_shared<ComboboxOptionNode>();
+                    node->set_row_index(i);
                     node->sync(item);
                     if (style_ready_) {
                         node->set_style(style_, context_);
@@ -454,10 +471,10 @@ namespace nandina::widget
                 if (!menu_item_is_activatable(item)) {
                     return;
                 }
-                // 拷贝 id：用户回调里可能 set_items() 并重建整个列表。
+                // 拷贝 id 与回调：用户回调里可能 set_items() 或替换回调。
                 const std::string id = item.id;
-                if (on_activate_) {
-                    on_activate_(id);
+                if (auto callback = on_activate_) {
+                    callback(id);
                 }
             }
 
@@ -509,6 +526,21 @@ namespace nandina::widget
             theme::ResolvedStyleContext context_;
             std::function<void(std::string_view)> on_activate_;
         };
+
+        auto ComboboxOptionNode::on_semantics_action(const semantics::ActionRequest& request)
+            -> bool {
+            if (request.action != semantics::Action::activate || disabled_) {
+                return false;
+            }
+            auto* parent_node = parent();
+            if (parent_node == nullptr) {
+                return false;
+            }
+            const auto self = weak_from_this().lock();
+            const auto surface_guard = parent_node->weak_from_this().lock();
+            return static_cast<ComboboxListSurface*>(parent_node)
+                ->activate_index_from_semantics(row_index_);
+        }
     } // namespace internal
 
     Combobox::Combobox(
@@ -928,6 +960,10 @@ namespace nandina::widget
         return popover_ != nullptr ? popover_->z_index_hint() : 0;
     }
 
+    auto Combobox::focus_delegate() const -> scene::NanNode2D* {
+        return disabled_ ? nullptr : text_field_.get();
+    }
+
     // ─── 布局 / 语义 ─────────────────────────────────────────────────────
 
     auto Combobox::on_measure(const foundation::NanLayoutConstraints constraints)
@@ -1061,6 +1097,7 @@ namespace nandina::widget
     }
 
     void Combobox::activate_id(const std::string_view id) {
+        const auto self = weak_from_this().lock();
         const auto* found = find_menu_item(items_, id);
         if (found == nullptr || !menu_item_is_activatable(*found)) {
             return;
@@ -1144,8 +1181,8 @@ namespace nandina::widget
         last_change_text_ = std::string(text);
         last_change_id_ = std::string(id);
         change_emitted_ = true;
-        if (on_change_) {
-            on_change_(text, id);
+        if (auto callback = on_change_) {
+            callback(text, id);
         }
     }
 } // namespace nandina::widget

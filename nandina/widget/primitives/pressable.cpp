@@ -135,9 +135,10 @@ namespace nandina::widget::primitives
     }
 
     void Pressable::emit_click() {
+        const auto self = weak_from_this().lock();
         on_click();
-        if (on_click_) {
-            on_click_();
+        if (auto callback = on_click_) {
+            callback();
         }
     }
 

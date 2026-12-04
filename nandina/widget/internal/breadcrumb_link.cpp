@@ -88,8 +88,17 @@ namespace nandina::widget::internal
             .role = semantics::Role::button,
             .label = std::string(text_.text()),
             .state = {.focusable = !disabled(), .focused = focused(), .disabled = disabled()},
-            .actions = disabled() ? semantics::Action::none : semantics::Action::activate,
+            .actions = disabled() ? semantics::Action::none
+                                  : (semantics::Action::focus | semantics::Action::activate),
         };
+    }
+
+    auto BreadcrumbLink::on_semantics_action(const semantics::ActionRequest& request) -> bool {
+        if (disabled() || request.action != semantics::Action::activate) {
+            return false;
+        }
+        activate();
+        return true;
     }
 
     void BreadcrumbLink::on_draw(render::DrawContext& context) {

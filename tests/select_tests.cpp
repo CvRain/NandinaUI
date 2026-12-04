@@ -805,3 +805,75 @@ TEST_CASE(
     CHECK(select->selected_index() == 0);
     CHECK(notified.empty());
 }
+
+TEST_CASE(
+    "select executes semantics activate, increment, decrement, set_value and reports expanded",
+    "[select][semantics][action]"
+) {
+    auto select = widget::Select::create({"Alpha", "Beta", "Gamma"});
+    std::vector<int> changes;
+    select->set_on_change([&](const int idx) { changes.push_back(idx); });
+
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 80.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto* node = tree.semantics_tree().find(select->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.state.expanded == false);
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::focus));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::activate));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::increment));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::decrement));
+    CHECK(semantics::supports(node->properties.actions, semantics::Action::set_value));
+
+    CHECK(tree.perform_semantics_action(select->semantics_id(), {semantics::Action::activate}));
+    CHECK(select->is_open());
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(select->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.state.expanded == true);
+
+    CHECK(tree.perform_semantics_action(select->semantics_id(), {semantics::Action::activate}));
+    CHECK_FALSE(select->is_open());
+
+    CHECK(tree.perform_semantics_action(select->semantics_id(), {semantics::Action::increment}));
+    CHECK(select->selected_index() == 1);
+
+    CHECK(
+        tree.perform_semantics_action(select->semantics_id(), {semantics::Action::set_value, "2"})
+    );
+    CHECK(select->selected_index() == 2);
+
+    CHECK(tree.perform_semantics_action(select->semantics_id(), {semantics::Action::decrement}));
+    CHECK(select->selected_index() == 1);
+
+    CHECK_FALSE(
+        tree.perform_semantics_action(select->semantics_id(), {semantics::Action::set_value, "bad"})
+    );
+    CHECK(changes == std::vector<int> {1, 2, 1});
+
+    select->set_disabled(true);
+    CHECK_FALSE(
+        tree.perform_semantics_action(select->semantics_id(), {semantics::Action::activate})
+    );
+    select->set_disabled(false);
+
+    // Emptying options while focused and open closes popup, clears expanded, and releases focus.
+    tree.set_focus(select.get());
+    select->open();
+    REQUIRE(select->is_open());
+    REQUIRE(tree.focused_node() == select.get());
+    select->set_options({});
+    CHECK_FALSE(select->is_open());
+    CHECK(tree.focused_node() == nullptr);
+    select->open();
+    CHECK_FALSE(select->is_open());
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(select->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK_FALSE(node->properties.state.focusable);
+    CHECK(node->properties.state.expanded == false);
+    CHECK(node->properties.actions == semantics::Action::none);
+}

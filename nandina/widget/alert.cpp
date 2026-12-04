@@ -126,10 +126,12 @@ namespace nandina::widget
         dismissible_ = on;
         if (on) {
             dismiss_ = std::make_shared<internal::AlertDismissButton>();
-            // 子控件由 Alert 独占，生命周期不超过本控件，捕获 this 安全。
+            // `on_dismiss_` 可能在回调内把 Alert 从树上摘除并释放最后一个外部引用，
+            // 先保活 Alert 并拷贝回调，避免在回调执行期间销毁自身。
             dismiss_->set_on_click([this] {
-                if (on_dismiss_) {
-                    on_dismiss_();
+                const auto self = weak_from_this().lock();
+                if (auto callback = on_dismiss_) {
+                    callback();
                 }
             });
             add_child(dismiss_);

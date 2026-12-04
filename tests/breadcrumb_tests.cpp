@@ -241,6 +241,34 @@ TEST_CASE(
     REQUIRE(second_node->properties.label == "Data");
 }
 
+TEST_CASE("breadcrumb link activates via semantics action", "[breadcrumb][semantics][action]") {
+    auto crumb = widget::Breadcrumb::create();
+    int home_clicks = 0;
+    crumb->add_item("Home", [&]() { ++home_clicks; });
+    crumb->add_item("Current");
+
+    scene::NanSceneTree tree;
+    tree.set_root(crumb);
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 48.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    auto* first_link = crumb->get_child(0)->as_control();
+    REQUIRE(first_link != nullptr);
+    const auto* link_node = tree.semantics_tree().find(first_link->semantics_id());
+    REQUIRE(link_node != nullptr);
+    CHECK(semantics::supports(link_node->properties.actions, semantics::Action::focus));
+    CHECK(semantics::supports(link_node->properties.actions, semantics::Action::activate));
+
+    CHECK(tree.perform_semantics_action(first_link->semantics_id(), {semantics::Action::activate}));
+    CHECK(home_clicks == 1);
+
+    static_cast<widget::primitives::Pressable*>(first_link)->set_disabled(true);
+    CHECK_FALSE(
+        tree.perform_semantics_action(first_link->semantics_id(), {semantics::Action::activate})
+    );
+    CHECK(home_clicks == 1);
+}
+
 TEST_CASE("breadcrumb is buildable through BuildContext", "[breadcrumb][authoring]") {
     reactive::Graph graph;
     reactive::ReactiveScope scope {graph};

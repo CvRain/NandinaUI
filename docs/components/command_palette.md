@@ -107,7 +107,9 @@ palette->open();
 | 组标题 / 分隔线 | `static_text` / `separator` | 不可聚焦 |
 | 查询框 | `text_field` | 由内嵌 `TextField` 提供 |
 
-组件自身还暴露一个语义 `activate` action，作用于当前高亮条目。
+组件根节点（仅树内回退模式可见）在展开且当前高亮条目可激活（非空且未禁用）时声明语义 `activate`，
+作用于该高亮条目；浮层承载时组件根不可见，语义树以面板 `dialog` 为根，条目激活由结果行各自的
+`activate` action 提供（与指针/键盘共用同一激活路径）。
 
 ## 主题
 
@@ -124,6 +126,9 @@ palette->open();
 实例级微调用 `set_override(CommandPaletteRecipeRule)`，只覆盖显式指定的字段。
 
 ## 已知空白
+
+- 浮层承载时 `CommandPalette` 根节点不可见（语义树以面板 `dialog` 为根），根级 `activate`
+  仅在树内回退模式生效；浮层模式通过结果行的 `activate` action 激活条目。
 
 <!-- TODO: 确认这些空白是否仍然是当前决定；若有取舍理由，补充说明。 -->
 

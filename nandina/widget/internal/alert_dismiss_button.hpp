@@ -51,6 +51,7 @@ namespace nandina::widget::internal
             -> foundation::NanSize override;
         void on_pressable_state_changed() override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
+        auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
         foundation::NanColor glyph_color_ {};

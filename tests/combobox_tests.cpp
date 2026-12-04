@@ -832,6 +832,64 @@ TEST_CASE("combobox exposes combobox and option semantics", "[combobox][semantic
     REQUIRE(node->properties.value == "Banana");
 }
 
+TEST_CASE(
+    "combobox option rows execute semantics activate action",
+    "[combobox][semantics][action]"
+) {
+    ComboboxHarness harness;
+    std::vector<std::string> selected;
+    auto sub = harness.combo->item_selected().subscribe([&](const std::string& id) {
+        selected.push_back(id);
+    });
+    harness.focus_field();
+    harness.combo->open();
+    harness.layout();
+    (void)harness.tree.update_semantics();
+
+    const auto* option =
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "Banana");
+    REQUIRE(option != nullptr);
+    const auto option_id = option->id;
+
+    const auto* disabled =
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "Cherry");
+    REQUIRE(disabled != nullptr);
+    CHECK_FALSE(harness.tree.perform_semantics_action(disabled->id, {semantics::Action::activate}));
+    CHECK(selected.empty());
+
+    CHECK(harness.tree.perform_semantics_action(option_id, {semantics::Action::activate}));
+    CHECK(selected == std::vector<std::string> {"banana"});
+    CHECK(harness.combo->text() == "Banana");
+    CHECK_FALSE(harness.combo->is_open());
+
+    // Semantics Action::focus delegates cleanly to the inner TextField.
+    harness.tree.set_focus(nullptr);
+    REQUIRE(harness.tree.focused_node() == nullptr);
+    CHECK(harness.tree
+              .perform_semantics_action(harness.combo->semantics_id(), {semantics::Action::focus}));
+    CHECK(harness.tree.focused_node() != nullptr);
+
+    // Releasing the Combobox inside on_change during semantics activation stays ASan-clean.
+    harness.combo->set_text("");
+    harness.combo->open();
+    harness.layout();
+    (void)harness.tree.update_semantics();
+    const auto* apple =
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "Apple");
+    REQUIRE(apple != nullptr);
+    const auto apple_id = apple->id;
+    auto combo_tag = std::make_shared<std::string>("combo-safe");
+    std::string observed;
+    harness.combo->set_on_change([&, combo_tag](const std::string_view, const std::string_view) {
+        harness.body->remove_child(*harness.combo);
+        harness.combo.reset();
+        observed = *combo_tag;
+    });
+    CHECK(harness.tree.perform_semantics_action(apple_id, {semantics::Action::activate}));
+    CHECK(harness.combo == nullptr);
+    CHECK(observed == "combo-safe");
+}
+
 TEST_CASE("combobox recipe resolves semantic roles", "[combobox][theme]") {
     const auto design = theme::default_design_system();
     const auto normal = theme::resolve_combobox(

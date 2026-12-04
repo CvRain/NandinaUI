@@ -210,6 +210,8 @@ namespace nandina::widget
         void start_fade(float target);
         /// 用户激活（Enter / 点击行）。
         void activate_id(std::string_view id);
+        /// 当前高亮结果是否可被 `Action::activate` 激活（面板公开的语义动作声明依据）。
+        [[nodiscard]] auto can_activate_active_result() const -> bool;
 
         std::vector<MenuItem> items_;
         MenuSelectionMode selection_mode_ = MenuSelectionMode::none;

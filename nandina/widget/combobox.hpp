@@ -145,6 +145,7 @@ namespace nandina::widget
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
         [[nodiscard]] auto z_index_hint() const -> int override;
+        [[nodiscard]] auto focus_delegate() const -> scene::NanNode2D* override;
         auto on_input_capture(scene::InputEvent& event) -> bool override;
         void on_process(float dt) override;
         void on_exit_tree() override;

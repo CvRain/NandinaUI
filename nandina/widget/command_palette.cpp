@@ -167,6 +167,18 @@ namespace nandina::widget
                 return false;
             }
 
+            void set_row_index(const std::size_t index) noexcept {
+                row_index_ = index;
+            }
+
+            void set_list_disabled(const bool disabled) {
+                if (list_disabled_ == disabled) {
+                    return;
+                }
+                list_disabled_ = disabled;
+                mark_semantics_dirty();
+            }
+
             [[nodiscard]] auto semantics_properties() const -> semantics::Properties override {
                 if (kind_ == MenuItemKind::separator) {
                     return {.role = semantics::Role::separator};
@@ -177,22 +189,31 @@ namespace nandina::widget
                         .label = label_,
                     };
                 }
+                const bool effective_disabled = disabled_ || list_disabled_;
                 const auto role = kind_ == MenuItemKind::checkbox ? semantics::Role::checkbox
                     : kind_ == MenuItemKind::radio                ? semantics::Role::radio
                                                                   : semantics::Role::list_item;
+                const std::optional<bool> checked =
+                    (kind_ == MenuItemKind::checkbox || kind_ == MenuItemKind::radio)
+                    ? std::optional<bool>(checked_)
+                    : std::nullopt;
                 return {
                     .role = role,
                     .label = label_,
                     .value = shortcut_,
                     .state =
                         {
-                            .focusable = true,
+                            .focusable = false,
                             .focused = highlighted_,
-                            .disabled = disabled_,
+                            .disabled = effective_disabled,
+                            .checked = checked,
                         },
-                    .actions = disabled_ ? semantics::Action::none : semantics::Action::activate,
+                    .actions =
+                        effective_disabled ? semantics::Action::none : semantics::Action::activate,
                 };
             }
+
+            auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
@@ -375,6 +396,8 @@ namespace nandina::widget
                 }
             }
 
+            std::size_t row_index_ = 0;
+            bool list_disabled_ = false;
             MenuItemKind kind_ = MenuItemKind::action;
             std::string label_;
             std::string shortcut_;
@@ -422,6 +445,8 @@ namespace nandina::widget
                 }
                 for (std::size_t i = 0; i < rows_.size(); ++i) {
                     if (auto* row = dynamic_row(i); row != nullptr) {
+                        row->set_row_index(i);
+                        row->set_list_disabled(disabled_);
                         row->sync(rows_[i]);
                     }
                 }
@@ -452,7 +477,25 @@ namespace nandina::widget
 
             void set_disabled(const bool disabled) {
                 disabled_ = disabled;
+                for (std::size_t i = 0; i < child_count(); ++i) {
+                    if (auto* row = dynamic_row(i); row != nullptr) {
+                        row->set_list_disabled(disabled_);
+                    }
+                }
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+            }
+
+            [[nodiscard]] auto activate_row_from_semantics(const std::size_t index) -> bool {
+                if (disabled_ || index >= rows_.size()
+                    || !is_activatable_at(static_cast<int>(index)))
+                {
+                    return false;
+                }
+                const std::string id = rows_[index].id;
+                if (auto callback = on_activate_) {
+                    callback(id);
+                }
+                return true;
             }
 
             [[nodiscard]] auto active_index() const -> int {
@@ -755,6 +798,23 @@ namespace nandina::widget
             theme::ResolvedCommandPaletteStyle style_;
             theme::ResolvedStyleContext context_;
         };
+
+        auto CommandPaletteRow::on_semantics_action(const semantics::ActionRequest& request)
+            -> bool {
+            if (request.action != semantics::Action::activate || disabled_ || list_disabled_
+                || kind_ == MenuItemKind::separator || kind_ == MenuItemKind::label)
+            {
+                return false;
+            }
+            auto* parent_node = parent();
+            if (parent_node == nullptr) {
+                return false;
+            }
+            const auto self = weak_from_this().lock();
+            const auto surface_guard = parent_node->weak_from_this().lock();
+            return static_cast<CommandPaletteResultSurface*>(parent_node)
+                ->activate_row_from_semantics(row_index_);
+        }
 
         /**
          * 面板：面板底 + 查询行 + 结果列表。
@@ -1319,23 +1379,34 @@ namespace nandina::widget
         scene::NanControl::on_exit_tree();
     }
 
+    auto CommandPalette::can_activate_active_result() const -> bool {
+        if (disabled_ || !is_open()) {
+            return false;
+        }
+        const auto id = surface_->active_id();
+        if (id.empty()) {
+            return false;
+        }
+        const auto* item = find_menu_item(items_, id);
+        return item != nullptr && menu_item_is_activatable(*item);
+    }
+
     auto CommandPalette::semantics_properties() const -> semantics::Properties {
         return {
             .role = semantics::Role::generic,
             .label = std::string {"命令面板"},
             .state = {.focusable = false, .disabled = disabled_},
+            .actions = can_activate_active_result() ? semantics::Action::activate
+                                                    : semantics::Action::none,
         };
     }
 
     auto CommandPalette::on_semantics_action(const semantics::ActionRequest& request) -> bool {
-        if (disabled_ || request.action != semantics::Action::activate) {
+        if (request.action != semantics::Action::activate || !can_activate_active_result()) {
             return false;
         }
-        if (const auto id = surface_->active_id(); !id.empty()) {
-            activate_id(id);
-            return true;
-        }
-        return false;
+        activate_id(surface_->active_id());
+        return true;
     }
 
     // ─── 内部 ────────────────────────────────────────────────────────────
@@ -1567,6 +1638,7 @@ namespace nandina::widget
         if (disabled_ || id.empty()) {
             return;
         }
+        const auto self = weak_from_this().lock();
         // `id` 通常指向结果表面持有的行（`active_id()` / 行点击都如此），而下面
         // `refresh_results()` 会重灌结果、释放那些行。先取一份自己的副本，否则后面
         // 每一次读取 id 都是 use-after-free（ASan 在勾选条目那条路径上抓到过）。
@@ -1575,21 +1647,22 @@ namespace nandina::widget
         if (item == nullptr || !menu_item_is_activatable(*item)) {
             return;
         }
+        const MenuItemKind kind = item->kind;
 
-        if (item->kind == MenuItemKind::checkbox || item->kind == MenuItemKind::radio) {
+        if (kind == MenuItemKind::checkbox || kind == MenuItemKind::radio) {
             MenuSelection selection {selection_mode_};
             if (selection.toggle(items_, owned)) {
                 refresh_results();
             }
         }
 
-        if (on_select_) {
-            on_select_(owned);
+        if (auto callback = on_select_) {
+            callback(owned);
         }
         item_selected_.emit(owned);
 
         // 动作条目激活后关闭整块面板；勾选类条目保持打开，便于连续调整（同 DropdownMenu）。
-        if (item->kind != MenuItemKind::checkbox && item->kind != MenuItemKind::radio) {
+        if (kind != MenuItemKind::checkbox && kind != MenuItemKind::radio) {
             close();
         }
     }
