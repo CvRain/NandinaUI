@@ -92,7 +92,7 @@ popover->set_override(theme::PopoverRecipeRule {
 
 ## 无障碍
 
-Popover 节点报告通用容器角色，`value` 为 `expanded` 或 `collapsed`，展开状态同时映射为布尔状态。触发器与浮层内容保留各自语义；内容中的按钮、输入框等仍由它们自己暴露动作。
+Popover 节点报告通用容器角色，`value` 为 `expanded` 或 `collapsed`，展开状态映射为结构化 `state.expanded`（`checked` 只属于可勾选控件，不再借用）。触发器与浮层内容保留各自语义；内容中的按钮、输入框等仍由它们自己暴露动作。
 
 ## 无窗口上下文
 
@@ -101,5 +101,4 @@ Popover 节点报告通用容器角色，`value` 为 `expanded` 或 `collapsed`�
 ## 已知空白
 
 - 尚未提供打开/关闭动画，也未接入 `reduced_motion`；
-- 当前语义模型没有专门的 expanded 状态，暂以现有布尔状态表达；
 - 树内回退模式不能完整模拟窗口级外部点击。

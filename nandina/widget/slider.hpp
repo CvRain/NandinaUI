@@ -86,6 +86,10 @@ namespace nandina::widget
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        /// Resolve an explicit interaction state; the focus ring must not depend on the
+        /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
+        [[nodiscard]] auto resolved_style(theme::SliderVisualState state) const
+            -> theme::ResolvedSliderStyle;
         [[nodiscard]] auto normalized(float value) const -> float;
         [[nodiscard]] auto fraction() const -> float;
         void set_user_value(float value);

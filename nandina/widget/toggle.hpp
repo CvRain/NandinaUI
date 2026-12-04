@@ -104,6 +104,10 @@ namespace nandina::widget
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        /// Resolve an explicit interaction state; the focus ring must not depend on the
+        /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
+        [[nodiscard]] auto resolved_style(theme::ToggleVisualState state) const
+            -> theme::ResolvedToggleStyle;
         void apply_metrics();
         void apply_text_style();
 

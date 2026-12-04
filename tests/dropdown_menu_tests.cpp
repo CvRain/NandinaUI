@@ -807,11 +807,12 @@ TEST_CASE("dropdown menu exposes menu surface and item semantics", "[dropdown-me
     REQUIRE(disabled->properties.state.disabled);
     REQUIRE_FALSE(semantics::supports(disabled->properties.actions, semantics::Action::activate));
 
-    // 菜单容器的展开状态在 DropdownMenu 自己身上（与 Popover 同款）。
+    // 菜单容器的展开状态在 DropdownMenu 自己身上，用结构化 expanded 表达。
     const auto* container = tree.find(harness.menu->semantics_id());
     REQUIRE(container != nullptr);
-    REQUIRE(container->properties.state.checked.has_value());
-    REQUIRE(*container->properties.state.checked);
+    REQUIRE(container->properties.state.expanded.has_value());
+    REQUIRE(*container->properties.state.expanded);
+    REQUIRE_FALSE(container->properties.state.checked.has_value());
 }
 
 TEST_CASE(

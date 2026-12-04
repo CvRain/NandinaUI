@@ -148,7 +148,12 @@ namespace nandina::widget
     }
 
     auto RadioButton::resolved_style() const -> theme::ResolvedRadioButtonStyle {
-        auto style = theme::resolve_radio_button(*system_, appearance_, checked_, visual_state());
+        return resolved_style(visual_state());
+    }
+
+    auto RadioButton::resolved_style(const theme::RadioButtonVisualState state) const
+        -> theme::ResolvedRadioButtonStyle {
+        auto style = theme::resolve_radio_button(*system_, appearance_, checked_, state);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -198,24 +203,11 @@ namespace nandina::widget
         }
         if (event.type() == scene::EventType::key && group_) {
             auto& key = static_cast<scene::KeyEvent&>(event);
-            if (key.is_press_or_repeat()) {
-                int direction = 0;
-                if (key.logical_key() == nandina::foundation::LogicalKey::left
-                    || key.logical_key() == nandina::foundation::LogicalKey::up)
-                {
-                    direction = -1;
-                }
-                else if (
-                    key.logical_key() == nandina::foundation::LogicalKey::right
-                    || key.logical_key() == nandina::foundation::LogicalKey::down
-                )
-                {
-                    direction = 1;
-                }
-                if (direction != 0 && group_->move_focus(this, direction)) {
-                    event.accept();
-                    return true;
-                }
+            // 方向键 / Home / End / PageUp / PageDown 统一交给 RadioGroup 的共享漫游入口；
+            // 非导航键返回 false，继续走 Pressable（Enter / Space 激活）。
+            if (key.is_press_or_repeat() && group_->handle_key(this, key)) {
+                event.accept();
+                return true;
             }
         }
         return primitives::Pressable::on_input(event);
@@ -251,13 +243,14 @@ namespace nandina::widget
         );
         text_.draw_at(context, text_position);
 
-        if (focused() && !disabled() && style.focus.width > 0.0F
-            && primitives::focus_hint_visible(*this))
-        {
+        if (focused() && !disabled() && primitives::focus_hint_visible(*this)) {
+            // 焦点环按 focused 状态独立解析：hovered / pressed / dragging 只决定控件的
+            // 指针反馈，不能把键盘焦点提示吃掉。
+            const auto focused_style = resolved_style(theme::RadioButtonVisualState::focused);
             primitives::FocusRingPainter::paint(
                 context,
                 world,
-                style.focus,
+                focused_style.focus,
                 opacity,
                 style.indicator.radius
             );

@@ -4,6 +4,7 @@
 //
 
 #include <nandina/reactive/scope.hpp>
+#include <nandina/render/render_device.hpp>
 #include <nandina/scene/input_event.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/design_system.hpp>
@@ -16,6 +17,44 @@
 #include <catch2/catch_test_macros.hpp>
 
 using namespace nandina;
+
+namespace
+{
+    /// Minimal recorder: the only primitive these tests care about is the focus ring,
+    /// which `FocusRingPainter` emits as a rounded-rect outline (falling back to
+    /// `draw_rect_outline` for recording devices).
+    class OutlineRecordingDevice final: public render::IRenderDevice {
+    public:
+        int outlines = 0;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+            ++outlines;
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            std::string_view,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+    };
+} // namespace
 
 TEST_CASE("checkbox style resolves semantic theme tokens", "[checkbox][theme]") {
     auto design = theme::default_design_system();
@@ -130,4 +169,27 @@ TEST_CASE("checkbox builder forwards checked and change modifiers", "[checkbox][
     REQUIRE_FALSE(checkbox->checked());
     REQUIRE(changes == 1);
     REQUIRE_FALSE(observed);
+}
+
+TEST_CASE("checkbox keeps its focus ring while pointer-hovered", "[checkbox][paint][focus]") {
+    auto checkbox = std::make_shared<widget::Checkbox>("Enable notifications");
+    scene::NanSceneTree tree;
+    tree.set_root(checkbox);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+    tree.set_focus_hint_always_visible(true);
+    tree.set_focus(checkbox.get());
+    REQUIRE(checkbox->focused());
+
+    OutlineRecordingDevice focused_only;
+    tree.draw(focused_only);
+    // Indicator border + focus ring.
+    REQUIRE(focused_only.outlines == 2);
+
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)checkbox->on_input(enter);
+    REQUIRE(checkbox->hovered());
+
+    OutlineRecordingDevice hovered_focused;
+    tree.draw(hovered_focused);
+    REQUIRE(hovered_focused.outlines == 2);
 }

@@ -260,7 +260,12 @@ namespace nandina::widget
     }
 
     auto Slider::resolved_style() const -> theme::ResolvedSliderStyle {
-        auto style = theme::resolve_slider(*system_, appearance_, visual_state());
+        return resolved_style(visual_state());
+    }
+
+    auto Slider::resolved_style(const theme::SliderVisualState state) const
+        -> theme::ResolvedSliderStyle {
+        auto style = theme::resolve_slider(*system_, appearance_, state);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -433,13 +438,14 @@ namespace nandina::widget
                 thumb_border.with_alpha(thumb_border.alpha() * opacity)
             );
         }
-        if (focused_ && !disabled_ && style.focus.width > 0.0F
-            && primitives::focus_hint_visible(*this))
-        {
+        if (focused_ && !disabled_ && primitives::focus_hint_visible(*this)) {
+            // 焦点环按 focused 状态独立解析：hovered / dragging 只决定指针反馈，
+            // 不能把键盘焦点提示吃掉。
+            const auto focused_style = resolved_style(theme::SliderVisualState::focused);
             primitives::FocusRingPainter::paint(
                 context,
                 world,
-                style.focus,
+                focused_style.focus,
                 opacity,
                 style.inactive_track.box.radius
             );

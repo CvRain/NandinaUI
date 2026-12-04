@@ -190,7 +190,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::generic,
             .value = menu_->is_open() ? "expanded" : "collapsed",
-            .state = {.checked = menu_->is_open()},
+            .state = {.expanded = menu_->is_open()},
         };
     }
 

@@ -299,16 +299,18 @@ TEST_CASE("context menu reports expanded and collapsed semantics", "[context-men
 
     const auto collapsed = harness.menu->resolved_semantics_properties();
     CHECK(collapsed.value == "collapsed");
-    // checked 是 optional<bool>：先确认有值，再比较值本身（直接判 optional 的真值
-    // 检查的是 has_value，不是内容）。
-    REQUIRE(collapsed.state.checked.has_value());
-    CHECK_FALSE(*collapsed.state.checked);
+    // expanded 是 optional<bool>：先确认有值，再比较值本身（直接判 optional 的真值
+    // 检查的是 has_value，不是内容）。checked 不再承载展开态。
+    REQUIRE(collapsed.state.expanded.has_value());
+    CHECK_FALSE(*collapsed.state.expanded);
+    CHECK_FALSE(collapsed.state.checked.has_value());
 
     harness.open_and_layout();
     const auto expanded = harness.menu->resolved_semantics_properties();
     CHECK(expanded.value == "expanded");
-    REQUIRE(expanded.state.checked.has_value());
-    CHECK(*expanded.state.checked);
+    REQUIRE(expanded.state.expanded.has_value());
+    CHECK(*expanded.state.expanded);
+    CHECK_FALSE(expanded.state.checked.has_value());
 }
 
 TEST_CASE("z index hint delegates to the wrapped menu", "[context-menu]") {

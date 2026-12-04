@@ -62,11 +62,35 @@ namespace nandina::widget
         // 成员的 disabled 状态可在注册后动态变化，每次漫游前按实时状态同步过滤条件。
         sync_focus();
         focus_.set_movement(RovingMovement::focus_and_selection);
+        // RadioGroup 不限定排列轴：横向/纵向布局都接受上下左右键，保持迁移前语义。
+        focus_.set_orientation(RovingOrientation::both);
         focus_.set_active_index(current);
         // 方向语义由共享设施统一（step 沿配置轴走一步），这里只负责把索引映射回成员
         // 并按 Intent 的两个独立决定落地：选中跟随 + 控件焦点移动。
-        const auto intent = focus_.step(direction);
-        if (!intent.has_value() || intent->index < 0) {
+        return apply_intent(focus_.step(direction));
+    }
+
+    auto RadioGroup::handle_key(RadioButton* from, const scene::KeyEvent& event) -> bool {
+        if (members_.empty()) {
+            return false;
+        }
+        const int current = index_of(from);
+        if (current < 0) {
+            return false;
+        }
+        sync_focus();
+        focus_.set_movement(RovingMovement::focus_and_selection);
+        focus_.set_orientation(RovingOrientation::both);
+        focus_.set_active_index(current);
+        // handle_key 统一处理方向键与 Home/End/PageUp/PageDown；非导航键返回空 Intent，
+        // 由 Pressable 继续处理（Enter / Space / Tab / Escape 等不属于漫游设施）。
+        return apply_intent(focus_.handle_key(event));
+    }
+
+    auto RadioGroup::apply_intent(const std::optional<RovingFocus::Intent>& intent) -> bool {
+        if (!intent.has_value() || intent->index < 0
+            || static_cast<std::size_t>(intent->index) >= members_.size())
+        {
             return false;
         }
         auto* target = members_[static_cast<std::size_t>(intent->index)];

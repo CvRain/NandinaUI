@@ -78,6 +78,10 @@ namespace nandina::widget
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        /// Resolve an explicit interaction state; the focus ring must not depend on the
+        /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
+        [[nodiscard]] auto resolved_style(theme::RadioButtonVisualState state) const
+            -> theme::ResolvedRadioButtonStyle;
         void apply_metrics();
         void apply_text_style();
         void emit_if_changed(bool previous);

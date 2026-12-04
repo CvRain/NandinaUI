@@ -1050,12 +1050,12 @@ namespace nandina::widget
     }
 
     auto DropdownMenu::semantics_properties() const -> semantics::Properties {
-        // 与 Popover 同款：非模态容器的状态就是展开 / 收起。条目语义由浮层里的
-        // MenuSurface + MenuItemNode 暴露（菜单打开时它们才在场景树里）。
+        // 与 Popover 同款：非模态容器的状态就是展开 / 收起，用结构化 expanded 表达。
+        // 条目语义由浮层里的 MenuSurface + MenuItemNode 暴露（菜单打开时它们才在场景树里）。
         return {
             .role = semantics::Role::generic,
             .value = popover_->is_open() ? "expanded" : "collapsed",
-            .state = {.checked = popover_->is_open()},
+            .state = {.expanded = popover_->is_open()},
         };
     }
 

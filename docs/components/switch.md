@@ -24,7 +24,7 @@
 
 ## 外观与变体
 
-无独立语义变体枚举；视觉状态为 `theme::SwitchVisualState`（优先级 `disabled > pressed > hovered > focused > normal`，搭配 `checked` 布尔态）：
+无独立语义变体枚举；视觉状态为 `theme::SwitchVisualState`（优先级 `disabled > pressed > hovered > focused > normal`，搭配 `checked` 布尔态）。焦点环独立按 focused 规则解析，悬停/按下不会让已聚焦开关的焦点环消失。
 
 | 状态 | 默认规则表现 |
 | --- | --- |
@@ -114,5 +114,4 @@
 ## 已知空白
 
 - 滑块位置按 `checked()` 直接切换，暂无滑动过渡动画。
-- `visual_state()` 为单一互斥枚举（`pressed > hovered > focused`），聚焦同时悬停/按下时 `state = focused` 规则不命中。
 - 标签仅支持单行截断（`TextOverflow::clip`、`max_lines = 1`）。

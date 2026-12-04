@@ -987,9 +987,8 @@ namespace nandina::widget
     auto Combobox::semantics_properties() const -> semantics::Properties {
         return {
             .role = semantics::Role::combobox,
-            // Role 有 combobox（不同于菜单族的 Role 缺失），但 State 没有 `expanded`
-            // 字段：展开状态沿用 Popover / DropdownMenu 的表达（`state.checked` 承载展开，
-            // `value` 保留当前文本）。
+            // 展开状态用结构化 `state.expanded` 表达；`value` 保留当前文本，
+            // checked 只属于可勾选控件。
             .label = std::string(text_field_->placeholder()),
             .value = std::string(text_field_->value()),
             .state =
@@ -997,7 +996,7 @@ namespace nandina::widget
                     .focusable = !disabled_,
                     .focused = focused_,
                     .disabled = disabled_,
-                    .checked = popover_->is_open(),
+                    .expanded = popover_->is_open(),
                 },
             .actions = disabled_ ? semantics::Action::none
                                  : (semantics::Action::focus | semantics::Action::set_value

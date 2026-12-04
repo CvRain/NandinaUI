@@ -246,3 +246,35 @@ TEST_CASE("switch draws track and thumb with checked-dependent position", "[swit
     }
     REQUIRE(thumb_right_found);
 }
+
+TEST_CASE("switch keeps its focus ring while pointer-hovered", "[switch][paint][focus]") {
+    auto control = std::make_shared<widget::Switch>("Wi-Fi");
+    scene::NanSceneTree tree;
+    tree.set_root(control);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 48.0F)) >= 1);
+    tree.set_focus_hint_always_visible(true);
+    tree.set_focus(control.get());
+    REQUIRE(control->focused());
+
+    const auto outline_count = [](const RecordingDevice& device) {
+        int count = 0;
+        for (const auto& call: device.rects) {
+            count += call.outline ? 1 : 0;
+        }
+        return count;
+    };
+
+    RecordingDevice focused_only;
+    tree.draw(focused_only);
+    REQUIRE(outline_count(focused_only) == 1);
+
+    // Keyboard focus plus pointer hover is one interaction: the ring must not disappear
+    // just because `visual_state()` resolves to `hovered`.
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)control->on_input(enter);
+    REQUIRE(control->hovered());
+
+    RecordingDevice hovered_focused;
+    tree.draw(hovered_focused);
+    REQUIRE(outline_count(hovered_focused) == 1);
+}

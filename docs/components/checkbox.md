@@ -25,7 +25,7 @@
 
 ## 外观与变体
 
-无独立语义变体枚举；视觉状态为 `theme::CheckboxVisualState`（优先级 `disabled > pressed > hovered > focused > normal`，搭配 `checked` 布尔态）：
+无独立语义变体枚举；视觉状态为 `theme::CheckboxVisualState`（优先级 `disabled > pressed > hovered > focused > normal`，搭配 `checked` 布尔态）。焦点环独立按 focused 规则解析，悬停/按下不会让已聚焦勾选框的焦点环消失。
 
 | 状态 | 默认规则表现 |
 | --- | --- |
@@ -115,4 +115,4 @@
 
 - 仅支持二态勾选，尚不支持 `indeterminate`（半选）三态。
 - `CheckboxRecipeRule` 未提供 `check_color` 实例级覆盖字段（勾号色仅可在 `CheckboxRecipe::check` 配置）。
-- `visual_state()` 为单一互斥枚举，聚焦同时悬停/按下时 `state = focused` 规则不命中；标签仅支持单行截断。
+- 标签仅支持单行截断。

@@ -9,6 +9,7 @@
 #include "../render/draw_context.hpp"
 #include "../scene/input_event.hpp"
 #include "../scene/overlay_host.hpp"
+#include "../scene/scene_tree.hpp"
 #include "../theme/theme_manager.hpp"
 #include "internal/anchored_positioner.hpp"
 #include "primitives/box_painter.hpp"
@@ -133,6 +134,19 @@ namespace nandina::widget
             throw std::runtime_error("Tooltip::set_trigger: trigger is null");
         }
         auto current = trigger_.lock();
+        if (current != trigger) {
+            const bool interaction_driven = hovered_ || keyboard_focus_;
+            hovered_ = false;
+            focus_within_ = false;
+            keyboard_focus_ = false;
+            suppressed_ = false;
+            hover_time_ = 0.0F;
+            if (visible_ && interaction_driven) {
+                visible_ = false;
+                close_portal();
+                mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+            }
+        }
         trigger_ = trigger;
         replace_child(current.get(), std::move(trigger));
         sync_portal();
@@ -170,6 +184,8 @@ namespace nandina::widget
             return;
         }
         visible_ = true;
+        // 程序化显示覆盖此前 Escape 的关闭意图。
+        suppressed_ = false;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
@@ -179,6 +195,9 @@ namespace nandina::widget
             return;
         }
         visible_ = false;
+        // 主动关闭后保持关闭，直到焦点/悬停重新进入触发控件；否则下一帧的
+        // hover/focus 状态会立刻把气泡弹回来（Escape 因此无法生效）。
+        suppressed_ = true;
         close_portal();
         hover_time_ = 0.0F;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
@@ -189,6 +208,9 @@ namespace nandina::widget
         // subtree, so an unmounted tooltip must release it explicitly.
         visible_ = false;
         hovered_ = false;
+        focus_within_ = false;
+        keyboard_focus_ = false;
+        suppressed_ = false;
         hover_time_ = 0.0F;
         close_portal();
     }
@@ -253,31 +275,86 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    auto Tooltip::on_input(scene::InputEvent& event) -> bool {
-        // 只观察悬停，不消费输入——触发控件仍需接收点击/键盘。
-        if (event.type() == scene::EventType::mouse_enter) {
-            hovered_ = true;
-            hover_time_ = 0.0F;
+    auto Tooltip::on_input_capture(scene::InputEvent& event) -> bool {
+        // 在捕获阶段观察焦点进出，确保即便是消费焦点事件的自定义子控件也能触发。
+        if (event.type() == scene::EventType::focus_enter) {
+            focus_within_ = true;
+            const bool pointer_focus =
+                is_inside_tree() && get_tree()->input_modality() == scene::InputModality::pointer;
+            keyboard_focus_ = !pointer_focus;
+            if (keyboard_focus_) {
+                suppressed_ = false;
+                if (!visible_) {
+                    show();
+                }
+            }
             return false;
         }
-        if (event.type() == scene::EventType::mouse_leave) {
-            hovered_ = false;
-            hide();
+        if (event.type() == scene::EventType::focus_leave) {
+            focus_within_ = false;
+            keyboard_focus_ = false;
+            if (!hovered_) {
+                hide();
+                suppressed_ = false;
+            }
             return false;
         }
         return false;
     }
 
+    auto Tooltip::on_input(scene::InputEvent& event) -> bool {
+        // 只观察悬停与气泡收起按键，不消费普通输入——触发控件仍需接收点击/键盘。
+        switch (event.type()) {
+            case scene::EventType::mouse_enter:
+                hovered_ = true;
+                hover_time_ = 0.0F;
+                suppressed_ = false;
+                return false;
+            case scene::EventType::mouse_leave:
+                hovered_ = false;
+                hover_time_ = 0.0F;
+                if (!keyboard_focus_) {
+                    hide();
+                    if (!focus_within_) {
+                        suppressed_ = false;
+                    }
+                }
+                return false;
+            case scene::EventType::key: {
+                auto& key = static_cast<scene::KeyEvent&>(event);
+                if (!key.is_pressed() || key.logical_key() != foundation::LogicalKey::escape) {
+                    return false;
+                }
+                // WCAG 1.4.13 可关闭：焦点仍在触发控件上时 Escape 直接收起气泡，
+                // 不移动焦点、也不改变其它控件状态。冒泡阶段处理，让展开中的子控件
+                // （如 Select / Combobox）先消费 Escape。
+                if (!visible_ || !focus_within_) {
+                    return false;
+                }
+                hide();
+                event.accept();
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
     void Tooltip::on_process(const float dt) {
-        if (hovered_ && !visible_) {
+        if (visible_) {
+            // Keep a programmatically shown bubble anchored too; hiding is driven by the
+            // explicit enter/leave events so `show()` / `hide()` remain authoritative.
+            sync_portal();
+            return;
+        }
+        if (suppressed_) {
+            return;
+        }
+        if (hovered_) {
             hover_time_ += std::max(dt, 0.0F);
             if (delay_ <= 0.0F || hover_time_ >= delay_) {
                 show();
             }
-        }
-        if (visible_) {
-            // Keep the bubble anchored while the trigger scrolls or moves.
-            sync_portal();
         }
     }
 

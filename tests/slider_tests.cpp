@@ -453,3 +453,37 @@ TEST_CASE(
     REQUIRE(fill != device.primitives.end());
     REQUIRE(fill->rect.get_height() == Catch::Approx(32.0F));
 }
+
+TEST_CASE(
+    "slider keeps its focus ring while pointer-hovered or focused",
+    "[slider][paint][focus]"
+) {
+    auto slider = std::make_shared<widget::Slider>("Scale", 0.5F, 0.0F, 1.0F, 0.01F);
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 32.0F)) >= 1);
+    tree.set_focus_hint_always_visible(true);
+    tree.set_focus(slider.get());
+    REQUIRE(tree.focused_node() == slider.get());
+
+    const auto outline_count = [](const BoundsRecordingDevice& device) {
+        int count = 0;
+        for (const auto& primitive: device.primitives) {
+            count += primitive.outline ? 1 : 0;
+        }
+        return count;
+    };
+
+    BoundsRecordingDevice focused_only;
+    tree.draw(focused_only);
+    // Thumb ring + focus ring.
+    REQUIRE(outline_count(focused_only) == 2);
+
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)slider->on_input(enter);
+
+    BoundsRecordingDevice hovered_focused;
+    tree.draw(hovered_focused);
+    // Hover may enlarge the thumb, but it must not drop the focus ring.
+    REQUIRE(outline_count(hovered_focused) == 2);
+}
