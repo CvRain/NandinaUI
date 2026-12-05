@@ -635,7 +635,6 @@ TEST_CASE(
             std::logic_error
         );
         CHECK_THROWS_AS(manager.set_system_reduced_motion(true), std::logic_error);
-        CHECK_THROWS_AS(manager.set_style(theme::default_style()), std::logic_error);
     });
     manager.set_preference(theme::ThemePreference::dark);
     CHECK(callbacks == 1);

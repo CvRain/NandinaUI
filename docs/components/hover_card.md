@@ -36,7 +36,7 @@ auto profile_card = ui.make<widget::HoverCard>(
                                 .build()
 )
                        .configure([](widget::HoverCard& card) {
-                           card.set_placement(widget::internal::OverlayPlacement::bottom);
+                           card.set_placement(widget::OverlayPlacement::bottom);
                            card.set_open_delay(0.3F);
                            card.set_close_delay(0.2F);
                        })

@@ -39,7 +39,7 @@ namespace nandina::widget
                 if (selection_changed) {
                     set_color_token(
                         selected_ ? theme::ColorToken::accent_foreground
-                                  : theme::ColorToken::on_surface
+                                  : theme::ColorToken::surface_foreground
                     );
                 }
                 if (selection_changed || current_changed) {

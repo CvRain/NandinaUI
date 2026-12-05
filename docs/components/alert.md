@@ -124,9 +124,9 @@
 | `container.border_width` | `ThemeScalar::token(ScalarToken::border_thin)` | 描边宽度 |
 | `container.radius` | `ThemeScalar::token(ScalarToken::radius_md)` | **圆角半径**（不是像素半径） |
 | `title.color` | `ThemeColor::token(ColorToken::foreground)` | 刻意不用 tone 的 `*_foreground`（见「已知空白」） |
-| `title.font_size` | `ThemeScalar::token(ScalarToken::typography_label_lg)` | 标题字号 |
+| `title.font_size` | `ThemeScalar::token(ScalarToken::typography_role_subtitle)` | 标题字号 |
 | `description.color` | `ThemeColor::token(ColorToken::muted_foreground)` | 描述颜色 |
-| `description.font_size` | `ThemeScalar::token(ScalarToken::typography_label_sm)` | 描述字号 |
+| `description.font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)` | 描述字号 |
 | `icon` | 每档 tone：`ThemeColor::token(<tone>)` | 图标与关闭按钮字形颜色 |
 | `metrics.gap` | `ThemeScalar::token(ScalarToken::spacing_sm)` | 列间距，同时用于标题与描述之间 |
 | `metrics.padding_x` | `ThemeScalar::token(ScalarToken::spacing_lg)` | 水平内边距 |

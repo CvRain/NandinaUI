@@ -211,7 +211,7 @@ namespace nandina::widget
         const text::TextStyle style {
             .color = context.text_color_from_context
                 ? context.text_color
-                : system_->palette(appearance_).on_surface_variant,
+                : system_->palette(appearance_).surface_variant_foreground,
             .font_size = 12.0F,
             .font = context.font_from_context ? context.font : value_text_.font(),
             .overflow = text::TextOverflow::clip,

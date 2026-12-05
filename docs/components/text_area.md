@@ -92,9 +92,9 @@
 | `container.border_width` | `token(border_thin)` | <!-- TODO --> |
 | `container.radius` | `token(radius_md)` | <!-- TODO --> |
 | `value.color` | `token(foreground)` | <!-- TODO --> |
-| `value.font_size` | `token(typography_label_sm)` | <!-- TODO --> |
+| `value.font_size` | `token(typography_role_label)` | <!-- TODO --> |
 | `placeholder.color` | `token(muted_foreground)` | <!-- TODO --> |
-| `placeholder.font_size` | `token(typography_label_sm)` | <!-- TODO --> |
+| `placeholder.font_size` | `token(typography_role_label)` | <!-- TODO --> |
 | `selection` | `token(selection)` | <!-- TODO --> |
 | `focus.color` | `token(ring)` | <!-- TODO --> |
 | `focus.width` | `literal(0.0F)`（focused 规则开启为 `token(border_focus_ring)`） | <!-- TODO --> |
@@ -131,4 +131,4 @@
 
 - <!-- TODO: 语义 role：`semantics::Role` 枚举没有多行文本成员，当前沿用 `Role::text_field`。 -->
 - <!-- TODO: 未绘制滚动条，`TextAreaRecipe` 也没有 scrollbar 字段。 -->
-- IME 组合文本已由 `EditableText` 的视觉文本 inline 绘制（P3.3b1）；`TextArea` 尚未暴露输入用途/密码掩码入口。
+- IME 组合文本已由 `EditableText` 的视觉文本 inline 绘制（P3.3b1）；`TextArea` 尚未暴露输入用途 facade，但通过 `editable_text().set_text_input_purpose(TextInputPurpose::password)` 设置的密码 purpose 会同时掩码视觉文本与无障碍 `value`。

@@ -15,7 +15,7 @@ TEST_CASE("anchored overlays support direction and cross-axis alignment", "[over
         anchor,
         overlay_size,
         viewport,
-        {.placement = widget::internal::OverlayPlacement::top, .gap = 8.0F}
+        {.placement = widget::OverlayPlacement::top, .gap = 8.0F}
     );
     REQUIRE(top.rect == foundation::NanRect::from_xywh(90.0F, 42.0F, 60.0F, 30.0F));
 
@@ -24,8 +24,8 @@ TEST_CASE("anchored overlays support direction and cross-axis alignment", "[over
         overlay_size,
         viewport,
         {
-            .placement = widget::internal::OverlayPlacement::right,
-            .alignment = widget::internal::OverlayAlignment::end,
+            .placement = widget::OverlayPlacement::right,
+            .alignment = widget::OverlayAlignment::end,
             .gap = 5.0F,
         }
     );
@@ -40,7 +40,7 @@ TEST_CASE("anchored overlays flip to the side with less overflow", "[overlay][po
         {.gap = 6.0F}
     );
 
-    REQUIRE(result.placement == widget::internal::OverlayPlacement::top);
+    REQUIRE(result.placement == widget::OverlayPlacement::top);
     REQUIRE(result.flipped);
     REQUIRE_FALSE(result.shifted);
     REQUIRE(result.rect == foundation::NanRect::from_xywh(60.0F, 114.0F, 80.0F, 50.0F));
@@ -52,7 +52,7 @@ TEST_CASE("anchored overlays shift inside padded viewport bounds", "[overlay][po
         foundation::NanSize(80.0F, 40.0F),
         foundation::NanRect::from_xywh(0.0F, 0.0F, 180.0F, 120.0F),
         {
-            .alignment = widget::internal::OverlayAlignment::start,
+            .alignment = widget::OverlayAlignment::start,
             .offset = foundation::NanPoint(-20.0F, 0.0F),
             .viewport_padding = 8.0F,
             .flip = false,
@@ -69,10 +69,10 @@ TEST_CASE("anchored positioning can preserve intentional overflow", "[overlay][p
         foundation::NanRect::from_xywh(5.0F, 5.0F, 10.0F, 10.0F),
         foundation::NanSize(100.0F, 80.0F),
         foundation::NanRect::from_xywh(0.0F, 0.0F, 60.0F, 50.0F),
-        {.placement = widget::internal::OverlayPlacement::top, .flip = false, .shift = false}
+        {.placement = widget::OverlayPlacement::top, .flip = false, .shift = false}
     );
 
-    REQUIRE(result.placement == widget::internal::OverlayPlacement::top);
+    REQUIRE(result.placement == widget::OverlayPlacement::top);
     REQUIRE_FALSE(result.flipped);
     REQUIRE_FALSE(result.shifted);
     REQUIRE(result.rect == foundation::NanRect::from_xywh(-40.0F, -75.0F, 100.0F, 80.0F));

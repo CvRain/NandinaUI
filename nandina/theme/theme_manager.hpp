@@ -97,7 +97,7 @@ namespace nandina::theme
         auto operator=(ThemeManager&&) -> ThemeManager& = delete;
 
         /**
-         * @return 当前生效的设计系统快照（含遗留 NanStyle 规则合并）
+         * @return 当前生效的设计系统快照（已合并 styles.toml 的遗留规则）
          */
         [[nodiscard]] auto design_system() const -> const DesignSystem&;
 
@@ -157,9 +157,6 @@ namespace nandina::theme
         [[nodiscard]] auto motion_preference() const noexcept -> MotionPreference;
         [[nodiscard]] auto reduced_motion() const noexcept -> bool;
         [[nodiscard]] auto revision() const noexcept -> std::uint64_t;
-
-        void set_style(std::shared_ptr<const NanStyle> style);
-        [[nodiscard]] auto style() const -> const NanStyle&;
 
         /// 配置注册/替换/文件导入与未注册快照入口的对比度策略（默认 shadow 报告，不静默豁免）。
         void set_contrast_policy(ThemeContrastPolicy policy);

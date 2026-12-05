@@ -292,22 +292,7 @@ namespace nandina::theme
         error_foreground(spec.error_foreground),
         info(spec.info),
         info_foreground(spec.info_foreground),
-        focus_ring(spec.ring),
-        selection(spec.selection),
-        // 兼容别名：与上面的 shadcn 名同值，避免两套字段漂移。
-        on_background(spec.foreground),
-        on_primary(spec.primary_foreground),
-        on_secondary(spec.secondary_foreground),
-        on_tertiary(spec.tertiary_foreground),
-        on_surface(spec.surface_foreground),
-        on_surface_variant(spec.surface_variant_foreground),
-        on_muted(spec.muted_foreground),
-        outline(spec.border),
-        outline_variant(spec.surface_variant),
-        on_success(spec.success_foreground),
-        on_warning(spec.warning_foreground),
-        on_error(spec.error_foreground),
-        on_info(spec.info_foreground) {}
+        selection(spec.selection) {}
 
     NanColorScheme::NanColorScheme(
         const NanReferencePalette& reference,
@@ -328,13 +313,12 @@ namespace nandina::theme
         // fluent / material）的观感不变，因此**沿用原来的档位语义**，只把新角色接到
         // 最贴近的既有档位上：
         //   * `border` / `input`  ← 原 outline 档（中性 500/600）
-        //   * `outline_variant`   ← 原档（中性 300/800）
+        //   * `surface_variant`   ← 原档（中性 300/800）
         //   * `secondary` / `accent` / `muted` ← 原次级档（中性 200/800），
         //     其中 secondary 仍取品牌辅色，以维持遗留策略测试的语义
-        //   * `focus_ring`        ← primary（与原行为一致）
+        //   * `ring`              ← primary（与原行为一致）
         const auto subtle = pick(ColorShade::shade_200, ColorShade::shade_800);
         const auto resolved_border = pick(ColorShade::shade_500, ColorShade::shade_600);
-        const auto resolved_outline_variant = pick(ColorShade::shade_300, ColorShade::shade_800);
         const auto resolved_surface = pick(ColorShade::shade_100, ColorShade::shade_900);
         const auto resolved_surface_foreground =
             neutral.at(dark ? ColorShade::shade_50 : ColorShade::shade_950);
@@ -409,11 +393,10 @@ namespace nandina::theme
 
         border = resolved_border;
         input = resolved_border;
-        // focus_ring 与 primary 同色（原行为）；`ring` 是它的新名字。
+        // ring 与 primary 同色（与原行为一致）。
         // 注意 ring **不能**取边框档：边框本来就该"薄而低调"（对底色 ~1.2:1 正常），
         // 而焦点环是键盘可达性的信号，必须 ≥ 3:1。品牌色是有对比度要求的角色，
         // 用它才符合两者的不同定位。
-        focus_ring = primary;
         ring = primary;
         selection = primary.with_alpha(0.32F);
 
@@ -427,21 +410,6 @@ namespace nandina::theme
         error_foreground = neutral_on(error);
         info = primary;
         info_foreground = primary_foreground;
-
-        // 兼容别名（与 shadcn 名同值）。
-        on_background = foreground;
-        on_primary = primary_foreground;
-        on_secondary = secondary_foreground;
-        on_tertiary = tertiary_foreground;
-        on_surface = surface_foreground;
-        on_surface_variant = surface_variant_foreground;
-        on_muted = muted_foreground;
-        outline = border;
-        outline_variant = resolved_outline_variant;
-        on_success = success_foreground;
-        on_warning = warning_foreground;
-        on_error = error_foreground;
-        on_info = info_foreground;
     }
 
     namespace

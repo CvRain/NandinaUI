@@ -116,9 +116,13 @@ TEST_CASE("radio button resolves light and dark surfaces", "[radio][theme]") {
     );
 
     REQUIRE(
-        light.label.color.oklch().light == Catch::Approx(design.light.on_surface.oklch().light)
+        light.label.color.oklch().light
+        == Catch::Approx(design.light.surface_foreground.oklch().light)
     );
-    REQUIRE(dark.label.color.oklch().light == Catch::Approx(design.dark.on_surface.oklch().light));
+    REQUIRE(
+        dark.label.color.oklch().light
+        == Catch::Approx(design.dark.surface_foreground.oklch().light)
+    );
     // 文本在暗色下翻转为浅色（on_surface 从暗变亮）。
     REQUIRE(dark.label.color.oklch().light > light.label.color.oklch().light);
 }

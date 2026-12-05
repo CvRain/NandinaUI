@@ -7,7 +7,7 @@
 
 #include "../scene/control.hpp"
 #include "../theme/design_system.hpp"
-#include "internal/anchored_positioner.hpp"
+#include "overlay_placement.hpp"
 
 #include <functional>
 #include <memory>
@@ -26,6 +26,7 @@ namespace nandina::widget
 
     namespace internal
     {
+        struct AnchoredPositionOptions;
         class DismissLayer;
         class FocusScope;
         class PopoverSurface;
@@ -68,10 +69,10 @@ namespace nandina::widget
         void toggle();
         [[nodiscard]] auto is_open() const -> bool;
 
-        void set_placement(internal::OverlayPlacement placement);
-        [[nodiscard]] auto placement() const -> internal::OverlayPlacement;
-        void set_alignment(internal::OverlayAlignment alignment);
-        [[nodiscard]] auto alignment() const -> internal::OverlayAlignment;
+        void set_placement(OverlayPlacement placement);
+        [[nodiscard]] auto placement() const -> OverlayPlacement;
+        void set_alignment(OverlayAlignment alignment);
+        [[nodiscard]] auto alignment() const -> OverlayAlignment;
         /// 浮层与触发控件之间的间距。
         void set_gap(float gap);
         [[nodiscard]] auto gap() const -> float;
@@ -180,8 +181,8 @@ namespace nandina::widget
         /// 因此内容不会在收起瞬间被销毁，可以再次打开。
         std::shared_ptr<scene::NanControl> content_;
         bool open_ = false;
-        internal::OverlayPlacement placement_ = internal::OverlayPlacement::bottom;
-        internal::OverlayAlignment alignment_ = internal::OverlayAlignment::start;
+        OverlayPlacement placement_ = OverlayPlacement::bottom;
+        OverlayAlignment alignment_ = OverlayAlignment::start;
         float gap_ = 8.0F;
         float viewport_padding_ = 8.0F;
         bool dismissible_ = true;
@@ -214,8 +215,8 @@ namespace nandina::widget
         /// only change them.
         foundation::NanRect portal_anchor_ {};
         foundation::NanSize portal_viewport_ {};
-        internal::OverlayPlacement portal_placement_ = internal::OverlayPlacement::bottom;
-        internal::OverlayAlignment portal_alignment_ = internal::OverlayAlignment::start;
+        OverlayPlacement portal_placement_ = OverlayPlacement::bottom;
+        OverlayAlignment portal_alignment_ = OverlayAlignment::start;
     };
 } // namespace nandina::widget
 

@@ -19,7 +19,6 @@
 #include "../scene/input_event.hpp"
 #include "build_context.hpp"
 #include "data_identity.hpp"
-#include "internal/uniform_row_window.hpp"
 #include "item_delegate.hpp"
 #include "selection_model.hpp"
 #include "tree_model.hpp"
@@ -164,7 +163,6 @@ namespace nandina::widget
         void move_current_to(std::size_t display_row, bool select_follows);
         [[nodiscard]] auto visible_order() const -> std::vector<RowId>;
 
-        [[nodiscard]] auto window_math() const noexcept -> internal::UniformRowWindow;
         [[nodiscard]] auto clamped_offset(float offset) const noexcept -> float;
         void refresh_window();
         void schedule_window_sync();
@@ -206,7 +204,10 @@ namespace nandina::widget
         std::unordered_map<RowId, std::size_t> visible_index_;
         std::optional<RowId> current_row_;
 
-        internal::RowWindow visible_window_ {};
+        [[nodiscard]] auto visible_window_empty() const noexcept -> bool;
+        [[nodiscard]] auto visible_window_count() const noexcept -> std::size_t;
+        std::size_t visible_first_ = 0;
+        std::size_t visible_end_ = 0;
         float scroll_offset_ = 0.0F;
         float wheel_step_ = 40.0F;
         float row_height_ = 36.0F;

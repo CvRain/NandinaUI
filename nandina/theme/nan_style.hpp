@@ -57,21 +57,6 @@ namespace nandina::theme
         error_foreground,
         info,
         info_foreground,
-        // ─── 兼容别名（与上面的角色同值，逐步迁移）────────────────────────────
-        on_background,
-        on_primary,
-        on_secondary,
-        on_tertiary,
-        on_surface,
-        on_surface_variant,
-        on_muted,
-        outline,
-        outline_variant,
-        on_success,
-        on_warning,
-        on_error,
-        on_info,
-        focus_ring,
         selection,
     };
 
@@ -91,11 +76,8 @@ namespace nandina::theme
         opacity_disabled,
         opacity_hover_overlay,
         opacity_pressed_overlay,
-        typography_label_sm,
-        typography_label_md,
-        typography_label_lg,
         /// Semantic role sizes resolved through NanTypeScale::roles; recipes consume these so a
-        /// theme override of the role table (not just the legacy label_* tokens) changes components.
+        /// theme override of the role table changes component typography.
         typography_role_display,
         typography_role_heading,
         typography_role_title,

@@ -86,7 +86,7 @@
 
 - `role`：`semantics::Role::text_field`
 - `label`：当前 `placeholder()`
-- `value`：当前 `value()`（原始字符串）
+- `value`：当前 `value()`；`TextInputPurpose::password` 下按字形掩码为 `U+2022`（不含未提交的组合文本，不回传明文）
 - `state`：`focusable = !disabled()`、`focused`、`disabled`、`read_only`、`invalid`
 - `actions`：禁用时 `Action::none`；否则 `Action::focus`（非只读时附加 `Action::set_value`，已覆写 `on_semantics_action()` 经 `set_value()` 静默更新）
 
@@ -126,4 +126,5 @@
 ## 已知空白
 
 - `TextFieldVisualState` 无独立的 `read_only` 状态位。
-- `TextInputPurpose::password` 仅做视觉掩码，`value()`、剪贴板操作与 `semantics_properties().value` 仍返回原文；且 `set_input_purpose()` 为会话启动提示，不会过滤输入字符。
+- `TextInputPurpose::password` 影响视觉掩码与无障碍 `value`，但 `value()`、选区文本与剪贴板操作仍返回原文（编辑/程序化 API 需要）；`set_input_purpose()` 是会话提示与掩码选择，不会过滤输入字符。
+- 密码 purpose 下无障碍 `value` 只反映已提交值（与非密码字段一致），活动组合文本不进入语义值。

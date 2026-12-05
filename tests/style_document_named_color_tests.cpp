@@ -1,5 +1,8 @@
 // D2 step 4d: TOML named color literals (file authoring over foundation names).
+#include "theme_test_support.hpp"
+
 #include <nandina/foundation/named_color.hpp>
+#include <nandina/theme/nan_style.hpp>
 #include <nandina/theme/style_document.hpp>
 #include <nandina/theme/theme_manager.hpp>
 
@@ -223,32 +226,123 @@ primary = "$palettes.missing.primary.500"
     CHECK(bad_reference.error().find("themes.author.palette.primary") != std::string::npos);
 }
 
-TEST_CASE(
-    "canonical palette names still win over aliases when both use named colors",
-    "[theme][named-color][file]"
-) {
+TEST_CASE("removed palette aliases fail with a migration hint", "[theme][named-color][file]") {
     const auto canonical = theme::parse_style_document(R"toml(
 [themes.author.palette]
 foreground = "White"
-on_background = "Black"
 )toml");
     REQUIRE(canonical);
     CHECK(
         canonical->themes.at("author").palette.foreground == foundation::nan_named_color("White")
     );
 
-    const auto alias_only = theme::parse_style_document(R"toml(
-[themes.author.palette]
-on_background = "Black"
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 14> removed_aliases {{
+        {"on_background", "foreground"},
+        {"on_primary", "primary_foreground"},
+        {"on_secondary", "secondary_foreground"},
+        {"on_tertiary", "tertiary_foreground"},
+        {"on_surface", "surface_foreground"},
+        {"on_surface_variant", "surface_variant_foreground"},
+        {"on_muted", "muted_foreground"},
+        {"outline", "border"},
+        {"outline_variant", "surface_variant"},
+        {"on_success", "success_foreground"},
+        {"on_warning", "warning_foreground"},
+        {"on_error", "error_foreground"},
+        {"on_info", "info_foreground"},
+        {"focus_ring", "ring"},
+    }};
+
+    for (const auto& [alias, replacement]: removed_aliases) {
+        const std::string palette_toml =
+            "[themes.author.palette]\n" + std::string(alias) + " = \"Black\"\n";
+        const auto palette_err = theme::parse_style_document(palette_toml);
+        REQUIRE_FALSE(palette_err);
+        CHECK(palette_err.error().find(alias) != std::string::npos);
+        CHECK(palette_err.error().find(replacement) != std::string::npos);
+
+        const std::string rule_toml =
+            "[[styles.button]]\nforeground = \"$palette." + std::string(alias) + "\"\n";
+        const auto rule_err = theme::parse_style_document(rule_toml);
+        REQUIRE_FALSE(rule_err);
+        CHECK(rule_err.error().find(alias) != std::string::npos);
+        CHECK(rule_err.error().find(replacement) != std::string::npos);
+    }
+
+    // Canonical shadcn `$palette.*` references (including replacements for removed aliases)
+    // must be accepted in style rules.
+    const auto canonical_rules = theme::parse_style_document(R"toml(
+[[styles.button]]
+background = "$palette.card"
+foreground = "$palette.primary_foreground"
+border_color = "$palette.border"
+
+[[styles.text_field]]
+background = "$palette.muted"
+foreground = "$palette.foreground"
+border_color = "$palette.input"
+focus_ring_color = "$palette.ring"
 )toml");
-    REQUIRE(alias_only);
-    CHECK(
-        alias_only->themes.at("author").palette.foreground == foundation::nan_named_color("Black")
-    );
-    CHECK(
-        alias_only->themes.at("author").palette.on_background
-        == foundation::nan_named_color("Black")
-    );
+    REQUIRE(canonical_rules);
+    REQUIRE(canonical_rules->style != nullptr);
+    REQUIRE(canonical_rules->style->button_rules().size() == 1);
+    REQUIRE(canonical_rules->style->text_field_rules().size() == 1);
+
+    // Removed `[themes.<name>.tokens.typography] label_*` and `$tokens.typography.label_*`
+    // must fail with migration hints instead of being silently ignored or giving opaque errors.
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 3> removed_typo {{
+        {"label_sm", "label"},
+        {"label_md", "body"},
+        {"label_lg", "subtitle"},
+    }};
+    for (const auto& [old_key, role_name]: removed_typo) {
+        const std::string token_toml =
+            "[themes.author.tokens.typography]\n" + std::string(old_key) + " = 14.0\n";
+        const auto token_err = theme::parse_style_document(token_toml);
+        REQUIRE_FALSE(token_err);
+        CHECK(token_err.error().find(old_key) != std::string::npos);
+        CHECK(token_err.error().find(role_name) != std::string::npos);
+
+        const std::string scalar_toml =
+            "[[styles.button]]\nfont_size = \"$tokens.typography." + std::string(old_key) + "\"\n";
+        const auto scalar_err = theme::parse_style_document(scalar_toml);
+        REQUIRE_FALSE(scalar_err);
+        CHECK(scalar_err.error().find(old_key) != std::string::npos);
+        CHECK(
+            scalar_err.error().find("$tokens.typography.role." + std::string(role_name))
+            != std::string::npos
+        );
+    }
+}
+
+TEST_CASE("style document accepts every canonical palette role", "[theme][named-color][file]") {
+    std::string rule_source;
+    for (const auto role: theme_test::canonical_color_roles) {
+        rule_source += "[[styles.button]]\nforeground = \"$palette.";
+        rule_source += theme::color_token_name(role);
+        rule_source += "\"\n";
+    }
+    const auto rules = theme::parse_style_document(rule_source);
+    REQUIRE(rules);
+    REQUIRE(rules->style != nullptr);
+    REQUIRE(rules->style->button_rules().size() == theme_test::canonical_color_roles.size());
+    for (std::size_t index = 0; index < theme_test::canonical_color_roles.size(); ++index) {
+        CAPTURE(theme::color_token_name(theme_test::canonical_color_roles[index]));
+        const auto& rule = rules->style->button_rules()[index];
+        REQUIRE(rule.foreground.has_value());
+        const auto* token = std::get_if<theme::ColorToken>(&rule.foreground->value());
+        REQUIRE(token != nullptr);
+        CHECK(*token == theme_test::canonical_color_roles[index]);
+    }
+
+    // The palette table itself accepts exactly the same canonical key set.
+    std::string palette_source = "[themes.author.palette]\n";
+    for (const auto role: theme_test::canonical_color_roles) {
+        palette_source += std::string(theme::color_token_name(role));
+        palette_source += " = \"White\"\n";
+    }
+    const auto palette_doc = theme::parse_style_document(palette_source);
+    REQUIRE(palette_doc);
 }
 
 TEST_CASE("recipe color errors identify the rule and array index", "[theme][named-color][file]") {
@@ -280,7 +374,7 @@ TEST_CASE(
     "semantic validation errors preserve the full palette input path",
     "[theme][named-color][file]"
 ) {
-    for (const auto role: {"primary", "on_primary"}) {
+    for (const auto role: {"primary", "primary_foreground"}) {
         const auto source = std::string("[themes.author.palette]\n") + role + " = [nan, 0.1, 30]\n";
         const auto document = theme::parse_style_document(source);
         REQUIRE_FALSE(document);
@@ -528,7 +622,6 @@ foreground = "White"
     const auto version = manager.catalog().version();
     const auto schemes = manager.catalog().schemes();
     const auto selection = manager.selection();
-    const auto* style = &manager.style();
     const auto* view = &manager.design_system();
     const std::array<std::string_view, 3> invalid {{
         R"toml([themes.new.palette]
@@ -556,7 +649,6 @@ foreground = "Red")toml",
         CHECK(manager.catalog().version() == version);
         CHECK(manager.catalog().schemes() == schemes);
         CHECK(manager.selection() == selection);
-        CHECK(&manager.style() == style);
         CHECK(&manager.design_system() == view);
         CHECK(
             manager.theme().palette.primary

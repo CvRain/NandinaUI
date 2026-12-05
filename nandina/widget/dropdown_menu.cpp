@@ -938,11 +938,11 @@ namespace nandina::widget
         on_close_ = std::move(callback);
     }
 
-    void DropdownMenu::set_placement(const internal::OverlayPlacement placement) {
+    void DropdownMenu::set_placement(const OverlayPlacement placement) {
         popover_->set_placement(placement);
     }
 
-    void DropdownMenu::set_alignment(const internal::OverlayAlignment alignment) {
+    void DropdownMenu::set_alignment(const OverlayAlignment alignment) {
         popover_->set_alignment(alignment);
     }
 
@@ -1110,8 +1110,8 @@ namespace nandina::widget
             }
             submenu_->set_overlay_service(overlay.get());
             submenu_->set_selection_mode(selection_.mode());
-            submenu_->set_placement(internal::OverlayPlacement::right);
-            submenu_->set_alignment(internal::OverlayAlignment::start);
+            submenu_->set_placement(OverlayPlacement::right);
+            submenu_->set_alignment(OverlayAlignment::start);
             submenu_->set_gap(4.0F);
             if (override_) {
                 submenu_->set_override(*override_);

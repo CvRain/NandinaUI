@@ -7,6 +7,7 @@
 //
 
 #include "hover_card.hpp"
+#include "internal/anchored_positioner.hpp"
 
 #include "primitives/box_painter.hpp"
 
@@ -249,25 +250,25 @@ namespace nandina::widget
 
     // ─── 定位 ────────────────────────────────────────────────────────────
 
-    void HoverCard::set_placement(const internal::OverlayPlacement placement) {
+    void HoverCard::set_placement(const OverlayPlacement placement) {
         placement_ = placement;
         if (open_) {
             sync_portal();
         }
     }
 
-    auto HoverCard::placement() const -> internal::OverlayPlacement {
+    auto HoverCard::placement() const -> OverlayPlacement {
         return placement_;
     }
 
-    void HoverCard::set_alignment(const internal::OverlayAlignment alignment) {
+    void HoverCard::set_alignment(const OverlayAlignment alignment) {
         alignment_ = alignment;
         if (open_) {
             sync_portal();
         }
     }
 
-    auto HoverCard::alignment() const -> internal::OverlayAlignment {
+    auto HoverCard::alignment() const -> OverlayAlignment {
         return alignment_;
     }
 
@@ -587,6 +588,6 @@ namespace nandina::widget
         }
         portal_anchor_ = foundation::NanRect {};
         portal_viewport_ = foundation::NanSize {};
-        portal_placement_ = internal::OverlayPlacement::bottom;
+        portal_placement_ = OverlayPlacement::bottom;
     }
 } // namespace nandina::widget

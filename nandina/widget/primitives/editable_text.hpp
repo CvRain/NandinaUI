@@ -51,6 +51,10 @@ namespace nandina::widget::primitives
         void set_value(std::string value);
         [[nodiscard]] auto value() const -> std::string_view;
 
+        /// committed 值在密码 purpose 下的掩码文本（每个字形一个 U+2022 BULLET），
+        /// 非密码 purpose 返回原值。不含未提交的组合文本；供无障碍语义等只读消费方使用。
+        [[nodiscard]] auto masked_value() const -> std::string;
+
         void set_style(text::TextStyle style);
         [[nodiscard]] auto style() const -> const text::TextStyle&;
 
@@ -86,6 +90,10 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto caret_geometry() const -> TextCaretGeometry;
 
         void set_on_change(std::function<void(std::string_view)> callback);
+        /// 输入 purpose 变化回调。上层 facade（TextField/TextArea）用它刷新派生状态
+        /// （例如密码掩码后的无障碍 `value`）；直接持有 `EditableText` 的调用方切换
+        /// purpose 时同样会触发，因此不会留下未刷新的语义树。
+        void set_on_input_purpose_changed(std::function<void()> callback);
 
         auto execute_edit_command(scene::EditCommand command, scene::IClipboard* clipboard) -> bool;
         [[nodiscard]] auto can_undo() const noexcept -> bool;
@@ -119,8 +127,8 @@ namespace nandina::widget::primitives
         void text_input_commit(std::string_view text) override;
         void text_input_cancel_composition() override;
 
-        /// Purpose/multiline flow to the text session begin request; they do not change
-        /// committed-text routing or masking.
+        /// Purpose/multiline flow to the text session begin request; `TextInputPurpose::password`
+        /// also enables visual and semantic bullet masking while keeping committed-text routing.
         void set_text_input_purpose(scene::TextInputPurpose purpose);
         void set_text_input_multiline(bool multiline);
 
@@ -198,6 +206,7 @@ namespace nandina::widget::primitives
         bool composing_ = false;
         Text text_;
         std::function<void(std::string_view)> on_change_;
+        std::function<void()> on_input_purpose_changed_;
         std::vector<EditSnapshot> undo_stack_;
         std::vector<EditSnapshot> redo_stack_;
     };

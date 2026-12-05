@@ -535,6 +535,41 @@ TEST_CASE("text area read_only rule only matches read-only instances", "[text-ar
     REQUIRE(focused.focus.width > 0.0F);
 }
 
+TEST_CASE(
+    "text area masks a password purpose set through its EditableText",
+    "[text-area][password][semantics]"
+) {
+    const std::string bullet = "\xE2\x80\xA2";
+    auto area = std::make_shared<widget::TextArea>("secret");
+    // TextArea has no facade purpose setter, but exposes EditableText; semantics must still mask.
+    area->editable_text().set_text_input_purpose(scene::TextInputPurpose::password);
+
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 160.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(area->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet + bullet + bullet + bullet);
+    CHECK(node->properties.value.find("secret") == std::string::npos);
+
+    // The mounted facade must repaint/relayout when the masking state changes: `edit_` is a
+    // detached member, so its own layout dirty flag cannot bubble into the scene tree.
+    area->editable_text().set_text_input_purpose(scene::TextInputPurpose::text);
+    CHECK(tree.layout_root(foundation::NanSize(200.0F, 160.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(area->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == "secret");
+
+    area->editable_text().set_text_input_purpose(scene::TextInputPurpose::password);
+    CHECK(tree.layout_root(foundation::NanSize(200.0F, 160.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(area->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet + bullet + bullet + bullet);
+}
+
 TEST_CASE("text area exposes text field semantics and set_value action", "[text-area][semantics]") {
     auto area = std::make_shared<widget::TextArea>("hello\nworld");
     area->set_placeholder("Notes");

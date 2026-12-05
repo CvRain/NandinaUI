@@ -1294,7 +1294,7 @@ TEST_CASE(
     reactive::Graph graph;
     theme_test::Manager manager;
     auto themed = theme::default_theme();
-    themed.palette.on_surface = theme::nan_color(0.62F, 0.08F, 210.0F);
+    themed.palette.surface_foreground = theme::nan_color(0.62F, 0.08F, 210.0F);
     // Label defaults to the semantic body role: override the root base so the body size follows.
     themed.tokens.typography.scale.root_base = 21.0F;
     manager.set_theme(themed);
@@ -1320,7 +1320,7 @@ TEST_CASE(
     REQUIRE(label->font_size() == Catch::Approx(21.0F));
 
     label->set_color(theme::nan_color(0.83F, 0.08F, 210.0F));
-    themed.palette.on_surface = theme::nan_color(0.31F, 0.08F, 210.0F);
+    themed.palette.surface_foreground = theme::nan_color(0.31F, 0.08F, 210.0F);
     manager.set_theme(themed);
     REQUIRE(label->color().oklch().light == Catch::Approx(0.83F));
 }
@@ -4090,7 +4090,7 @@ TEST_CASE(
     reactive::Graph graph;
     theme_test::Manager manager;
     auto custom = theme::default_theme();
-    custom.palette.on_surface = theme::nan_color(0.22F, 0.02F, 220.0F);
+    custom.palette.surface_foreground = theme::nan_color(0.22F, 0.02F, 220.0F);
     custom.palette.muted_foreground = theme::nan_color(0.52F, 0.02F, 220.0F);
     manager.set_theme(custom);
 
@@ -4149,7 +4149,7 @@ TEST_CASE(
     CHECK(label->font().weight == 400); // body normal weight
 
     label->clear_color_token();
-    CHECK(label->color_token() == theme::ColorToken::on_surface);
+    CHECK(label->color_token() == theme::ColorToken::surface_foreground);
     CHECK(label->color().oklch().light == Catch::Approx(0.22F));
 
     // Bulk clear_style_overrides() clears instance overrides while preserving semantic tokens.
@@ -4175,4 +4175,84 @@ TEST_CASE(
     CHECK(prop_label->line_height() == Catch::Approx(0.0F));
     prop_label->clear_font_size();
     CHECK(prop_label->line_height() == Catch::Approx(1.5F));
+}
+
+TEST_CASE(
+    "TextField masks password purpose in semantics and never exposes plaintext",
+    "[widget][text-field][password][semantics]"
+) {
+    const std::string bullet = "\xE2\x80\xA2";
+    auto field = std::make_shared<widget::TextField>("secret", "");
+    field->set_input_purpose(scene::TextInputPurpose::password);
+
+    scene::NanSceneTree tree;
+    tree.set_root(field);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 40.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(field->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet + bullet + bullet + bullet);
+    CHECK(node->properties.value.find("secret") == std::string::npos);
+
+    // A purpose change after the semantics tree was built must republish the masked value.
+    field->set_input_purpose(scene::TextInputPurpose::text);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(field->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == "secret");
+
+    field->set_input_purpose(scene::TextInputPurpose::password);
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(field->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet + bullet + bullet + bullet);
+
+    // Active preedit must not leak into the semantic value either. The semantic value tracks
+    // the committed value only (same rule as non-password fields), so composition changes do
+    // not require a rebuild; any republish still has to stay masked.
+    field->editable_text().text_input_set_composition("XYZ", 0, 3);
+    (void)tree.update_semantics();
+    node = tree.semantics_tree().find(field->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet + bullet + bullet + bullet);
+    CHECK(node->properties.value.find("XYZ") == std::string::npos);
+
+    // Repeating the same purpose must not spuriously dirty semantics or layout.
+    field->editable_text().text_input_cancel_composition();
+    (void)tree.layout_root(foundation::NanSize(200.0F, 40.0F));
+    (void)tree.update_semantics();
+    field->set_input_purpose(scene::TextInputPurpose::password);
+    CHECK_FALSE(tree.update_semantics());
+    CHECK(tree.layout_root(foundation::NanSize(200.0F, 40.0F)) == 0);
+
+    // Toggling password -> text on a mounted field must mark layout/paint dirty too
+    // so visual glyphs refresh alongside semantics.
+    field->set_input_purpose(scene::TextInputPurpose::text);
+    CHECK(tree.layout_root(foundation::NanSize(200.0F, 40.0F)) >= 1);
+    CHECK(tree.update_semantics());
+
+    // Non-password purposes (e.g. email) stay unmasked; Action::set_value under password
+    // stays masked; empty string and multi-byte/grapheme text match visual bullet count.
+    field->set_input_purpose(scene::TextInputPurpose::email);
+    REQUIRE(tree.update_semantics());
+    CHECK(tree.semantics_tree().find(field->semantics_id())->properties.value == "secret");
+
+    field->set_input_purpose(scene::TextInputPurpose::password);
+    REQUIRE(tree.update_semantics());
+    REQUIRE(tree.perform_semantics_action(
+        field->semantics_id(),
+        semantics::ActionRequest {
+            .action = semantics::Action::set_value,
+            .value = "a\xE4\xB8\xAD\xF0\x9F\x98\x80", // "a中😀" = 3 graphemes
+        }
+    ));
+    REQUIRE(tree.update_semantics());
+    node = tree.semantics_tree().find(field->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.value == bullet + bullet + bullet);
+    CHECK(node->properties.value == field->editable_text().text_node().text());
+
+    field->set_value("");
+    REQUIRE(tree.update_semantics());
+    CHECK(tree.semantics_tree().find(field->semantics_id())->properties.value.empty());
 }

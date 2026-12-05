@@ -30,7 +30,7 @@
 | --- | --- |
 | `normal`（关 / 开） | 轨道 `input` / `primary`，圆形滑块 `background` |
 | `hovered` / `pressed`（关） | 轨道为 `mix(muted, primary, 0.10F / 0.16F)` |
-| `hovered` / `pressed`（开） | 轨道为 `mix(primary, on_primary, 0.10F / 0.16F)` |
+| `hovered` / `pressed`（开） | 轨道为 `mix(primary, primary_foreground, 0.10F / 0.16F)` |
 | `focused` | 轨道外绘制焦点环（`border_focus_ring = 2.0F`） |
 | `disabled` | `track`、`thumb`、`label` alpha 乘 `opacity_disabled = 0.45F` |
 

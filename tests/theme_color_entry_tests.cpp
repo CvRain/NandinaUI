@@ -1,4 +1,6 @@
 // D2 step 4b: theme author color entry — primitive palette access and explicit NanColor overrides.
+#include "theme_test_support.hpp"
+
 #include <nandina/theme/design_system.hpp>
 #include <nandina/theme/style_document.hpp>
 #include <nandina/theme/theme.hpp>
@@ -36,43 +38,6 @@ namespace
     };
 
     /// Canonical semantic roles only (aliases share the same storage).
-    constexpr std::array<ColorToken, 34> canonical_roles {
-        ColorToken::background,
-        ColorToken::foreground,
-        ColorToken::card,
-        ColorToken::card_foreground,
-        ColorToken::popover,
-        ColorToken::popover_foreground,
-        ColorToken::primary,
-        ColorToken::primary_foreground,
-        ColorToken::secondary,
-        ColorToken::secondary_foreground,
-        ColorToken::muted,
-        ColorToken::muted_foreground,
-        ColorToken::accent,
-        ColorToken::accent_foreground,
-        ColorToken::destructive,
-        ColorToken::destructive_foreground,
-        ColorToken::border,
-        ColorToken::input,
-        ColorToken::ring,
-        ColorToken::surface,
-        ColorToken::surface_foreground,
-        ColorToken::surface_variant,
-        ColorToken::surface_variant_foreground,
-        ColorToken::tertiary,
-        ColorToken::tertiary_foreground,
-        ColorToken::success,
-        ColorToken::success_foreground,
-        ColorToken::warning,
-        ColorToken::warning_foreground,
-        ColorToken::error,
-        ColorToken::error_foreground,
-        ColorToken::info,
-        ColorToken::info_foreground,
-        ColorToken::selection,
-    };
-
     constexpr std::array<ColorShade, 11> all_shades {
         ColorShade::shade_50,
         ColorShade::shade_100,
@@ -90,7 +55,7 @@ namespace
     auto
     require_same_palette(const theme::NanColorScheme& actual, const theme::NanColorScheme& expected)
         -> void {
-        for (const auto role: canonical_roles) {
+        for (const auto role: theme_test::canonical_color_roles) {
             CAPTURE(static_cast<int>(role));
             CHECK(theme::semantic_color(actual, role) == theme::semantic_color(expected, role));
         }
@@ -212,7 +177,7 @@ TEST_CASE(
     );
     CHECK_FALSE(semantic.reference.has_value());
     CHECK(semantic.palette.primary == theme::NanColor::from_oklch(0.5F, 0.2F, 30.0F));
-    CHECK(semantic.palette.on_primary == semantic.palette.primary_foreground);
+    CHECK(semantic.palette.primary_foreground == theme::NanColor::from_oklch(0.98F, 0.0F, 0.0F));
 }
 
 TEST_CASE(
@@ -231,24 +196,12 @@ TEST_CASE(
     CHECK(theme::semantic_color(palette, ColorToken::background) == original.background);
     CHECK(theme::semantic_color(palette, ColorToken::ring) == original.ring);
 
-    // Aliases write the canonical storage and keep the compatibility field in sync.
+    // A second explicit role write stays canonical and does not disturb other roles.
     const auto explicit_muted = theme::NanColor::from_oklch(0.55F, 0.05F, 90.0F);
-    REQUIRE(theme::set_semantic_color(palette, ColorToken::on_muted, explicit_muted));
+    REQUIRE(theme::set_semantic_color(palette, ColorToken::muted_foreground, explicit_muted));
     CHECK(theme::semantic_color(palette, ColorToken::muted_foreground) == explicit_muted);
-    CHECK(palette.on_muted == explicit_muted);
-
-    // Alias reads resolve to the same canonical value.
-    CHECK(
-        theme::semantic_color(palette, ColorToken::focus_ring)
-        == theme::semantic_color(palette, ColorToken::ring)
-    );
-    CHECK(
-        theme::semantic_color(palette, ColorToken::outline)
-        == theme::semantic_color(palette, ColorToken::border)
-    );
-    CHECK(theme::canonical_color_token(ColorToken::on_background) == ColorToken::foreground);
-    CHECK(theme::canonical_color_token(ColorToken::outline_variant) == ColorToken::surface_variant);
-    CHECK(theme::canonical_color_token(ColorToken::primary) == ColorToken::primary);
+    CHECK(palette.muted_foreground == explicit_muted);
+    CHECK(theme::semantic_color(palette, ColorToken::primary) == explicit_primary);
 }
 
 TEST_CASE("invalid semantic colors are rejected without mutation", "[theme][color-entry][author]") {
@@ -297,7 +250,7 @@ TEST_CASE("invalid semantic colors are rejected without mutation", "[theme][colo
             .color = theme::NanColor::from_oklch(0.42F, 0.17F, 285.0F),
         },
         theme::SemanticColorOverride {
-            .role = ColorToken::on_muted,
+            .role = ColorToken::muted_foreground,
             .color = theme::NanColor::from_oklch(0.55F, 0.05F, 90.0F),
         },
     };
@@ -323,7 +276,7 @@ TEST_CASE(
             .color = explicit_primary,
         },
         theme::SemanticColorOverride {
-            .role = ColorToken::on_primary,
+            .role = ColorToken::primary_foreground,
             .color = theme::NanColor::from_oklch(0.98F, 0.0F, 0.0F),
         },
     };
@@ -575,10 +528,9 @@ TEST_CASE(
     const auto system = theme::default_design_system();
     const auto replacement = theme::NanColor::from_oklch(0.543F, 0.123F, 201.0F, 0.7F);
     for (const auto appearance: {theme::ColorAppearance::light, theme::ColorAppearance::dark}) {
-        for (const auto role: canonical_roles) {
+        for (const auto role: theme_test::canonical_color_roles) {
             CAPTURE(theme::color_token_name(role));
             auto palette = system.palette(appearance);
-            CHECK(theme::canonical_color_token(role) == role);
             REQUIRE(theme::set_semantic_color(palette, role, replacement));
             const theme::NanTheme view {system.tokens, palette};
             CHECK(theme::resolve_theme_color(view, theme::ThemeColor::token(role)) == replacement);
@@ -588,115 +540,40 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "every legacy alias writes and consumes its canonical role",
-    "[theme][color-entry][author]"
-) {
-    const std::array aliases {
-        std::pair {ColorToken::on_background, ColorToken::foreground},
-        std::pair {ColorToken::on_primary, ColorToken::primary_foreground},
-        std::pair {ColorToken::on_secondary, ColorToken::secondary_foreground},
-        std::pair {ColorToken::on_tertiary, ColorToken::tertiary_foreground},
-        std::pair {ColorToken::on_surface, ColorToken::surface_foreground},
-        std::pair {ColorToken::on_surface_variant, ColorToken::surface_variant_foreground},
-        std::pair {ColorToken::on_muted, ColorToken::muted_foreground},
-        std::pair {ColorToken::outline, ColorToken::border},
-        std::pair {ColorToken::outline_variant, ColorToken::surface_variant},
-        std::pair {ColorToken::on_success, ColorToken::success_foreground},
-        std::pair {ColorToken::on_warning, ColorToken::warning_foreground},
-        std::pair {ColorToken::on_error, ColorToken::error_foreground},
-        std::pair {ColorToken::on_info, ColorToken::info_foreground},
-        std::pair {ColorToken::focus_ring, ColorToken::ring},
-    };
-    const auto first = theme::NanColor::from_oklch(0.45F, 0.12F, 230.0F);
-    const auto second = theme::NanColor::from_oklch(0.65F, 0.08F, 180.0F);
-    for (const auto& [alias, canonical]: aliases) {
-        CAPTURE(theme::color_token_name(alias));
-        auto palette = theme::default_light_palette();
-        CHECK(theme::canonical_color_token(alias) == canonical);
-        REQUIRE(theme::set_semantic_color(palette, alias, first));
-        CHECK(theme::semantic_color(palette, canonical) == first);
-        CHECK(
-            theme::resolve_theme_color(
-                theme::NanTheme {{}, palette},
-                theme::ThemeColor::token(alias)
-            )
-            == first
-        );
-        REQUIRE(theme::set_semantic_color(palette, canonical, second));
-        CHECK(
-            theme::resolve_theme_color(
-                theme::NanTheme {{}, palette},
-                theme::ThemeColor::token(alias)
-            )
-            == second
-        );
-        CHECK(theme::semantic_color(palette, alias) == second);
-
-        // TOML chooses the canonical spelling regardless of source-key ordering.
-        for (const auto canonical_first: {true, false}) {
-            const auto canonical_line =
-                std::string(theme::color_token_name(canonical)) + " = [0.65, 0.08, 180]\n";
-            const auto alias_line =
-                std::string(theme::color_token_name(alias)) + " = [0.45, 0.12, 230]\n";
-            const auto source = std::string {"[themes.author.palette]\n"}
-                + (canonical_first ? canonical_line + alias_line : alias_line + canonical_line);
-            const auto document = theme::parse_style_document(source);
-            REQUIRE(document);
-            const auto& imported = document->themes.at("author").palette;
-            CHECK(theme::semantic_color(imported, canonical) == second);
-            CHECK(
-                theme::resolve_theme_color(
-                    theme::NanTheme {{}, imported},
-                    theme::ThemeColor::token(alias)
-                )
-                == second
-            );
-        }
-    }
-}
-
-TEST_CASE(
-    "batch duplicates are ordered and failures preserve compatibility fields",
+    "batch duplicates keep the last write and failed batches preserve the palette",
     "[theme][color-entry][author]"
 ) {
     const auto first = theme::NanColor::from_oklch(0.45F, 0.12F, 230.0F);
     const auto last = theme::NanColor::from_oklch(0.65F, 0.08F, 180.0F);
-    for (const auto alias_first: {true, false}) {
+    {
         auto palette = theme::default_light_palette();
         const std::array overrides {
-            theme::SemanticColorOverride {
-                alias_first ? ColorToken::on_primary : ColorToken::primary_foreground,
-                first
-            },
-            theme::SemanticColorOverride {
-                alias_first ? ColorToken::primary_foreground : ColorToken::on_primary,
-                last
-            },
+            theme::SemanticColorOverride {ColorToken::primary_foreground, first},
+            theme::SemanticColorOverride {ColorToken::primary_foreground, last},
         };
         REQUIRE(theme::apply_semantic_colors(palette, overrides));
         CHECK(palette.primary_foreground == last);
-        CHECK(palette.on_primary == last);
     }
     auto palette = theme::default_light_palette();
     REQUIRE(theme::apply_semantic_colors(palette, {}));
     require_same_palette(palette, theme::default_light_palette());
 
-    // Failure may not even resynchronize a pre-existing compatibility-field difference.
-    palette.on_primary = first;
-    palette.focus_ring = last;
+    // A failed batch leaves the pre-existing palette untouched.
+    palette.primary_foreground = first;
+    palette.ring = last;
     const auto before = palette;
     const std::array invalid {
-        theme::SemanticColorOverride {ColorToken::on_primary, last},
+        theme::SemanticColorOverride {ColorToken::primary_foreground, last},
         theme::SemanticColorOverride {
-            ColorToken::focus_ring,
+            ColorToken::ring,
             theme::NanColor::from_oklch(0.5F, 0.1F, 30.0F, std::numeric_limits<float>::quiet_NaN())
         },
     };
     const auto result = theme::apply_semantic_colors(palette, invalid);
     REQUIRE_FALSE(result);
-    CHECK(result.error().role == ColorToken::focus_ring);
-    CHECK(palette.on_primary == before.on_primary);
-    CHECK(palette.focus_ring == before.focus_ring);
+    CHECK(result.error().role == ColorToken::ring);
+    CHECK(palette.primary_foreground == before.primary_foreground);
+    CHECK(palette.ring == before.ring);
     require_same_palette(palette, before);
 }
 

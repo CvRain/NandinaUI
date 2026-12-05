@@ -67,7 +67,12 @@ TEST_CASE("badge style resolves pill tokens from the recipe", "[badge][theme]") 
         style.label.color.oklch().light
         == Catch::Approx(design.light.secondary_foreground.oklch().light)
     );
-    REQUIRE(style.label.font_size == Catch::Approx(design.tokens.typography.label_sm));
+    REQUIRE(
+        style.label.font_size
+        == Catch::Approx(
+            theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::label)
+        )
+    );
     REQUIRE(style.metrics.height == Catch::Approx(22.0F));
     REQUIRE(style.metrics.padding_x == Catch::Approx(9.0F));
     // pill 全圆角容器。
@@ -102,7 +107,7 @@ TEST_CASE("badge override patches fields and survives a system apply", "[badge][
     badge->set_override(
         theme::BadgeRecipeRule {
             .container_fill = theme::ThemeColor::token(theme::ColorToken::primary),
-            .label_color = theme::ThemeColor::token(theme::ColorToken::on_primary),
+            .label_color = theme::ThemeColor::token(theme::ColorToken::primary_foreground),
         }
     );
     const auto overridden = badge->resolved_style();
@@ -112,7 +117,7 @@ TEST_CASE("badge override patches fields and survives a system apply", "[badge][
     );
     REQUIRE(
         overridden.label.color.oklch().light
-        == Catch::Approx(themes.design_system().light.on_primary.oklch().light)
+        == Catch::Approx(themes.design_system().light.primary_foreground.oklch().light)
     );
 
     // 系统 apply 后 override 不冻结，仍跟随新快照重解析。

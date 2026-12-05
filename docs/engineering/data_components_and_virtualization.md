@@ -799,9 +799,10 @@ struct SortRequest {
 
 - `TrackSolver` 无状态，实现为内部纯函数（`validate_tracks` + `solve_tracks`），不建类/成员；
   `Table` 的 `columns_` 仍是唯一事实来源，每次验证/求解做轻量 `TrackSpec` 转换，不缓存第二份。
-- `UniformRowWindow` 仍是 widget 内部实现。由于 experimental 的 DataTable/ListView/TreeView
-  公共头以值成员持有 `RowWindow`，其头文件暂登记为 experimental（与
-  `anchored_positioner.hpp` 先例一致）；后续再决定迁移为正式实验 API 或调整包含形状。
+- `UniformRowWindow` 仍是 widget 内部实现。**2026-12-05 v1.0 收口批已移除公开头暴露**：
+  `DataTable`/`ListView`/`TreeView` 不再在公开签名或值成员中出现 `internal::RowWindow` /
+  `UniformRowWindow`，窗口数学与私有窗口状态移入各自 `.cpp`；`uniform_row_window.hpp`
+  退回 internal。窗口高度/offset/行命中语义不变。
 - `content_height()` 保留旧 VirtualListView 的 float 累积语义；极大行数可能得到 `+inf`。后续
   DataTable 必须在自己的参数/布局层按 §9.3 的有限性规则拒绝总高度，不能依赖本工具抛异常。
 - 输入：`std::span<const TrackSpec>`、`std::optional<float> available_width`、`std::span<const float>

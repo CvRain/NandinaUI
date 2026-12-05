@@ -21,8 +21,8 @@
 #include "../reactive/event.hpp"
 #include "../scene/control.hpp"
 #include "../theme/design_system.hpp"
-#include "internal/anchored_positioner.hpp"
 #include "menu_item.hpp"
+#include "overlay_placement.hpp"
 
 #include <cstddef>
 #include <functional>
@@ -102,8 +102,8 @@ namespace nandina::widget
         void set_on_submenu(std::function<void(std::string_view id)> callback);
         void set_on_close(std::function<void()> callback);
 
-        void set_placement(internal::OverlayPlacement placement);
-        void set_alignment(internal::OverlayAlignment alignment);
+        void set_placement(OverlayPlacement placement);
+        void set_alignment(OverlayAlignment alignment);
         void set_gap(float gap);
 
         /// 高级接口：以完整 NanTheme 覆盖控件主题（面板与条目一并覆盖，不再跟随系统切换）。

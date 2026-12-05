@@ -1,6 +1,7 @@
 // Test-only translation of historical dual-palette scenarios into canonical scheme selections.
 #ifndef NANDINA_TEST_THEME_TEST_SUPPORT_HPP
 #define NANDINA_TEST_THEME_TEST_SUPPORT_HPP
+#include <array>
 #include <map>
 #include <nandina/theme/builtin_themes.hpp>
 #include <nandina/theme/theme_manager.hpp>
@@ -10,8 +11,51 @@
 namespace theme_test
 {
     namespace theme = nandina::theme;
+
+    /// Every canonical semantic color role (1.0 surface; old on_*/outline*/focus_ring aliases removed).
+    inline constexpr std::array<theme::ColorToken, 34> canonical_color_roles {
+        theme::ColorToken::background,
+        theme::ColorToken::foreground,
+        theme::ColorToken::card,
+        theme::ColorToken::card_foreground,
+        theme::ColorToken::popover,
+        theme::ColorToken::popover_foreground,
+        theme::ColorToken::primary,
+        theme::ColorToken::primary_foreground,
+        theme::ColorToken::secondary,
+        theme::ColorToken::secondary_foreground,
+        theme::ColorToken::muted,
+        theme::ColorToken::muted_foreground,
+        theme::ColorToken::accent,
+        theme::ColorToken::accent_foreground,
+        theme::ColorToken::destructive,
+        theme::ColorToken::destructive_foreground,
+        theme::ColorToken::border,
+        theme::ColorToken::input,
+        theme::ColorToken::ring,
+        theme::ColorToken::surface,
+        theme::ColorToken::surface_foreground,
+        theme::ColorToken::surface_variant,
+        theme::ColorToken::surface_variant_foreground,
+        theme::ColorToken::tertiary,
+        theme::ColorToken::tertiary_foreground,
+        theme::ColorToken::success,
+        theme::ColorToken::success_foreground,
+        theme::ColorToken::warning,
+        theme::ColorToken::warning_foreground,
+        theme::ColorToken::error,
+        theme::ColorToken::error_foreground,
+        theme::ColorToken::info,
+        theme::ColorToken::info_foreground,
+        theme::ColorToken::selection,
+    };
     inline auto id(std::string_view text) -> theme::ThemeSchemeId {
         return theme::ThemeSchemeId::parse(text).value();
+    }
+    /// Resolve the logical px size of a semantic typography role from a type scale.
+    inline auto role_px(const theme::NanTypeScale& scale, const theme::TypographyRole role)
+        -> float {
+        return theme::text_size_px(scale, theme::typography_role_style(scale, role).size);
     }
     inline auto encoded(std::string_view text) -> std::string {
         std::string result = "x";

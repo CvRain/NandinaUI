@@ -800,7 +800,6 @@ foreground = "Ivory"
         auto single_rule_bad = std::make_shared<theme::ThemeSchemeContent>(*good_light);
         // Only foreground/background fails; card/popover/muted/etc. stay at default_light_palette().
         single_rule_bad->palette.foreground = rgb(0.92F, 0.92F, 0.92F);
-        single_rule_bad->palette.on_background = single_rule_bad->palette.foreground;
 
         // Exempted scheme succeeds, AND its measured failure remains visible in shadow diagnostics!
         REQUIRE(manager.register_scheme({

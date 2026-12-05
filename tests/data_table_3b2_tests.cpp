@@ -524,7 +524,7 @@ TEST_CASE(
     REQUIRE(cell != nullptr);
     auto* label = static_cast<widget::Label*>(cell);
     CHECK(label->text() == "a");
-    CHECK(label->color_token() == theme::ColorToken::on_surface);
+    CHECK(label->color_token() == theme::ColorToken::surface_foreground);
 
     // 未选中且非当前格：不绘制选中背景与当前边框。
     {
@@ -581,7 +581,7 @@ TEST_CASE(
 
     // 仅保留 current（清空 selection）：不再画填充背景，仍保留 ring 边框与普通前景色。
     table->clear_selection();
-    CHECK(label->color_token() == theme::ColorToken::on_surface);
+    CHECK(label->color_token() == theme::ColorToken::surface_foreground);
     {
         CellPaintSpy spy;
         render::DrawContext ctx {spy};
