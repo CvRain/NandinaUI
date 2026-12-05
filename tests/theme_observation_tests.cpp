@@ -658,7 +658,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "change endpoints own snapshots through style anonymous and motion-only changes",
+    "change endpoints own snapshots across anonymous-selection content changes",
     "[theme][observation][change][review]"
 ) {
     reactive::Graph graph;
@@ -678,27 +678,14 @@ TEST_CASE(
     CHECK(events[0].before.scheme == original_id);
     CHECK_FALSE(events[0].after.scheme);
     CHECK(events[0].after.system->tokens.radius.md == 31);
-    auto style = std::make_shared<theme::NanStyle>();
-    theme::ButtonStyleRule rule;
-    rule.radius = theme::ThemeScalar::literal(42);
-    style->add_button_rule(rule);
-    manager->set_style(style);
+    // A content-only public write (text scaling) must publish another endpoint pair while the
+    // anonymous selection identity stays unchanged.
+    manager->set_text_scaling(1.25F);
     REQUIRE(events.size() == 2);
     CHECK(events[1].before == events[0].after);
     CHECK_FALSE(events[1].after.scheme);
     CHECK(events[1].before.system != events[1].after.system);
-    CHECK(
-        theme::resolve_button(
-            *events[1].after.system,
-            theme::ColorAppearance::dark,
-            theme::ButtonTone::primary,
-            theme::ButtonTreatment::filled,
-            theme::ButtonSize::medium,
-            theme::ButtonVisualState::normal
-        )
-            .container.radius
-        == 42
-    );
+    CHECK(events[1].after.system->tokens.typography.scale.text_scale == 1.25F);
     manager->set_system_preferences({theme::ColorAppearance::light, true});
     CHECK(events.size() == 2); // Fixed appearance plus motion-only revision.
     manager.reset();

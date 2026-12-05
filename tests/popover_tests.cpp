@@ -119,8 +119,8 @@ namespace
 TEST_CASE("popover is closed and sized to its trigger by default", "[popover]") {
     widget::Popover popover(widget::Button::create("Open"));
     REQUIRE_FALSE(popover.is_open());
-    REQUIRE(popover.placement() == widget::internal::OverlayPlacement::bottom);
-    REQUIRE(popover.alignment() == widget::internal::OverlayAlignment::start);
+    REQUIRE(popover.placement() == widget::OverlayPlacement::bottom);
+    REQUIRE(popover.alignment() == widget::OverlayAlignment::start);
     REQUIRE(popover.dismissible());
     REQUIRE(popover.content() == nullptr);
 
@@ -254,7 +254,7 @@ TEST_CASE("popover honours every placement", "[popover][overlay][placement]") {
     harness.popover->open();
     harness.layout();
 
-    harness.popover->set_placement(widget::internal::OverlayPlacement::bottom);
+    harness.popover->set_placement(widget::OverlayPlacement::bottom);
     harness.layout();
     auto* panel = overlay_panel(*harness.host);
     REQUIRE(panel != nullptr);
@@ -263,21 +263,21 @@ TEST_CASE("popover honours every placement", "[popover][overlay][placement]") {
         == Catch::Approx(trigger_bounds.get_bottom() + gap).margin(0.5F)
     );
 
-    harness.popover->set_placement(widget::internal::OverlayPlacement::top);
+    harness.popover->set_placement(widget::OverlayPlacement::top);
     harness.layout();
     REQUIRE(
         panel->global_bounds().get_bottom()
         == Catch::Approx(trigger_bounds.get_top() - gap).margin(0.5F)
     );
 
-    harness.popover->set_placement(widget::internal::OverlayPlacement::right);
+    harness.popover->set_placement(widget::OverlayPlacement::right);
     harness.layout();
     REQUIRE(
         panel->global_bounds().get_left()
         == Catch::Approx(trigger_bounds.get_right() + gap).margin(0.5F)
     );
 
-    harness.popover->set_placement(widget::internal::OverlayPlacement::left);
+    harness.popover->set_placement(widget::OverlayPlacement::left);
     harness.layout();
     // 左侧放不下（面板比锚点左侧空间宽），位置器把它收进视口；关键是必须在视口内。
     const auto left_bounds = panel->global_bounds();
@@ -294,26 +294,26 @@ TEST_CASE("popover honours every alignment", "[popover][overlay][placement]") {
     const auto trigger_bounds = harness.trigger->global_bounds();
 
     harness.popover->set_viewport_padding(0.0F);
-    harness.popover->set_placement(widget::internal::OverlayPlacement::bottom);
+    harness.popover->set_placement(widget::OverlayPlacement::bottom);
     harness.popover->open();
     harness.layout();
     auto* panel = overlay_panel(*harness.host);
     REQUIRE(panel != nullptr);
 
-    harness.popover->set_alignment(widget::internal::OverlayAlignment::start);
+    harness.popover->set_alignment(widget::OverlayAlignment::start);
     harness.layout();
     REQUIRE(
         panel->global_bounds().get_left() == Catch::Approx(trigger_bounds.get_left()).margin(0.5F)
     );
 
-    harness.popover->set_alignment(widget::internal::OverlayAlignment::center);
+    harness.popover->set_alignment(widget::OverlayAlignment::center);
     harness.layout();
     REQUIRE(
         panel->global_bounds().get_center().get_x()
         == Catch::Approx(trigger_bounds.get_center().get_x()).margin(0.5F)
     );
 
-    harness.popover->set_alignment(widget::internal::OverlayAlignment::end);
+    harness.popover->set_alignment(widget::OverlayAlignment::end);
     harness.layout();
     REQUIRE(
         panel->global_bounds().get_right() == Catch::Approx(trigger_bounds.get_right()).margin(0.5F)

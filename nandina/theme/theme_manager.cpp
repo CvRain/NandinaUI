@@ -62,8 +62,7 @@ namespace nandina::theme
         }
 
         /**
-         * 把遗留 NanStyle 规则合并进 DesignSystem 拷贝，生成「有效快照」。
-         * 迁移期新旧规则并存：设计系统自带规则 + 遗留 set_style() 规则都生效。
+         * 把 styles.toml 遗留 `[[styles.*]]` 规则合并进 DesignSystem 拷贝，生成「有效快照」。
          */
         [[nodiscard]] auto merge_style(
             const std::shared_ptr<const DesignSystem>& system,
@@ -487,23 +486,6 @@ namespace nandina::theme
     auto ThemeManager::revision() const noexcept -> std::uint64_t {
         return revision_;
     }
-    void ThemeManager::set_style(std::shared_ptr<const NanStyle> style) {
-        require_idle();
-        if (!style) {
-            throw std::invalid_argument("ThemeManager style cannot be null");
-        }
-        if (style_ == style) {
-            return;
-        }
-        auto effective = merge_style(system_, style);
-        style_ = std::move(style);
-        effective_ = std::move(effective);
-        publish_revision(ThemeInvalidation {.content = true});
-    }
-    auto ThemeManager::style() const -> const NanStyle& {
-        return *style_;
-    }
-
     void ThemeManager::set_contrast_policy(ThemeContrastPolicy policy) {
         require_idle();
         contrast_policy_ = std::move(policy);

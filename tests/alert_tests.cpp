@@ -112,8 +112,18 @@ TEST_CASE("alert resolves each tone to its semantic colour pair", "[alert][theme
             light_of(style.description.color)
             == Catch::Approx(light_of(design.light.muted_foreground))
         );
-        REQUIRE(style.title.font_size == Catch::Approx(design.tokens.typography.label_lg));
-        REQUIRE(style.description.font_size == Catch::Approx(design.tokens.typography.label_sm));
+        REQUIRE(
+            style.title.font_size
+            == Catch::Approx(
+                theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::subtitle)
+            )
+        );
+        REQUIRE(
+            style.description.font_size
+            == Catch::Approx(
+                theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::label)
+            )
+        );
         REQUIRE(style.container.radius == Catch::Approx(design.tokens.radius.md));
         REQUIRE(style.container.border_width == Catch::Approx(design.tokens.border.thin));
         REQUIRE(style.metrics.gap == Catch::Approx(design.tokens.spacing.sm));

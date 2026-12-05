@@ -7,7 +7,7 @@
 > **Label 默认 role 改为 body（16 px / normal 1.5）**，未显式设置字号/行高的文本获得中文优先
 > 的正文行高；显式字号仍保留后端默认行高。新增 showcase Typography 展示页（字号/行高/role/
 > body 默认四节）。**组件配方已迁移到语义 role 尺寸 token**（`ScalarToken::typography_role_*`，
-> 默认配方不再直接引用 `typography_label_*`；C++ 主题覆盖 role 表会同步改变组件字号），
+> 默认配方只引用语义 role 字号（旧 `typography_label_*` 标量 token 已在 2026-12-05 移除）；C++ 主题覆盖 role 表会同步改变组件字号），
 > styles.toml 也可引用 `$tokens.typography.role.*`；role 表可通过 styles.toml
 > `[themes.<name>.roles.<role>]` 覆盖。**Step 2b 收口已实施（2026-11-12）**：默认组件配方消费
 > role 的 leading/weight/slant（`TypeStyle::role` → `ResolvedTypeStyle` → 统一文本桥），

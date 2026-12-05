@@ -324,7 +324,7 @@ namespace nandina::widget
                     pill_h
                 );
                 const auto pill_color =
-                    (dragging_ || focused_ ? palette.primary : palette.on_surface_variant)
+                    (dragging_ || focused_ ? palette.primary : palette.surface_variant_foreground)
                         .with_alpha(opacity);
                 context.device()
                     .draw_rounded_rect(pill_rect, std::min(pill_w, pill_h) * 0.5F, pill_color);

@@ -98,15 +98,13 @@ namespace nandina::theme
 
     [[nodiscard]] auto describe(const ThemeColorError& error) -> std::string_view;
 
-    /// 兼容别名（on_* / outline* / focus_ring）映射到 shadcn 规范名；规范名原样返回。
-    [[nodiscard]] auto canonical_color_token(ColorToken role) noexcept -> ColorToken;
-    /// 读取已声明的语义角色（规范名或别名）；别名读取规范字段。
+    /// 读取已声明的语义角色。
     [[nodiscard]] auto semantic_color(const NanColorScheme& palette, ColorToken role) noexcept
         -> const NanColor&;
-    /// 写入已声明的语义角色并同步兼容别名；规范化存储值非有限时返回错误且不修改。
+    /// 写入已声明的语义角色；非有限值返回错误且不修改。
     [[nodiscard]] auto set_semantic_color(NanColorScheme& palette, ColorToken role, NanColor color)
         -> std::expected<void, ThemeColorError>;
-    /// 批量显式覆盖：先验证全部再一次性写入；失败不修改，重复角色（含别名）最后一项生效。
+    /// 批量显式覆盖：先验证全部再一次性写入；失败不修改，重复角色最后一项生效。
     [[nodiscard]] auto
     apply_semantic_colors(NanColorScheme& palette, std::span<const SemanticColorOverride> overrides)
         -> std::expected<void, ThemeColorError>;

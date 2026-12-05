@@ -27,7 +27,7 @@
 
 #include "../scene/control.hpp"
 #include "../theme/design_system.hpp"
-#include "internal/anchored_positioner.hpp"
+#include "overlay_placement.hpp"
 
 #include <functional>
 #include <memory>
@@ -47,6 +47,7 @@ namespace nandina::widget
 
     namespace internal
     {
+        struct AnchoredPositionOptions;
         class HoverCardSurface;
     } // namespace internal
 
@@ -97,10 +98,10 @@ namespace nandina::widget
 
         // ─── 定位 ────────────────────────────────────────────────────────
 
-        void set_placement(internal::OverlayPlacement placement);
-        [[nodiscard]] auto placement() const -> internal::OverlayPlacement;
-        void set_alignment(internal::OverlayAlignment alignment);
-        [[nodiscard]] auto alignment() const -> internal::OverlayAlignment;
+        void set_placement(OverlayPlacement placement);
+        [[nodiscard]] auto placement() const -> OverlayPlacement;
+        void set_alignment(OverlayAlignment alignment);
+        [[nodiscard]] auto alignment() const -> OverlayAlignment;
         /// 卡片与触发控件之间的间距。
         void set_gap(float gap);
         [[nodiscard]] auto gap() const -> float;
@@ -169,7 +170,7 @@ namespace nandina::widget
         std::unique_ptr<scene::OverlayHandle> portal_handle_;
         foundation::NanRect portal_anchor_ {};
         foundation::NanSize portal_viewport_ {};
-        internal::OverlayPlacement portal_placement_ = internal::OverlayPlacement::bottom;
+        OverlayPlacement portal_placement_ = OverlayPlacement::bottom;
 
         std::weak_ptr<scene::OverlayHost> overlay_service_;
 
@@ -183,8 +184,8 @@ namespace nandina::widget
         float close_delay_ = 0.2F;
         bool hoverable_content_ = true;
 
-        internal::OverlayPlacement placement_ = internal::OverlayPlacement::bottom;
-        internal::OverlayAlignment alignment_ = internal::OverlayAlignment::center;
+        OverlayPlacement placement_ = OverlayPlacement::bottom;
+        OverlayAlignment alignment_ = OverlayAlignment::center;
         /// < 0 表示跟随配方的 `metrics.gap`。
         float gap_override_ = -1.0F;
         float viewport_padding_ = 0.0F;

@@ -689,8 +689,8 @@ namespace nandina::widget
         const auto viewport =
             foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), viewport_size);
         const internal::AnchoredPositionOptions options {
-            .placement = internal::OverlayPlacement::bottom,
-            .alignment = internal::OverlayAlignment::start,
+            .placement = OverlayPlacement::bottom,
+            .alignment = OverlayAlignment::start,
             .gap = style.metrics.gap,
             .viewport_padding = style.metrics.padding_x,
         };

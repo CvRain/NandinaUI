@@ -298,6 +298,7 @@ module_widget = files(
     'widget/sheet.cpp',
     'widget/menu_item.hpp',
     'widget/menu_item.cpp',
+    'widget/overlay_placement.hpp',
     'widget/popover.hpp',
     'widget/popover.cpp',
     'widget/dropdown_menu.hpp',

@@ -53,7 +53,7 @@ namespace nandina::theme
 
         using PaletteField = NanColor NanColorScheme::*;
 
-        /// 规范语义角色到 NanColorScheme 字段的唯一映射；别名先经 canonical_color_token。
+        /// 规范语义角色到 NanColorScheme 字段的唯一映射。
         [[nodiscard]] auto canonical_field(const ColorToken role) noexcept -> PaletteField {
             switch (role) {
                 case ColorToken::background:
@@ -124,41 +124,8 @@ namespace nandina::theme
                     return &NanColorScheme::info_foreground;
                 case ColorToken::selection:
                     return &NanColorScheme::selection;
-                case ColorToken::on_background:
-                case ColorToken::on_primary:
-                case ColorToken::on_secondary:
-                case ColorToken::on_tertiary:
-                case ColorToken::on_surface:
-                case ColorToken::on_surface_variant:
-                case ColorToken::on_muted:
-                case ColorToken::outline:
-                case ColorToken::outline_variant:
-                case ColorToken::on_success:
-                case ColorToken::on_warning:
-                case ColorToken::on_error:
-                case ColorToken::on_info:
-                case ColorToken::focus_ring:
-                    break; // canonicalized before this lookup
             }
             return &NanColorScheme::background;
-        }
-
-        /// 兼容别名与规范字段同值；只有规范字段是存储来源。
-        void sync_color_aliases(NanColorScheme& palette) {
-            palette.on_background = palette.foreground;
-            palette.on_primary = palette.primary_foreground;
-            palette.on_secondary = palette.secondary_foreground;
-            palette.on_tertiary = palette.tertiary_foreground;
-            palette.on_surface = palette.surface_foreground;
-            palette.on_surface_variant = palette.surface_variant_foreground;
-            palette.on_muted = palette.muted_foreground;
-            palette.outline = palette.border;
-            palette.outline_variant = palette.surface_variant;
-            palette.on_success = palette.success_foreground;
-            palette.on_warning = palette.warning_foreground;
-            palette.on_error = palette.error_foreground;
-            palette.on_info = palette.info_foreground;
-            palette.focus_ring = palette.ring;
         }
 
         [[nodiscard]] auto validate_semantic_color(const ColorToken role, const NanColor& color)
@@ -180,44 +147,9 @@ namespace nandina::theme
         return "invalid semantic color";
     }
 
-    auto canonical_color_token(const ColorToken role) noexcept -> ColorToken {
-        switch (role) {
-            case ColorToken::on_background:
-                return ColorToken::foreground;
-            case ColorToken::on_primary:
-                return ColorToken::primary_foreground;
-            case ColorToken::on_secondary:
-                return ColorToken::secondary_foreground;
-            case ColorToken::on_tertiary:
-                return ColorToken::tertiary_foreground;
-            case ColorToken::on_surface:
-                return ColorToken::surface_foreground;
-            case ColorToken::on_surface_variant:
-                return ColorToken::surface_variant_foreground;
-            case ColorToken::on_muted:
-                return ColorToken::muted_foreground;
-            case ColorToken::outline:
-                return ColorToken::border;
-            case ColorToken::outline_variant:
-                return ColorToken::surface_variant;
-            case ColorToken::on_success:
-                return ColorToken::success_foreground;
-            case ColorToken::on_warning:
-                return ColorToken::warning_foreground;
-            case ColorToken::on_error:
-                return ColorToken::error_foreground;
-            case ColorToken::on_info:
-                return ColorToken::info_foreground;
-            case ColorToken::focus_ring:
-                return ColorToken::ring;
-            default:
-                return role;
-        }
-    }
-
     auto semantic_color(const NanColorScheme& palette, const ColorToken role) noexcept
         -> const NanColor& {
-        return palette.*canonical_field(canonical_color_token(role));
+        return palette.*canonical_field(role);
     }
 
     auto set_semantic_color(NanColorScheme& palette, const ColorToken role, NanColor color)
@@ -226,8 +158,7 @@ namespace nandina::theme
         if (!result) {
             return std::unexpected(result.error());
         }
-        palette.*canonical_field(canonical_color_token(role)) = std::move(color);
-        sync_color_aliases(palette);
+        palette.*canonical_field(role) = std::move(color);
         return {};
     }
 
@@ -243,9 +174,8 @@ namespace nandina::theme
         }
         auto staged = palette;
         for (const auto& override: overrides) {
-            staged.*canonical_field(canonical_color_token(override.role)) = override.color;
+            staged.*canonical_field(override.role) = override.color;
         }
-        sync_color_aliases(staged);
         palette = std::move(staged);
         return {};
     }

@@ -4165,7 +4165,7 @@ namespace nandina::theme
                 .switch_component = SwitchRecipes {
                     .base = default_switch_recipe(),
                     .rules = {
-                        // 勾选：primary 轨道 + surface 拇指（亮色下近白，比 on_primary 浅色更好看）。
+                        // 勾选：primary 轨道 + surface 拇指（亮色下近白，比 primary_foreground 浅色更好看）。
                         SwitchRecipeRule {
                             .checked = true,
                             .track_fill = ThemeColor::token(ColorToken::primary),
@@ -4192,13 +4192,13 @@ namespace nandina::theme
                                 ThemeScalar::token(ScalarToken::opacity_pressed_overlay)
                             ),
                         },
-                        // 勾选交互：primary 轨道向 on_primary 着色（镜像 filled 状态层）。
+                        // 勾选交互：primary 轨道向 primary_foreground 着色（镜像 filled 状态层）。
                         SwitchRecipeRule {
                             .checked = true,
                             .state = SwitchVisualState::hovered,
                             .track_fill = ThemeColor::mix(
                                 ColorOperand {ColorToken::primary},
-                                ColorOperand {ColorToken::on_primary},
+                                ColorOperand {ColorToken::primary_foreground},
                                 ThemeScalar::token(ScalarToken::opacity_hover_overlay)
                             ),
                         },
@@ -4207,7 +4207,7 @@ namespace nandina::theme
                             .state = SwitchVisualState::pressed,
                             .track_fill = ThemeColor::mix(
                                 ColorOperand {ColorToken::primary},
-                                ColorOperand {ColorToken::on_primary},
+                                ColorOperand {ColorToken::primary_foreground},
                                 ThemeScalar::token(ScalarToken::opacity_pressed_overlay)
                             ),
                         },

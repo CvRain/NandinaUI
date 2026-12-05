@@ -18,6 +18,33 @@
 
 ## 2. 三档分类
 
+2026-12-05 v1.0 收口批 1：密码语义掩码、内部类型公开暴露清理与历史别名清理（experimental 行为/签名变更，
+头文件总数 221 = 201 experimental + 20 internal）：
+- `nandina/widget/primitives/editable_text.hpp`（experimental）：新增
+  `masked_value()`（密码 purpose 下已提交值的 U+2022 字形掩码，非密码返回原值，不含组合文本）
+  与 `set_on_input_purpose_changed()`（purpose 切换通知 facade 刷新派生语义）。`TextField` /
+  `TextArea` 的无障碍 `value` 改用掩码值：`TextInputPurpose::password` 不再通过
+  `semantics::Properties::value` 泄露明文（组合文本也不进入语义值）；`value()`、剪贴板等
+  编辑/程序化 API 仍返回原文。
+- 浮层定位枚举：`OverlayPlacement` / `OverlayAlignment` 从 `widget/internal/anchored_positioner.hpp`
+  升格为公开头 `nandina/widget/overlay_placement.hpp`（experimental），
+  `Popover` / `HoverCard` / `DropdownMenu` / `Tooltip` 的公开签名不再出现 `internal::` 类型。
+- 行窗口数学：`internal::RowWindow` / `UniformRowWindow` 不再出现在
+  `DataTable` / `ListView` / `TreeView` 的公开头（`window_math()` 与私有窗口状态移入实现文件），
+  仍为内部实现细节。
+- 历史别名清理（破坏性）：`NanColorScheme` 的 14 个兼容别名（`on_*`/`outline*`/`focus_ring`）
+  及对应 `ColorToken` 名、`styles.toml` 的别名 token 全部移除，调用方改用规范角色
+  （`foreground` / `primary_foreground` / `border` / `ring` 等）；`ThemeManager` 移除旧
+  `set_style(NanStyle)` / `style()` 写读入口（遗留 `[[styles.button]]` 文件规则仍经
+  `StyleDocument::apply` 内部合并）；`ScalarToken::typography_label_sm/md/lg` 及对应
+  `$tokens.typography.label_*` / `[themes.<name>.tokens.typography] label_*` 文件 token 移除，
+  解析时给出迁移到 `typography_role_*` / `roles.{label,body,subtitle}` 的明确报错，排版尺寸
+  统一使用 `typography_role_*`。`styles.toml` 规则中的 `$palette.*` 支持全部 **34** 个规范
+  语义角色；旧 `$palette.on_*` / `$palette.outline*` / `$palette.focus_ring` 引用与
+  palette 键同样报迁移提示。密码 purpose 在挂载态切换时同时标脏语义与布局/重绘，视觉字形
+  与无障碍 `value` 同步刷新。
+契约见 [开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口当前推进)。
+
 2026-12-04 主仓移除 `examples/`（构建侧变化，非 SDK API）：原 `examples/notebook/` 与
 Meson `examples` 选项从主仓移除，完整示例与综合应用迁移至独立仓库 `NandinaExample` 重写；
 主仓保留核心库、资源工具、`showcase/` 参考应用、`tests/fixtures/sdk_app` 下游消费契约与文档。
@@ -296,11 +323,12 @@ framebuffer、`display_scale()` 为物理/逻辑比、`poll_input()` 的指针�
 2026-11-07 P4.3 D2 第 4b 步作者颜色入口（experimental，已随 `3e2542a` 提交）：`theme.hpp` 新增
 `ReferenceColorFamily`、`reference_scale()`、`reference_color()`、`reference_family_name()`、
 `color_shade_name()`（primitive palette 类型化访问）；`theme_scheme.hpp` 新增
-`SemanticColorOverride`、`ThemeColorError`、`canonical_color_token()`、`semantic_color()`、
+`SemanticColorOverride`、`ThemeColorError`、`semantic_color()`、
 `set_semantic_color()`、`apply_semantic_colors()`、`ThemeSchemeContent::from_reference()` /
 `from_semantic_colors()` 与可选 `reference` 来源记录；显式 `NanColor` 覆盖与文件导入同一提交语义，
 不新增原始色语义 token。文件 palette 覆盖复用 `apply_semantic_colors` 并拒绝非有限值；
 规范名优先规则保持不变。C++ 批量重复角色最后一项生效；查询要求已声明的枚举值。
+（2026-12-05 更新：`canonical_color_token()` 与旧 `on_*` / `outline*` / `focus_ring` 别名已随 v1.0 收口批 1 移除。）
 
 2026-11-09 P4.3 D2 第 4a 步（experimental，CPU 侧已随 `fef829a` 提交，后端读回复核完成）：
 新增 `foundation/composition.hpp`：唯一 CPU 合成器（显式 `CompositeSpace::encoded_srgb`
@@ -612,11 +640,11 @@ tools/check_headers.py --source . --skip-compile          # 无构建目录时�
 
 ### 4.1 首次运行发现的真实违规与处理
 
-`popover.hpp` / `hover_card.hpp` / `dropdown_menu.hpp` 在公开签名里使用
-`internal::OverlayPlacement` / `internal::OverlayAlignment`，而定义它们的是
-`nandina/widget/internal/anchored_positioner.hpp`（原分类 internal）。处理：**把该头提升为
-experimental**，理由与后续动作写进清单——两个枚举是公开 widget API 的一部分，但文件仍在
-`internal/` 目录下，后续应移动到 `nandina/widget/overlay_placement.hpp` 再删除这条例外。
+`popover.hpp` / `hover_card.hpp` / `dropdown_menu.hpp` 曾在公开签名里使用
+`OverlayPlacement` / `OverlayAlignment`，而定义它们的是
+`nandina/widget/internal/anchored_positioner.hpp`。**2026-12-05 v1.0 收口批已闭环**：两个枚举
+升格到公开头 `nandina/widget/overlay_placement.hpp`（experimental），`anchored_positioner.hpp`
+退回 internal，公开头只保留内部定位选项的前置声明，不再内联包含 internal 头。
 
 **清单描述支持范围，`sdk_bundle.py` 描述构建闭包。** 将来提供安装式 SDK 时，由这份清单生成
 公共 include 树，而不是再维护第二份"安装头列表"。
@@ -736,10 +764,10 @@ TreeView 用例与 SDK consumer 的 `tree-api=1` 探针覆盖。
 - 迁移说明只表达一件事：原来由自定义平台 override 提供的解码器，改为应用服务注入；
 - 库内实现、测试替身、下游样例一次改完，要求重新编译。
 
-退役后清单为 182 个头文件，其中 10 个 internal（清单随后续批次增长，当前为 220 个头文件：
-**202 experimental + 18 internal**。九个数据视图头均已位于正式 `widget/` 路径；`item_host`
-保持 internal；`anchored_positioner.hpp` 与 `uniform_row_window.hpp` 因被实验性公共头内联包含
-而登记为 experimental）。生成模板归 NandinaCLI；
+退役后清单为 182 个头文件，其中 10 个 internal（清单随后续批次增长，当前为 221 个头文件：
+**201 experimental + 20 internal**。九个数据视图头均已位于正式 `widget/` 路径；`item_host`、
+`anchored_positioner` 与 `uniform_row_window` 均保持 internal；浮层定位枚举已提升到公开头
+`widget/overlay_placement.hpp`）。生成模板归 NandinaCLI；
 框架维护 [`sdk_app` 消费 fixture](../../tests/fixtures/sdk_app/README.md)，不维护第二份模板。
 
 ## 6. 不要越界声明的事

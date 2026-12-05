@@ -221,22 +221,61 @@ namespace nandina::theme
         /**
          * 解析 `[themes.<name>.palette]`。
          *
-         * 两组键都接受：shadcn 规范名（`foreground` / `card` / `muted` / `accent` …）与
-         * 兼容别名（`on_background` / `outline` / `focus_ring` …）。别名在构造时已与规范名
-         * 同值；如果两者同时出现，以规范名为准，并在解析后同步兼容别名。
+         * 只接受 shadcn 规范角色名（`foreground` / `card` / `muted` / `accent` …）；
+         * 旧兼容别名（`on_*` / `outline*` / `focus_ring`）已在 1.0 收口批移除。
          */
+        /// 1.0 收口批移除的旧调色板别名 → 规范名；出现在 styles.toml 时直接报迁移错误。
+        [[nodiscard]] auto removed_palette_alias(std::string_view key)
+            -> std::optional<std::string_view> {
+            if (key == "on_background")
+                return "foreground";
+            if (key == "on_primary")
+                return "primary_foreground";
+            if (key == "on_secondary")
+                return "secondary_foreground";
+            if (key == "on_tertiary")
+                return "tertiary_foreground";
+            if (key == "on_surface")
+                return "surface_foreground";
+            if (key == "on_surface_variant")
+                return "surface_variant_foreground";
+            if (key == "on_muted")
+                return "muted_foreground";
+            if (key == "outline")
+                return "border";
+            if (key == "outline_variant")
+                return "surface_variant";
+            if (key == "on_success")
+                return "success_foreground";
+            if (key == "on_warning")
+                return "warning_foreground";
+            if (key == "on_error")
+                return "error_foreground";
+            if (key == "on_info")
+                return "info_foreground";
+            if (key == "focus_ring")
+                return "ring";
+            return std::nullopt;
+        }
+
         void parse_palette(
             const toml::table& table,
             NanColorScheme& palette,
             const std::map<std::string, NanReferencePalette, std::less<>>& palettes,
             std::string_view path
         ) {
-            std::vector<SemanticColorOverride> overrides;
-            const auto assign = [&](ColorToken role,
-                                    std::optional<ColorToken> alias = std::nullopt) {
-                if (!table.contains(color_token_name(role)) && alias) {
-                    role = *alias;
+            for (const auto& [key, node]: table) {
+                (void)node;
+                if (const auto replacement = removed_palette_alias(key)) {
+                    throw std::runtime_error(
+                        std::string(path) + "." + std::string(key)
+                        + " is a removed palette alias; use `" + std::string(*replacement)
+                        + "` instead"
+                    );
                 }
+            }
+            std::vector<SemanticColorOverride> overrides;
+            const auto assign = [&](ColorToken role) {
                 const auto key = color_token_name(role);
                 if (!table.contains(key)) {
                     return;
@@ -246,41 +285,40 @@ namespace nandina::theme
                 overrides.push_back({role, std::move(value)});
             };
 
-            // TOML has no declaration order: canonical names take precedence over aliases.
-            // Every resolved override then shares the C++ validation and commit path.
+            // Every resolved override shares the C++ validation and commit path.
             assign(ColorToken::background);
-            assign(ColorToken::foreground, ColorToken::on_background);
+            assign(ColorToken::foreground);
             assign(ColorToken::card);
             assign(ColorToken::card_foreground);
             assign(ColorToken::popover);
             assign(ColorToken::popover_foreground);
             assign(ColorToken::primary);
-            assign(ColorToken::primary_foreground, ColorToken::on_primary);
+            assign(ColorToken::primary_foreground);
             assign(ColorToken::secondary);
-            assign(ColorToken::secondary_foreground, ColorToken::on_secondary);
+            assign(ColorToken::secondary_foreground);
             assign(ColorToken::muted);
-            assign(ColorToken::muted_foreground, ColorToken::on_muted);
+            assign(ColorToken::muted_foreground);
             assign(ColorToken::accent);
             assign(ColorToken::accent_foreground);
             assign(ColorToken::destructive);
             assign(ColorToken::destructive_foreground);
-            assign(ColorToken::border, ColorToken::outline);
+            assign(ColorToken::border);
             assign(ColorToken::input);
-            assign(ColorToken::ring, ColorToken::focus_ring);
+            assign(ColorToken::ring);
             assign(ColorToken::surface);
-            assign(ColorToken::surface_foreground, ColorToken::on_surface);
-            assign(ColorToken::surface_variant, ColorToken::outline_variant);
-            assign(ColorToken::surface_variant_foreground, ColorToken::on_surface_variant);
+            assign(ColorToken::surface_foreground);
+            assign(ColorToken::surface_variant);
+            assign(ColorToken::surface_variant_foreground);
             assign(ColorToken::tertiary);
-            assign(ColorToken::tertiary_foreground, ColorToken::on_tertiary);
+            assign(ColorToken::tertiary_foreground);
             assign(ColorToken::success);
-            assign(ColorToken::success_foreground, ColorToken::on_success);
+            assign(ColorToken::success_foreground);
             assign(ColorToken::warning);
-            assign(ColorToken::warning_foreground, ColorToken::on_warning);
+            assign(ColorToken::warning_foreground);
             assign(ColorToken::error);
-            assign(ColorToken::error_foreground, ColorToken::on_error);
+            assign(ColorToken::error_foreground);
             assign(ColorToken::info);
-            assign(ColorToken::info_foreground, ColorToken::on_info);
+            assign(ColorToken::info_foreground);
             assign(ColorToken::selection);
 
             if (const auto result = apply_semantic_colors(palette, overrides); !result) {
@@ -291,7 +329,19 @@ namespace nandina::theme
             }
         }
 
-        void parse_tokens(const toml::table& table, NanTokens& tokens) {
+        /// 1.0 收口批移除的旧排版字号 token → 规范语义 role 名。
+        [[nodiscard]] auto removed_typography_label_token(std::string_view key)
+            -> std::optional<std::string_view> {
+            if (key == "label_sm")
+                return "label";
+            if (key == "label_md")
+                return "body";
+            if (key == "label_lg")
+                return "subtitle";
+            return std::nullopt;
+        }
+
+        void parse_tokens(const toml::table& table, NanTokens& tokens, std::string_view path) {
             if (const auto* values = table["spacing"].as_table()) {
                 assign_scalar(*values, "xs", tokens.spacing.xs);
                 assign_scalar(*values, "sm", tokens.spacing.sm);
@@ -316,9 +366,16 @@ namespace nandina::theme
                 assign_scalar(*values, "pressed_overlay", tokens.opacity.pressed_overlay);
             }
             if (const auto* values = table["typography"].as_table()) {
-                assign_scalar(*values, "label_sm", tokens.typography.label_sm);
-                assign_scalar(*values, "label_md", tokens.typography.label_md);
-                assign_scalar(*values, "label_lg", tokens.typography.label_lg);
+                for (const auto& [key, node]: *values) {
+                    (void)node;
+                    if (const auto role = removed_typography_label_token(key.str())) {
+                        throw std::runtime_error(
+                            std::string(path) + ".typography." + std::string(key.str())
+                            + " is a removed typography token; override `roles."
+                            + std::string(*role) + "` under the theme instead"
+                        );
+                    }
+                }
             }
         }
 
@@ -435,50 +492,52 @@ namespace nandina::theme
         }
 
         [[nodiscard]] auto color_token(std::string_view value) -> std::optional<ColorToken> {
-            if (value == "$palette.background")
-                return ColorToken::background;
-            if (value == "$palette.on_background")
-                return ColorToken::on_background;
-            if (value == "$palette.primary")
-                return ColorToken::primary;
-            if (value == "$palette.on_primary")
-                return ColorToken::on_primary;
-            if (value == "$palette.secondary")
-                return ColorToken::secondary;
-            if (value == "$palette.on_secondary")
-                return ColorToken::on_secondary;
-            if (value == "$palette.tertiary")
-                return ColorToken::tertiary;
-            if (value == "$palette.on_tertiary")
-                return ColorToken::on_tertiary;
-            if (value == "$palette.surface")
-                return ColorToken::surface;
-            if (value == "$palette.on_surface")
-                return ColorToken::on_surface;
-            if (value == "$palette.surface_variant")
-                return ColorToken::surface_variant;
-            if (value == "$palette.on_surface_variant")
-                return ColorToken::on_surface_variant;
-            if (value == "$palette.outline")
-                return ColorToken::outline;
-            if (value == "$palette.outline_variant")
-                return ColorToken::outline_variant;
-            if (value == "$palette.success")
-                return ColorToken::success;
-            if (value == "$palette.on_success")
-                return ColorToken::on_success;
-            if (value == "$palette.warning")
-                return ColorToken::warning;
-            if (value == "$palette.on_warning")
-                return ColorToken::on_warning;
-            if (value == "$palette.error")
-                return ColorToken::error;
-            if (value == "$palette.on_error")
-                return ColorToken::on_error;
-            if (value == "$palette.focus_ring")
-                return ColorToken::focus_ring;
-            if (value == "$palette.selection")
-                return ColorToken::selection;
+            constexpr std::string_view prefix = "$palette.";
+            if (!value.starts_with(prefix)) {
+                return std::nullopt;
+            }
+            const std::string_view role_name = value.substr(prefix.size());
+            constexpr std::array<ColorToken, 34> all_tokens {{
+                ColorToken::background,
+                ColorToken::foreground,
+                ColorToken::card,
+                ColorToken::card_foreground,
+                ColorToken::popover,
+                ColorToken::popover_foreground,
+                ColorToken::primary,
+                ColorToken::primary_foreground,
+                ColorToken::secondary,
+                ColorToken::secondary_foreground,
+                ColorToken::muted,
+                ColorToken::muted_foreground,
+                ColorToken::accent,
+                ColorToken::accent_foreground,
+                ColorToken::destructive,
+                ColorToken::destructive_foreground,
+                ColorToken::border,
+                ColorToken::input,
+                ColorToken::ring,
+                ColorToken::surface,
+                ColorToken::surface_foreground,
+                ColorToken::surface_variant,
+                ColorToken::surface_variant_foreground,
+                ColorToken::tertiary,
+                ColorToken::tertiary_foreground,
+                ColorToken::success,
+                ColorToken::success_foreground,
+                ColorToken::warning,
+                ColorToken::warning_foreground,
+                ColorToken::error,
+                ColorToken::error_foreground,
+                ColorToken::info,
+                ColorToken::info_foreground,
+                ColorToken::selection,
+            }};
+            for (const ColorToken token: all_tokens) {
+                if (color_token_name(token) == role_name) {
+                    return token;
+                }
+            }
             return std::nullopt;
         }
 
@@ -513,12 +572,6 @@ namespace nandina::theme
                 return ScalarToken::opacity_hover_overlay;
             if (value == "$tokens.opacity.pressed_overlay")
                 return ScalarToken::opacity_pressed_overlay;
-            if (value == "$tokens.typography.label_sm")
-                return ScalarToken::typography_label_sm;
-            if (value == "$tokens.typography.label_md")
-                return ScalarToken::typography_label_md;
-            if (value == "$tokens.typography.label_lg")
-                return ScalarToken::typography_label_lg;
             if (value == "$tokens.typography.role.display")
                 return ScalarToken::typography_role_display;
             if (value == "$tokens.typography.role.heading")
@@ -551,6 +604,16 @@ namespace nandina::theme
                     if (const auto token = color_token(*reference)) {
                         return ThemeColor::token(*token);
                     }
+                    if (const auto replacement = removed_palette_alias(
+                            reference->substr(std::string_view("$palette.").size())
+                        ))
+                    {
+                        throw std::runtime_error(
+                            std::string(field) + ": \"" + std::string(*reference)
+                            + "\" is a removed palette alias; use \"$palette."
+                            + std::string(*replacement) + "\" instead"
+                        );
+                    }
                     throw std::runtime_error(
                         std::string(field) + ": unknown semantic color token \""
                         + std::string(*reference) + "\""
@@ -578,6 +641,18 @@ namespace nandina::theme
             if (const auto reference = node.value<std::string_view>()) {
                 if (const auto token = scalar_token(*reference)) {
                     return ThemeScalar::token(*token);
+                }
+                constexpr std::string_view typo_prefix = "$tokens.typography.";
+                if (reference->starts_with(typo_prefix)) {
+                    if (const auto role =
+                            removed_typography_label_token(reference->substr(typo_prefix.size())))
+                    {
+                        throw std::runtime_error(
+                            std::string(field) + ": \"" + std::string(*reference)
+                            + "\" is a removed scalar token; use \"$tokens.typography.role."
+                            + std::string(*role) + "\" instead"
+                        );
+                    }
                 }
                 throw std::runtime_error(std::string(field) + " has an unknown scalar token");
             }
@@ -995,7 +1070,11 @@ namespace nandina::theme
                         );
                     }
                     if (const auto* tokens = (*table)["tokens"].as_table()) {
-                        parse_tokens(*tokens, value.tokens);
+                        parse_tokens(
+                            *tokens,
+                            value.tokens,
+                            "themes." + std::string(name.str()) + ".tokens"
+                        );
                     }
                     if (const auto* roles = (*table)["roles"].as_table()) {
                         parse_role_overrides(

@@ -1080,7 +1080,6 @@ enum class ThemeColorErrorKind { non_finite_color };
 struct ThemeColorError { ThemeColorErrorKind kind; ColorToken role; };
 [[nodiscard]] auto describe(const ThemeColorError&) -> std::string_view;
 
-[[nodiscard]] auto canonical_color_token(ColorToken) noexcept -> ColorToken;   // on_* / outline* 等别名 → 规范名
 [[nodiscard]] auto semantic_color(const NanColorScheme&, ColorToken) noexcept -> const NanColor&;
 [[nodiscard]] auto set_semantic_color(NanColorScheme&, ColorToken, NanColor) -> std::expected<void, ThemeColorError>;
 [[nodiscard]] auto apply_semantic_colors(NanColorScheme&, std::span<const SemanticColorOverride>)
@@ -1094,11 +1093,12 @@ struct ThemeSchemeContent {
 };
 ```
 
-- 覆盖键是**既有语义角色**（`ColorToken`），别名映射到规范名并同步兼容字段，不引入
-  `red`/`blue` 之类原始色 token；作者要固定色值就用 `NanColor`（OKLCH）或参考色阶档位。
+- 覆盖键是**既有规范语义角色**（`ColorToken`），不引入 `red`/`blue` 之类原始色 token；
+  作者要固定色值就用 `NanColor`（OKLCH）或参考色阶档位。旧 `on_*` / `outline*` /
+  `focus_ring` 别名及 `canonical_color_token()` 已在 2026-12-05 v1.0 收口批 1 移除。
 - 校验针对 `NanColor` 规范化存储的 OKLCH 分量：只拒绝非有限值；构造已归一化
   light/hue/alpha、将负 chroma 归零，入口不重复裁剪。批量先验证全部再写入，任一项失败
-  整体不修改（含兼容别名）。色域策略仍由诊断与后端读回阶段处理（§6.6）。
+  整体不修改。色域策略仍由诊断与后端读回阶段处理（§6.6）。
 - 两条构造便利入口只影响 palette 与来源记录，tokens/typography/components 取
   `default_design_system()` 的模板；派生（`derive_content`）深拷贝并保留 `reference`，
   修改派生方案不污染基础方案。
@@ -1120,8 +1120,7 @@ Shell 多方案设置页与 showcase 视觉验收（§8 第 5 步）；内部广
   `reference_color`、`reference_family_name`、`color_shade_name`；与
   `$palettes.<name>.<scale>.<shade>` 的字符串寻址一一对应。
 - `theme_scheme.hpp/.cpp`：`SemanticColorOverride`/`ThemeColorError`；
-  `canonical_color_token`（on_* / outline* / focus_ring 映射到 shadcn 规范名）、
-  `semantic_color`（规范或别名读取）、`set_semantic_color`（单角色写入并同步兼容别名）、
+  `semantic_color`（规范角色读取）、`set_semantic_color`（单角色写入）、
   `apply_semantic_colors`（先验证全部再一次性提交）。作者入口只拒绝非有限 OKLCH 分量：
   `NanColor` 构造本身已归一化 light/hue/alpha 并归零负 chroma，入口不重复裁剪，也不把
   色域处理混进作者写入。
@@ -1133,11 +1132,11 @@ Shell 多方案设置页与 showcase 视觉验收（§8 第 5 步）；内部广
   `StyleDocument::apply` 注册出的规范方案 palette 与 C++ 构造一致。
 
 故障注入（重新编译后恢复，均红转绿）：
-1. `set_semantic_color` 不同步兼容别名 → 别名同值用例 1 断言失败。
+1. `set_semantic_color` 不同步兼容别名 → 别名同值用例 1 断言失败（历史；旧别名机制已于 2026-12-05 移除）。
 2. 批量覆盖边验证边写入 → 原子性用例 1 断言失败（失败后 palette 已被部分修改）。
 3. `reference_scale` 的 neutral 错映到 primary → 类型化访问用例 1 断言失败。
 4. `derive_content` 丢弃 primitive 来源 → 派生保留来源用例 1 断言失败。
-5. `on_muted` 不做别名规范化 → 别名写读用例 2 断言失败。
+5. `muted_foreground` 写入不回读 → 别名写读用例 2 断言失败（旧别名机制已于 2026-12-05 移除）。
 
 专项：theme-color-entry 7 用例 / 432 断言；既有 theme-palette-contrast 4/129、
 theme-contrast-diagnostics 15/338、theme-scheme 25/357 保持通过。
@@ -1151,9 +1150,10 @@ release_check --ci 8/8（headers 197、docs 87、clang-format 23.1.1）。
 ### 17.5 第 4b 步复核补充（2026-11-07，保持未提交）
 
 文件 palette 覆盖与 C++ 覆盖复用 `apply_semantic_colors`：先解析为角色/颜色列表，再统一
-验证、同步别名并提交。非有限的直接色值或已引用的 primitive 值在解析阶段返回错误；
-未被引用的 primitive 来源不新增配色注册门槛。TOML 同时提供规范名和兼容别名时仍以
-规范名为准；C++ span 则按声明顺序应用，重复角色（含归一化别名）最后一项生效。
+验证并提交。非有限的直接色值或已引用的 primitive 值在解析阶段返回错误；
+未被引用的 primitive 来源不新增配色注册门槛。TOML 规范角色名可直接使用，旧兼容别名
+（`on_*` / `outline*` / `focus_ring`）会在解析阶段报带迁移提示的错误；C++ span 按声明
+顺序应用，重复角色最后一项生效。
 primitive/语义查询 API 延续既有色阶查询的前提：调用方传入枚举中已声明的值。
 
 
@@ -1316,8 +1316,8 @@ CSS 表与 SVG 表的 147 个共有项完全一致，仅增加 `rebeccapurple = 
   继续是参考色阶取值（palette 覆盖）。引用匹配失败立即报错，**不回退成色名**。
 - **不扩展引用形式**：palette 覆盖与 Button/TextField 配方的既有引用范围不同，本批只加
   命名颜色字面量，不顺带让每个颜色字段接受所有引用形式。
-- **优先级不变**：palette 覆盖中 TOML 同时给规范名与兼容别名时仍以规范名为准；C++ 批量
-  覆盖仍按声明顺序。
+- **优先级不变**：palette 覆盖使用规范角色名，旧兼容别名会报迁移错误；C++ 批量覆盖仍按
+  声明顺序。
 - **错误与原子性**：错误信息带字段路径（如 `themes.author.palette.primary`、
   `palettes.brand.primary.50`）；任一颜色/引用失败使 `parse_style_document` 返回错误，
   不产生可 `apply` 的文档，因此不会修改活动目录、选择或样式。

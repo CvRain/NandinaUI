@@ -405,6 +405,10 @@ namespace nandina::widget::primitives
         return text_input_purpose_;
     }
 
+    void EditableText::set_on_input_purpose_changed(std::function<void()> callback) {
+        on_input_purpose_changed_ = std::move(callback);
+    }
+
     auto EditableText::text_input_multiline() const -> bool {
         return text_input_multiline_;
     }
@@ -447,12 +451,24 @@ namespace nandina::widget::primitives
         clear_composition();
     }
 
+    auto EditableText::masked_value() const -> std::string {
+        if (!masked()) {
+            return value_;
+        }
+        return map_text(value_, true).text;
+    }
+
     void EditableText::set_text_input_purpose(const scene::TextInputPurpose purpose) {
         if (text_input_purpose_ == purpose) {
             return;
         }
         text_input_purpose_ = purpose;
         sync_text();
+        // 密码掩码会改变上层 facade 的无障碍 `value`；EditableText 自身是 detached
+        // 成员，没有场景树可标脏，因此把刷新责任交给 facade 注册的回调。
+        if (auto callback = on_input_purpose_changed_) {
+            callback();
+        }
     }
 
     void EditableText::set_text_input_multiline(const bool multiline) {

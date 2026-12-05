@@ -90,10 +90,10 @@
 | `container_border_width` | `0` | <!-- TODO --> |
 | `container_radius` | `0` | <!-- TODO --> |
 | `link_color` | `ThemeColor::token(ColorToken::muted_foreground)` | <!-- TODO --> |
-| `link_font_size` | `ThemeScalar::token(ScalarToken::typography_label_sm)`（14px） | <!-- TODO --> |
+| `link_font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)`（14px） | <!-- TODO --> |
 | `link_hover_color` | `ThemeColor::token(ColorToken::foreground)` | <!-- TODO --> |
 | `current_color` | `ThemeColor::token(ColorToken::foreground)` | <!-- TODO --> |
-| `current_font_size` | `ThemeScalar::token(ScalarToken::typography_label_sm)`（14px） | <!-- TODO --> |
+| `current_font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)`（14px） | <!-- TODO --> |
 | `separator_color` | `ThemeColor::token(ColorToken::muted_foreground)` | <!-- TODO --> |
 | `link_focus_ring_color` | `ThemeColor::token(ColorToken::ring)` | <!-- TODO --> |
 | `link_focus_ring_width` | `ThemeScalar::token(ScalarToken::border_focus_ring)`（2px） | <!-- TODO --> |

@@ -3,6 +3,7 @@
 //
 
 #include "popover.hpp"
+#include "internal/anchored_positioner.hpp"
 
 #include "../foundation/input.hpp"
 #include "../render/draw_context.hpp"
@@ -266,23 +267,23 @@ namespace nandina::widget
         return open_;
     }
 
-    void Popover::set_placement(const internal::OverlayPlacement placement) {
+    void Popover::set_placement(const OverlayPlacement placement) {
         placement_ = placement;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint);
     }
 
-    auto Popover::placement() const -> internal::OverlayPlacement {
+    auto Popover::placement() const -> OverlayPlacement {
         return placement_;
     }
 
-    void Popover::set_alignment(const internal::OverlayAlignment alignment) {
+    void Popover::set_alignment(const OverlayAlignment alignment) {
         alignment_ = alignment;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint);
     }
 
-    auto Popover::alignment() const -> internal::OverlayAlignment {
+    auto Popover::alignment() const -> OverlayAlignment {
         return alignment_;
     }
 
@@ -643,8 +644,8 @@ namespace nandina::widget
         }
         portal_anchor_ = foundation::NanRect {};
         portal_viewport_ = foundation::NanSize {};
-        portal_placement_ = internal::OverlayPlacement::bottom;
-        portal_alignment_ = internal::OverlayAlignment::start;
+        portal_placement_ = OverlayPlacement::bottom;
+        portal_alignment_ = OverlayAlignment::start;
     }
 
     auto Popover::position_options() const -> internal::AnchoredPositionOptions {

@@ -94,34 +94,6 @@ namespace nandina::theme
                     return theme.palette.info;
                 case ColorToken::info_foreground:
                     return theme.palette.info_foreground;
-                case ColorToken::on_background:
-                    return theme.palette.on_background;
-                case ColorToken::on_primary:
-                    return theme.palette.on_primary;
-                case ColorToken::on_secondary:
-                    return theme.palette.on_secondary;
-                case ColorToken::on_tertiary:
-                    return theme.palette.on_tertiary;
-                case ColorToken::on_surface:
-                    return theme.palette.on_surface;
-                case ColorToken::on_surface_variant:
-                    return theme.palette.on_surface_variant;
-                case ColorToken::on_muted:
-                    return theme.palette.on_muted;
-                case ColorToken::outline:
-                    return theme.palette.outline;
-                case ColorToken::outline_variant:
-                    return theme.palette.outline_variant;
-                case ColorToken::on_success:
-                    return theme.palette.on_success;
-                case ColorToken::on_warning:
-                    return theme.palette.on_warning;
-                case ColorToken::on_error:
-                    return theme.palette.on_error;
-                case ColorToken::on_info:
-                    return theme.palette.on_info;
-                case ColorToken::focus_ring:
-                    return theme.palette.focus_ring;
                 case ColorToken::selection:
                     return theme.palette.selection;
             }
@@ -212,34 +184,6 @@ namespace nandina::theme
                 return "info";
             case ColorToken::info_foreground:
                 return "info_foreground";
-            case ColorToken::on_background:
-                return "on_background";
-            case ColorToken::on_primary:
-                return "on_primary";
-            case ColorToken::on_secondary:
-                return "on_secondary";
-            case ColorToken::on_tertiary:
-                return "on_tertiary";
-            case ColorToken::on_surface:
-                return "on_surface";
-            case ColorToken::on_surface_variant:
-                return "on_surface_variant";
-            case ColorToken::on_muted:
-                return "on_muted";
-            case ColorToken::outline:
-                return "outline";
-            case ColorToken::outline_variant:
-                return "outline_variant";
-            case ColorToken::on_success:
-                return "on_success";
-            case ColorToken::on_warning:
-                return "on_warning";
-            case ColorToken::on_error:
-                return "on_error";
-            case ColorToken::on_info:
-                return "on_info";
-            case ColorToken::focus_ring:
-                return "focus_ring";
             case ColorToken::selection:
                 return "selection";
         }
@@ -310,12 +254,6 @@ namespace nandina::theme
                 return theme.tokens.opacity.hover_overlay;
             case ScalarToken::opacity_pressed_overlay:
                 return theme.tokens.opacity.pressed_overlay;
-            case ScalarToken::typography_label_sm:
-                return theme.tokens.typography.label_sm;
-            case ScalarToken::typography_label_md:
-                return theme.tokens.typography.label_md;
-            case ScalarToken::typography_label_lg:
-                return theme.tokens.typography.label_lg;
             case ScalarToken::typography_role_display:
                 return text_size_px(
                     theme.tokens.typography.scale,

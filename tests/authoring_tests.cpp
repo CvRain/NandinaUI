@@ -672,7 +672,7 @@ TEST_CASE("NodeBuilder forwards common widget modifiers", "[authoring][modifier]
                       .build();
     auto label = widget::authoring::make<widget::Label>(graph, "Heading")
                      .font_size(22.0F)
-                     .color_token(theme::ColorToken::on_surface_variant)
+                     .color_token(theme::ColorToken::surface_variant_foreground)
                      .build();
     auto field = widget::authoring::make<widget::TextField>("", "Task").autofocus().build();
     auto column = widget::authoring::column()
@@ -684,7 +684,7 @@ TEST_CASE("NodeBuilder forwards common widget modifiers", "[authoring][modifier]
     REQUIRE(column->gap() == Catch::Approx(9.0F));
     REQUIRE(column->cross_alignment() == widget::LayoutAlignment::stretch);
     REQUIRE(label->font_size() == Catch::Approx(22.0F));
-    REQUIRE(label->color_token() == theme::ColorToken::on_surface_variant);
+    REQUIRE(label->color_token() == theme::ColorToken::surface_variant_foreground);
     REQUIRE(button->tone() == theme::ButtonTone::secondary);
     REQUIRE(button->treatment() == theme::ButtonTreatment::outlined);
 

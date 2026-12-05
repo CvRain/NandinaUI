@@ -93,7 +93,7 @@ namespace nandina::theme
     struct PaletteVariantPolicy {
         ColorShade light_brand = ColorShade::shade_500;
         ColorShade dark_brand = ColorShade::shade_500;
-        // on_primary（前景字）档位。默认为最深档（butter 的「On Accent = Base」：
+        // primary_foreground（前景字）档位。默认为最深档（butter 的「On Accent = Base」：
         // 浅色强调色配深字）。中/深色强调色的族（fluent/material）翻转用浅档。
         ColorShade light_on_brand = ColorShade::shade_950;
         ColorShade dark_on_brand = ColorShade::shade_950;
@@ -171,8 +171,7 @@ namespace nandina::theme
     /**
      * 解析后的语义色板：组件唯一允许引用的颜色层。
      *
-     * 命名约定沿用 shadcn/ui：底色 `x` 配前景色。历史字段（`on_x`、`outline*`）
-     * 保留为兼容别名，新代码优先用 shadcn 名。
+     * 命名约定沿用 shadcn/ui：底色 `x` 配前景色；所有角色均为规范名。
      */
     struct NanColorScheme {
         NanColorScheme();
@@ -215,23 +214,7 @@ namespace nandina::theme
         NanColor error_foreground;
         NanColor info;
         NanColor info_foreground;
-        NanColor focus_ring;
         NanColor selection;
-
-        // ─── 兼容别名（与上面的字段同值；逐步迁移到 shadcn 名）────────────────
-        NanColor on_background;
-        NanColor on_primary;
-        NanColor on_secondary;
-        NanColor on_tertiary;
-        NanColor on_surface;
-        NanColor on_surface_variant;
-        NanColor on_muted;
-        NanColor outline;
-        NanColor outline_variant;
-        NanColor on_success;
-        NanColor on_warning;
-        NanColor on_error;
-        NanColor on_info;
 
         [[nodiscard]] auto operator==(const NanColorScheme&) const -> bool = default;
 
@@ -251,9 +234,6 @@ namespace nandina::theme
             PaletteVariantPolicy policy
         ) -> NanColorScheme;
     };
-
-    // Compatibility name retained while callers migrate from palette terminology.
-    using NanPalette = NanColorScheme;
 
     struct NanTheme {
         NanTokens tokens;

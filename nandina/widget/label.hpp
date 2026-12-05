@@ -102,7 +102,7 @@ namespace nandina::widget
     private:
         reactive::EffectScope scope_;
         theme::NanTheme theme_;
-        theme::ColorToken color_token_ = theme::ColorToken::on_surface;
+        theme::ColorToken color_token_ = theme::ColorToken::surface_foreground;
         std::optional<theme::TextSize> text_size_;
         std::optional<theme::Leading> leading_;
         std::optional<theme::TypographyRole> typography_role_;

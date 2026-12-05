@@ -1,5 +1,7 @@
 #include "tree_view.hpp"
 
+#include "internal/uniform_row_window.hpp"
+
 #include "../render/draw_context.hpp"
 #include "../theme/theme.hpp"
 #include "internal/item_host.hpp"
@@ -9,6 +11,17 @@
 #include <limits>
 #include <stdexcept>
 #include <utility>
+
+namespace
+{
+    [[nodiscard]] auto make_uniform_row_window(
+        const float row_height,
+        const float viewport_height,
+        const std::size_t item_count
+    ) noexcept -> nandina::widget::internal::UniformRowWindow {
+        return {row_height, viewport_height, item_count};
+    }
+} // namespace
 
 namespace nandina::widget
 {
@@ -396,7 +409,8 @@ namespace nandina::widget
         if (height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().maximum_scroll_offset();
+        return make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+            .maximum_scroll_offset();
     }
 
     void TreeView::set_scroll_offset(const float offset) {
@@ -424,7 +438,10 @@ namespace nandina::widget
             return;
         }
         pending_scroll_row_.reset();
-        if (const auto target = window_math().reveal_offset(display_row, scroll_offset_)) {
+        if (const auto target =
+                make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+                    .reveal_offset(display_row, scroll_offset_))
+        {
             set_scroll_offset(*target);
         }
     }
@@ -555,7 +572,8 @@ namespace nandina::widget
             visible_rows_.clear();
             visible_index_.clear();
             current_row_.reset();
-            visible_window_ = {};
+            visible_first_ = 0;
+            visible_end_ = 0;
             scroll_offset_ = 0.0F;
             pending_scroll_row_.reset();
             if (host_) {
@@ -580,11 +598,11 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, visible_rows_.size());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, visible_rows_.size());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t display = visible_window_.first; display < end; ++display) {
+        for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             if (!row_in_ranges(visible.model_row, ranges)) {
                 continue;
@@ -742,16 +760,15 @@ namespace nandina::widget
     }
 
     void TreeView::refresh_item_states() {
-        if (model_ == nullptr || delegate_ == nullptr || pending_reset_ || visible_window_.empty())
-        {
+        if (model_ == nullptr || delegate_ == nullptr || pending_reset_ || visible_window_empty()) {
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, visible_rows_.size());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, visible_rows_.size());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t display = visible_window_.first; display < end; ++display) {
+        for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             requests.push_back(make_request(
                 *model_,
@@ -772,7 +789,12 @@ namespace nandina::widget
         if (model_ == nullptr || pending_reset_) {
             return std::nullopt;
         }
-        const auto row = window_math().hit_row(local.get_y(), scroll_offset_, visible_window_);
+        const auto row = make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+                             .hit_row(
+                                 local.get_y(),
+                                 scroll_offset_,
+                                 internal::RowWindow {visible_first_, visible_end_}
+                             );
         if (!row.has_value() || *row >= visible_rows_.size()) {
             return std::nullopt;
         }
@@ -896,7 +918,7 @@ namespace nandina::widget
         std::size_t next = 0;
         if (current.has_value()) {
             next = *current;
-            const std::size_t page = std::max<std::size_t>(1, visible_window_.count());
+            const std::size_t page = std::max<std::size_t>(1, visible_window_count());
             switch (logical) {
                 case foundation::LogicalKey::up:
                     next = *current > 0 ? *current - 1 : 0;
@@ -928,11 +950,11 @@ namespace nandina::widget
                 logical == foundation::LogicalKey::up || logical == foundation::LogicalKey::page_up
             )
             {
-                next = visible_window_.empty() ? 0 : visible_window_.end - 1;
+                next = visible_window_empty() ? 0 : visible_end_ - 1;
                 next = std::min(next, count - 1);
             }
-            else if (!visible_window_.empty()) {
-                next = std::min(visible_window_.first, count - 1);
+            else if (!visible_window_empty()) {
+                next = std::min(visible_first_, count - 1);
             }
         }
         move_current_to(next, single);
@@ -941,21 +963,21 @@ namespace nandina::widget
 
     // ─── 窗口 / 视口辅助 ───────────────────────────────────────────────────
 
-    auto TreeView::window_math() const noexcept -> internal::UniformRowWindow {
-        return internal::UniformRowWindow {row_height_, std::max(0.0F, height()), row_count()};
-    }
-
     auto TreeView::clamped_offset(const float offset) const noexcept -> float {
         if (height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().clamp_offset(offset);
+        return make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+            .clamp_offset(offset);
     }
 
     void TreeView::refresh_window() {
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         scroll_offset_ = clamped_offset(scroll_offset_);
-        visible_window_ = math.visible_window(scroll_offset_);
+        const auto window = math.visible_window(scroll_offset_);
+        visible_first_ = window.first;
+        visible_end_ = window.end;
         materialize_rows();
         window_position();
         mark_layout_dirty();
@@ -997,11 +1019,11 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, visible_rows_.size());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, visible_rows_.size());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t display = visible_window_.first; display < end; ++display) {
+        for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             requests.push_back(make_request(
                 *model_,
@@ -1035,8 +1057,8 @@ namespace nandina::widget
         if (model_ == nullptr || delegate_ == nullptr || pending_reset_) {
             return;
         }
-        const std::size_t end = std::min(visible_window_.end, visible_rows_.size());
-        for (std::size_t display = visible_window_.first; display < end; ++display) {
+        const std::size_t end = std::min(visible_end_, visible_rows_.size());
+        for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             if (auto* node = host_->node_for(CellId {.row = visible.row, .column = ColumnId {}});
                 node != nullptr)
@@ -1104,7 +1126,8 @@ namespace nandina::widget
     }
 
     auto TreeView::on_layout() -> void {
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         if (pending_scroll_row_.has_value()) {
             if (const auto target = math.reveal_offset(*pending_scroll_row_, scroll_offset_)) {
                 scroll_offset_ = *target;
@@ -1113,8 +1136,7 @@ namespace nandina::widget
         }
         scroll_offset_ = clamped_offset(scroll_offset_);
         const auto window = math.visible_window(scroll_offset_);
-        const bool window_changed =
-            window.first != visible_window_.first || window.end != visible_window_.end;
+        const bool window_changed = window.first != visible_first_ || window.end != visible_end_;
         window_position();
         if (window_changed) {
             schedule_window_sync();
@@ -1192,8 +1214,8 @@ namespace nandina::widget
         const auto world = ctx.world_transform();
         const float thickness = ctx.logical_to_screen(1.2F);
         const auto color = expander_color_.with_alpha(expander_color_.alpha() * ctx.opacity());
-        const std::size_t end = std::min(visible_window_.end, visible_rows_.size());
-        for (std::size_t display = visible_window_.first; display < end; ++display) {
+        const std::size_t end = std::min(visible_end_, visible_rows_.size());
+        for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             if (!row_has_children(visible.row)) {
                 continue;
@@ -1256,5 +1278,13 @@ namespace nandina::widget
         refresh_item_states();
         mark_dirty(scene::DirtyFlags::paint);
         mark_layout_dirty();
+    }
+
+    auto TreeView::visible_window_empty() const noexcept -> bool {
+        return visible_first_ >= visible_end_;
+    }
+
+    auto TreeView::visible_window_count() const noexcept -> std::size_t {
+        return visible_end_ > visible_first_ ? visible_end_ - visible_first_ : 0;
     }
 } // namespace nandina::widget

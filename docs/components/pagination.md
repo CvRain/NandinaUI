@@ -111,9 +111,9 @@
 | `item_active_border_width` | `0` | <!-- TODO --> |
 | `item_active_radius` | `ThemeScalar::token(ScalarToken::radius_md)`（8px） | <!-- TODO --> |
 | `label_color` | `ThemeColor::token(ColorToken::foreground)` | <!-- TODO --> |
-| `label_font_size` | `ThemeScalar::token(ScalarToken::typography_label_sm)`（14px） | <!-- TODO --> |
+| `label_font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)`（14px） | <!-- TODO --> |
 | `label_active_color` | `ThemeColor::token(ColorToken::primary_foreground)` | <!-- TODO --> |
-| `label_active_font_size` | `ThemeScalar::token(ScalarToken::typography_label_sm)`（14px） | <!-- TODO --> |
+| `label_active_font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)`（14px） | <!-- TODO --> |
 | `ellipsis_color` | `ThemeColor::token(ColorToken::muted_foreground)` | <!-- TODO --> |
 | `focus_ring_color` | `ThemeColor::token(ColorToken::ring)` | <!-- TODO --> |
 | `focus_ring_width` | `0`（`focused` 规则设为 `ThemeScalar::token(ScalarToken::border_focus_ring)`，2px） | <!-- TODO --> |

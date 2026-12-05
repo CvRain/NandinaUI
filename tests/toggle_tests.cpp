@@ -96,7 +96,7 @@ TEST_CASE("toggle checked and unchecked styles are clearly different", "[toggle]
         off.label.color.oklch().light == Catch::Approx(design.light.muted_foreground.oklch().light)
     );
 
-    // 选中：tone 强调色实底 + on_primary 文本 —— 区分来自容器填充/边框，不只是文字色。
+    // 选中：tone 强调色实底 + primary_foreground 文本 —— 区分来自容器填充/边框，不只是文字色。
     REQUIRE(on.container.fill.alpha() == Catch::Approx(1.0F));
     REQUIRE(on.container.fill.oklch().light == Catch::Approx(design.light.primary.oklch().light));
     REQUIRE(on.container.border.oklch().light == Catch::Approx(design.light.primary.oklch().light));

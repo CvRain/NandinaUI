@@ -65,7 +65,7 @@ TEST_CASE("progress bar resolves track and fill tokens from the recipe", "[progr
     );
 
     REQUIRE(
-        style.track.fill.oklch().light == Catch::Approx(design.light.outline_variant.oklch().light)
+        style.track.fill.oklch().light == Catch::Approx(design.light.surface_variant.oklch().light)
     );
     REQUIRE(style.fill.fill.oklch().light == Catch::Approx(design.light.primary.oklch().light));
     REQUIRE(style.track.radius == Catch::Approx(9999.0F));
@@ -91,10 +91,10 @@ TEST_CASE(
     );
 
     REQUIRE(
-        light.track.fill.oklch().light == Catch::Approx(design.light.outline_variant.oklch().light)
+        light.track.fill.oklch().light == Catch::Approx(design.light.surface_variant.oklch().light)
     );
     REQUIRE(
-        dark.track.fill.oklch().light == Catch::Approx(design.dark.outline_variant.oklch().light)
+        dark.track.fill.oklch().light == Catch::Approx(design.dark.surface_variant.oklch().light)
     );
     REQUIRE(dark.track.fill.oklch().light < light.track.fill.oklch().light);
 }

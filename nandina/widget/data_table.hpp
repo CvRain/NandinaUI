@@ -17,7 +17,6 @@
 #include "data_table_column.hpp"
 #include "grid_navigation.hpp"
 #include "header_delegate.hpp"
-#include "internal/uniform_row_window.hpp"
 #include "item_delegate.hpp"
 #include "row_model.hpp"
 #include "table_selection_model.hpp"
@@ -168,9 +167,8 @@ namespace nandina::widget
         // ─── 窗口 / 视口────────────────────────────────────────────────
         [[nodiscard]] auto header_height() const noexcept -> float;
         [[nodiscard]] auto body_viewport_height() const noexcept -> float;
-        [[nodiscard]] auto window_math() const noexcept -> internal::UniformRowWindow;
-        /// 无可见列时没有 body 视口：offset 恒为 0（window_math 的零视口仍会算出
-        /// 内容高度，不能直接用于滚动）。
+        /// 无可见列时没有 body 视口：offset 恒为 0（零视口仍会算出内容高度，
+        /// 不能直接用于滚动）。
         [[nodiscard]] auto clamped_offset(float offset) const noexcept -> float;
         /// 按当前视口重算偏移/窗口并只物化窗口内单元格（idle 相位调用）。
         void refresh_window();
@@ -225,7 +223,10 @@ namespace nandina::widget
         std::vector<RowRange> pending_ranges_;
         bool pending_scheduled_ = false;
 
-        internal::RowWindow visible_window_ {};
+        [[nodiscard]] auto visible_window_empty() const noexcept -> bool;
+        [[nodiscard]] auto visible_window_count() const noexcept -> std::size_t;
+        std::size_t visible_first_ = 0;
+        std::size_t visible_end_ = 0;
         float scroll_offset_ = 0.0F;
         float wheel_step_ = 40.0F;
         bool pending_window_sync_ = false;

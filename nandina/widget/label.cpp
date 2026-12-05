@@ -31,10 +31,10 @@ namespace nandina::widget
     }
 
     void Label::clear_color_token() {
-        if (color_token_ == theme::ColorToken::on_surface) {
+        if (color_token_ == theme::ColorToken::surface_foreground) {
             return;
         }
-        color_token_ = theme::ColorToken::on_surface;
+        color_token_ = theme::ColorToken::surface_foreground;
         reconcile_style(resolved_style_context());
     }
 

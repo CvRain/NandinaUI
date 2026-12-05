@@ -70,5 +70,5 @@ auto workbench =
 ## 焦点、主题与无障碍
 
 - 内部子节点顺序恒为 `first_child → handle → second_child`：焦点位于组件子树内时，Tab / Shift+Tab 通过场景树级上一/下一焦点遍历，按左栏（或上栏）内部控件 → 分隔条 → 右栏（或下栏）内部控件顺序流转，并在边界继续走到组件外，不形成额外焦点陷阱；点击任一分栏内部的非聚焦区域不会误把焦点抢到分隔条上。
-- 不新增独立主题配方：分隔条直接消费当前主题语义色（`border` 分隔线、`surface_variant` / `accent` 悬停与拖拽轨道高亮、`on_surface_variant` / `primary` 中央握把胶囊、`ring` 键盘焦点环），随亮暗与主题方案切换自动重绘。
+- 不新增独立主题配方：分隔条直接消费当前主题语义色（`border` 分隔线、`surface_variant` / `accent` 悬停与拖拽轨道高亮、`surface_variant_foreground` / `primary` 中央握把胶囊、`ring` 键盘焦点环），随亮暗与主题方案切换自动重绘。
 - 无障碍语义：外层容器暴露 `semantics::Role::generic`，分隔条节点暴露 `semantics::Role::slider`（支持 `focus`、`increment`、`decrement`、`set_value` 动作）。

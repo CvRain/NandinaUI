@@ -38,7 +38,12 @@ TEST_CASE("breadcrumb resolves link, current and separator tokens", "[breadcrumb
     REQUIRE(
         style.separator.oklch().light == Catch::Approx(design.light.muted_foreground.oklch().light)
     );
-    REQUIRE(style.link.font_size == Catch::Approx(design.tokens.typography.label_sm));
+    REQUIRE(
+        style.link.font_size
+        == Catch::Approx(
+            theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::label)
+        )
+    );
     // 链接条目始终可聚焦，焦点环默认开启（不能靠主题作者补）。
     REQUIRE(style.link_focus.width == Catch::Approx(design.tokens.border.focus_ring));
     REQUIRE(style.metrics.gap == Catch::Approx(design.tokens.spacing.xs));

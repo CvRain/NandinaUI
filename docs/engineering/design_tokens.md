@@ -23,31 +23,30 @@ NanTokens（尺度）
                                                           Resolved*Style（全是 NanColor / float 的具体值）→ painter
 ```
 
-- **Primitive tokens** 是 `NanTokens`：`spacing`（`xs/sm/md/lg/xl`）、`radius`（`sm/md/lg/full`）、`border`（`thin/medium/focus_ring`）、`opacity`（`disabled/hover_overlay/pressed_overlay`）、`typography`（`label_sm/md/lg` + `scale`：Tailwind 兼容 13 档比例、6 档 leading、7 个可覆盖的语义 role，以及 Step 3 的用户文字缩放 `text_scale` / 上限 `max_text_px`，见 [排版尺度与单位](typography_scale.md)）、`motion`（`short/medium/long_duration`）。它们只提供尺度，不决定组件行为。圆角尺度对齐 shadcn 的 `--radius: 0.625rem` 派生关系（`sm = 6`、`md = 8`、`lg = 10`），改主题时三者要一起调。
+- **Primitive tokens** 是 `NanTokens`：`spacing`（`xs/sm/md/lg/xl`）、`radius`（`sm/md/lg/full`）、`border`（`thin/medium/focus_ring`）、`opacity`（`disabled/hover_overlay/pressed_overlay`）、`typography`（`scale`：Tailwind 兼容 13 档比例、6 档 leading、7 个可覆盖的语义 role，以及 Step 3 的用户文字缩放 `text_scale` / 上限 `max_text_px`，见 [排版尺度与单位](typography_scale.md)）、`motion`（`short/medium/long_duration`）。它们只提供尺度，不决定组件行为。圆角尺度对齐 shadcn 的 `--radius: 0.625rem` 派生关系（`sm = 6`、`md = 8`、`lg = 10`），改主题时三者要一起调。
 - **Reference palette** 是品牌方的着色输入：`NanReferencePalette` 持有 `primary/secondary/tertiary/neutral/success/warning/error` 七条 `NanColorScale`，每条 11 档（`ColorShade::shade_50`…`shade_950`）。主题作者通常用命名的 `NanHexScale` 书写，再由 `nan_color_scale()` 编译为内部 OKLCH 色阶。**注意 `error` 是唯一一条降序书写的色阶**（`shade_50` 最深），语义映射已按此适配，不要"顺手"改成升序。
 - **Semantic palette** 是组件唯一允许引用的颜色层：`NanColorScheme`。核心角色沿用 shadcn 的 `x` / `x_foreground` 命名约定，另有若干扩展角色，见下节。
 - **Component recipes** 是唯一事实来源：`ComponentRecipes` 为每个组件保存 `{ base, rules }`，`base` 完全指定所有片段，`rules` 是按 `tone/treatment/size/state` 等选择器匹配的增量覆盖。
 
 ### 语义色角色
 
-`NanColorScheme` 的角色分三组。前两组是新代码应该使用的规范名；第三组是兼容别名，与规范名**同值**，会在构造时一次性同步（直接改写别名不会回写规范字段，因此新代码不要写别名）。
+`NanColorScheme` 的角色分两组，全部使用 shadcn 规范名；1.0 收口批已移除旧的 `on_*` / `outline*` / `focus_ring` 兼容别名。
 
 | 组 | 角色 |
 | --- | --- |
 | shadcn 对齐核心 | `background` / `foreground`、`card` / `card_foreground`、`popover` / `popover_foreground`、`primary` / `primary_foreground`、`secondary` / `secondary_foreground`、`muted` / `muted_foreground`、`accent` / `accent_foreground`、`destructive` / `destructive_foreground`、`border`、`input`、`ring` |
 | 扩展 | `surface` / `surface_foreground`、`surface_variant` / `surface_variant_foreground`、`tertiary` / `tertiary_foreground`、`success` / `success_foreground`、`warning` / `warning_foreground`、`error` / `error_foreground`、`info` / `info_foreground`、`selection` |
-| 兼容别名 | `on_background`、`on_primary`、`on_secondary`、`on_tertiary`、`on_surface`、`on_surface_variant`、`on_muted`、`outline`、`outline_variant`、`on_success`、`on_warning`、`on_error`、`on_info`、`focus_ring` |
 
 三个最容易用错的角色：
 
 - `accent` 是 **hover / 选中底色**，不是品牌强调色。品牌强调色是 `primary`。
   注意与 `ThemeColor::accent()` 区分：后者是「随 tone 解析的强调色对」（`ToneAccentRef`），与 `ColorToken::accent` 这个调色板角色不是一回事。
 - `secondary` 是**中性**次操作色，不是品牌辅色。品牌辅色是 `tertiary`。参考色阶路径下 `secondary` 取 `PaletteVariantPolicy::light_secondary` / `dark_secondary` 指定的中性档。
-- `muted` 是弱化**底**，弱化**字**用 `muted_foreground`。次级说明文字优先 `on_muted` 或 `on_surface_variant`，不要用 `outline`。
+- `muted` 是弱化**底**，弱化**字**用 `muted_foreground`。次级说明文字优先 `muted_foreground` 或 `surface_variant_foreground`，不要用 `border`。
 
 ### 两条作者路径
 
-1. **参考色阶路径**：`make_color_scheme(reference, appearance, policy)`，适合「一族色阶派生明暗两套」的品牌主题（`fluent` / `material` 走这条，`butter` 保留兼容色阶并额外提供直接黏土语义色板）。色阶里承载了角色分配，因此它保持既有观感：`border`/`input` 取中性 500/600 档，`muted`/`accent`/`secondary` 取 200/800 档，`ring`/`focus_ring` 与 `primary` 同色。状态色（`success`/`warning`/`error`）上的前景会在中性色阶里挑对比度最高的一档——这三条色阶的明度跨度不足以固定档位达标。
+1. **参考色阶路径**：`make_color_scheme(reference, appearance, policy)`，适合「一族色阶派生明暗两套」的品牌主题（`fluent` / `material` 走这条，`butter` 保留兼容色阶并额外提供直接黏土语义色板）。色阶里承载了角色分配，因此它保持既有观感：`border`/`input` 取中性 500/600 档，`muted`/`accent`/`secondary` 取 200/800 档，`ring` 与 `primary` 同色。状态色（`success`/`warning`/`error`）上的前景会在中性色阶里挑对比度最高的一档——这三条色阶的明度跨度不足以固定档位达标。
 2. **直接声明路径**：`SemanticColorSpec` + `NanColorScheme{spec}`，逐角色手写语义值，不需要先编出 7×11 色阶。**框架默认主题与 `butter` 黏土卡片主题均走这条**（`default_light_palette()` / `default_dark_palette()` 与 `ThemeFamilyDefinition::light_palette/dark_palette`）。
 
 ### 框架默认主题
@@ -66,9 +65,9 @@ NanTokens（尺度）
 
 配方字段不是裸值，而是「token 或字面量」的声明：
 
-- 标量用 `ThemeScalar`（即 `ThemeValue<float, ScalarToken>`）：`ThemeScalar::token(ScalarToken::spacing_md)` 或 `ThemeScalar::literal(40.0F)`。`ScalarToken` 枚举名与 `NanTokens` 的字段一一对应（`spacing_*`、`radius_*`、`border_*`、`opacity_*`、`typography_label_*`、**语义 role 尺寸 `typography_role_display…caption`**、`motion_*_duration`）；role 尺寸 token 解析到 `NanTypeScale::roles` 的当前 size，而不是 legacy `label_*` 值。
-- 文件主题的标量引用支持 `$tokens.spacing.*` / `$tokens.radius.*` / `$tokens.border.*` / `$tokens.opacity.*` / `$tokens.typography.label_*` / **`$tokens.typography.role.display…caption`** / `$tokens.motion.*`；role 表可通过 `[themes.<name>.roles.<role>]` 的 `size`/`leading`/`weight`/`slant` 字段按主题覆盖。
-- 颜色用 `ThemeColor`：`ThemeColor::token(ColorToken::primary)`、`ThemeColor::literal(nan_color(...))`。`ColorToken` 与 `NanColorScheme` 的语义字段一一对应（含上面的兼容别名）。
+- 标量用 `ThemeScalar`（即 `ThemeValue<float, ScalarToken>`）：`ThemeScalar::token(ScalarToken::spacing_md)` 或 `ThemeScalar::literal(40.0F)`。`ScalarToken` 枚举名与 `NanTokens` 的字段一一对应（`spacing_*`、`radius_*`、`border_*`、`opacity_*`、**语义 role 尺寸 `typography_role_display…caption`**、`motion_*_duration`）；文字尺寸只保留 role 尺寸 token，解析到 `NanTypeScale::roles` 的当前 size；旧的 `typography_label_*` 标量 token 已移除。
+- 文件主题的标量引用支持 `$tokens.spacing.*` / `$tokens.radius.*` / `$tokens.border.*` / `$tokens.opacity.*` / **`$tokens.typography.role.display…caption`** / `$tokens.motion.*`；role 表可通过 `[themes.<name>.roles.<role>]` 的 `size`/`leading`/`weight`/`slant` 字段按主题覆盖。旧 `$tokens.typography.label_*` 与 `[themes.<name>.tokens.typography] label_*` 已移除，解析时分别提示迁移到 `$tokens.typography.role.{label,body,subtitle}` 与 `roles.{label,body,subtitle}`。
+- 颜色用 `ThemeColor`：`ThemeColor::token(ColorToken::primary)`、`ThemeColor::literal(nan_color(...))`。`ColorToken` 与 `NanColorScheme` 的规范语义字段一一对应；`styles.toml` 中的 `$palette.*` 支持全部 34 个规范语义角色，旧兼容别名（`$palette.on_*` / `$palette.outline*` / `$palette.focus_ring`）会在解析时给出迁移报错。
 - 颜色还支持两类表达式。其一是随当前 tone 解析的引用：`ThemeColor::accent()` / `ThemeColor::on_accent()`，让 `filled` 之类的规则能表达「用当前强调色及其反色」。其二是浅层变换：`ThemeColor::with_alpha(source, factor)`、`ThemeColor::transparent(source)`、`ThemeColor::mix(lhs, rhs, factor)`。变换的操作数不嵌套表达式，保持可静态推导。
 - 解析入口是 `resolve_color(system, appearance, value, tone)` 与 `resolve_scalar(system, appearance, value)`；片段级还有 `resolve()` 重载。它们在内部构造 `NanTheme {tokens, palette(appearance)}` 后交给 `resolve_theme_color()` / `resolve_theme_scalar()`。
 
@@ -78,7 +77,7 @@ NanTokens（尺度）
 
 `ColorAppearance { light, dark }` 是方案外观分类，`ThemePreference { system, light, dark }` 是按外观模式的用户偏好。`ThemeSelection` 互斥表达 fixed 与 appearance：前者固定注册 ID 或显式匿名内容，不随系统变；后者显式指定 light/dark 两槽并按 preference 与宿主的 `SystemPreferences::appearance` 解析。ThemeManager 不观察操作系统；主机通过 `set_system_preferences()` 注入状态。
 
-主题变化由 scheme 目录与 `select(ThemeSelection)` 统一提交。先验证目录引用与槽位分类，再一次性换目录/选择、解析快照和 `theme()` 视图；当前身份、外观或内容指针改变才发布呈现 revision，未生效槽位变化不强制重解析组件。同快照提交幂等。`apply`、具名 activate/family 与单独 set_preference 等旧入口已在第 3 步移除；`set_style` 仍是既有规则覆盖入口。契约见 [D2 §13](theme_authoring_and_state.md#13-第-3-步实施记录p43-d2-方案目录与选择2026-11-06初稿待维护者复核)。
+主题变化由 scheme 目录与 `select(ThemeSelection)` 统一提交。先验证目录引用与槽位分类，再一次性换目录/选择、解析快照和 `theme()` 视图；当前身份、外观或内容指针改变才发布呈现 revision，未生效槽位变化不强制重解析组件。同快照提交幂等。`apply`、具名 activate/family、单独 `set_preference` 与 `set_style`/`style()` 等旧入口均已移除；遗留 `[[styles.button]]` / `[[styles.text_field]]` 文件规则仍由 `StyleDocument::apply` 内部合并进有效快照。契约见 [D2 §13](theme_authoring_and_state.md#13-第-3-步实施记录p43-d2-方案目录与选择2026-11-06初稿待维护者复核)。
 
 下发采用观察者 + 虚函数广播，而不是响应式 Signal：`NanSceneTree` 私有实现 `theme::ThemeObserver`，在 `on_theme_revision_changed()` 后沿场景树调用每个节点的 `on_theme_changed(manager)`；节点在 `enter_tree` 时也会收到一次，离开场景树时收到 `on_theme_context_removed()`。控件在 `on_theme_changed()` 里重新解析自己的配方即可，不需要手动比较修订号。
 
@@ -107,14 +106,14 @@ DesignSystem 默认值（XRecipe.base）
 → 实例 visual property 与 animation / binding
 ```
 
-需要展开的有两点。第一，`set_override(XRecipeRule)` 是**类型化字段**覆盖：控件把它保存为 `std::optional<XRecipeRule>`，每次解析时在 DesignSystem 规则**之后**重新应用，因此它既压过配方规则，又不会冻结主题——切换设计系统后仍随新快照重解析。第二，`set_theme(NanTheme)` 是兼容用的整份覆盖，会把控件钉死在该主题上（不再跟随系统切换）；跨实例的统一调整应改 DesignSystem 或配方规则，而不是逐个控件刷 `set_theme()`。遗留的 `ThemeManager::set_style(NanStyle)` 规则目前只覆盖 Button 与 TextField，会在提交时转换为配方规则并入有效快照，属于迁移期糖。
+需要展开的有两点。第一，`set_override(XRecipeRule)` 是**类型化字段**覆盖：控件把它保存为 `std::optional<XRecipeRule>`，每次解析时在 DesignSystem 规则**之后**重新应用，因此它既压过配方规则，又不会冻结主题——切换设计系统后仍随新快照重解析。第二，`set_theme(NanTheme)` 是兼容用的整份覆盖，会把控件钉死在该主题上（不再跟随系统切换）；跨实例的统一调整应改 DesignSystem 或配方规则，而不是逐个控件刷 `set_theme()`。遗留 `NanStyle` 规则只覆盖 Button 与 TextField，且只保留文件导入路径（`[[styles.button]]` / `[[styles.text_field]]`）；公开的 `ThemeManager::set_style` / `style()` 已在 1.0 收口批移除。
 
 ## 控件作者应遵守的规则
 
 - 优先暴露**有限的语义变体**：`ButtonTone`、`ButtonTreatment`、`ButtonSize`（以及各组件自己的 `XVisualState`）。不要为每个颜色、圆角和状态层新增平铺 setter；那会把主题重新变回硬编码表。
 - 需要表达差异时先自问它属于哪个维度——是色族（tone）、外观处理（treatment）、尺寸（size）还是交互状态（state）——不要把多个维度折叠进一个大枚举。
-- 新值优先引用现有 token；确需具体值时用 `ThemeScalar::literal` / `ThemeColor::literal` 显式标注为字面量，而不是散落的魔法数字。文字优先引用排版 role 或 `typography_label_*`，而不是裸字号。
-- 颜色一律走语义角色，不直接读 `NanReferencePalette`。新增色值时**优先用规范名**（`foreground`、`muted`、`border`…），不要用第三组兼容别名。
+- 新值优先引用现有 token；确需具体值时用 `ThemeScalar::literal` / `ThemeColor::literal` 显式标注为字面量，而不是散落的魔法数字。文字优先引用排版 role（`typography_role_*`），而不是裸字号。
+- 颜色一律走语义角色，不直接读 `NanReferencePalette`。新增色值时**优先用规范名**（`foreground`、`muted`、`border`…），旧兼容别名已移除。
 - 新增配方字段时同步补 `*RecipeRule` 与 `resolve_*`，让主题作者和实例覆盖都能触达它。
 - 改默认色值或新增语义角色时，同步跑 `tests/theme_palette_contrast_tests.cpp`；对比度与层级是硬门槛，不是观感偏好。
 
@@ -145,17 +144,16 @@ C++ 作者有两条等价路径，与文件导入同一提交语义：
   `ReferenceColorFamily` + `ColorShade` 读取（对应 `$palettes.<name>.<scale>.<shade>`），
   `content.reference` 记录来源但不是第二份语义事实。
 - **显式 `NanColor` 覆盖**：`set_semantic_color()` / `apply_semantic_colors()` 以既有
-  `ColorToken`（shadcn 规范名）为键写入作者给定的 OKLCH 值，兼容别名同步；
-  批量覆盖先验证全部再提交。`canonical_color_token()` / `semantic_color()` 提供规范名
-  与别名的读写映射。不新增 red/blue 等原始色 token；需要固定色值时才用显式颜色或色阶档位，
-  语义 token 仍是默认。
+  `ColorToken`（shadcn 规范名）为键写入作者给定的 OKLCH 值；
+  批量覆盖先验证全部再提交。`semantic_color()` 读取规范角色。不新增 red/blue 等原始色
+  token；需要固定色值时才用显式颜色或色阶档位，语义 token 仍是默认。
 - `from_semantic_colors(SemanticColorSpec)` 直接构造显式色板内容；`derive_content` 深拷贝
   并保留 primitive 来源。覆盖入口只拒绝非有限 OKLCH 分量（`NanColor` 构造已归一化
   light/hue/alpha）；色域/量化策略仍由诊断与真实后端读回阶段决定。
 
-文件 palette 覆盖先按规范名优先选取输入，再复用 `apply_semantic_colors`；直接颜色和
-`$palettes` 引用的非有限存储值均返回解析错误。C++ 批量重复角色（含别名）最后一项
-生效；TOML 同时提供规范名和别名时仍以规范名为准。
+文件 palette 覆盖先确认键是规范角色名，再复用 `apply_semantic_colors`；直接颜色和
+`$palettes` 引用的非有限存储值均返回解析错误。C++ 批量重复角色最后一项生效；
+TOML 旧别名键会直接报带迁移提示的解析错误。
 
 ### 命名颜色字面量（2026-11-08，foundation experimental）
 
@@ -192,7 +190,7 @@ token 引用、`$palettes.*` 仍是参考色阶取值，匹配失败立即报错
 - `TypographyRoles`（`label_sm/md/lg`）已在默认快照中填充；P4.6 Step 2b 已把语义 role 表纳入 `NanTypeScale::roles`（C++ 主题可覆盖），并让 **Label 默认使用 body role（16 px / 1.5）**。默认组件配方已改为引用语义 role 尺寸 token（`ScalarToken::typography_role_*`）并给文本槽位带上 role；**2026-11-12 收口**后默认配方消费 role 的 leading/weight/斜体（`TypeStyle::role` → `ResolvedTypeStyle` → 统一文本桥；手工构造路径经 `widget::internal::apply_type_metrics()`），因此覆盖 role 表会同步改变组件字号与文字度量，显式样式上下文字体与组件级显式 weight/slant 仍优先。文件主题可通过 `[themes.<name>.roles.<role>]` 覆盖 role 表（size/leading/weight/slant）；双平台各 8 条页面 golden 已随收口重批（label/typography 0 像素差异）。见 [排版尺度与单位](typography_scale.md)。
 - 内置默认字体族 `families/default-ui` 只注册了一个 face（Caskaydia Cove Regular，`nandina/assets/default_font/default-ui.ttf`）；**P4.7 合成回退（2026-11-10）** 在缺 face 时按请求重量分级合成加粗、按 italic/oblique 请求做约 12° 倾斜，并用 HarfBuzz synthetic bold 同步 advance，因此 `set_font_weight()` / `set_font_slant()` 现在在默认字体下可见差异（Medium 较轻、Bold 较重、Italic 倾斜）；真实多 face 资源仍属后续增强。字体管线不变量另见 [合成字重/斜体回退](font_synthesis.md)；P4.6 的 Tailwind 字号尺度复用同一角色层。
 - `tone` / `treatment` 这类平铺语义变体目前只有 Button 具备；其余控件以 `state`（Checkbox、Switch、RadioButton 另有 `checked`）为主。
-- 遗留 `NanStyle` 只支持 Button 与 TextField 两类规则，因此 `set_style()` 不是通用扩展点。
+- 遗留 `NanStyle` 只支持 Button 与 TextField 两类规则，且只剩文件导入入口；没有公开的编程式 `set_style()`。
 - 组件内部继续走虚函数主题广播；应用已有 `ui.theme_state()` 的有效外观/revision 只读响应式投影，方案身份/目录/选择的独立观察通道仍待第 4 步。
 - `motion` token 与 `reduced_motion` 偏好已存在，但动画侧尚未接入：浮层（Dialog / Tooltip / Select 弹层）目前没有打开/关闭过渡，缓动曲线也未与 token 对齐。这是明确的后续项，参考素材已归档在 skill 的上游仓库（transitions.dev）。
 - `chart-*`、`sidebar-*` 这类 shadcn 的角色**有意未引入**：框架还没有图表与侧边栏组件，等组件出现时再按同一命名约定补。

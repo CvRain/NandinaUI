@@ -32,6 +32,10 @@ namespace nandina::widget
         placeholder_(std::move(placeholder)) {
         system_ = theme::design_system_shared_from_theme(theme);
         theme_view_ = theme;
+        edit_.set_on_input_purpose_changed([this] {
+            mark_layout_dirty();
+            mark_semantics_dirty();
+        });
         edit_.set_on_change([this](std::string_view value) {
             if (on_change_) {
                 on_change_(value);
@@ -425,7 +429,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::text_field,
             .label = std::string(placeholder()),
-            .value = std::string(value()),
+            .value = edit_.masked_value(),
             .state =
                 {
                     .focusable = !disabled_,

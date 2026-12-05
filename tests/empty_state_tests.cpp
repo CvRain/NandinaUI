@@ -76,12 +76,22 @@ TEST_CASE(
     REQUIRE(
         style.title.color.oklch().light == Catch::Approx(design.light.foreground.oklch().light)
     );
-    REQUIRE(style.title.font_size == Catch::Approx(design.tokens.typography.label_lg));
+    REQUIRE(
+        style.title.font_size
+        == Catch::Approx(
+            theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::subtitle)
+        )
+    );
     REQUIRE(
         style.description.color.oklch().light
         == Catch::Approx(design.light.muted_foreground.oklch().light)
     );
-    REQUIRE(style.description.font_size == Catch::Approx(design.tokens.typography.label_sm));
+    REQUIRE(
+        style.description.font_size
+        == Catch::Approx(
+            theme_test::role_px(design.tokens.typography.scale, theme::TypographyRole::label)
+        )
+    );
     REQUIRE(style.metrics.gap == Catch::Approx(design.tokens.spacing.md));
     REQUIRE(style.metrics.padding_x == Catch::Approx(design.tokens.spacing.lg));
     REQUIRE(style.metrics.padding_y == Catch::Approx(design.tokens.spacing.lg));

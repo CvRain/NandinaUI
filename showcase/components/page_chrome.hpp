@@ -2,7 +2,7 @@
 ///
 /// 两条规则：
 ///   1. chrome（页面标题、section 标题、说明、留白）取主题令牌；**示例文本**才用字面量字号 ——
-///      文档页演示的正是 `font_size`，样本必须能给出具体数值，而令牌只有 14/16/18 三档。
+///      文档页演示的正是 `font_size`，样本必须能给出具体数值，而语义 role 字号只有 label/body/subtitle 几档。
 ///   2. 间距只用 4px 网格（spacing xs/sm/md/lg/xl = 4/8/12/16/24），并且保持
 ///      「组内 ≤ 组间 ≤ section 内 ≤ section 间」的单调关系。
 #pragma once
@@ -35,13 +35,19 @@ namespace nandina::showcase
         float page_title = 32.0F;
         /// section 标题：令牌的 18 与正文 16 差距不足以分层，取 20 作为中间档。
         float section_title = 20.0F;
-        float body = 16.0F; ///< typography.label_md
-        float supporting = 14.0F; ///< typography.label_sm
+        float body = 16.0F; ///< TypographyRole::body
+        float supporting = 14.0F; ///< TypographyRole::label
         float caption = 12.0F; ///< 令牌没有 12 这一档；用于元数据与图注
     };
 
     [[nodiscard]] inline auto make_page_chrome(const widget::BuildContext& ui) -> PageChrome {
         const auto& tokens = ui.theme().tokens;
+        const auto role_px = [&](const theme::TypographyRole role) {
+            return theme::text_size_px(
+                tokens.typography.scale,
+                theme::typography_role_style(tokens.typography.scale, role).size
+            );
+        };
         return PageChrome {
             .tight = tokens.spacing.xs,
             .item = tokens.spacing.sm,
@@ -52,8 +58,8 @@ namespace nandina::showcase
             .content_max = 960.0F,
             .page_title = 32.0F,
             .section_title = 20.0F,
-            .body = tokens.typography.label_md,
-            .supporting = tokens.typography.label_sm,
+            .body = role_px(theme::TypographyRole::body),
+            .supporting = role_px(theme::TypographyRole::label),
             .caption = 12.0F,
         };
     }

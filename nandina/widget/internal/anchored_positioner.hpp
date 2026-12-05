@@ -2,22 +2,10 @@
 #define NANDINA_EXPERIMENT_WIDGET_INTERNAL_ANCHORED_POSITIONER_HPP
 
 #include "../../foundation/geometry.hpp"
+#include "../overlay_placement.hpp"
 
 namespace nandina::widget::internal
 {
-    enum class OverlayPlacement {
-        top,
-        right,
-        bottom,
-        left,
-    };
-
-    enum class OverlayAlignment {
-        start,
-        center,
-        end,
-    };
-
     struct AnchoredPositionOptions {
         OverlayPlacement placement = OverlayPlacement::bottom;
         OverlayAlignment alignment = OverlayAlignment::center;

@@ -237,52 +237,6 @@ TEST_CASE("button recipe resolves and overrides ripple feedback", "[theme][butto
     REQUIRE(resolved.ripple.duration == Catch::Approx(0.75F));
 }
 
-TEST_CASE("NanStyle rules bridge into the design system and resolve", "[theme][style]") {
-    auto style = std::make_shared<theme::NanStyle>();
-    theme::ButtonStyleRule rule;
-    rule.selector.treatment = theme::ButtonTreatment::ghost;
-    rule.background = theme::ThemeColor::token(theme::ColorToken::primary);
-    rule.radius = theme::ThemeScalar::literal(13.0F);
-    rule.padding_x = theme::ThemeScalar::token(theme::ScalarToken::spacing_xl);
-    style->add_button_rule(std::move(rule));
-
-    theme_test::Manager manager;
-    manager.set_style(style);
-
-    auto first = theme::default_theme();
-    first.palette.primary = theme::nan_color(0.42F, 0.1F, 120.0F);
-    first.tokens.spacing.xl = 31.0F;
-    manager.set_theme(first);
-    const auto first_result = theme::resolve_button(
-        manager.design_system(),
-        manager.appearance(),
-        theme::ButtonTone::primary,
-        theme::ButtonTreatment::ghost,
-        theme::ButtonSize::medium,
-        theme::ButtonVisualState::normal
-    );
-
-    auto second = first;
-    second.palette.primary = theme::nan_color(0.78F, 0.1F, 120.0F);
-    second.tokens.spacing.xl = 37.0F;
-    manager.set_theme(second);
-    const auto second_result = theme::resolve_button(
-        manager.design_system(),
-        manager.appearance(),
-        theme::ButtonTone::primary,
-        theme::ButtonTreatment::ghost,
-        theme::ButtonSize::medium,
-        theme::ButtonVisualState::normal
-    );
-
-    REQUIRE(first_result.container.fill.oklch().light == Catch::Approx(0.42F));
-    REQUIRE(second_result.container.fill.oklch().light == Catch::Approx(0.78F));
-    REQUIRE(first_result.metrics.padding_x == Catch::Approx(31.0F));
-    REQUIRE(second_result.metrics.padding_x == Catch::Approx(37.0F));
-    REQUIRE(first_result.container.radius == Catch::Approx(13.0F));
-    REQUIRE(second_result.container.radius == Catch::Approx(13.0F));
-}
-
 TEST_CASE("ThemeManager switches attached widget trees by revision", "[theme][manager]") {
     theme_test::Manager manager;
     auto light = theme::default_theme();
@@ -292,18 +246,11 @@ TEST_CASE("ThemeManager switches attached widget trees by revision", "[theme][ma
     REQUIRE(manager.register_theme("light", light));
     REQUIRE(manager.register_theme("dark", dark));
 
-    auto style = std::make_shared<theme::NanStyle>();
-    theme::ButtonStyleRule rule;
-    rule.selector.treatment = theme::ButtonTreatment::ghost;
-    rule.background = theme::ThemeColor::token(theme::ColorToken::primary);
-    style->add_button_rule(std::move(rule));
-    manager.set_style(style);
     REQUIRE(manager.activate("light"));
 
     scene::NanSceneTree tree;
     tree.set_theme_manager(manager);
     auto button = std::make_shared<widget::Button>("Switch");
-    button->set_treatment(theme::ButtonTreatment::ghost);
     tree.set_root(button);
 
     const auto before = manager.revision();
@@ -361,16 +308,17 @@ TEST_CASE("reference color scales expose stable shade indices", "[theme][palette
 
 TEST_CASE("TextField rules compose focused and invalid states", "[theme][text-field]") {
     theme_test::Manager manager;
-    auto style = std::make_shared<theme::NanStyle>();
-    theme::TextFieldStyleRule focused;
-    focused.state = theme::TextFieldVisualState::focused;
-    focused.height = theme::ThemeScalar::literal(46.0F);
-    style->add_text_field_rule(std::move(focused));
-    theme::TextFieldStyleRule invalid;
-    invalid.state = theme::TextFieldVisualState::invalid;
-    invalid.border_color = theme::ThemeColor::token(theme::ColorToken::error);
-    style->add_text_field_rule(std::move(invalid));
-    manager.set_style(style);
+    const auto document = theme::parse_style_document(R"toml(
+[[styles.text_field]]
+state = "focused"
+height = 46.0
+
+[[styles.text_field]]
+state = "invalid"
+border_color = "$palette.error"
+)toml");
+    REQUIRE(document);
+    REQUIRE(document->apply(manager));
 
     scene::NanSceneTree tree;
     tree.set_theme_manager(manager);
@@ -642,30 +590,14 @@ ring = [0.60, 0.10, 265.0]
     REQUIRE(palette.ring.oklch().light == Catch::Approx(0.60F));
 }
 
-TEST_CASE("styles.toml keeps semantic aliases synchronized", "[theme][toml]") {
-    const auto canonical = theme::parse_style_document(R"toml(
+TEST_CASE("styles.toml rejects removed semantic palette aliases", "[theme][toml]") {
+    const auto legacy = theme::parse_style_document(R"toml(
 [themes.custom.palette]
-foreground = [0.18, 0.00, 0.0]
-primary_foreground = [0.91, 0.00, 0.0]
-ring = [0.61, 0.00, 0.0]
-)toml");
-    REQUIRE(canonical.has_value());
-    const auto& canonical_palette = canonical->themes.at("custom").palette;
-    REQUIRE(canonical_palette.on_background == canonical_palette.foreground);
-    REQUIRE(canonical_palette.on_primary == canonical_palette.primary_foreground);
-    REQUIRE(canonical_palette.focus_ring == canonical_palette.ring);
-
-    const auto aliases = theme::parse_style_document(R"toml(
-[themes.custom.palette]
-on_background = [0.22, 0.00, 0.0]
 on_primary = [0.88, 0.00, 0.0]
-focus_ring = [0.57, 0.00, 0.0]
 )toml");
-    REQUIRE(aliases.has_value());
-    const auto& alias_palette = aliases->themes.at("custom").palette;
-    REQUIRE(alias_palette.foreground == alias_palette.on_background);
-    REQUIRE(alias_palette.primary_foreground == alias_palette.on_primary);
-    REQUIRE(alias_palette.ring == alias_palette.focus_ring);
+    REQUIRE_FALSE(legacy);
+    CHECK(legacy.error().find("on_primary") != std::string::npos);
+    CHECK(legacy.error().find("primary_foreground") != std::string::npos);
 }
 
 TEST_CASE(

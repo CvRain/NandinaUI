@@ -578,7 +578,7 @@ home/label/anchors 的 CPU/SDF 六张页面 golden 与各自已批准基线逐�
   - 测量：双轴有界时按最终分栏尺寸紧测两栏；仅主轴有界、交叉轴无界时，先按最终主轴分栏尺寸紧测每个子项，再由测量结果推导交叉轴自然尺寸，避免宽高依赖型内容被低估。
   - 最小尺寸钳制与窄容器回退：`min_first_extent()` / `min_second_extent()`（默认 `48.0F` DIP）将第一栏主轴尺寸夹紧于 `[min_first, available - min_second]`，`effective_ratio()` 返回钳制后的实际比例；当外层容器缩小至 `available < min_first + min_second` 时，按两侧最小尺寸权重比例平滑缩减，保证 `first + handle + second == total_main` 且不产生负值或溢出。
   - 内部分隔条节点与焦点/命中隔离：内部分隔条 `Handle` 作为直接子节点恒居于 `[first_child, handle, second_child]` 中间且 `z_index_hint() == 1`。焦点位于组件子树内时，捕获阶段 Tab / Shift+Tab 调用树级上一/下一焦点遍历，严格按第一栏 → 分隔条 → 第二栏流转，并在边界继续走到组件外，不形成额外焦点陷阱。点击任一分栏内的非聚焦控件不会通过 `_find_focus_target` 误聚焦分隔条；分隔条暴露 `semantics::Role::slider`（支持 `focus`、`increment`、`decrement`、`set_value`）。
-  - 交互、主题与事件保活：支持左键按住拖拽（记录按下点偏移，点击不跳变）、双击分隔条重置 `default_ratio()`（`reset_on_double_click()` 默认 `true`）、键盘方向键（水平 `Left`/`Right`，垂直 `Up`/`Down`，步长 `keyboard_step()` 默认 `0.05F`）与 `Home`/`End`。程序化 `set_ratio()` / `reset_ratio()` 静默；用户交互改变 `effective_ratio()` 时以 `weak_from_this().lock()` 保活触发 `set_on_ratio_changed()` 与 `ratio_changed()`。不新增独立配方，直接消费主题语义色（`border`、`surface_variant`、`accent`、`on_surface_variant`、`primary`、`ring`）。
+  - 交互、主题与事件保活：支持左键按住拖拽（记录按下点偏移，点击不跳变）、双击分隔条重置 `default_ratio()`（`reset_on_double_click()` 默认 `true`）、键盘方向键（水平 `Left`/`Right`，垂直 `Up`/`Down`，步长 `keyboard_step()` 默认 `0.05F`）与 `Home`/`End`。程序化 `set_ratio()` / `reset_ratio()` 静默；用户交互改变 `effective_ratio()` 时以 `weak_from_this().lock()` 保活触发 `set_on_ratio_changed()` 与 `ratio_changed()`。不新增独立配方，直接消费主题语义色（`border`、`surface_variant`、`accent`、`surface_variant_foreground`、`primary`、`ring`）。
 - **验证**：`aspect-ratio` 4 用例 / 53 断言 PASS，`resizable` 7 用例 / 116 断言 PASS；红先：`AspectRatio` 对无定义的 `stretch`/`space_between` 对齐静默居中、在 `resolve_child_rect` 令 `target_h = target_w`、在 `Resizable::compute_split_geometry` 移除 `min_first_extent_` 钳制，以及交叉轴无界时恢复 loose 测量，均使对应断言先红；恢复后全矩阵通过。窄容器回退另锁定 100:120 最小权重在 110 DIP 可用空间下得到 50/60。SDK consumer 静态/共享 SDL3 均断言 `aspect-ratio-api=1` 与 `resizable-api=1`。
 
 ## 21. P4.1 文本派生样式、逐字段显式覆盖与分层清除契约（2026-11-27）
@@ -589,7 +589,7 @@ home/label/anchors 的 CPU/SDF 六张页面 golden 与各自已批准基线逐�
   1. **实例显式覆盖（`Text` / `Label`）**：`set_color`、`set_font_size`、`set_line_height(> 0)`、`set_font` / `set_font_family` / `set_font_weight` / `set_font_slant`、`set_overflow` / `set_max_lines` / `set_align` / `set_vertical_align` 及整份快照覆盖 `set_style(TextStyle)`；
   2. **继承样式上下文（`StyleContext`）**：`text_color_from_context`、`font_size_from_context`、`font_from_context`；
   3. **组件语义令牌（`Label`）**：`color_token`、`text_size`、`leading`、`typography_role`；
-  4. **组件/原语基线**：`Label` 默认语义角色 `TypographyRole::body`（`16 px`、`1.5` 行高、`400` 字重、`normal` 斜体、`on_surface` 色）或 `primitives::Text` 的 `derived_style_` / `TextStyle{}` 初始值。
+  4. **组件/原语基线**：`Label` 默认语义角色 `TypographyRole::body`（`16 px`、`1.5` 行高、`400` 字重、`normal` 斜体、`surface_foreground` 色）或 `primitives::Text` 的 `derived_style_` / `TextStyle{}` 初始值。
   - 原先 `Label` 在角色切换/主题更新时分三次独立重整形（`apply_label_font_size` → `apply_leading` → `apply_role_font_style`）收敛为单次 `reconcile_style` 提交；`Text` 旧受保护分片助手 `apply_component_*` / `font_request_is_explicit` 同步退役。
 - **派生样式基线 vs 显式整份快照**：
   - `Text::apply_derived_style(TextStyle)` / `clear_derived_style()` / `has_derived_style()` 为 `primitives::Text` 部件设置或清除派生基线，**不置位任何 `*_explicit_` 标志**；当前生效的实例逐字段覆盖与父级 `StyleContext` 继续优先，未显式覆盖的盒子字段（`overflow` / `max_lines` / `align` / `vertical_align`）随 `clear_derived_style()` 恢复 `TextStyle{}` 默认。

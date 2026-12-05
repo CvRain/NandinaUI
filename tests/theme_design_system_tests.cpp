@@ -84,25 +84,8 @@ namespace
         require_same_color(actual.error_foreground, expected.error_foreground);
         require_same_color(actual.info, expected.info);
         require_same_color(actual.info_foreground, expected.info_foreground);
-        require_same_color(actual.focus_ring, expected.focus_ring);
+        require_same_color(actual.ring, expected.ring);
         require_same_color(actual.selection, expected.selection);
-    }
-
-    /** 兼容别名必须与其 shadcn 规范名同值，避免两套字段漂移。 */
-    void require_aliases_agree(const theme::NanColorScheme& scheme) {
-        require_same_color(scheme.on_background, scheme.foreground);
-        require_same_color(scheme.on_primary, scheme.primary_foreground);
-        require_same_color(scheme.on_secondary, scheme.secondary_foreground);
-        require_same_color(scheme.on_tertiary, scheme.tertiary_foreground);
-        require_same_color(scheme.on_surface, scheme.surface_foreground);
-        require_same_color(scheme.on_surface_variant, scheme.surface_variant_foreground);
-        require_same_color(scheme.on_muted, scheme.muted_foreground);
-        require_same_color(scheme.outline, scheme.border);
-        require_same_color(scheme.on_success, scheme.success_foreground);
-        require_same_color(scheme.on_warning, scheme.warning_foreground);
-        require_same_color(scheme.on_error, scheme.error_foreground);
-        require_same_color(scheme.on_info, scheme.info_foreground);
-        require_same_color(scheme.focus_ring, scheme.ring);
     }
 
     /** revision 观察探针：统计视觉维度与动效维度的内部通知次数。 */
@@ -229,12 +212,18 @@ TEST_CASE(
     );
     REQUIRE(resolved.container.border_width == Catch::Approx(0.0F));
     REQUIRE(
-        resolved.label.color.oklch().light == Catch::Approx(system.light.on_primary.oklch().light)
+        resolved.label.color.oklch().light
+        == Catch::Approx(system.light.primary_foreground.oklch().light)
     );
-    // medium（base）：36 高 / spacing.lg 内边距 / label_sm 字号
+    // medium（base）：36 高 / spacing.lg 内边距 / label 角色字号
     REQUIRE(resolved.metrics.height == Catch::Approx(36.0F));
     REQUIRE(resolved.metrics.padding_x == Catch::Approx(system.tokens.spacing.lg));
-    REQUIRE(resolved.label.font_size == Catch::Approx(system.tokens.typography.label_sm));
+    REQUIRE(
+        resolved.label.font_size
+        == Catch::Approx(
+            theme_test::role_px(system.tokens.typography.scale, theme::TypographyRole::label)
+        )
+    );
     // 焦点环始终开启（与遗留语义一致）
     REQUIRE(resolved.focus.width == Catch::Approx(system.tokens.border.focus_ring));
 }
@@ -318,7 +307,7 @@ TEST_CASE("button state layer is recipe data and can be overridden", "[theme][de
         theme::ButtonVisualState::hovered
     );
     const auto accent = system.light.primary;
-    const auto on_accent = system.light.on_primary;
+    const auto on_accent = system.light.primary_foreground;
     REQUIRE(hovered.container.fill.oklch().light == Catch::Approx(accent.oklch().light));
     REQUIRE(hovered.state_layer.hover.oklch().light == Catch::Approx(on_accent.oklch().light));
     REQUIRE(
@@ -569,22 +558,22 @@ TEST_CASE("default light/dark palettes keep on_* contrast and flip neutrals", "[
         const auto diff = [](const foundation::NanColor& a, const foundation::NanColor& b) {
             return std::abs(a.oklch().light - b.oklch().light);
         };
-        REQUIRE(diff(scheme.background, scheme.on_background) >= 0.25F);
-        REQUIRE(diff(scheme.surface, scheme.on_surface) >= 0.25F);
-        REQUIRE(diff(scheme.surface_variant, scheme.on_surface_variant) >= 0.25F);
-        REQUIRE(diff(scheme.primary, scheme.on_primary) >= 0.25F);
-        REQUIRE(diff(scheme.secondary, scheme.on_secondary) >= 0.25F);
-        REQUIRE(diff(scheme.tertiary, scheme.on_tertiary) >= 0.25F);
-        REQUIRE(diff(scheme.success, scheme.on_success) >= 0.25F);
-        REQUIRE(diff(scheme.warning, scheme.on_warning) >= 0.25F);
-        REQUIRE(diff(scheme.error, scheme.on_error) >= 0.25F);
+        REQUIRE(diff(scheme.background, scheme.foreground) >= 0.25F);
+        REQUIRE(diff(scheme.surface, scheme.surface_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.surface_variant, scheme.surface_variant_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.primary, scheme.primary_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.secondary, scheme.secondary_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.tertiary, scheme.tertiary_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.success, scheme.success_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.warning, scheme.warning_foreground) >= 0.25F);
+        REQUIRE(diff(scheme.error, scheme.error_foreground) >= 0.25F);
     };
     check_pairs(light);
     check_pairs(dark);
 
     // 中性色两模式显著翻转：亮=浅底深字，暗=深底浅字。
     REQUIRE(light.background.oklch().light > dark.background.oklch().light + 0.5F);
-    REQUIRE(light.on_surface.oklch().light < dark.on_surface.oklch().light - 0.5F);
+    REQUIRE(light.surface_foreground.oklch().light < dark.surface_foreground.oklch().light - 0.5F);
     // 品牌色两模式不同档：亮色用较深的档位（配浅字），暗色提亮（shadcn blue 约定）。
     REQUIRE(dark.primary.oklch().light > light.primary.oklch().light);
 }
@@ -635,25 +624,31 @@ TEST_CASE(
     require_same_color(light.background, reference.neutral.at(theme::ColorShade::shade_50));
     require_same_color(light.surface, reference.neutral.at(theme::ColorShade::shade_100));
     require_same_color(light.surface_variant, reference.neutral.at(theme::ColorShade::shade_200));
-    require_same_color(light.outline, reference.neutral.at(theme::ColorShade::shade_500));
+    require_same_color(light.border, reference.neutral.at(theme::ColorShade::shade_500));
     require_same_color(
-        light.on_surface_variant,
+        light.surface_variant_foreground,
         reference.neutral.at(theme::ColorShade::shade_700)
     );
 
     require_same_color(dark.background, reference.neutral.at(theme::ColorShade::shade_950));
     require_same_color(dark.surface, reference.neutral.at(theme::ColorShade::shade_900));
     require_same_color(dark.surface_variant, reference.neutral.at(theme::ColorShade::shade_800));
-    require_same_color(dark.outline, reference.neutral.at(theme::ColorShade::shade_600));
-    require_same_color(dark.on_surface_variant, reference.neutral.at(theme::ColorShade::shade_400));
+    require_same_color(dark.border, reference.neutral.at(theme::ColorShade::shade_600));
+    require_same_color(
+        dark.surface_variant_foreground,
+        reference.neutral.at(theme::ColorShade::shade_400)
+    );
 
     require_same_color(light.primary, reference.primary.at(theme::ColorShade::shade_500));
     require_same_color(dark.primary, reference.primary.at(theme::ColorShade::shade_500));
-    require_same_color(light.on_primary, reference.primary.at(theme::ColorShade::shade_950));
+    require_same_color(
+        light.primary_foreground,
+        reference.primary.at(theme::ColorShade::shade_950)
+    );
     require_same_color(light.success, reference.success.at(theme::ColorShade::shade_500));
     require_same_color(light.warning, reference.warning.at(theme::ColorShade::shade_500));
     require_same_color(light.error, reference.error.at(theme::ColorShade::shade_500));
-    require_same_color(light.focus_ring, light.primary);
+    require_same_color(light.ring, light.primary);
     require_same_color(light.selection, light.primary.with_alpha(0.32F));
 }
 
@@ -673,24 +668,14 @@ TEST_CASE(
     require_same_color(dark.primary, reference.primary.at(theme::ColorShade::shade_400));
     require_same_color(dark.secondary, reference.neutral.at(policy.dark_secondary));
     require_same_color(dark.tertiary, reference.tertiary.at(theme::ColorShade::shade_400));
-    require_same_color(dark.focus_ring, dark.primary);
+    require_same_color(dark.ring, dark.primary);
 }
 
-TEST_CASE(
-    "default palettes come from direct semantic specs and keep aliases coherent",
-    "[theme][palette][compat]"
-) {
+TEST_CASE("default palettes come from direct semantic specs", "[theme][palette]") {
     const auto light = theme::default_light_palette();
     const auto dark = theme::default_dark_palette();
-    const auto reference = theme::default_reference_palette();
 
-    // 默认色板走「直接声明语义值」那条作者路径，不再由参考色阶派生；
-    // 两条路径都必须自洽，且别名与规范名同值。
-    require_aliases_agree(light);
-    require_aliases_agree(dark);
-    require_aliases_agree(theme::make_color_scheme(reference, theme::ColorAppearance::light));
-    require_aliases_agree(theme::make_color_scheme(reference, theme::ColorAppearance::dark));
-    require_aliases_agree(theme::NanColorScheme {});
+    // 默认色板走「直接声明语义值」那条作者路径，不再由参考色阶派生的别名组装。
 
     // shadcn 对齐默认值：中性底 + 蓝色品牌，且品牌色在两模式下不同档。
     REQUIRE(light.background.oklch().light == Catch::Approx(1.0F));

@@ -455,8 +455,8 @@ namespace nandina::widget
 
     auto Tooltip::placement_options() const -> internal::AnchoredPositionOptions {
         return {
-            .placement = placement_ == Placement::top ? internal::OverlayPlacement::top
-                                                      : internal::OverlayPlacement::bottom,
+            .placement =
+                placement_ == Placement::top ? OverlayPlacement::top : OverlayPlacement::bottom,
             .gap = resolved_style().metrics.gap,
         };
     }

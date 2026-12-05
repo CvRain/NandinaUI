@@ -125,7 +125,7 @@
 | `container.border_width` | `0`（`outlined` 规则 → `border_thin`） | <!-- TODO --> |
 | `container.radius` | `ScalarToken::radius_md`（8px） | <!-- TODO --> |
 | `label.color` | `ColorToken::foreground`（`ghost` 规则 → `muted_foreground`） | <!-- TODO --> |
-| `label.font_size` | `ScalarToken::typography_label_sm`（14px） | <!-- TODO --> |
+| `label.font_size` | `ScalarToken::typography_role_label`（14px） | <!-- TODO --> |
 | `focus.color` | `ColorToken::ring` | <!-- TODO --> |
 | `focus.width` | `0`（`focused` 规则 → `border_focus_ring` = 2px；绘制焦点环时按 `focused` 状态独立解析，不被 `hovered` / `pressed` 遮盖） | <!-- TODO --> |
 | `state_layer.hover` | 透明（`checked` 规则 → 强调色 / `on_accent` × `opacity_hover_overlay` = 0.10） | <!-- TODO --> |

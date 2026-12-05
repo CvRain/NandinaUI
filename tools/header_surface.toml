@@ -645,9 +645,14 @@ path = "nandina/widget/internal/alert_dismiss_button.hpp"
 level = "internal"
 
 [[headers]]
-path = "nandina/widget/internal/anchored_positioner.hpp"
+path = "nandina/widget/overlay_placement.hpp"
 level = "experimental"
-reason = "OverlayPlacement/OverlayAlignment 出现在 popover/hover_card/dropdown_menu 的公开签名里；仍在 internal/ 目录下，后续应移到 nandina/widget/overlay_placement.hpp"
+reason = "Public placement/alignment vocabulary for anchored overlays (Popover/HoverCard/DropdownMenu); values may grow"
+
+[[headers]]
+path = "nandina/widget/internal/anchored_positioner.hpp"
+level = "internal"
+reason = "Anchored overlay positioner (flip/shift math and options); only used by widget implementations"
 
 [[headers]]
 path = "nandina/widget/internal/breadcrumb_link.hpp"
@@ -724,8 +729,8 @@ level = "internal"
 
 [[headers]]
 path = "nandina/widget/internal/uniform_row_window.hpp"
-level = "experimental"
-reason = "RowWindow/UniformRowWindow 只依赖数值与索引，但被实验性 DataTable/ListView/TreeView 头内联包含（公共头无法只在前置声明中持值类型）；仍在 internal/ 目录下，后续收口时再决定移出或改 internal-only"
+level = "internal"
+reason = "Uniform-row window math shared by DataTable/ListView/TreeView implementations; no longer included by public headers"
 
 [[headers]]
 path = "nandina/widget/label.hpp"

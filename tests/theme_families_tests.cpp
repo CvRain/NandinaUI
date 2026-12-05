@@ -38,12 +38,12 @@ TEST_CASE("butter family compiles to a warm cream clay design system", "[theme][
 
     // 亮暗中性翻转：暗底更暗、暗文字更亮。
     REQUIRE(design.dark.background.oklch().light < design.light.background.oklch().light);
-    REQUIRE(design.dark.on_background.oklch().light > design.light.on_background.oklch().light);
+    REQUIRE(design.dark.foreground.oklch().light > design.light.foreground.oklch().light);
 
     // 品牌高光：亮色阳光蜜橙 + 深墨字、暗色发光黄油金 + 深可可字（亮/暗均保持高可读深墨前景）。
     REQUIRE(design.dark.primary.oklch().light > design.light.primary.oklch().light);
-    REQUIRE(design.light.on_primary.oklch().light < design.light.primary.oklch().light);
-    REQUIRE(design.dark.on_primary.oklch().light < design.dark.primary.oklch().light);
+    REQUIRE(design.light.primary_foreground.oklch().light < design.light.primary.oklch().light);
+    REQUIRE(design.dark.primary_foreground.oklch().light < design.dark.primary.oklch().light);
 
     // 黏土组件配方：outlined 按钮带实心卡片底，tonal 用柔粉彩底配正文色，Badge 带贴片边，Dialog 用暖遮罩。
     const auto outlined = theme::resolve_button(
@@ -90,15 +90,15 @@ TEST_CASE(
 
         const auto require_aa = [](const theme::NanColorScheme& scheme) {
             REQUIRE(
-                foundation::nan_contrast_ratio(scheme.primary, scheme.on_primary)
+                foundation::nan_contrast_ratio(scheme.primary, scheme.primary_foreground)
                 >= foundation::nan_contrast_aa_text
             );
             REQUIRE(
-                foundation::nan_contrast_ratio(scheme.surface, scheme.on_surface)
+                foundation::nan_contrast_ratio(scheme.surface, scheme.surface_foreground)
                 >= foundation::nan_contrast_aa_text
             );
             REQUIRE(
-                foundation::nan_contrast_ratio(scheme.background, scheme.on_background)
+                foundation::nan_contrast_ratio(scheme.background, scheme.foreground)
                 >= foundation::nan_contrast_aa_text
             );
         };
@@ -122,8 +122,8 @@ TEST_CASE(
     // 蓝色 accent 亮暗翻转：暗色品牌更亮。
     REQUIRE(design.dark.primary.oklch().light > design.light.primary.oklch().light);
     // on-primary 随外观翻转：亮色 accent 配浅字，暗色 accent 配深字。
-    REQUIRE(design.light.on_primary.oklch().light > design.light.primary.oklch().light);
-    REQUIRE(design.dark.on_primary.oklch().light < design.dark.primary.oklch().light);
+    REQUIRE(design.light.primary_foreground.oklch().light > design.light.primary.oklch().light);
+    REQUIRE(design.dark.primary_foreground.oklch().light < design.dark.primary.oklch().light);
 }
 
 TEST_CASE("material family compiles to a rounded purple design system", "[theme][families]") {
@@ -136,17 +136,17 @@ TEST_CASE("material family compiles to a rounded purple design system", "[theme]
     REQUIRE(design.tokens.radius.lg == Catch::Approx(16.0F));
 
     REQUIRE(design.dark.primary.oklch().light > design.light.primary.oklch().light);
-    REQUIRE(design.light.on_primary.oklch().light > design.light.primary.oklch().light);
-    REQUIRE(design.dark.on_primary.oklch().light < design.dark.primary.oklch().light);
+    REQUIRE(design.light.primary_foreground.oklch().light > design.light.primary.oklch().light);
+    REQUIRE(design.dark.primary_foreground.oklch().light < design.dark.primary.oklch().light);
 
     // 精确对齐 M3 baseline 语义色（skill 文档 color-system.md）。
     REQUIRE(design.light.primary == foundation::NanColor::from_hex(0x6750A4));
     REQUIRE(design.dark.primary == foundation::NanColor::from_hex(0xD0BCFF));
-    REQUIRE(design.dark.on_primary == foundation::NanColor::from_hex(0x381E72));
-    REQUIRE(design.light.outline == foundation::NanColor::from_hex(0x79747E));
-    REQUIRE(design.dark.outline == foundation::NanColor::from_hex(0x938F99));
-    REQUIRE(design.light.on_surface_variant == foundation::NanColor::from_hex(0x49454F));
-    REQUIRE(design.light.outline_variant == foundation::NanColor::from_hex(0xCAC4D0));
+    REQUIRE(design.dark.primary_foreground == foundation::NanColor::from_hex(0x381E72));
+    REQUIRE(design.light.border == foundation::NanColor::from_hex(0x79747E));
+    REQUIRE(design.dark.border == foundation::NanColor::from_hex(0x938F99));
+    REQUIRE(design.light.surface_variant_foreground == foundation::NanColor::from_hex(0x49454F));
+    REQUIRE(design.light.surface_variant == foundation::NanColor::from_hex(0xE7E0EC));
 }
 
 TEST_CASE(

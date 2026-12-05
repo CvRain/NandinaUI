@@ -1,5 +1,7 @@
 #include "list_view.hpp"
 
+#include "internal/uniform_row_window.hpp"
+
 #include "internal/item_host.hpp"
 
 #include <algorithm>
@@ -7,6 +9,17 @@
 #include <limits>
 #include <stdexcept>
 #include <utility>
+
+namespace
+{
+    [[nodiscard]] auto make_uniform_row_window(
+        const float row_height,
+        const float viewport_height,
+        const std::size_t item_count
+    ) noexcept -> nandina::widget::internal::UniformRowWindow {
+        return {row_height, viewport_height, item_count};
+    }
+} // namespace
 
 namespace nandina::widget
 {
@@ -240,7 +253,8 @@ namespace nandina::widget
         if (height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().maximum_scroll_offset();
+        return make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+            .maximum_scroll_offset();
     }
 
     void ListView::set_scroll_offset(const float offset) {
@@ -270,7 +284,10 @@ namespace nandina::widget
             return;
         }
         pending_scroll_row_.reset();
-        if (const auto target = window_math().reveal_offset(display_row, scroll_offset_)) {
+        if (const auto target =
+                make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+                    .reveal_offset(display_row, scroll_offset_))
+        {
             set_scroll_offset(*target);
         }
     }
@@ -396,7 +413,8 @@ namespace nandina::widget
         ordered_rows_.clear();
         row_index_.clear();
         if (model_ == nullptr) {
-            visible_window_ = {};
+            visible_first_ = 0;
+            visible_end_ = 0;
             scroll_offset_ = 0.0F;
             pending_scroll_row_.reset();
             current_row_.reset();
@@ -426,11 +444,11 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, model_->row_count());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, model_->row_count());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t row = visible_window_.first; row < end; ++row) {
+        for (std::size_t row = visible_first_; row < end; ++row) {
             if (!row_in_ranges(row, ranges)) {
                 continue;
             }
@@ -463,16 +481,15 @@ namespace nandina::widget
     }
 
     void ListView::refresh_item_states() {
-        if (model_ == nullptr || delegate_ == nullptr || pending_reset_ || visible_window_.empty())
-        {
+        if (model_ == nullptr || delegate_ == nullptr || pending_reset_ || visible_window_empty()) {
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, model_->row_count());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, model_->row_count());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t row = visible_window_.first; row < end; ++row) {
+        for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
             requests.push_back(make_request(*model_, delegate_, row, id, item_state_for(id)));
         }
@@ -486,7 +503,12 @@ namespace nandina::widget
         if (model_ == nullptr) {
             return std::nullopt;
         }
-        const auto row = window_math().hit_row(local.get_y(), scroll_offset_, visible_window_);
+        const auto row = make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+                             .hit_row(
+                                 local.get_y(),
+                                 scroll_offset_,
+                                 internal::RowWindow {visible_first_, visible_end_}
+                             );
         if (pending_reset_ || !row.has_value() || *row >= model_->row_count()) {
             return std::nullopt;
         }
@@ -542,11 +564,11 @@ namespace nandina::widget
                 logical == foundation::LogicalKey::up || logical == foundation::LogicalKey::page_up
             )
             {
-                seed = visible_window_.empty() ? 0 : visible_window_.end - 1;
+                seed = visible_window_empty() ? 0 : visible_end_ - 1;
                 seed = std::min(seed, count - 1);
             }
-            else if (!visible_window_.empty()) {
-                seed = std::min(visible_window_.first, count - 1);
+            else if (!visible_window_empty()) {
+                seed = std::min(visible_first_, count - 1);
             }
             const RowId id = model_->row_id(seed);
             current_row_ = id;
@@ -557,7 +579,7 @@ namespace nandina::widget
             refresh_item_states();
             return true;
         }
-        const std::size_t page = std::max<std::size_t>(1, visible_window_.count());
+        const std::size_t page = std::max<std::size_t>(1, visible_window_count());
         std::size_t next = *current;
         switch (logical) {
             case foundation::LogicalKey::up:
@@ -593,21 +615,21 @@ namespace nandina::widget
 
     // ─── 窗口 / 视口辅助 ───────────────────────────────────────────────────
 
-    auto ListView::window_math() const noexcept -> internal::UniformRowWindow {
-        return internal::UniformRowWindow {row_height_, std::max(0.0F, height()), row_count()};
-    }
-
     auto ListView::clamped_offset(const float offset) const noexcept -> float {
         if (height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().clamp_offset(offset);
+        return make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
+            .clamp_offset(offset);
     }
 
     void ListView::refresh_window() {
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         scroll_offset_ = clamped_offset(scroll_offset_);
-        visible_window_ = math.visible_window(scroll_offset_);
+        const auto window = math.visible_window(scroll_offset_);
+        visible_first_ = window.first;
+        visible_end_ = window.end;
         materialize_rows();
         window_position();
         mark_layout_dirty();
@@ -651,11 +673,11 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, model_->row_count());
-        if (end > visible_window_.first) {
-            requests.reserve(end - visible_window_.first);
+        const std::size_t end = std::min(visible_end_, model_->row_count());
+        if (end > visible_first_) {
+            requests.reserve(end - visible_first_);
         }
-        for (std::size_t row = visible_window_.first; row < end; ++row) {
+        for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
             requests.push_back(make_request(*model_, delegate_, row, id, item_state_for(id)));
         }
@@ -674,8 +696,8 @@ namespace nandina::widget
         if (model_ == nullptr || delegate_ == nullptr || pending_reset_) {
             return;
         }
-        const std::size_t end = std::min(visible_window_.end, model_->row_count());
-        for (std::size_t row = visible_window_.first; row < end; ++row) {
+        const std::size_t end = std::min(visible_end_, model_->row_count());
+        for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
             if (auto* node = host_->node_for(CellId {.row = id, .column = ColumnId {}});
                 node != nullptr)
@@ -743,7 +765,8 @@ namespace nandina::widget
     }
 
     auto ListView::on_layout() -> void {
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         // 首布局前挂起的滚动目标在这里按真实视口高度落位。
         if (pending_scroll_row_.has_value()) {
             if (const auto target = math.reveal_offset(*pending_scroll_row_, scroll_offset_)) {
@@ -753,8 +776,7 @@ namespace nandina::widget
         }
         scroll_offset_ = clamped_offset(scroll_offset_);
         const auto window = math.visible_window(scroll_offset_);
-        const bool window_changed =
-            window.first != visible_window_.first || window.end != visible_window_.end;
+        const bool window_changed = window.first != visible_first_ || window.end != visible_end_;
         window_position();
         if (window_changed) {
             // 布局遍历期不能增删节点；post_layout 物化后由第二次布局落位。
@@ -844,5 +866,13 @@ namespace nandina::widget
         // 由场景树传播更新。
         refresh_item_states();
         mark_layout_dirty();
+    }
+
+    auto ListView::visible_window_empty() const noexcept -> bool {
+        return visible_first_ >= visible_end_;
+    }
+
+    auto ListView::visible_window_count() const noexcept -> std::size_t {
+        return visible_end_ > visible_first_ ? visible_end_ - visible_first_ : 0;
     }
 } // namespace nandina::widget

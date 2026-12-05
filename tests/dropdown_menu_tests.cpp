@@ -1196,14 +1196,14 @@ TEST_CASE(
         panel->global_bounds().get_top() == Catch::Approx(anchor.get_bottom() + 16.0F).margin(1.0F)
     );
 
-    harness.menu->set_placement(widget::internal::OverlayPlacement::top);
+    harness.menu->set_placement(widget::OverlayPlacement::top);
     harness.layout();
     panel = harness.panel();
     REQUIRE(
         panel->global_bounds().get_bottom() == Catch::Approx(anchor.get_top() - 16.0F).margin(1.0F)
     );
 
-    harness.menu->set_alignment(widget::internal::OverlayAlignment::center);
+    harness.menu->set_alignment(widget::OverlayAlignment::center);
     harness.layout();
     panel = harness.panel();
     REQUIRE(

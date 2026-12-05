@@ -1,5 +1,7 @@
 #include "data_table.hpp"
 
+#include "internal/uniform_row_window.hpp"
+
 #include "../render/draw_context.hpp"
 #include "../scene/scene_tree.hpp"
 #include "../theme/nan_style.hpp"
@@ -15,6 +17,17 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+
+namespace
+{
+    [[nodiscard]] auto make_uniform_row_window(
+        const float row_height,
+        const float viewport_height,
+        const std::size_t item_count
+    ) noexcept -> nandina::widget::internal::UniformRowWindow {
+        return {row_height, viewport_height, item_count};
+    }
+} // namespace
 
 namespace nandina::widget
 {
@@ -1044,7 +1057,8 @@ namespace nandina::widget
         if (visible_columns_.empty() || body_viewport_height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().maximum_scroll_offset();
+        return make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size())
+            .maximum_scroll_offset();
     }
 
     void DataTable::set_scroll_offset(const float offset) {
@@ -1077,7 +1091,10 @@ namespace nandina::widget
             return;
         }
         pending_scroll_row_.reset();
-        if (const auto target = window_math().reveal_offset(display_row, scroll_offset_)) {
+        if (const auto target =
+                make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size())
+                    .reveal_offset(display_row, scroll_offset_))
+        {
             set_scroll_offset(*target);
         }
     }
@@ -1145,12 +1162,11 @@ namespace nandina::widget
     void DataTable::materialize_cells() {
         std::vector<ItemHost::ItemRequest> requests;
         if (model_ != nullptr && !visible_columns_.empty()) {
-            const std::size_t end = std::min(visible_window_.end, display_order_.size());
-            if (end > visible_window_.first) {
-                requests.reserve((end - visible_window_.first) * visible_columns_.size());
+            const std::size_t end = std::min(visible_end_, display_order_.size());
+            if (end > visible_first_) {
+                requests.reserve((end - visible_first_) * visible_columns_.size());
             }
-            for (std::size_t display_row = visible_window_.first; display_row < end; ++display_row)
-            {
+            for (std::size_t display_row = visible_first_; display_row < end; ++display_row) {
                 const std::size_t model_row = display_order_[display_row];
                 const RowId row = model_->row_id(model_row);
                 for (std::size_t visible = 0; visible < visible_columns_.size(); ++visible) {
@@ -1180,8 +1196,8 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, display_order_.size());
-        for (std::size_t display_row = visible_window_.first; display_row < end; ++display_row) {
+        const std::size_t end = std::min(visible_end_, display_order_.size());
+        for (std::size_t display_row = visible_first_; display_row < end; ++display_row) {
             const std::size_t model_row = display_order_[display_row];
             if (!row_in_ranges(model_row, ranges)) {
                 continue;
@@ -1265,11 +1281,11 @@ namespace nandina::widget
             return;
         }
         std::vector<ItemHost::ItemRequest> requests;
-        const std::size_t end = std::min(visible_window_.end, display_order_.size());
-        if (end > visible_window_.first) {
-            requests.reserve((end - visible_window_.first) * visible_columns_.size());
+        const std::size_t end = std::min(visible_end_, display_order_.size());
+        if (end > visible_first_) {
+            requests.reserve((end - visible_first_) * visible_columns_.size());
         }
-        for (std::size_t display_row = visible_window_.first; display_row < end; ++display_row) {
+        for (std::size_t display_row = visible_first_; display_row < end; ++display_row) {
             const std::size_t model_row = display_order_[display_row];
             const RowId row = model_->row_id(model_row);
             for (std::size_t visible = 0; visible < visible_columns_.size(); ++visible) {
@@ -1337,7 +1353,8 @@ namespace nandina::widget
             display_order_.clear();
             display_row_for_row_.clear();
             visible_columns_ = visible_column_indices();
-            visible_window_ = {};
+            visible_first_ = 0;
+            visible_end_ = 0;
             scroll_offset_ = 0.0F;
             pending_scroll_row_.reset();
             host_->reset_items();
@@ -1450,7 +1467,8 @@ namespace nandina::widget
             header_->set_cell_rects({});
         }
 
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size());
         // 首布局前挂起的滚动目标在这里按真实视口高度落位。
         if (pending_scroll_row_.has_value()) {
             if (const auto target = math.reveal_offset(*pending_scroll_row_, scroll_offset_)) {
@@ -1461,10 +1479,9 @@ namespace nandina::widget
         scroll_offset_ = clamped_offset(scroll_offset_);
         const auto window =
             visible_columns_.empty() ? internal::RowWindow {} : math.visible_window(scroll_offset_);
-        const bool window_changed =
-            window.first != visible_window_.first || window.end != visible_window_.end;
+        const bool window_changed = window.first != visible_first_ || window.end != visible_end_;
         position_window();
-        navigation_.set_page_rows(visible_window_.count());
+        navigation_.set_page_rows(visible_window_count());
         if (window_changed) {
             // 布局遍历期不能增删节点；post_layout 物化后由第二次布局落位。
             schedule_window_sync();
@@ -1549,7 +1566,13 @@ namespace nandina::widget
             return std::nullopt;
         }
         const float body_y = local.get_y() - header_height();
-        const auto display_row = window_math().hit_row(body_y, scroll_offset_, visible_window_);
+        const auto display_row =
+            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size())
+                .hit_row(
+                    body_y,
+                    scroll_offset_,
+                    internal::RowWindow {visible_first_, visible_end_}
+                );
         if (!display_row.has_value() || display_row >= display_order_.size()) {
             return std::nullopt;
         }
@@ -1580,7 +1603,7 @@ namespace nandina::widget
     }
 
     auto DataTable::handle_key(scene::KeyEvent& key_event) -> bool {
-        if (!key_event.is_press_or_repeat() || pending_reset_ || visible_window_.empty()
+        if (!key_event.is_press_or_repeat() || pending_reset_ || visible_window_empty()
             || visible_columns_.empty())
         {
             return false;
@@ -1599,13 +1622,13 @@ namespace nandina::widget
             if (!directional) {
                 return false;
             }
-            const auto seed = cell_at_display(visible_window_.first, 0);
+            const auto seed = cell_at_display(visible_first_, 0);
             if (!seed.has_value()) {
                 return false;
             }
-            navigation_.set_current(ModelIndex {.row = visible_window_.first, .column = 0});
+            navigation_.set_current(ModelIndex {.row = visible_first_, .column = 0});
             selection_.apply(SelectionOp::replace, *seed, {});
-            scroll_to_row(visible_window_.first);
+            scroll_to_row(visible_first_);
             return true;
         }
         bool moved = false;
@@ -1714,30 +1737,26 @@ namespace nandina::widget
         return std::max(0.0F, height() - header_height());
     }
 
-    auto DataTable::window_math() const noexcept -> internal::UniformRowWindow {
-        return internal::UniformRowWindow {
-            row_height_,
-            body_viewport_height(),
-            display_order_.size(),
-        };
-    }
-
     auto DataTable::clamped_offset(const float offset) const noexcept -> float {
         if (visible_columns_.empty() || body_viewport_height() <= 0.0F) {
             return 0.0F;
         }
-        return window_math().clamp_offset(offset);
+        return make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size())
+            .clamp_offset(offset);
     }
 
     void DataTable::refresh_window() {
         if (visible_columns_.empty()) {
             pending_scroll_row_.reset();
         }
-        const auto math = window_math();
+        const auto math =
+            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size());
         scroll_offset_ = clamped_offset(scroll_offset_);
-        visible_window_ =
+        const auto window =
             visible_columns_.empty() ? internal::RowWindow {} : math.visible_window(scroll_offset_);
-        navigation_.set_page_rows(visible_window_.count());
+        visible_first_ = window.first;
+        visible_end_ = window.end;
+        navigation_.set_page_rows(visible_window_count());
         materialize_cells();
         position_window();
         mark_layout_dirty();
@@ -1793,8 +1812,8 @@ namespace nandina::widget
             return;
         }
         const std::size_t model_count = model_->row_count();
-        const std::size_t end = std::min(visible_window_.end, display_order_.size());
-        for (std::size_t display_row = visible_window_.first; display_row < end; ++display_row) {
+        const std::size_t end = std::min(visible_end_, display_order_.size());
+        for (std::size_t display_row = visible_first_; display_row < end; ++display_row) {
             const std::size_t model_row = display_order_[display_row];
             if (model_row >= model_count) {
                 continue;
@@ -1854,5 +1873,13 @@ namespace nandina::widget
         // Label 等自带主题的控件由场景树自身的主题传播更新。
         refresh_cell_states();
         mark_layout_dirty();
+    }
+
+    auto DataTable::visible_window_empty() const noexcept -> bool {
+        return visible_first_ >= visible_end_;
+    }
+
+    auto DataTable::visible_window_count() const noexcept -> std::size_t {
+        return visible_end_ > visible_first_ ? visible_end_ - visible_first_ : 0;
     }
 } // namespace nandina::widget
