@@ -10,7 +10,7 @@ metadata:
 
 # UI/UX 设计系统指南（NandinaUI 版）
 
-本 skill 把业界通行的三层令牌模型、交互状态覆盖清单与视觉审查标准，落到 **NandinaUI 真实的 C++ 令牌/配方 API** 上。它不替代代码阅读：动手前先读 `nandina/theme/design_system.hpp` 与 `docs/references/design_tokens.md`。
+本 skill 把业界通行的三层令牌模型、交互状态覆盖清单与视觉审查标准，落到 **NandinaUI 真实的 C++ 令牌/配方 API** 上。它不替代代码阅读：动手前先读 `nandina/theme/design_system.hpp` 与 `docs/engineering/design_tokens.md`。
 
 ## 铁律
 
@@ -44,31 +44,32 @@ Resolved*Style（全是具体 NanColor / float） → painter
 
 ## 语义色角色
 
-`NanColorScheme` 的角色与用途（新增角色时按同一命名约定：底色 `x` 配前景 `x_foreground` / `on_x`）：
+`NanColorScheme` 的规范角色与用途（底色 `x` 一律配前景 `x_foreground`，旧 `on_*` / `outline*` / `focus_ring` 兼容别名已移除）：
 
 | 角色 | 用途 | 不该用它做 |
 | --- | --- | --- |
-| `background` / `on_background` | 页面底色与默认文字 | 卡片、弹层（用 `card` / `popover`） |
-| `card` / `on_card` | 卡片、面板容器 | 页面底、浮层 |
-| `popover` / `on_popover` | 浮层内容面（Tooltip / Select 弹层 / Menu / Dialog 面板） | 常规卡片 |
-| `surface` / `on_surface` | 通用次级表面（容器、分组底） | 页面底 |
-| `surface_variant` / `on_surface_variant` | 与 `surface` 区分的弱化表面、次要文字 | 正文文字 |
-| `primary` / `on_primary` | 主操作、选中态、品牌强调 | 次要按钮、hover 底 |
-| `secondary` / `on_secondary` | **中性次操作**（次按钮、中性 Badge） | 品牌辅色（用 `tertiary`） |
-| `tertiary` / `on_tertiary` | 品牌辅色、装饰性强调 | 主操作 |
-| `accent` / `on_accent` | **hover / 选中 / 下拉高亮底色** | 品牌强调（那是 `primary`） |
-| `muted` / `on_muted` | 弱化底：禁用底、表头、代码块、骨架屏 | 正文文字底 |
-| `outline` / `outline_variant` | 强/弱边框 | 填充 |
-| `input` | 表单控件边框（与 `outline` 分档以便独立调） | 卡片边框 |
-| `focus_ring` | 焦点环 | 选中指示（那是 `primary`） |
+| `background` / `foreground` | 页面底色与默认文字 | 卡片、弹层（用 `card` / `popover`） |
+| `card` / `card_foreground` | 卡片、面板容器 | 页面底、浮层 |
+| `popover` / `popover_foreground` | 浮层内容面（Tooltip / Select 弹层 / Menu / Dialog 面板） | 常规卡片 |
+| `surface` / `surface_foreground` | 通用次级表面（容器、分组底） | 页面底 |
+| `surface_variant` / `surface_variant_foreground` | 与 `surface` 区分的弱化表面、次要文字 | 正文文字 |
+| `primary` / `primary_foreground` | 主操作、选中态、品牌强调 | 次要按钮、hover 底 |
+| `secondary` / `secondary_foreground` | **中性次操作**（次按钮、中性 Badge） | 品牌辅色（用 `tertiary`） |
+| `tertiary` / `tertiary_foreground` | 品牌辅色、装饰性强调 | 主操作 |
+| `accent` / `accent_foreground` | **hover / 选中 / 下拉高亮底色** | 品牌强调（那是 `primary`） |
+| `muted` / `muted_foreground` | 弱化底：禁用底、表头、代码块、骨架屏 | 正文文字底 |
+| `destructive` / `destructive_foreground` | 危险操作（删除、不可逆确认） | 普通错误提示（看场景用 `error`） |
+| `border` | 常规边框轮廓 | 填充 |
+| `input` | 表单控件边框（与 `border` 分档以便独立调） | 卡片边框 |
+| `ring` | 焦点环颜色（宽度用 `ScalarToken::border_focus_ring`） | 选中指示（那是 `primary`） |
 | `selection` | 文本选区底 | 焦点环 |
-| `success` / `warning` / `error` / `info`（各带前景） | 语义状态 | 普通强调 |
+| `success` / `warning` / `error` / `info`（各配 `*_foreground`） | 语义状态 | 普通强调 |
 
 **三个最常被混淆的点**：
 
 - `accent` 是 hover/选中底色，**不是**品牌色。品牌色是 `primary`。
 - `secondary` 是中性次操作色，**不是**品牌辅色。品牌辅色是 `tertiary`。
-- `muted` 是弱化**底**，弱化**字**用 `on_muted`。次级说明文字优先 `on_muted` 或 `on_surface_variant`，不要用 `outline`。
+- `muted` 是弱化**底**，弱化**字**用 `muted_foreground`。次级说明文字优先 `muted_foreground` 或 `surface_variant_foreground`，不要用 `border`。
 
 > 代码里的既有名字：`ThemeColor::accent()` / `ThemeColor::on_accent()` 指的是 **Button tone 的强调色对**（`button_accent()`，随 tone 解析），与上面 `ColorToken::accent` 这个调色板角色**不是同一件事**。写配方时看清是哪一个。
 
@@ -76,7 +77,7 @@ Resolved*Style（全是具体 NanColor / float） → painter
 
 - **间距用 4px 网格。** 组件内部 `spacing_xs/sm/md/lg`，区块之间用 `spacing_xl` 或字面量（须标注）。同一容器内的间隙要一致，不要混用 10/12/14。
 - **圆角由 `--radius` 派生。** shadcn 的映射是 `sm = radius - 4`、`md = radius - 2`、`lg = radius`；NandinaUI 直接存三个 token，改主题时三者要一起调，别只改 `radius_md`。
-- **字号只用排版 role。** 需要新字号时先加 `TypographyRoles` 条目，而不是在配方里散写 `ThemeScalar::literal(17.0F)`。
+- **字号只用排版 role。** 标量令牌统一用 `ScalarToken::typography_role_*`（`display`/`heading`/`title`/`subtitle`/`body`/`label`/`caption`，旧 `typography_label_*` 已移除），而不是在配方里散写 `ThemeScalar::literal(17.0F)`。
 - **阴影要有方向一致性。** 同一界面里阴影的 `offset_y` 符号与量级要一致；浮层阴影比卡片重一档。
 - **边框宽度只用 `border_thin` / `border_medium`。** 焦点环用 `border_focus_ring`。
 
@@ -89,7 +90,7 @@ Resolved*Style（全是具体 NanColor / float） → painter
 | normal | 基准填充 / 边框 / 文字 |
 | hover | 底色切到 `accent`（或状态层 `state_layer.hover`） |
 | pressed / active | 比 hover 更深一档，**不能与 hover 相同** |
-| focused | `focus_ring` 可见（键盘可达性；`width` 为 0 表示该控件尚未接通） |
+| focused | `ring` 焦点环可见（键盘可达性；`width` 为 0 表示该控件尚未接通） |
 | disabled | alpha 统一按 `opacity_disabled` 缩放，并隐去焦点环 |
 | selected / checked | 与 normal 有明确区分（底色或指示器），不能只靠文字颜色 |
 | invalid | 边框/文字走 `error`，且**不要只靠颜色**传达（配图标或文案） |
@@ -119,4 +120,4 @@ Resolved*Style（全是具体 NanColor / float） → painter
 - [`references/token-architecture.md`](references/token-architecture.md) —— 三层模型与迁移写法。
 - [`references/ATTRIBUTION.md`](references/ATTRIBUTION.md) —— 上游来源与许可。
 
-仓库内对应文档：`docs/references/design_tokens.md`（NandinaUI 主题系统真实形态）、`docs/references/component_contract.md`（组件契约）。
+仓库内对应文档：`docs/engineering/design_tokens.md`（NandinaUI 主题系统真实形态）、`docs/engineering/component_contract.md`（组件契约）。

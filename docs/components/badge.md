@@ -67,7 +67,7 @@
 | --- | --- | --- |
 | `container` | `fill = secondary`，无边框，`radius = radius_full`（`9999.0F`） | 胶囊容器 |
 | `label` | `secondary_foreground`、`TypographyRole::label`（14 px） | 单行文本 |
-| `metrics` | `height = 22.0F`、`padding_x = spacing_sm`（`8.0F`）、`min_height = 20.0F` | 高度与水平内边距 |
+| `metrics` | `height = 22.0F`、`padding_x = spacing_sm`（`8.0F`）、`min_height = 20.0F` | 高度与水平内边距；`BadgeRecipeRule::metrics_min_height` 可覆盖最小高度，测量取 `max(height, min_height, 文本高)` |
 
 实例级覆盖示例：
 
@@ -90,4 +90,4 @@
 ## 已知空白
 
 - 无内置语义变体（如 `primary` / `destructive` / `outline`），需经 `set_override(BadgeRecipeRule)` 或主题规则定制。
-- 仅支持单行文本（`TextOverflow::clip`、`max_lines = 1`），`metrics.min_height` 当前未在测量中消费。
+- 仅支持单行文本（`TextOverflow::clip`、`max_lines = 1`）。

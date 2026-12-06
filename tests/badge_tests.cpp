@@ -146,6 +146,31 @@ TEST_CASE("badge measures text plus padding under tight constraints", "[badge][l
     REQUIRE(loose_size.get_height() == Catch::Approx(22.0F));
 }
 
+TEST_CASE("badge override consumes metrics_min_height in measure", "[badge][layout]") {
+    auto badge = widget::Badge::create("New");
+    const auto before = badge->measure_layout(foundation::NanLayoutConstraints::loose());
+    REQUIRE(before.get_height() == Catch::Approx(22.0F));
+
+    badge->set_override(
+        theme::BadgeRecipeRule {
+            .metrics_min_height = theme::ThemeScalar::literal(48.0F),
+        }
+    );
+    // detached 同步尺寸与 on_measure() 必须一致，且紧约束仍能夹住 min_height。
+    REQUIRE(badge->height() == Catch::Approx(48.0F));
+    const auto after = badge->measure_layout(foundation::NanLayoutConstraints::loose());
+    REQUIRE(after.get_height() == Catch::Approx(48.0F));
+    const auto clamped = badge->measure_layout(
+        foundation::NanLayoutConstraints {
+            .min_width = 0.0F,
+            .max_width = 200.0F,
+            .min_height = 0.0F,
+            .max_height = 30.0F,
+        }
+    );
+    REQUIRE(clamped.get_height() == Catch::Approx(30.0F));
+}
+
 TEST_CASE("badge exposes static text semantics", "[badge][semantics]") {
     auto badge = widget::Badge::create("Beta");
     scene::NanSceneTree tree;

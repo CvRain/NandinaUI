@@ -756,6 +756,7 @@ namespace nandina::theme
                     {"focused", TextFieldVisualState::focused},
                     {"disabled", TextFieldVisualState::disabled},
                     {"invalid", TextFieldVisualState::invalid},
+                    {"read_only", TextFieldVisualState::read_only},
                 }
             );
             if (const auto* value = table.get("background"))

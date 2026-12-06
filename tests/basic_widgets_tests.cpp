@@ -8,6 +8,7 @@
 #include <nandina/widget/avatar.hpp>
 #include <nandina/widget/chip.hpp>
 #include <nandina/widget/divider.hpp>
+#include <nandina/widget/layout.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -241,6 +242,45 @@ TEST_CASE("avatar handles CJK initials without corrupting bytes", "[avatar]") {
 
     auto ascii = widget::Avatar::create("nandina");
     REQUIRE(ascii->initials() == "N");
+}
+
+TEST_CASE("divider double patterns reserve 3x cross-axis extent", "[divider][layout]") {
+    const auto measure = [](widget::Divider::Pattern pattern,
+                            widget::Divider::Orientation orientation) {
+        auto divider = widget::Divider::create();
+        divider->set_override(
+            theme::DividerRecipeRule {
+                .thickness = theme::ThemeScalar::literal(2.0F),
+            }
+        );
+        divider->set_pattern(pattern);
+        divider->set_orientation(orientation);
+        return divider->measure_layout(foundation::NanLayoutConstraints::loose());
+    };
+
+    const auto single =
+        measure(widget::Divider::Pattern::solid, widget::Divider::Orientation::horizontal);
+    REQUIRE(single.get_height() == Catch::Approx(2.0F));
+    const auto double_line =
+        measure(widget::Divider::Pattern::double_line, widget::Divider::Orientation::horizontal);
+    REQUIRE(double_line.get_height() == Catch::Approx(6.0F));
+    const auto double_dashed =
+        measure(widget::Divider::Pattern::double_dashed, widget::Divider::Orientation::vertical);
+    REQUIRE(double_dashed.get_width() == Catch::Approx(6.0F));
+
+    // 已布局的场景树里切换 pattern 必须标脏 layout 并更新交叉轴尺寸。
+    auto live = widget::Divider::create();
+    live->set_override(theme::DividerRecipeRule {.thickness = theme::ThemeScalar::literal(2.0F)});
+    auto host = std::make_shared<widget::Column>();
+    host->add_child(live);
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 100.0F)) >= 1);
+    REQUIRE(live->height() == Catch::Approx(2.0F));
+
+    live->set_pattern(widget::Divider::Pattern::double_line);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 100.0F)) >= 1);
+    REQUIRE(live->height() == Catch::Approx(6.0F));
 }
 
 TEST_CASE("divider dashed and double patterns draw multiple segments", "[divider][paint]") {

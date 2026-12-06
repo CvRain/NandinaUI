@@ -32,8 +32,12 @@ namespace nandina::widget
     }
 
     void Divider::set_pattern(const Pattern pattern) {
+        if (pattern_ == pattern) {
+            return;
+        }
         pattern_ = pattern;
-        mark_dirty(scene::DirtyFlags::paint);
+        // 单/双线模式会改变交叉轴测量厚度（1x vs 3x），因此必须同时标脏布局与重绘。
+        mark_layout_dirty();
     }
 
     auto Divider::pattern() const -> Pattern {
@@ -89,8 +93,14 @@ namespace nandina::widget
         const auto style = resolved_style();
         const auto world = render::world_bounds_from_local(context.world_transform(), local_rect());
         const float thickness = context.logical_to_screen(style.thickness);
+        if (thickness <= 0.0F) {
+            return;
+        }
         const float dash =
             dash_length_ > 0.0F ? context.logical_to_screen(dash_length_) : thickness * 4.0F;
+        if (dash <= 0.0F) {
+            return;
+        }
         const auto color = style.color.with_alpha(style.color.alpha() * context.opacity());
 
         const bool horizontal = orientation_ == Orientation::horizontal;
@@ -164,14 +174,19 @@ namespace nandina::widget
     auto Divider::on_measure(const foundation::NanLayoutConstraints constraints)
         -> foundation::NanSize {
         const auto style = resolved_style();
+        // 双线在中心两侧各偏移 ±thickness 绘制，因此交叉轴需要容纳 3 倍厚度
+        // （-thickness 线、1x 间隙、+thickness 线），否则绘制会溢出测量盒。
+        const bool double_line =
+            pattern_ == Pattern::double_line || pattern_ == Pattern::double_dashed;
+        const float cross_extent = std::max(0.0F, style.thickness) * (double_line ? 3.0F : 1.0F);
         if (orientation_ == Orientation::horizontal) {
             const float width = std::isfinite(constraints.max_width) ? constraints.max_width
                                                                      : style.preferred_length;
-            return constraints.constrain(foundation::NanSize(width, style.thickness));
+            return constraints.constrain(foundation::NanSize(width, cross_extent));
         }
         const float height =
             std::isfinite(constraints.max_height) ? constraints.max_height : style.preferred_length;
-        return constraints.constrain(foundation::NanSize(style.thickness, height));
+        return constraints.constrain(foundation::NanSize(cross_extent, height));
     }
 
     auto Divider::semantics_properties() const -> semantics::Properties {

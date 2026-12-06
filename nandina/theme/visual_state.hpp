@@ -29,7 +29,12 @@ namespace nandina::theme
         disabled,
     };
 
-    /** TextField 交互状态（位掩码：hovered / focused / disabled / invalid 可组合）。 */
+    /**
+     * TextField 交互状态（位掩码：hovered / focused / disabled / invalid / read_only 可组合）。
+     *
+     * `read_only` 是**视觉**状态位而不是禁用：只读字段仍可聚焦、选区与复制，默认配方
+     * 用弱化底把它和可编辑字段区分开，同时保留焦点环。
+     */
     enum class TextFieldVisualState : unsigned char {
         normal = 0,
         focused = 1 << 0,
@@ -37,6 +42,8 @@ namespace nandina::theme
         invalid = 1 << 2,
         /// 指针悬停。默认配方用 accent 底提供可见的 hover 反馈；禁用时不会置位。
         hovered = 1 << 3,
+        /// 只读（`TextField::set_read_only(true)`）；与 hovered/focused 等位正交。
+        read_only = 1 << 4,
     };
 
     [[nodiscard]] constexpr auto operator|(TextFieldVisualState lhs, TextFieldVisualState rhs)

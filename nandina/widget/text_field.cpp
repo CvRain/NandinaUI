@@ -102,8 +102,24 @@ namespace nandina::widget
     }
 
     void TextField::set_read_only(const bool value) {
+        if (read_only_ == value) {
+            return;
+        }
+        const float prev_height = height_;
+        const float prev_padding_x = padding_x_;
+        const float prev_font_size = edit_.style().font_size;
         read_only_ = value;
         edit_.set_read_only(value);
+        apply_theme();
+        // 默认配方只改填充，保持 paint-only；若主题或规则改了高度/内边距/字号则必须重排。
+        if (height_ != prev_height || padding_x_ != prev_padding_x
+            || edit_.style().font_size != prev_font_size)
+        {
+            mark_layout_dirty();
+        }
+        else {
+            mark_paint_dirty();
+        }
         mark_semantics_dirty();
     }
     auto TextField::read_only() const -> bool {
@@ -150,6 +166,8 @@ namespace nandina::widget
             state = state | theme::TextFieldVisualState::disabled;
         if (invalid_)
             state = state | theme::TextFieldVisualState::invalid;
+        if (read_only_)
+            state = state | theme::TextFieldVisualState::read_only;
         return state;
     }
 

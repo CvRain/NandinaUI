@@ -112,7 +112,9 @@ namespace nandina::widget
         const auto style = resolved_style();
         const auto world = render::world_bounds_from_local(context.world_transform(), local_rect());
         const float opacity = context.opacity();
-        primitives::BoxPainter::paint_fill(context, world, style.track, opacity);
+        // track/fill 都走 fill + border：配方规则里的 track_border/fill_border 与
+        // border_width 必须真正落到绘制上（默认边框宽为 0，因此默认外观不变）。
+        primitives::BoxPainter::paint(context, world, style.track, opacity);
 
         const float fill_width = std::clamp(value_, 0.0F, 1.0F) * world.get_width();
         if (fill_width > 0.0F) {
@@ -122,7 +124,7 @@ namespace nandina::widget
                 fill_width,
                 world.get_height()
             );
-            primitives::BoxPainter::paint_fill(context, fill_rect, style.fill, opacity);
+            primitives::BoxPainter::paint(context, fill_rect, style.fill, opacity);
         }
     }
 
@@ -131,7 +133,9 @@ namespace nandina::widget
         const auto style = resolved_style();
         const float width = std::isfinite(constraints.max_width) ? constraints.max_width
                                                                  : style.metrics.preferred_width;
-        return constraints.constrain(foundation::NanSize(width, style.metrics.height));
+        return constraints.constrain(
+            foundation::NanSize(width, std::max(style.metrics.height, style.metrics.min_height))
+        );
     }
 
     auto ProgressBar::semantics_properties() const -> semantics::Properties {
