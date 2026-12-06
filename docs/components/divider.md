@@ -72,7 +72,7 @@
 | 配方字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `color` | `border` | 线条颜色 |
-| `thickness` | `border_thin`（`1.0F`） | 单线粗细 |
+| `thickness` | `border_thin`（`1.0F`） | 单线粗细；双线模式交叉轴测量为 `3 * thickness`；`set_pattern()` 会标脏布局 |
 | `preferred_length` | `0.0F` | 主轴无界约束时的回退长度 |
 
 实例级覆盖示例：
@@ -95,4 +95,3 @@
 ## 已知空白
 
 - `preferred_length` 默认 `0.0F`，在无界主轴约束下需由父容器拉伸或显式给尺寸/覆盖。
-- `double_line` / `double_dashed` 在中心两侧各偏移 `±thickness` 绘制两条线，但测量仍按单倍 `thickness` 计算交叉轴尺寸。

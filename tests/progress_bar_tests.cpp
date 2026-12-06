@@ -24,6 +24,7 @@ namespace
     class RecordingDevice final: public render::IRenderDevice {
     public:
         int rounded_rects = 0;
+        int rect_outlines = 0;
 
         void begin_frame() override {}
         void end_frame() override {}
@@ -32,6 +33,7 @@ namespace
         void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
         void
         draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+            ++rect_outlines;
         }
         void
         draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
@@ -236,6 +238,40 @@ TEST_CASE("progress bar paints track plus a partial fill", "[progress-bar][paint
     tree2.draw(dev2);
     // 50%：轨道 + 填充。
     REQUIRE(dev2.rounded_rects == 2);
+}
+
+TEST_CASE("progress bar paints track and fill borders from recipe rules", "[progress-bar][paint]") {
+    auto bar = widget::ProgressBar::create(0.5F);
+    scene::NanSceneTree tree;
+    tree.set_root(bar);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+
+    RecordingDevice default_dev;
+    tree.draw(default_dev);
+    REQUIRE(default_dev.rect_outlines == 0); // 默认边框宽为 0，不应有描边
+
+    bar->set_override(
+        theme::ProgressBarRecipeRule {
+            .track_border = theme::ThemeColor::token(theme::ColorToken::border),
+            .track_border_width = theme::ThemeScalar::literal(2.0F),
+            .fill_border = theme::ThemeColor::token(theme::ColorToken::border),
+            .fill_border_width = theme::ThemeScalar::literal(1.5F),
+            .metrics_min_height = theme::ThemeScalar::literal(16.0F),
+        }
+    );
+    REQUIRE(bar->resolved_style().track.border_width == Catch::Approx(2.0F));
+    REQUIRE(bar->resolved_style().fill.border_width == Catch::Approx(1.5F));
+    const auto measured = bar->measure_layout(foundation::NanLayoutConstraints::loose());
+    REQUIRE(measured.get_height() == Catch::Approx(16.0F));
+
+    RecordingDevice border_dev;
+    tree.draw(border_dev);
+    REQUIRE(border_dev.rect_outlines == 2); // track + fill 两个边框都真正落到绘制
+
+    bar->set_value(0.0F);
+    RecordingDevice zero_dev;
+    tree.draw(zero_dev);
+    REQUIRE(zero_dev.rect_outlines == 1); // 0 进度只画轨道边框，不画退化的填充边框
 }
 
 TEST_CASE(

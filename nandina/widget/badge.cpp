@@ -54,7 +54,8 @@ namespace nandina::widget
 
     void Badge::set_override(theme::BadgeRecipeRule rule) {
         override_ = std::move(rule);
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::layout);
+        apply_metrics();
+        mark_layout_dirty();
     }
 
     auto Badge::resolved_style() const -> theme::ResolvedBadgeStyle {
@@ -131,7 +132,7 @@ namespace nandina::widget
         return constraints.constrain(
             foundation::NanSize(
                 style.metrics.padding_x * 2.0F + text_size.get_width(),
-                std::max(style.metrics.height, text_size.get_height())
+                std::max({style.metrics.height, style.metrics.min_height, text_size.get_height()})
             )
         );
     }
@@ -150,7 +151,7 @@ namespace nandina::widget
         set_size(
             foundation::NanSize(
                 style.metrics.padding_x * 2.0F + text_.width(),
-                std::max(style.metrics.height, text_.height())
+                std::max({style.metrics.height, style.metrics.min_height, text_.height()})
             )
         );
     }

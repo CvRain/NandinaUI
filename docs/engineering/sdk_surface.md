@@ -18,6 +18,23 @@
 
 ## 2. 三档分类
 
+2026-12-06 v1.0 收口批 2A：表单/展示组件配方与度量一致性修正（experimental 字段/行为增量，待提交；
+头文件总数仍为 221 = 201 experimental + 20 internal）：
+- `theme/visual_state.hpp`：`TextFieldVisualState` 增加 `read_only` 位（位掩码正交位，
+  只读字段仍可聚焦/选区/复制）；默认 TextField 配方新增 `read_only` 规则（`container_fill = muted`，
+  放在规则末尾，hover/focused 不覆盖只读底，`invalid` 边框与焦点环独立生效），
+  `TextField::set_read_only()` 重新解析；默认只标脏重绘，若 read_only 规则改变了高度/内边距/
+  字号则同时标脏布局。`TextFieldRecipeRule.state` 可直接使用该位，遗留
+  `[[styles.text_field]]` 文件的 `state` 字段也新增 `"read_only"` 取值。
+- `theme/design_system.hpp`：`CheckboxRecipeRule` 增加可选 `check_color`；`BadgeRecipeRule`
+  增加可选 `metrics_min_height`，`Badge::on_measure()` 取 `max(height, min_height, 文本高)`。
+- `ProgressBar::on_draw()` 的 track/fill 改用完整 box 绘制，配方中的
+  `track_border`/`fill_border` 与边框宽度现在真正生效（默认边框宽为 0，默认外观不变）。
+- `Divider` 双线/双虚线模式的交叉轴测量改为 `3 * thickness`，与两侧 ±thickness 的绘制
+  偏移一致（单线仍为 `thickness`）。
+契约与后续滚动 API 计划见 [浮层长列表滚动草案](popup_list_scrolling.md)、
+[开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口当前推进)。
+
 2026-12-05 v1.0 收口批 1：密码语义掩码、内部类型公开暴露清理与历史别名清理（experimental 行为/签名变更，
 头文件总数 221 = 201 experimental + 20 internal）：
 - `nandina/widget/primitives/editable_text.hpp`（experimental）：新增

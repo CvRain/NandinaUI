@@ -945,7 +945,7 @@ namespace nandina::theme
      *
      * @param system     设计系统快照
      * @param appearance 当前外观
-     * @param state      位掩码交互状态（focused / disabled / invalid）
+     * @param state      位掩码交互状态（focused / disabled / invalid / read_only）
      * @return 片段组合的解析结果
      */
     auto resolve_text_field(
@@ -1544,6 +1544,8 @@ namespace nandina::theme
         }
         if (rule.indicator_radius)
             style.indicator.radius = resolve_scalar(system, appearance, *rule.indicator_radius);
+        if (rule.check_color)
+            style.check = resolve_color(system, appearance, *rule.check_color);
         if (rule.label_color)
             style.label.color = resolve_color(system, appearance, *rule.label_color);
         if (rule.label_font_size)
@@ -1738,6 +1740,9 @@ namespace nandina::theme
             style.label.font_size = resolve_scalar(system, appearance, *rule.label_font_size);
         if (rule.metrics_height)
             style.metrics.height = resolve_scalar(system, appearance, *rule.metrics_height);
+        if (rule.metrics_min_height) {
+            style.metrics.min_height = resolve_scalar(system, appearance, *rule.metrics_min_height);
+        }
         if (rule.metrics_padding_x)
             style.metrics.padding_x = resolve_scalar(system, appearance, *rule.metrics_padding_x);
     }
@@ -1798,6 +1803,9 @@ namespace nandina::theme
             style.fill.fill = resolve_color(system, appearance, *rule.fill_fill);
         if (rule.fill_border)
             style.fill.border = resolve_color(system, appearance, *rule.fill_border);
+        if (rule.fill_border_width) {
+            style.fill.border_width = resolve_scalar(system, appearance, *rule.fill_border_width);
+        }
         if (rule.fill_radius)
             style.fill.radius = resolve_scalar(system, appearance, *rule.fill_radius);
         if (rule.metrics_height)
@@ -4143,6 +4151,12 @@ namespace nandina::theme
                             .state = TextFieldVisualState::invalid,
                             .container_border = ThemeColor::token(ColorToken::error),
                             .focus_ring_color = ThemeColor::token(ColorToken::error),
+                        },
+                        // read_only 放在最后：只读字段始终用弱化底（invalid 的边框仍保留），
+                        // hover/focused 不再把底色改回可编辑外观；焦点环由 focused 规则独立开启。
+                        TextFieldRecipeRule {
+                            .state = TextFieldVisualState::read_only,
+                            .container_fill = ThemeColor::token(ColorToken::muted),
                         },
                     },
                 },

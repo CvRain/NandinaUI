@@ -26,7 +26,7 @@
 
 ## 外观与变体
 
-无独立语义变体枚举；视觉状态为位掩码 `theme::TextFieldVisualState`（支持 `operator|` 组合），同时支持通过 `set_input_purpose()` 声明平台输入法用途 `scene::TextInputPurpose`：
+无独立语义变体枚举；视觉状态为位掩码 `theme::TextFieldVisualState`（`focused`/`disabled`/`invalid`/`hovered`/`read_only`，支持 `operator|` 组合），同时支持通过 `set_input_purpose()` 声明平台输入法用途 `scene::TextInputPurpose`：
 
 | 枚举 | 可选值与默认 | 说明 |
 | --- | --- | --- |
@@ -44,7 +44,7 @@
 | `ui.make<TextField>(Signal<std::string>& value, placeholder)` | 双向绑定声明式入口（同步 `set_value` 与 `value_changed`） |
 | `set_value(std::string)` / `value()` | 静默设置（清空撤销栈与组合态，不触发 `on_change` / `value_changed`）或查询原始文本 |
 | `set_placeholder(std::string)` / `placeholder()` | 设置或查询单行省略占位文本（亦作无障碍 `label`） |
-| `set_read_only(bool)` / `read_only()` | 只读态（默认 `false`，允许聚焦/选区/复制，禁止编辑） |
+| `set_read_only(bool)` / `read_only()` | 只读态（默认 `false`，允许聚焦/选区/复制，禁止编辑；视觉为 `muted` 弱化底，与禁用态区分） |
 | `set_disabled(bool)` / `disabled()` | 禁用态（默认 `false`，禁用时清除拖拽/悬停并释放焦点） |
 | `set_invalid(bool)` / `invalid()` | 校验错误态（默认 `false`） |
 | `hovered()` | 查询悬停态（禁用时恒为 `false`） |
@@ -105,6 +105,8 @@
 | `focus` | `ring` / 默认 `0.0F`（`focused` 规则设为 `2.0F`） | 焦点环 |
 | `metrics` | `height = 36.0F`、`padding_x = spacing_md`（`12.0F`）、`min_height = 32.0F` | 高度与水平内边距 |
 
+默认规则中 `read_only` 是最后匹配的视觉状态：只读字段始终使用 `container_fill = muted`，hover/focused 不会把它改回可编辑外观；`invalid` 的边框与 `focused` 的焦点环仍按规则独立生效。`TextFieldRecipeRule.state` 可直接写 `TextFieldVisualState::read_only`（或与其他位组合）做主题覆盖；遗留 `[[styles.text_field]]` 文件的 `state` 字段也接受 `"read_only"`。
+
 实例级覆盖示例：
 
 ```cpp
@@ -125,6 +127,5 @@
 
 ## 已知空白
 
-- `TextFieldVisualState` 无独立的 `read_only` 状态位。
 - `TextInputPurpose::password` 影响视觉掩码与无障碍 `value`，但 `value()`、选区文本与剪贴板操作仍返回原文（编辑/程序化 API 需要）；`set_input_purpose()` 是会话提示与掩码选择，不会过滤输入字符。
 - 密码 purpose 下无障碍 `value` 只反映已提交值（与非密码字段一致），活动组合文本不进入语义值。

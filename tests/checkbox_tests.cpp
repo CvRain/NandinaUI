@@ -80,6 +80,23 @@ TEST_CASE("checkbox style resolves semantic theme tokens", "[checkbox][theme]") 
     REQUIRE(unchecked.indicator.border.alpha() == Catch::Approx(1.0F));
 }
 
+TEST_CASE("checkbox recipe rule can override the check mark color", "[checkbox][theme][override]") {
+    theme_test::Manager themes;
+    auto checkbox = std::make_shared<widget::Checkbox>("Enable notifications", true);
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(checkbox);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+
+    checkbox->set_override(
+        theme::CheckboxRecipeRule {
+            .check_color = theme::ThemeColor::token(theme::ColorToken::error),
+        }
+    );
+    const auto overridden = checkbox->resolved_style();
+    REQUIRE(overridden.check == themes.design_system().light.error);
+}
+
 TEST_CASE("checkbox activation toggles value and semantic state", "[checkbox][semantics]") {
     auto checkbox = std::make_shared<widget::Checkbox>("Enable notifications");
     bool observed = false;

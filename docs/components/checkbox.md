@@ -88,7 +88,7 @@
 | 配方字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `indicator` | 透明底（选中 `primary`）、`input` 边框（`1.0F`）、`radius = 4.0F` | 复选框指示块 |
-| `check` | `primary_foreground` | 选中勾号颜色 |
+| `check` | `primary_foreground` | 选中勾号颜色；实例级可通过 `CheckboxRecipeRule::check_color` 覆盖 |
 | `label` | `foreground`、`TypographyRole::label`（14 px） | 单行标签文本 |
 | `focus` | `ring` / 默认 `0.0F`（`focused` 规则设为 `2.0F`） | 围绕整体控件的焦点环 |
 | `metrics` | `box_size = 16.0F`、`gap = spacing_sm`（`8.0F`）、`min_height = 32.0F` | 勾选框边长、间距与最小高度 |
@@ -114,5 +114,4 @@
 ## 已知空白
 
 - 仅支持二态勾选，尚不支持 `indeterminate`（半选）三态。
-- `CheckboxRecipeRule` 未提供 `check_color` 实例级覆盖字段（勾号色仅可在 `CheckboxRecipe::check` 配置）。
 - 标签仅支持单行截断。

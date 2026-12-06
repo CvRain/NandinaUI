@@ -846,6 +846,52 @@ TEST_CASE("text field draws rounded fill and outline through BoxPainter", "[them
 }
 
 TEST_CASE(
+    "default TextField recipe distinguishes read-only with a muted fill",
+    "[theme][text-field][read-only]"
+) {
+    const auto system = theme::default_design_system();
+    constexpr auto appearance = theme::ColorAppearance::light;
+    const auto normal =
+        theme::resolve_text_field(system, appearance, theme::TextFieldVisualState::normal);
+    const auto read_only =
+        theme::resolve_text_field(system, appearance, theme::TextFieldVisualState::read_only);
+
+    REQUIRE(read_only.container.fill == system.light.muted);
+    REQUIRE(read_only.container.fill != normal.container.fill);
+
+    // hover / focused 不能把只读底改回可编辑外观；焦点环由 focused 规则独立开启。
+    const auto hovered_read_only = theme::resolve_text_field(
+        system,
+        appearance,
+        theme::TextFieldVisualState::read_only | theme::TextFieldVisualState::hovered
+    );
+    REQUIRE(hovered_read_only.container.fill == system.light.muted);
+    const auto focused_read_only = theme::resolve_text_field(
+        system,
+        appearance,
+        theme::TextFieldVisualState::read_only | theme::TextFieldVisualState::focused
+    );
+    REQUIRE(focused_read_only.container.fill == system.light.muted);
+    REQUIRE(focused_read_only.focus.width > 0.0F);
+
+    // invalid 的边框仍然保留（read_only 规则只覆盖填充）；disabled 仍按禁用透明衰减。
+    const auto invalid_read_only = theme::resolve_text_field(
+        system,
+        appearance,
+        theme::TextFieldVisualState::read_only | theme::TextFieldVisualState::invalid
+    );
+    REQUIRE(invalid_read_only.container.border == system.light.error);
+
+    const auto disabled_read_only = theme::resolve_text_field(
+        system,
+        appearance,
+        theme::TextFieldVisualState::read_only | theme::TextFieldVisualState::disabled
+    );
+    REQUIRE(disabled_read_only.focus.width == Catch::Approx(0.0F));
+    REQUIRE(disabled_read_only.value.color.alpha() < normal.value.color.alpha());
+}
+
+TEST_CASE(
     "default TextField recipe gives hovered state a visible fill",
     "[theme][text-field][hover]"
 ) {

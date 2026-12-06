@@ -2193,6 +2193,14 @@ TEST_CASE("TextField exposes semantic states and submit", "[widget][text-field][
     field->set_invalid(true);
     REQUIRE(field->read_only());
     REQUIRE(field->invalid());
+    REQUIRE(
+        theme::has_text_field_state(field->visual_state(), theme::TextFieldVisualState::read_only)
+    );
+    field->set_read_only(false);
+    REQUIRE_FALSE(
+        theme::has_text_field_state(field->visual_state(), theme::TextFieldVisualState::read_only)
+    );
+    field->set_read_only(true);
 
     scene::NanSceneTree tree;
     MemoryClipboard clipboard;

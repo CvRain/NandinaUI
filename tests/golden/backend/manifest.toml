@@ -210,12 +210,12 @@ platform = "linux"
 image = "candidates/input_focus-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "0b198fbaec9185653a022ee366898190e32cff80eabcd5a9a4322dde21a13499"
+sha256 = "d116636a16c6afed8237442fce9ae9b7c0af910e445fd3f5259d59aa38987299"
 status = "approved"
-captured = "2026-11-28"
-reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
-reviewed_on = "2026-11-29"
-review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+captured = "2026-12-06"
+reviewed_by = "cvrain (maintainer approval 2026-12-06)"
+reviewed_on = "2026-12-06"
+review_note = "Batch 2A TextFieldVisualState::read_only muted fill on read-only TextField (CPU 3050px / SDF 3080px, max channel diff 18, strictly inside read-only TextField; other 8 Linux pages 0-diff)."
 
 [[entries]]
 page = "input_focus"
@@ -224,12 +224,12 @@ platform = "linux"
 image = "candidates/input_focus-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "7060d0f6c8e560db74f86b8cf9f547fe8067627e1a1b6a446879a42152858321"
+sha256 = "ce0fe89c09c2dc1bf52c9fa3366b105d4a3fb035a7dac95bd2771ebe7f8c919d"
 status = "approved"
-captured = "2026-11-28"
-reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
-reviewed_on = "2026-11-29"
-review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+captured = "2026-12-06"
+reviewed_by = "cvrain (maintainer approval 2026-12-06)"
+reviewed_on = "2026-12-06"
+review_note = "Batch 2A TextFieldVisualState::read_only muted fill on read-only TextField (CPU 3050px / SDF 3080px, max channel diff 18, strictly inside read-only TextField; other 8 Linux pages 0-diff)."
 
 [[entries]]
 page = "label"

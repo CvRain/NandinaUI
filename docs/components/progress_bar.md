@@ -78,9 +78,9 @@
 
 | 配方字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `track` | `fill = muted`，`radius = radius_full`（`9999.0F`） | 进度轨道 |
-| `fill` | `fill = primary`，`radius = radius_full`（`9999.0F`） | 已完成填充条 |
-| `metrics.height` / `metrics.min_height` / `metrics.preferred_width` | `8.0F` / `8.0F` / `240.0F` | 高度与无界测量默认宽度 |
+| `track` | `fill = muted`，`radius = radius_full`（`9999.0F`） | 进度轨道；`track_border` / `track_border_width` 参与绘制 |
+| `fill` | `fill = primary`，`radius = radius_full`（`9999.0F`） | 已完成填充条；`fill_border` / `fill_border_width` 参与绘制 |
+| `metrics.height` / `metrics.min_height` / `metrics.preferred_width` | `8.0F` / `8.0F` / `240.0F` | 高度与无界测量默认宽度；测量取 `max(height, min_height)` |
 
 实例级覆盖示例：
 
@@ -103,5 +103,4 @@
 ## 已知空白
 
 - 仅支持 `[0.0F, 1.0F]` 确定性进度，无不定长动画模式。
-- `on_draw()` 仅绘制填充（`BoxPainter::paint_fill`），`track`/`fill` 配方上的边框字段当前不生效。
 - `label` 仅进入无障碍语义，不渲染可见文字。

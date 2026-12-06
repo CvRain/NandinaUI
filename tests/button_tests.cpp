@@ -10,6 +10,7 @@
 #include <nandina/theme/style_document.hpp>
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/button.hpp>
+#include <nandina/widget/layout.hpp>
 #include <nandina/widget/primitives/pressable.hpp>
 #include <nandina/widget/text_field.hpp>
 
@@ -316,6 +317,10 @@ height = 46.0
 [[styles.text_field]]
 state = "invalid"
 border_color = "$palette.error"
+
+[[styles.text_field]]
+state = "read_only"
+height = 40.0
 )toml");
     REQUIRE(document);
     REQUIRE(document->apply(manager));
@@ -323,7 +328,9 @@ border_color = "$palette.error"
     scene::NanSceneTree tree;
     tree.set_theme_manager(manager);
     auto field = std::make_shared<widget::TextField>("value");
-    tree.set_root(field);
+    auto host = std::make_shared<widget::Column>();
+    host->add_child(field);
+    tree.set_root(host);
     tree.set_focus(field.get());
     field->set_invalid(true);
 
@@ -338,6 +345,18 @@ border_color = "$palette.error"
         field->resolved_style().container.border.oklch().light
         == Catch::Approx(manager.theme().palette.error.oklch().light)
     );
+
+    // TOML 规则可选择 read_only 视觉状态；只读规则按匹配顺序覆盖 focused 的高度，
+    // 且已入树切换 read_only 时会标脏 layout 并更新实际高度。
+    REQUIRE(tree.layout_root(foundation::NanSize(320.0F, 120.0F)) >= 1);
+    REQUIRE(field->height() == Catch::Approx(46.0F));
+    field->set_read_only(true);
+    REQUIRE(
+        theme::has_text_field_state(field->visual_state(), theme::TextFieldVisualState::read_only)
+    );
+    REQUIRE(field->resolved_style().metrics.height == Catch::Approx(40.0F));
+    REQUIRE(tree.layout_root(foundation::NanSize(320.0F, 120.0F)) >= 1);
+    REQUIRE(field->height() == Catch::Approx(40.0F));
     REQUIRE(field->resolved_style().focus.width > 0.0F);
 }
 

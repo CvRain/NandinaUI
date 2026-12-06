@@ -710,6 +710,8 @@ namespace nandina::theme
         std::optional<ThemeColor> indicator_border;
         std::optional<ThemeScalar> indicator_border_width;
         std::optional<ThemeScalar> indicator_radius;
+        /// 勾号颜色（默认取 `CheckboxRecipe::check`）。
+        std::optional<ThemeColor> check_color;
         std::optional<ThemeColor> label_color;
         std::optional<ThemeScalar> label_font_size;
         std::optional<ThemeColor> focus_ring_color;
@@ -803,6 +805,7 @@ namespace nandina::theme
         std::optional<ThemeColor> label_color;
         std::optional<ThemeScalar> label_font_size;
         std::optional<ThemeScalar> metrics_height;
+        std::optional<ThemeScalar> metrics_min_height;
         std::optional<ThemeScalar> metrics_padding_x;
     };
 
@@ -830,6 +833,7 @@ namespace nandina::theme
         std::optional<ThemeScalar> track_radius;
         std::optional<ThemeColor> fill_fill;
         std::optional<ThemeColor> fill_border;
+        std::optional<ThemeScalar> fill_border_width;
         std::optional<ThemeScalar> fill_radius;
         std::optional<ThemeScalar> metrics_height;
         std::optional<ThemeScalar> metrics_min_height;
