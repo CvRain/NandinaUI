@@ -26,6 +26,11 @@ namespace nandina::scene
 
 namespace nandina::widget
 {
+    namespace internal
+    {
+        class PopupScrollState;
+    }
+
     template<typename Component>
     struct ComponentTraits;
 
@@ -46,12 +51,24 @@ namespace nandina::widget
         [[nodiscard]] auto option_count() const -> std::size_t;
         [[nodiscard]] auto option(std::size_t index) const -> std::string_view;
 
-        /// 静默设置选中索引（越界钳制），不触发事件。
+        /// 无选中时的占位文本；无选中时触发字段显示它。
+        void set_placeholder(std::string placeholder);
+        [[nodiscard]] auto placeholder() const -> std::string_view;
+
+        /// 静默设置选中索引（越界钳制；-1 表示清空选中），不触发事件。
         void set_selected_index(int index);
         [[nodiscard]] auto selected_index() const -> int;
+        /// 无选中返回空串；显示用文本见 placeholder()。
         [[nodiscard]] auto selected_label() const -> std::string_view;
+        [[nodiscard]] auto has_selection() const noexcept -> bool;
+        /// 清空选中并显示 placeholder（静默，不触发 selection_changed）。
+        void clear_selection();
         /// 用户激活：选中并触发事件、关闭弹窗。
         void select(int index);
+
+        /// 弹出列表视口最大高度（默认 320；0 表示只受可用空间限制）。
+        void set_max_list_height(float height);
+        [[nodiscard]] auto max_list_height() const noexcept -> float;
 
         void open();
         void close();
@@ -103,7 +120,13 @@ namespace nandina::widget
         void sync_portal();
         void refresh_portal();
         void close_portal();
+        /// 关闭浮层；revert=false 用于“提交后关闭”路径，避免把刚提交的值回退。
+        void close_with_revert(bool revert);
         void preview_selected_index(int index);
+        /// 树内回退路径的弹出列表最大高度（不含 portal 托管路径）。
+        [[nodiscard]] auto tree_popup_height() const -> float;
+        [[nodiscard]] auto popup_content_height() const -> float;
+        void reveal_popup_selected();
 
         void rebuild_texts();
         void apply_text_styles();
@@ -114,12 +137,20 @@ namespace nandina::widget
         RovingFocus focus_;
         primitives::Text value_text_;
         std::vector<std::shared_ptr<primitives::Text>> option_texts_;
+        /// -1 表示无选中（placeholder 态）；构造时若有选项默认选首项以保持兼容。
         int selected_index_ = 0;
-        /// 打开弹窗前已提交的索引：供键盘预览后确认补发事件，或在取消关闭时回退预览。
+        std::string placeholder_;
+        /// 打开弹窗前已提交的索引；nullopt 表示打开时无选中（取消后恢复无选中）。
         std::optional<int> open_committed_index_;
+        std::unique_ptr<internal::PopupScrollState> popup_scroll_;
+        int popup_hovered_index_ = -1;
+        float popup_viewport_height_ = 0.0F;
+        float max_list_height_ = 320.0F;
         bool open_ = false;
         bool disabled_ = false;
         bool focused_ = false;
+        bool hovered_ = false;
+        bool pressed_ = false;
         std::function<void(int)> on_change_;
         reactive::Event<int> selection_changed_;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。

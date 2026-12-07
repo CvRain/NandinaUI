@@ -45,6 +45,7 @@
 | `set_items(std::vector<MenuItem>)` / `items()` / `item_count()` | 设置或查询菜单条目列表 |
 | `set_selection_mode(MenuSelectionMode)` / `selection_mode()` / `checked_ids()` / `set_checked(id, bool)` | 勾选模式与静默勾选控制（`set_checked` 不做 `single` 模式互斥） |
 | `open_at(foundation::NanPoint screen_position)` / `close()` / `is_open()` / `active_index()` | 在屏幕坐标处锚定 `1×1` 矩形弹出菜单（无目标时为 no-op）、关闭及状态查询 |
+| `set_max_list_height(float)` / `max_list_height()` | 条目列表视口最大高度（默认 `320.0F`；`0` 只受屏幕可用空间限制；负数/非有限抛 `std::invalid_argument`） |
 | `set_on_select(std::function<void(std::string_view)>)` / `item_selected()` | 选中回调与 `const reactive::Event<std::string>&` |
 | `set_on_submenu(std::function<void(std::string_view)>)` / `set_on_close(std::function<void()>)` | 子菜单展开与关闭回调 |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(DropdownMenuRecipeRule)` / `resolved_style()` | 复用 `DropdownMenuRecipe` 主题、实例覆盖与解析样式 |

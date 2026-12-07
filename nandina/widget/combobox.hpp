@@ -117,6 +117,9 @@ namespace nandina::widget
         void open();
         void close();
         [[nodiscard]] auto is_open() const -> bool;
+        /// 候选列表视口最大高度（默认 320；0 表示只受屏幕可用空间限制）。
+        void set_max_list_height(float height);
+        [[nodiscard]] auto max_list_height() const noexcept -> float;
         /// 高亮项在**过滤后列表**中的下标；-1 表示无。
         [[nodiscard]] auto active_index() const -> int;
 
@@ -180,6 +183,8 @@ namespace nandina::widget
         void handle_capture_enter();
         /// 用户选中（Enter / 点击行）：写文本、写选中、通知并关闭。
         void activate_id(std::string_view id);
+        /// Popover 打开回调：同步列表与焦点归还（包括点击触发框直接走 Popover::toggle 的路径）。
+        void handle_opened();
         /// Popover 关闭回调：提交未匹配文本、复位瞬态并转发用户回调。
         void handle_closed();
         /// 失焦 / 关闭时的一致性收尾（见 allow_custom_value 的规则）。
@@ -209,7 +214,14 @@ namespace nandina::widget
         bool focused_ = false;
         /// 打开浮层后需要把焦点交还输入框；首次尝试可能早于浮层托管完成。
         bool focus_restore_pending_ = false;
+        /// 是否正在按当前输入文本筛选：仅携带已提交选中项的标签打开时先展示全量选项，
+        /// 用户开始编辑或显式 `set_text()` 后才启用子串过滤。
+        bool filter_active_ = false;
+        /// 标记本轮 `popover_->open()` 由 Combobox 自身发起，避免 `handle_opened()` 重复刷新或
+        /// 覆盖 `Up`/`Down` 打开时预设的首/末项高亮。
+        bool opening_programmatically_ = false;
 
+        float max_list_height_ = 320.0F;
         std::function<void(std::string_view, std::string_view)> on_change_;
         reactive::Event<std::string> item_selected_;
         std::function<void()> on_close_;

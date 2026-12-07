@@ -63,6 +63,10 @@ namespace nandina::widget
         [[nodiscard]] auto is_open() const -> bool;
         [[nodiscard]] auto active_index() const -> int;
 
+        /// 列表视口最大高度（默认 320；0 表示只受屏幕可用空间限制）。
+        void set_max_list_height(float height);
+        [[nodiscard]] auto max_list_height() const noexcept -> float;
+
         void set_on_select(std::function<void(std::string_view id)> callback);
         [[nodiscard]] auto item_selected() const -> const reactive::Event<std::string>&;
         void set_on_submenu(std::function<void(std::string_view id)> callback);

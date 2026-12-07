@@ -1188,6 +1188,11 @@ namespace nandina::render
         if (!std::isfinite(saved_scale_y) || saved_scale_y <= 0.0F) {
             saved_scale_y = 1.0F;
         }
+        const bool was_clipped = SDL_RenderClipEnabled(renderer_);
+        SDL_Rect saved_clip {};
+        if (was_clipped) {
+            check_sdl(SDL_GetRenderClipRect(renderer_, &saved_clip), "SDL_GetRenderClipRect");
+        }
         const auto scale = std::max(font_size / 8.0F, 0.5F);
         const float target_scale_x = saved_scale_x * scale;
         const float target_scale_y = saved_scale_y * scale;
@@ -1195,6 +1200,31 @@ namespace nandina::render
             SDL_SetRenderScale(renderer_, target_scale_x, target_scale_y),
             "SDL_SetRenderScale"
         );
+        if (was_clipped) {
+            // SDL_SetRenderClipRect operates in the active render scale space; rescale the
+            // clip rect inversely while scale is temporarily boosted so the clip stays fixed
+            // in screen coordinates instead of shifting by `scale`.
+            const int clip_left =
+                static_cast<int>(std::floor(static_cast<float>(saved_clip.x) / scale));
+            const int clip_top =
+                static_cast<int>(std::floor(static_cast<float>(saved_clip.y) / scale));
+            const int clip_right = static_cast<int>(
+                std::ceil(static_cast<float>(saved_clip.x + saved_clip.w) / scale)
+            );
+            const int clip_bottom = static_cast<int>(
+                std::ceil(static_cast<float>(saved_clip.y + saved_clip.h) / scale)
+            );
+            const SDL_Rect scaled_clip {
+                .x = clip_left,
+                .y = clip_top,
+                .w = std::max(0, clip_right - clip_left),
+                .h = std::max(0, clip_bottom - clip_top),
+            };
+            check_sdl(
+                SDL_SetRenderClipRect(renderer_, &scaled_clip),
+                "SDL_SetRenderClipRect(draw_text)"
+            );
+        }
         const std::string owned(text);
         check_sdl(
             SDL_RenderDebugText(renderer_, pos.get_x() / scale, pos.get_y() / scale, owned.c_str()),
@@ -1204,6 +1234,12 @@ namespace nandina::render
             SDL_SetRenderScale(renderer_, saved_scale_x, saved_scale_y),
             "SDL_SetRenderScale(restore)"
         );
+        if (was_clipped) {
+            check_sdl(
+                SDL_SetRenderClipRect(renderer_, &saved_clip),
+                "SDL_SetRenderClipRect(restore)"
+            );
+        }
     }
 
     auto SdlRenderDevice::supports_alpha_textures() const -> bool {

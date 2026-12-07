@@ -105,6 +105,10 @@ namespace nandina::widget
         void set_placement(OverlayPlacement placement);
         void set_alignment(OverlayAlignment alignment);
         void set_gap(float gap);
+        /// 列表视口最大高度（逻辑像素）。默认 320；0 表示只受锚点/窗口可用空间限制。
+        /// 面板会按此上限滚动，不会把整屏拉满。
+        void set_max_list_height(float height);
+        [[nodiscard]] auto max_list_height() const noexcept -> float;
 
         /// 高级接口：以完整 NanTheme 覆盖控件主题（面板与条目一并覆盖，不再跟随系统切换）。
         void set_theme(theme::NanTheme theme);
@@ -154,6 +158,10 @@ namespace nandina::widget
         void sync_surface_style();
         /// 打开状态下让浮层按新的条目列表重新测量；树遍历期间延迟到安全提交点。
         void reflow_if_open();
+        /// 父列表滚动时关闭已打开的子菜单；布局/输入遍历期间延迟到安全提交点。
+        void close_submenu_for_scroll();
+
+        float max_list_height_ = 320.0F;
 
         /// 菜单表面（Popover 的 content）。持有条目模型并负责渲染 / 键盘。
         std::shared_ptr<internal::MenuSurface> surface_;

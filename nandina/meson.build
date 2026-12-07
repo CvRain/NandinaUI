@@ -207,6 +207,7 @@ module_widget = files(
     'widget/internal/dismiss_layer.hpp',
     'widget/internal/dismiss_layer.cpp',
     'widget/internal/focus_scope.hpp',
+    'widget/internal/popup_scroll.hpp',
     'widget/internal/text_style_bridge.hpp',
     'widget/internal/focus_scope.cpp',
     'widget/internal/item_host.hpp',

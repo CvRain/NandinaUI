@@ -6,9 +6,11 @@
 #include <nandina/foundation/composition.hpp>
 #include <nandina/foundation/contrast.hpp>
 #include <nandina/reactive/graph.hpp>
+#include <nandina/render/render_device.hpp>
 #include <nandina/scene/input_event.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
+#include <nandina/text/text_layout.hpp>
 #include <nandina/theme/design_system.hpp>
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/build_context.hpp>
@@ -20,6 +22,7 @@
 
 #include <cstdio>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -153,6 +156,27 @@ namespace
         void key(foundation::LogicalKey code) {
             tree.dispatch_key(scene::KeyEvent(code, scene::KeyEvent::Action::press));
         }
+
+        /// 结果列表：DismissLayer → FocusScope → Shell → Panel → ResultSurface。
+        [[nodiscard]] auto surface() const -> scene::NanControl* {
+            auto* layer = host->layer_at(1);
+            auto* root = layer != nullptr ? layer->layout_root() : nullptr;
+            if (root == nullptr || root->child_count() == 0) {
+                return nullptr;
+            }
+            auto* dismiss = root->get_child(0)->as_control();
+            auto* scope = dismiss != nullptr && dismiss->child_count() > 0
+                ? dismiss->get_child(0)->as_control()
+                : nullptr;
+            auto* shell = scope != nullptr && scope->child_count() > 0
+                ? scope->get_child(0)->as_control()
+                : nullptr;
+            auto* panel = shell != nullptr && shell->child_count() > 0
+                ? shell->get_child(0)->as_control()
+                : nullptr;
+            return panel != nullptr && panel->child_count() > 1 ? panel->get_child(1)->as_control()
+                                                                : nullptr;
+        }
     };
 } // namespace
 
@@ -177,7 +201,6 @@ TEST_CASE("command palette filters by label and ignores shortcuts", "[command-pa
     // shortcut 只是展示提示，不参与匹配（menu_model.md 规则 2）。
     harness.palette->set_query("Ctrl+N");
     REQUIRE(harness.palette->filtered_ids().empty());
-    REQUIRE(harness.palette->hidden_result_count() == 0);
 
     // 边界：没有匹配时也不崩，列表为空。
     harness.palette->set_query("绝对不存在的命令");
@@ -264,24 +287,44 @@ TEST_CASE("command palette checkbox items toggle without closing", "[command-pal
 }
 
 TEST_CASE(
-    "command palette caps visible results and reports the hidden count",
-    "[command-palette][limit]"
+    "command palette scrolls long result lists with a pixel height cap",
+    "[command-palette][scroll]"
 ) {
-    PaletteHarness harness;
+    std::vector<widget::MenuItem> items;
+    items.reserve(50);
+    for (int i = 0; i < 50; ++i) {
+        items.push_back(
+            widget::MenuItem {
+                .id = "cmd-" + std::to_string(i),
+                .label = "Command " + std::to_string(i),
+            }
+        );
+    }
+    PaletteHarness harness(std::move(items));
+    harness.palette->set_max_list_height(80.0F);
     harness.open();
-    REQUIRE(harness.palette->hidden_result_count() == 0);
+    REQUIRE(harness.palette->filtered_ids().size() == 50);
+    auto* surface = harness.surface();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->height() <= 80.0F);
 
-    harness.palette->set_max_visible_results(2);
-    REQUIRE(harness.palette->filtered_ids().size() == 2);
-    REQUIRE(harness.palette->hidden_result_count() == 2);
+    const float first_before = surface->get_child(0)->as_control()->position().get_y();
+    const auto center = surface->global_bounds().get_center();
+    harness.tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(center, foundation::NanPoint(0.0F, -2.0F))
+    );
+    harness.layout();
+    REQUIRE(surface->get_child(0)->as_control()->position().get_y() < first_before);
 
-    // 高亮不会落到被裁掉的结果上。
-    harness.key(foundation::LogicalKey::end); // end
-    REQUIRE(harness.palette->active_id() == "file.open");
-
-    harness.palette->set_max_visible_results(8);
-    REQUIRE(harness.palette->hidden_result_count() == 0);
-    REQUIRE(harness.palette->filtered_ids().size() == 4);
+    // Every filtered result stays reachable: End highlights the real last item and
+    // the list scrolls it into view.
+    harness.key(foundation::LogicalKey::end);
+    harness.layout();
+    REQUIRE(harness.palette->active_id() == "cmd-49");
+    auto* last_row = surface->get_child(surface->child_count() - 1)->as_control();
+    REQUIRE(last_row != nullptr);
+    const auto surface_bounds = surface->global_bounds();
+    REQUIRE(last_row->global_bounds().get_bottom() <= surface_bounds.get_bottom() + 1.0F);
 }
 
 TEST_CASE(
@@ -633,4 +676,150 @@ TEST_CASE(
     CHECK(semantics::supports(root->properties.actions, semantics::Action::activate));
     CHECK(tree.perform_semantics_action(palette->semantics_id(), {semantics::Action::activate}));
     CHECK(selected == std::vector<std::string> {"open"});
+}
+
+TEST_CASE("command palette max list height validates input", "[command-palette][scroll]") {
+    auto palette = widget::CommandPalette::create({});
+    REQUIRE_THROWS_AS(palette->set_max_list_height(-1.0F), std::invalid_argument);
+    palette->set_max_list_height(0.0F);
+    REQUIRE(palette->max_list_height() == 0.0F);
+}
+
+TEST_CASE(
+    "command palette reveals leading group header and pages past structural headers",
+    "[command-palette][scroll][regression]"
+) {
+    std::vector<widget::MenuItem> items;
+    items.push_back(widget::MenuItem {.label = "Section 1", .kind = widget::MenuItemKind::label});
+    items.push_back(widget::MenuItem {.id = "cmd-0", .label = "Command 0"});
+    items.push_back(widget::MenuItem {.label = "Section 2", .kind = widget::MenuItemKind::label});
+    for (int i = 1; i < 15; ++i) {
+        items.push_back(
+            widget::MenuItem {
+                .id = "cmd-" + std::to_string(i),
+                .label = "Command " + std::to_string(i),
+            }
+        );
+    }
+    PaletteHarness harness(std::move(items));
+    harness.palette->set_max_list_height(64.0F);
+    harness.open();
+    REQUIRE(harness.palette->active_id() == "cmd-0");
+
+    // PageDown from cmd-0 must advance past the structural "Section 2" header (not stall).
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::page_down, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    REQUIRE(harness.palette->active_id() != "cmd-0");
+
+    // End then Home must bring the leading "Section 1" header back to y == 0.
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    REQUIRE(harness.palette->active_id() == "cmd-0");
+    auto* surface = harness.surface();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->child_count() > 0);
+    const auto* header = surface->get_child(0)->as_control();
+    REQUIRE(header != nullptr);
+    REQUIRE(header->position().get_y() == Catch::Approx(0.0F));
+}
+
+TEST_CASE(
+    "command palette rows and empty hint use the tree text pipeline and restyle on regrowth",
+    "[command-palette][render][text]"
+) {
+    class CountingRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            const foundation::NanPoint,
+            const foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    class FallbackRecorder final: public render::IRenderDevice {
+    public:
+        std::vector<std::string> fallback_texts;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            const std::string_view text,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {
+            fallback_texts.emplace_back(text);
+        }
+    };
+
+    CountingRenderer renderer;
+    PaletteHarness harness;
+    harness.tree.set_default_text_pipeline(
+        text::TextPipeline {
+            .backend = &text::deterministic_text_layout_backend(),
+            .renderer = &renderer,
+        }
+    );
+    harness.open();
+
+    FallbackRecorder initial_draw;
+    harness.tree.draw(initial_draw);
+    CHECK(renderer.draws >= 8);
+    CHECK(initial_draw.fallback_texts.empty());
+
+    // Narrow to empty state: the empty hint must also use the tree text pipeline.
+    const int draws_before_empty = renderer.draws;
+    harness.palette->set_query("no-such-command");
+    harness.layout();
+    FallbackRecorder empty_draw;
+    harness.tree.draw(empty_draw);
+    CHECK(renderer.draws > draws_before_empty);
+    CHECK(empty_draw.fallback_texts.empty());
+
+    // Clear query to recreate rows from 0 -> N: newly created rows must receive
+    // both the resolved style (non-zero row height) and the tree text pipeline.
+    const int draws_before_regrow = renderer.draws;
+    harness.palette->clear_query();
+    harness.layout();
+    auto* surface = harness.surface();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->child_count() == 6);
+    const auto* first_row = surface->get_child(0)->as_control();
+    REQUIRE(first_row != nullptr);
+    CHECK(first_row->height() == Catch::Approx(kDefaultItemHeight));
+
+    FallbackRecorder regrow_draw;
+    harness.tree.draw(regrow_draw);
+    CHECK(renderer.draws > draws_before_regrow);
+    CHECK(regrow_draw.fallback_texts.empty());
 }

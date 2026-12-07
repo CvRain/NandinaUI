@@ -53,7 +53,7 @@
 - [统一输入、焦点与文本编辑](focus_and_input.md)：输入模态、焦点环策略、键身份、文本输入会话与 IME。
 - [浮层架构](overlay_architecture.md)：`OverlayHost`、portal 生命周期、锚定定位与焦点作用域。
 - [菜单族条目模型](menu_model.md)：`MenuItem` 模型、漫游焦点与勾选/激活语义。
-- [浮层长列表滚动草案](popup_list_scrolling.md)：Select/菜单族/Combobox/CommandPalette 的共享滚动模型、高度/flip 与命中契约（草案）。
+- [浮层长列表滚动契约](popup_list_scrolling.md)：Select/菜单族/Combobox/CommandPalette 的共享滚动模型、高度/flip、裁剪/命中与 Select 无选中态契约（已实现，待审）。
 - [Dialog 与 Sheet 契约](dialog_migration.md)：模态对话框与边缘抽屉的槽位、关闭与焦点恢复规则。
 - [折叠内容组件](disclosure_components.md)：`Collapsible` 与 `Accordion` 的展开状态与键盘漫游契约。
 - [数据组件与虚拟化](data_components_and_virtualization.md)：`SelectionModel`、`DataTable`、`ListView`、`TreeView` 与 `Table` 契约。

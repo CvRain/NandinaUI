@@ -13,6 +13,7 @@
 
 #include "command_palette.hpp"
 
+#include "internal/popup_scroll.hpp"
 #include "internal/text_style_bridge.hpp"
 
 #include "../foundation/input.hpp"
@@ -77,10 +78,6 @@ namespace nandina::widget
         /// 勾选指示的占位尺寸与间距（与 DropdownMenu 同值，两个菜单族控件保持一致）。
         constexpr float kIndicatorSize = 16.0F;
         constexpr float kIndicatorGap = 8.0F;
-
-        [[nodiscard]] auto is_structural(const MenuItem& item) -> bool {
-            return item.kind == MenuItemKind::label || item.kind == MenuItemKind::separator;
-        }
 
         /// 遮罩与面板共用的淡入淡出行为：进场 ease_out，退场 ease_in（同 Dialog）。
         [[nodiscard]] auto fade_behavior(const theme::DesignSystem& system, const bool entering)
@@ -225,7 +222,15 @@ namespace nandina::widget
                     );
                 }
                 if (kind_ == MenuItemKind::label) {
-                    (void)label_text_.measure_layout(foundation::NanLayoutConstraints::loose());
+                    const auto label_constraints = std::isfinite(constraints.max_width)
+                        ? foundation::NanLayoutConstraints {
+                              .min_width = 0.0F,
+                              .max_width = std::max(0.0F, constraints.max_width - m.item_padding_x * 2.0F),
+                              .min_height = 0.0F,
+                              .max_height = m.item_height,
+                          }
+                        : foundation::NanLayoutConstraints::loose();
+                    (void)label_text_.measure_layout(label_constraints);
                     return constraints.constrain(
                         foundation::NanSize(
                             label_text_.measured_text_width() + m.item_padding_x * 2.0F,
@@ -233,10 +238,24 @@ namespace nandina::widget
                         )
                     );
                 }
-                (void)label_text_.measure_layout(foundation::NanLayoutConstraints::loose());
+                float reserved_width = m.item_padding_x * 2.0F;
+                if (kind_ == MenuItemKind::checkbox || kind_ == MenuItemKind::radio) {
+                    reserved_width += std::min(kIndicatorSize, std::max(0.0F, m.item_height) * 0.5F)
+                        + kIndicatorGap;
+                }
                 if (!shortcut_.empty()) {
                     (void)shortcut_text_.measure_layout(foundation::NanLayoutConstraints::loose());
+                    reserved_width += shortcut_text_.measured_text_width() + m.item_padding_x;
                 }
+                const auto label_constraints = std::isfinite(constraints.max_width)
+                    ? foundation::NanLayoutConstraints {
+                          .min_width = 0.0F,
+                          .max_width = std::max(0.0F, constraints.max_width - reserved_width),
+                          .min_height = 0.0F,
+                          .max_height = m.item_height,
+                      }
+                    : foundation::NanLayoutConstraints::loose();
+                (void)label_text_.measure_layout(label_constraints);
                 return constraints.constrain(
                     foundation::NanSize(constraints.max_width, m.item_height)
                 );
@@ -396,6 +415,20 @@ namespace nandina::widget
                 }
             }
 
+            void apply_default_text_pipeline(const text::TextPipeline& pipeline) override {
+                label_text_.apply_default_text_pipeline(pipeline);
+                shortcut_text_.apply_default_text_pipeline(pipeline);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+
+            void apply_font_context(text::FontPipelineCache& context) override {
+                label_text_.apply_font_context(context);
+                shortcut_text_.apply_font_context(context);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+
             std::size_t row_index_ = 0;
             bool list_disabled_ = false;
             MenuItemKind kind_ = MenuItemKind::action;
@@ -426,14 +459,17 @@ namespace nandina::widget
                 // 菜单语义：焦点移动不改值，激活由 Enter / 点击显式触发。
                 focus_.set_movement(RovingMovement::focus_only);
                 focus_.set_orientation(RovingOrientation::vertical);
+                set_overflow(scene::ControlOverflow::clip);
             }
 
             /// 就地替换结果行（不重建浮层，因此不会打断查询与焦点）。
-            void
-            set_rows(std::vector<MenuItem> rows, const std::size_t hidden, const bool searching) {
+            void set_rows(std::vector<MenuItem> rows, const bool searching) {
                 rows_ = std::move(rows);
-                hidden_ = hidden;
                 searching_ = searching;
+                hovered_ = -1;
+                row_tops_.clear();
+                row_bottoms_.clear();
+                scroll_.reset();
                 // 可见子节点数多于行数时多出的是待删除的旧行，这里按需补齐 / 裁剪。
                 while (child_count() > rows_.size()) {
                     if (auto* last = get_child(child_count() - 1); last != nullptr) {
@@ -441,17 +477,25 @@ namespace nandina::widget
                     }
                 }
                 while (child_count() < rows_.size()) {
-                    add_child(std::make_shared<CommandPaletteRow>());
+                    auto row = std::make_shared<CommandPaletteRow>();
+                    if (style_ready_) {
+                        row->set_style(style_, context_);
+                    }
+                    add_child(std::move(row));
                 }
                 for (std::size_t i = 0; i < rows_.size(); ++i) {
                     if (auto* row = dynamic_row(i); row != nullptr) {
                         row->set_row_index(i);
                         row->set_list_disabled(disabled_);
                         row->sync(rows_[i]);
+                        if (style_ready_) {
+                            row->set_style(style_, context_);
+                        }
                     }
                 }
                 sync_hint();
                 sync_focus();
+                reveal_pending_ = true;
                 mark_layout_dirty();
                 mark_semantics_dirty();
                 mark_dirty(scene::DirtyFlags::paint);
@@ -463,6 +507,7 @@ namespace nandina::widget
             ) {
                 style_ = std::move(style);
                 context_ = context;
+                style_ready_ = true;
                 for (std::size_t i = 0; i < child_count(); ++i) {
                     if (auto* row = dynamic_row(i); row != nullptr) {
                         row->set_style(style_, context_);
@@ -514,50 +559,104 @@ namespace nandina::widget
                 return rows_;
             }
 
-            [[nodiscard]] auto hidden_count() const -> std::size_t {
-                return hidden_;
+            void set_max_list_height(const float height) noexcept {
+                max_list_height_ = std::isfinite(height) ? std::max(0.0F, height) : 0.0F;
+                mark_layout_dirty();
+            }
+
+            void reset_scroll() {
+                scroll_.reset();
+                hovered_ = -1;
+                reveal_pending_ = true;
+                mark_layout_dirty();
             }
 
             /// 让高亮落在首 / 末个可聚焦条目。空结果时为 -1。
             void set_active_edge(const bool from_end) {
-                if (rows_.empty()) {
-                    focus_.set_active_index(-1);
-                    refresh_row_states();
-                    return;
-                }
-                focus_.set_active_index(from_end ? static_cast<int>(rows_.size()) - 1 : 0);
-                // set_active_index 不做可聚焦性校验，这里自己纠正到最近的可聚焦条目。
-                if (active_index() >= 0 && !is_focusable_at(active_index())) {
-                    const int step = from_end ? -1 : 1;
-                    for (int i = active_index();
-                         i >= 0 && static_cast<std::size_t>(i) < rows_.size();
-                         i += step)
-                    {
-                        if (is_focusable_at(i)) {
-                            focus_.set_active_index(i);
-                            break;
-                        }
-                    }
-                }
+                hovered_ = -1;
+                focus_.set_active_index(edge_focusable(from_end));
+                reveal_pending_ = true;
                 refresh_row_states();
+                mark_layout_dirty();
             }
 
             void set_active_index(const int index) {
                 focus_.set_active_index(index);
                 refresh_row_states();
+                reveal_pending_ = true;
+                mark_layout_dirty();
             }
 
             /// 高亮沿列表移动；返回 false 表示这个键不归漫游管（Enter / Escape 等）。
             auto handle_navigation_key(const scene::KeyEvent& event) -> bool {
+                if (event.logical_key() == foundation::LogicalKey::page_up
+                    || event.logical_key() == foundation::LogicalKey::page_down)
+                {
+                    const bool down = event.logical_key() == foundation::LogicalKey::page_down;
+                    const int target = page_target(down);
+                    if (target >= 0) {
+                        focus_.set_active_index(target);
+                        hovered_ = -1;
+                        refresh_row_states();
+                        reveal_pending_ = true;
+                        mark_layout_dirty();
+                    }
+                    return true;
+                }
                 const auto intent = focus_.handle_key(event);
                 if (!intent.has_value()) {
                     return false;
                 }
+                hovered_ = -1;
                 refresh_row_states();
+                reveal_pending_ = true;
+                mark_layout_dirty();
                 return true;
             }
 
             auto on_input(scene::InputEvent& event) -> bool override {
+                if (event.type() == scene::EventType::mouse_wheel) {
+                    auto& wheel = static_cast<scene::MouseWheelEvent&>(event);
+                    const auto local = to_local(wheel.screen_pos());
+                    if (!contains_point(local)) {
+                        return false;
+                    }
+                    const float step = std::max(1.0F, style_.metrics.item_height);
+                    const float before = scroll_.offset();
+                    scroll_.scroll_by(-wheel.delta().get_y() * step);
+                    if (scroll_.offset() != before) {
+                        reveal_pending_ = false;
+                        hovered_ = -1;
+                        refresh_row_states();
+                        mark_layout_dirty();
+                    }
+                    event.accept();
+                    return true;
+                }
+                if (event.type() == scene::EventType::mouse_leave) {
+                    if (hovered_ >= 0) {
+                        hovered_ = -1;
+                        refresh_row_states();
+                    }
+                    return false;
+                }
+                if (event.type() == scene::EventType::mouse_move) {
+                    auto& move = static_cast<scene::MouseMoveEvent&>(event);
+                    const auto local = to_local(move.screen_pos());
+                    if (!contains_point(local)) {
+                        return false;
+                    }
+                    const int index = row_index_at(local.get_y());
+                    if (index == hovered_) {
+                        return false;
+                    }
+                    hovered_ = index;
+                    if (index >= 0 && is_focusable_at(index)) {
+                        focus_.set_active_index(index);
+                    }
+                    refresh_row_states();
+                    return false;
+                }
                 if (event.type() != scene::EventType::mouse_button) {
                     return false;
                 }
@@ -651,26 +750,64 @@ namespace nandina::widget
                 if (extra > 0.0F) {
                     height += extra;
                 }
-                return constraints.constrain(foundation::NanSize(width, height));
+                const float available = max_list_height_ > 0.0F
+                    ? std::min(constraints.max_height, max_list_height_)
+                    : constraints.max_height;
+                return constraints.constrain(
+                    foundation::NanSize(width, std::min(height, available))
+                );
             }
 
             void on_layout() override {
+                row_tops_.resize(child_count());
+                row_bottoms_.resize(child_count());
                 float y = 0.0F;
+                for (std::size_t i = 0; i < child_count(); ++i) {
+                    auto* row = dynamic_row(i);
+                    if (row == nullptr) {
+                        row_tops_[i] = y;
+                        row_bottoms_[i] = y;
+                        continue;
+                    }
+                    const auto measured = row->measured_size();
+                    row_tops_[i] = y;
+                    y += measured.get_height();
+                    row_bottoms_[i] = y;
+                }
+                scroll_.set_metrics(y + extra_height(), height());
+                if (reveal_pending_) {
+                    reveal_pending_ = false;
+                    const int active = focus_.active_index();
+                    if (active >= 0 && static_cast<std::size_t>(active) < row_tops_.size()) {
+                        const float top = active == edge_focusable(false)
+                            ? 0.0F
+                            : row_tops_[static_cast<std::size_t>(active)];
+                        const float bottom = active == edge_focusable(true)
+                            ? scroll_.content_height()
+                            : row_bottoms_[static_cast<std::size_t>(active)];
+                        (void)scroll_.reveal(top, bottom);
+                    }
+                }
+                const float offset = scroll_.offset();
                 for (std::size_t i = 0; i < child_count(); ++i) {
                     auto* row = dynamic_row(i);
                     if (row == nullptr) {
                         continue;
                     }
-                    const auto measured = row->measured_size();
-                    row->measure_layout(
+                    const float row_height = row_bottoms_[i] - row_tops_[i];
+                    (void)row->measure_layout(
                         foundation::NanLayoutConstraints::tight(
-                            foundation::NanSize(width(), measured.get_height())
+                            foundation::NanSize(width(), row_height)
                         )
                     );
                     row->layout_to(
-                        foundation::NanRect::from_xywh(0.0F, y, width(), measured.get_height())
+                        foundation::NanRect::from_xywh(
+                            0.0F,
+                            row_tops_[i] - offset,
+                            width(),
+                            row_height
+                        )
                     );
-                    y += measured.get_height();
                 }
                 if (!hint_.empty()) {
                     (void)hint_text_.measure_layout(foundation::NanLayoutConstraints::loose());
@@ -700,30 +837,69 @@ namespace nandina::widget
 
             /// 指针 y → 行下标；落在结构条目或空白上时返回 -1。
             [[nodiscard]] auto row_index_at(const float local_y) const -> int {
-                float y = 0.0F;
-                for (std::size_t i = 0; i < child_count(); ++i) {
-                    auto* row = dynamic_row(i);
-                    if (row == nullptr) {
-                        continue;
-                    }
-                    const float next = y + row->size().get_height();
-                    if (local_y >= y && local_y < next) {
+                if (!std::isfinite(local_y) || local_y < 0.0F || local_y > height()) {
+                    return -1;
+                }
+                const float content_y = local_y + scroll_.offset();
+                for (std::size_t i = 0; i < row_tops_.size(); ++i) {
+                    if (content_y >= row_tops_[i] && content_y < row_bottoms_[i]) {
                         return is_focusable_at(static_cast<int>(i)) ? static_cast<int>(i) : -1;
                     }
-                    y = next;
                 }
                 return -1;
             }
 
-            /// 空结果 / 上限提示文本。测量与绘制都用它，避免两处各算一遍。
+            [[nodiscard]] auto edge_focusable(const bool from_end) const -> int {
+                for (std::size_t offset = 0; offset < rows_.size(); ++offset) {
+                    const auto index = from_end ? rows_.size() - 1 - offset : offset;
+                    if (menu_item_is_focusable(rows_[index])) {
+                        return static_cast<int>(index);
+                    }
+                }
+                return -1;
+            }
+
+            /// Page within the list viewport; fully visible lists page to the edge.
+            [[nodiscard]] auto page_target(const bool down) const -> int {
+                const int first = edge_focusable(false);
+                if (first < 0) {
+                    return -1;
+                }
+                const int last = edge_focusable(true);
+                if (scroll_.content_height() <= scroll_.viewport_height()) {
+                    return down ? last : first;
+                }
+                const float item_h = std::max(1.0F, style_.metrics.item_height);
+                const float budget = std::max(item_h, scroll_.viewport_height() - item_h);
+                const int start = focus_.active_index();
+                int target = is_focusable_at(start) ? start : -1;
+                int index = target >= 0 ? target : (down ? -1 : static_cast<int>(rows_.size()));
+                float travelled = 0.0F;
+                while (true) {
+                    index += down ? 1 : -1;
+                    if (index < 0 || static_cast<std::size_t>(index) >= rows_.size()) {
+                        break;
+                    }
+                    const float row_height = index < static_cast<int>(row_bottoms_.size())
+                        ? row_bottoms_[static_cast<std::size_t>(index)]
+                            - row_tops_[static_cast<std::size_t>(index)]
+                        : style_.metrics.item_height;
+                    travelled += std::max(0.0F, row_height);
+                    if (menu_item_is_focusable(rows_[static_cast<std::size_t>(index)])) {
+                        target = index;
+                    }
+                    if (travelled >= budget && target != start && target >= 0) {
+                        break;
+                    }
+                }
+                return target >= 0 ? target : (down ? last : first);
+            }
+
+            /// 空结果提示文本。测量与绘制都用它，避免两处各算一遍。
             void sync_hint() {
                 std::string text;
                 if (rows_.empty()) {
                     text = searching_ ? "没有匹配的命令" : "输入以搜索命令";
-                }
-                else if (hidden_ > 0) {
-                    // 不假装能滚动：如实告诉用户还有多少条，以及怎么继续缩小范围。
-                    text = "还有 " + std::to_string(hidden_) + " 条，继续输入以缩小范围";
                 }
                 if (hint_ == text) {
                     return;
@@ -780,17 +956,31 @@ namespace nandina::widget
                 if (rows_.empty()) {
                     return style_.metrics.item_height;
                 }
-                if (hidden_ > 0) {
-                    return style_.metrics.item_height;
-                }
                 return 0.0F;
+            }
+
+            void apply_default_text_pipeline(const text::TextPipeline& pipeline) override {
+                hint_text_.apply_default_text_pipeline(pipeline);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+
+            void apply_font_context(text::FontPipelineCache& context) override {
+                hint_text_.apply_font_context(context);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
             }
 
             std::function<void(std::string_view)> on_activate_;
             std::vector<MenuItem> rows_;
-            std::size_t hidden_ = 0;
+            std::vector<float> row_tops_;
+            std::vector<float> row_bottoms_;
+            internal::PopupScrollState scroll_;
+            float max_list_height_ = 320.0F;
+            bool reveal_pending_ = false;
             bool searching_ = false;
             bool disabled_ = false;
+            bool style_ready_ = false;
             int hovered_ = -1;
             RovingFocus focus_;
             std::string hint_;
@@ -868,12 +1058,16 @@ namespace nandina::widget
                         .max_height = constraints.max_height,
                     }
                 );
+                const float list_max_height = std::max(
+                    0.0F,
+                    constraints.max_height - m.panel_padding * 2.0F - query.get_height() - m.gap
+                );
                 const auto list = surface_->measure_layout(
                     foundation::NanLayoutConstraints {
                         .min_width = 0.0F,
                         .max_width = inner_width,
                         .min_height = 0.0F,
-                        .max_height = constraints.max_height,
+                        .max_height = list_max_height,
                     }
                 );
                 const float height =
@@ -888,7 +1082,7 @@ namespace nandina::widget
                 const float inner_width = std::max(0.0F, width() - m.panel_padding * 2.0F);
                 float y = m.panel_padding;
                 const auto query_height = field_->measured_size().get_height();
-                field_->measure_layout(
+                (void)field_->measure_layout(
                     foundation::NanLayoutConstraints::tight(
                         foundation::NanSize(inner_width, query_height)
                     )
@@ -898,7 +1092,7 @@ namespace nandina::widget
                 );
                 y += query_height + m.gap;
                 const float list_height = std::max(0.0F, height() - m.panel_padding - y);
-                surface_->measure_layout(
+                (void)surface_->measure_layout(
                     foundation::NanLayoutConstraints::tight(
                         foundation::NanSize(inner_width, list_height)
                     )
@@ -969,7 +1163,18 @@ namespace nandina::widget
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
                 -> foundation::NanSize override {
-                const auto measured = panel_->measure_layout(constraints);
+                // 扣除顶部偏移与底部留白，避免长列表在 max_list_height == 0 或短视口下贴底溢出。
+                constexpr float bottom_margin = 16.0F;
+                const auto available_panel_height =
+                    std::max(0.0F, constraints.max_height - top_offset_ - bottom_margin);
+                const auto measured = panel_->measure_layout(
+                    foundation::NanLayoutConstraints {
+                        .min_width = 0.0F,
+                        .max_width = constraints.max_width,
+                        .min_height = 0.0F,
+                        .max_height = available_panel_height,
+                    }
+                );
                 // 高度吃掉整层：居中因此只在水平方向生效（见类注释）。
                 return constraints.constrain(
                     foundation::NanSize(measured.get_width(), constraints.max_height)
@@ -980,7 +1185,7 @@ namespace nandina::widget
                 const auto measured = panel_->measured_size();
                 const float panel_width = std::min(measured.get_width(), width());
                 const float panel_height = measured.get_height();
-                panel_->measure_layout(
+                (void)panel_->measure_layout(
                     foundation::NanLayoutConstraints::tight(
                         foundation::NanSize(panel_width, panel_height)
                     )
@@ -1025,6 +1230,7 @@ namespace nandina::widget
         surface_ = std::make_shared<CommandPaletteResultSurface>([this](const std::string_view id) {
             activate_id(id);
         });
+        surface_->set_max_list_height(max_list_height_);
         panel_ = std::make_shared<CommandPalettePanel>(text_field_, surface_);
         shell_ = std::make_shared<CommandPaletteShell>();
         shell_->on_key = [this](scene::InputEvent& event) { return on_input_capture(event); };
@@ -1128,17 +1334,19 @@ namespace nandina::widget
 
     // ─── 结果上限 ────────────────────────────────────────────────────────
 
-    void CommandPalette::set_max_visible_results(const std::size_t count) {
-        max_visible_results_ = std::max<std::size_t>(1, count);
-        refresh_results();
+    void CommandPalette::set_max_list_height(const float height) {
+        if (!std::isfinite(height) || height < 0.0F) {
+            throw std::invalid_argument(
+                "CommandPalette max list height must be finite and non-negative"
+            );
+        }
+        max_list_height_ = height;
+        surface_->set_max_list_height(height);
+        mark_layout_dirty();
     }
 
-    auto CommandPalette::max_visible_results() const -> std::size_t {
-        return max_visible_results_;
-    }
-
-    auto CommandPalette::hidden_result_count() const -> std::size_t {
-        return hidden_results_;
+    auto CommandPalette::max_list_height() const noexcept -> float {
+        return max_list_height_;
     }
 
     // ─── 开关与高亮 ──────────────────────────────────────────────────────
@@ -1153,6 +1361,7 @@ namespace nandina::widget
         // 每次打开都从空查询开始：命令面板是"随手唤起"的浮层，保留上一次的输入会让
         // 第二次打开看到的是一份被过滤过的列表。
         clear_query();
+        surface_->reset_scroll();
         surface_->set_active_edge(false);
 
         // 可见性先于挂载确定（同 Dialog）：树内回退要求自身可见，FocusScope 入树时才能
@@ -1520,7 +1729,6 @@ namespace nandina::widget
 
     void CommandPalette::refresh_results() {
         results_.clear();
-        hidden_results_ = 0;
         const std::string_view needle = text_field_->value();
 
         // 分组保留：`label` 开一组、`separator` 结束一组。整组都无匹配时，该组连同它的
@@ -1575,28 +1783,7 @@ namespace nandina::widget
             results_.pop_back();
         }
 
-        // 上限裁剪：只保留前 N 个可聚焦条目，结构条目随最后一个保留条目一起收尾。
-        if (const auto focusable = filtered_ids().size(); focusable > max_visible_results_) {
-            hidden_results_ = focusable - max_visible_results_;
-            std::size_t kept = 0;
-            std::size_t cut = results_.size();
-            for (std::size_t i = 0; i < results_.size(); ++i) {
-                if (!menu_item_is_focusable(results_[i])) {
-                    continue;
-                }
-                if (kept == max_visible_results_) {
-                    cut = i;
-                    break;
-                }
-                ++kept;
-            }
-            results_.resize(cut);
-            while (!results_.empty() && results_.back().kind == MenuItemKind::separator) {
-                results_.pop_back();
-            }
-        }
-
-        surface_->set_rows(results_, hidden_results_, !needle.empty());
+        surface_->set_rows(results_, !needle.empty());
         mark_layout_dirty();
         mark_semantics_dirty();
     }

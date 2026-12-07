@@ -55,8 +55,7 @@ palette->open();
 | `filtered_ids()` | 当前结果里可聚焦条目的 id，按列表顺序 |
 | `set_query(string)` / `query()` / `clear_query()` | 查询文本；`set_query` 静默（不触发 `on_query_change`） |
 | `set_placeholder(string)` / `placeholder()` | 占位文本 |
-| `set_max_visible_results(n)` / `max_visible_results()` | 结果上限，默认 **8** |
-| `hidden_result_count()` | 因上限未渲染的条数 |
+| `set_max_list_height(float)` / `max_list_height()` | 结果列表视口最大高度，默认 **320**；`0` 表示只受面板/窗口可用高度限制；负数/非有限抛 `std::invalid_argument` |
 | `open()` / `close()` / `toggle()` / `is_open()` | 开关；每次 `open()` 都会清空查询 |
 | `active_index()` / `active_id()` | 当前高亮；`active_index()` 索引的是**渲染出的结果列表**（含分组标题与分隔线），`active_id()` 是无歧义的那个 |
 | `set_selection_mode(MenuSelectionMode)` / `selection_mode()` | 勾选语义，默认 `none`（纯动作面板） |
@@ -76,7 +75,7 @@ palette->open();
 - 分组结构（`MenuItemKind::label` 组标题、`MenuItemKind::separator` 分隔线）在过滤后保留；
   **整组都无匹配时，该组连同标题与分隔线一起消失**。
 - `MenuItemKind::submenu` 条目会被跳过：命令面板要的是"一次激活就执行"，子菜单在这里没有意义。
-- 结果超过上限时只渲染前 N 条，并显示「还有 N 条，继续输入以缩小范围」。
+- 结果全量可达；超出视口时在面板内滚动（wheel / 键盘漫游自动 reveal），不再按条数截断。
 
 ## 键盘与焦点
 
@@ -132,8 +131,7 @@ palette->open();
 
 <!-- TODO: 确认这些空白是否仍然是当前决定；若有取舍理由，补充说明。 -->
 
-- **没有滚动**：结果只按 `set_max_visible_results()` 截断并提示剩余数量。仓库里没有"漫游时
-  滚动进视野"的设施，`DropdownMenu` 也不滚动；这一版选择如实提示而不是假装能滚动。
+- **不画独立滚动条**：结果全量可达并可用 wheel / 键盘滚动，v1 不画可见滚动条，也不做行虚拟化。
 - **不注册全局快捷键**：打开动作由应用触发（例如在窗口里绑定 Ctrl/Cmd+K）。框架不提供快捷键
   注册表，因为"谁来分发按键"取决于应用自己的输入焦点策略。
 - **不接受子菜单**：`MenuItemKind::submenu` 条目在过滤阶段被跳过。

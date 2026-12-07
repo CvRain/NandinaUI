@@ -118,18 +118,12 @@ namespace nandina::widget
         void set_placeholder(std::string placeholder);
         [[nodiscard]] auto placeholder() const -> std::string_view;
 
-        // ─── 结果上限 ────────────────────────────────────────────────────
+        // ─── 结果视口 ────────────────────────────────────────────────────
 
-        /// 最多渲染多少条结果（默认 8）。超出部分不渲染，但 `hidden_result_count()`
-        /// 会如实报告数量，让面板能提示"还有 N 条，继续输入以缩小范围"。
-        ///
-        /// 为什么是上限而不是滚动：仓库里没有"漫游时滚动进视野"的设施，DropdownMenu
-        /// 也不滚动；自造一套滚动会把这一版拖进裁剪与偏移的细节里。命令面板的核心
-        /// 交互本来就是"输入以缩小范围"，因此这一版用上限 + 提示，而不是假装能滚动。
-        void set_max_visible_results(std::size_t count);
-        [[nodiscard]] auto max_visible_results() const -> std::size_t;
-        /// 因上限而未渲染的结果数量。
-        [[nodiscard]] auto hidden_result_count() const -> std::size_t;
+        /// 结果列表视口最大高度（默认 320；0 表示只受面板/窗口可用高度限制）。
+        /// 长列表在面板内滚动，全部结果可达（不再按条数截断）。
+        void set_max_list_height(float height);
+        [[nodiscard]] auto max_list_height() const noexcept -> float;
 
         // ─── 开关与高亮 ──────────────────────────────────────────────────
 
@@ -217,9 +211,7 @@ namespace nandina::widget
         MenuSelectionMode selection_mode_ = MenuSelectionMode::none;
         /// 过滤 + 分组保留之后的结果（只含可聚焦条目）。
         std::vector<MenuItem> results_;
-        /// 因上限而未渲染的数量。
-        std::size_t hidden_results_ = 0;
-        std::size_t max_visible_results_ = 8;
+        float max_list_height_ = 320.0F;
 
         std::shared_ptr<internal::DismissLayer> dismiss_layer_;
         std::shared_ptr<internal::FocusScope> focus_scope_;

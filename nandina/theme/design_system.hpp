@@ -493,8 +493,10 @@ namespace nandina::theme
         BoxStyle container; // 触发字段（关闭态）
         BoxStyle popup; // 弹出列表容器
         TypeStyle value; // 当前选中值文本
+        TypeStyle placeholder; // 无选中时的占位文本
         TypeStyle option; // 选项文本（未选中）
         TypeStyle option_selected; // 选中选项文本
+        ThemeColor option_hover_fill; // 选项行 hover 高亮底（与选中态分离）
         FocusRingStyle focus;
         ControlMetrics
             metrics; // height（字段高）、padding_x、gap（字段与弹窗间距）、min_height（选项行高）
@@ -1065,8 +1067,10 @@ namespace nandina::theme
         std::optional<ThemeScalar> popup_border_width;
         std::optional<ThemeScalar> popup_radius;
         std::optional<ThemeColor> value_color;
+        std::optional<ThemeColor> placeholder_color;
         std::optional<ThemeColor> option_color;
         std::optional<ThemeColor> option_selected_color;
+        std::optional<ThemeColor> option_hover_fill;
         std::optional<ThemeScalar> option_font_size;
         std::optional<ThemeColor> focus_ring_color;
         std::optional<ThemeScalar> focus_ring_width;
@@ -1466,8 +1470,10 @@ namespace nandina::theme
         ResolvedBoxStyle container;
         ResolvedBoxStyle popup;
         ResolvedTypeStyle value;
+        ResolvedTypeStyle placeholder;
         ResolvedTypeStyle option;
         ResolvedTypeStyle option_selected;
+        NanColor option_hover_fill;
         ResolvedFocusRing focus;
         ResolvedControlMetrics metrics;
     };

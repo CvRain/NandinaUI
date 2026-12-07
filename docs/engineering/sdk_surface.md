@@ -18,7 +18,35 @@
 
 ## 2. 三档分类
 
-2026-12-06 v1.0 收口批 2A：表单/展示组件配方与度量一致性修正（experimental 字段/行为增量，待提交；
+2026-12-06 v1.0 收口批 2B：弹层长列表滚动、菜单/命令面板可用性与 Select 无选中态契约
+（experimental 行为/签名增量，待提交；新增 internal 头 `widget/internal/popup_scroll.hpp`，
+header surface 222 = 201 experimental + 21 internal）：
+- 新增 internal `widget/internal/popup_scroll.hpp`：`PopupScrollState`（变高区段 reveal、
+  offset 夹取、can_scroll_up/down）与 `resolve_popup_placement`（先按锚点上下可用空间决定
+  flip，再夹到该侧高度；left/right 不做竖直翻转）。不进入公共表面。
+- `Popover` 新增私有 scrollable-content 配置与内容尺寸失效入口（仅供菜单族 friend 使用，
+  不改变通用 Popover 行为）：面板高度按锚点/视口预算夹取，最大高度上限可选。
+- `Select`：新增 `set_placeholder` / `placeholder`、`has_selection` / `clear_selection`、
+  `set_max_list_height` / `max_list_height`；`selected_index()` 无选中返回 `-1`，
+  `set_selected_index(-1)` 清空，`selected_label()` 无选中返回空；构造仍默认选首项。
+  `SelectVisualState` 改为位掩码（`focused` / `disabled` / `hovered` / `pressed` +
+  `has_select_state()`）；`SelectRecipe` 新增 `placeholder` 文本样式与 `option_hover_fill`，
+  `SelectRecipeRule` 新增 `placeholder_color` / `option_hover_fill`。打开无选中态预览首项，
+  Esc/关闭恢复无选中；关闭态无选中时 Down/`Action::increment` 选首项、Up/`Action::decrement`
+  选末项；`Action::set_value` 只接受合法下标，空串/负数/越界返回 false。popup 支持 wheel /
+  键盘漫游 reveal / `set_max_list_height`，portal 与无 OverlayHost 树内回退共用裁剪、偏移与命中。
+- `SelectRecipe` 的默认状态规则新增 hovered（`accent` 底 + `ring` 边框）与 pressed
+  （`opacity_pressed_overlay` 叠色）。
+- `DropdownMenu` / `ContextMenu` / `Combobox`：新增 `set_max_list_height` / `max_list_height`
+  （默认 320，0 不限）；列表在视口内滚动、行裁剪与命中按内容坐标 + offset；父菜单滚动关闭
+  打开的子菜单；`Combobox` 过滤变化会失效 Popover 高度缓存。
+- `CommandPalette`（破坏性）：删除 `set_max_visible_results` / `max_visible_results` /
+  `hidden_result_count`；结果全量可达并在面板内滚动；新增 `set_max_list_height` /
+  `max_list_height`；Shell 高度预算扣除 top offset / panel padding / query / gap。
+- 契约与实现边界见 [浮层长列表滚动草案](popup_list_scrolling.md)；组件文档与 Select 无选中态
+  约束同步。
+
+2026-12-06 v1.0 收口批 2A：表单/展示组件配方与度量一致性修正（experimental 字段/行为增量，已提交 `38a4072`；
 头文件总数仍为 221 = 201 experimental + 20 internal）：
 - `theme/visual_state.hpp`：`TextFieldVisualState` 增加 `read_only` 位（位掩码正交位，
   只读字段仍可聚焦/选区/复制）；默认 TextField 配方新增 `read_only` 规则（`container_fill = muted`，
@@ -781,8 +809,8 @@ TreeView 用例与 SDK consumer 的 `tree-api=1` 探针覆盖。
 - 迁移说明只表达一件事：原来由自定义平台 override 提供的解码器，改为应用服务注入；
 - 库内实现、测试替身、下游样例一次改完，要求重新编译。
 
-退役后清单为 182 个头文件，其中 10 个 internal（清单随后续批次增长，当前为 221 个头文件：
-**201 experimental + 20 internal**。九个数据视图头均已位于正式 `widget/` 路径；`item_host`、
+退役后清单为 182 个头文件，其中 10 个 internal（清单随后续批次增长，当前为 222 个头文件：
+**201 experimental + 21 internal**。九个数据视图头均已位于正式 `widget/` 路径；`item_host`、
 `anchored_positioner` 与 `uniform_row_window` 均保持 internal；浮层定位枚举已提升到公开头
 `widget/overlay_placement.hpp`）。生成模板归 NandinaCLI；
 框架维护 [`sdk_app` 消费 fixture](../../tests/fixtures/sdk_app/README.md)，不维护第二份模板。

@@ -165,6 +165,21 @@ namespace nandina::widget
         auto close_portal() -> void;
         [[nodiscard]] auto position_options() const -> internal::AnchoredPositionOptions;
 
+        /// Menu-family entry: constrain the surface to the anchor/viewport budget and
+        /// let content scroll inside it. `max_height <= 0` means no extra cap, but the
+        /// surface is still clamped to the available side (needed for scrolling).
+        void configure_scrollable_content(float max_height);
+        /// Invalidate the cached anchor/viewport size key after content height changes
+        /// without replacing the content node (e.g. Combobox filtering).
+        void note_content_metrics_changed();
+
+        /// Measure the ideal surface size, apply the placement budget when scrollable
+        /// content is enabled, and return the final size plus its screen-space rect.
+        [[nodiscard]] auto measure_positioned_surface(
+            const foundation::NanRect& anchor,
+            const foundation::NanRect& viewport
+        ) -> std::pair<foundation::NanSize, foundation::NanRect>;
+
         /// 关闭收尾：兜底焦点、触发 on_close、标记脏位。`notify` 为 false 时用于
         /// 控件正在销毁 / 离开场景树的路径，那时既不能回焦点也不该跑用户回调。
         auto finish_close(bool notify) -> void;
@@ -217,6 +232,9 @@ namespace nandina::widget
         foundation::NanSize portal_viewport_ {};
         OverlayPlacement portal_placement_ = OverlayPlacement::bottom;
         OverlayAlignment portal_alignment_ = OverlayAlignment::start;
+        bool scrollable_content_ = false;
+        float max_surface_height_ = 0.0F;
+        bool content_metrics_dirty_ = false;
     };
 } // namespace nandina::widget
 
