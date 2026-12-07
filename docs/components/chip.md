@@ -24,7 +24,7 @@
 
 ## 外观与变体
 
-无独立语义变体或视觉状态枚举；通过布尔开关 `removable`（默认 `false`）控制是否显示右侧关闭图标并启用移除交互。
+无独立语义变体枚举；`removable`（默认 `false`）控制是否显示右侧关闭图标并启用移除交互；交互视觉状态为位掩码 `theme::ChipVisualState`（hovered/pressed/focused/disabled；非 removable 的纯展示标签保持 normal）。
 
 ## 公开 API
 
@@ -33,9 +33,11 @@
 | 成员 | 说明 |
 | --- | --- |
 | `Chip::create(text, removable = false, theme = default_theme())` | 工厂入口 |
-| `ui.make<Chip>(text, removable = false)` | 声明式入口；支持 `.text(std::string)` |
+| `ui.make<Chip>(text, removable = false)` | 声明式入口；支持 `.text(std::string)`、`.removable(bool)`、`.disabled(bool)`、`.on_remove(...)` |
 | `set_text(std::string)` / `text()` | 设置或查询标签文本（单行截断） |
-| `set_removable(bool)` / `removable()` | 开启或关闭移除图标与可聚焦移除交互 |
+| `set_removable(bool)` / `removable()` | 开启或关闭移除图标与可聚焦移除交互（关闭时清 focus/hover/pressed） |
+| `set_disabled(bool)` / `disabled()` | 禁用交互：清焦点与 hover/pressed，拒绝移除，语义 `disabled` 且 `actions=none` |
+| `visual_state()` | 当前 `theme::ChipVisualState` 位掩码 |
 | `set_on_remove(std::function<void()>)` / `removed()` | 移除回调与 `const reactive::Event<>&`（仅触发通知，不自动从父节点摘除自身） |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(ChipRecipeRule)` / `resolved_style()` | 主题、实例覆盖与解析样式 |
 | `set_text_pipeline(...)` / `apply_default_text_pipeline(...)` / `apply_font_context(...)` | 文本布局管线配置 |
@@ -55,17 +57,17 @@
 
 | 输入 | 行为 |
 | --- | --- |
-| Tab | 仅在 `removable() == true` 时可聚焦 |
-| Enter / Space / Backspace / Delete | `removable() == true` 且非 repeat 按下时触发 `on_remove` 与 `removed()` |
-| 指针左键 | `removable() == true` 且命中右侧关闭热区（边长 `style.metrics.height * 0.4F`，默认 `28.0F * 0.4F`）时触发移除；点击文本区域不触发 |
+| Tab | 仅在 `removable() == true && !disabled()` 时可聚焦；`set_disabled(true)` / `set_removable(false)` 会释放焦点 |
+| Enter / Space / Backspace / Delete | `removable() == true && !disabled()` 且非 repeat 按下时触发 `on_remove` 与 `removed()` |
+| 指针左键 | `removable() == true && !disabled()` 时，命中右侧关闭热区（边长 `style.metrics.height * 0.4F`，默认 `28.0F * 0.4F`）触发移除；正文区域按下显示 pressed 反馈但不移除 |
 | `removable() == false` 时 | 不可聚焦，忽略所有键鼠事件 |
 
 ## 无障碍语义
 
 - `role`：`removable() ? semantics::Role::button : semantics::Role::generic`
 - `label`：当前 `text()`
-- `state`：`focusable = removable()`，`focused`（`set_removable(false)` 会清除并释放焦点）
-- `actions`：`removable() ? (semantics::Action::focus | semantics::Action::activate) : semantics::Action::none`；已覆写 `on_semantics_action()` 支持 `Action::activate`（触发移除）
+- `state`：`focusable = removable() && !disabled()`、`focused`、`disabled`
+- `actions`：`removable() && !disabled() ? (semantics::Action::focus | semantics::Action::activate) : semantics::Action::none`；已覆写 `on_semantics_action()` 支持 `Action::activate`（触发移除，禁用/不可移除时拒绝）
 
 <!-- TODO: 补充无障碍实践说明。 -->
 
@@ -80,6 +82,8 @@
 | `remove_color` | `muted_foreground` | 右侧关闭图标颜色 |
 | `focus` | `ring` / `border_focus_ring`（`2.0F`） | 焦点环 |
 | `metrics` | `height = 28.0F`、`padding_x = 8.0F`、`gap = 6.0F`、`min_height = 24.0F` | 尺寸与内边距 |
+
+`ChipRecipeRule` 支持可选 `state` 选择器（与位掩码匹配）；默认规则为 hovered 提供 `accent` 底/`ring` 边/`accent_foreground` 文本，pressed 叠 `opacity_pressed_overlay`；disabled 统一按 `opacity_disabled` 衰减。非 removable Chip 不进入 hovered/pressed。
 
 实例级覆盖示例：
 
@@ -101,4 +105,5 @@
 
 ## 已知空白
 
-- 无 `disabled` 状态、无悬停/按下视觉态、不支持可勾选/可选中模式。
+- 不支持可点击/可勾选/可选中模式；Chip 的激活动作仍只有“移除”。
+- 自定义移除图标、可勾选/可选中模式等扩展不在 1.0 收尾范围。

@@ -36,6 +36,9 @@ namespace nandina::widget
         [[nodiscard]] auto label() const -> std::string_view;
         void set_checked(bool checked);
         [[nodiscard]] auto checked() const -> bool;
+        /// 程序化设置半选态（静默、不触发事件）；true 时清 checked，false 时清除半选态（原半选回到 unchecked，已勾选保持不变）。
+        void set_indeterminate(bool indeterminate);
+        [[nodiscard]] auto indeterminate() const -> bool;
         void toggle();
 
         void set_on_change(std::function<void(bool)> callback);
@@ -86,6 +89,7 @@ namespace nandina::widget
         /// set_theme(NanTheme) 整份覆盖后不再跟随系统切换。
         bool system_explicit_ = false;
         bool checked_ = false;
+        bool indeterminate_ = false;
         std::function<void(bool)> on_change_;
         reactive::Event<bool> checked_changed_;
     };

@@ -704,9 +704,13 @@ namespace nandina::theme
         std::optional<ThemeScalar> ripple_duration;
     };
 
-    /** Checkbox 规则：支持 checked 布尔选择器（未勾选 outline / 勾选 filled）。 */
+    /**
+     * Checkbox 规则：支持 checked / indeterminate 值选择器与 interaction state 选择器。
+     * 两者各自严格匹配；indeterminate 使用与选中相同的指示块 + 横杠绘制。
+     */
     using CheckboxRecipeRule = struct CheckboxRecipeRule {
         std::optional<bool> checked; // nullopt = 任意
+        std::optional<bool> indeterminate; // nullopt = 任意（值态，正交于 interaction state）
         std::optional<CheckboxVisualState> state;
         std::optional<ThemeColor> indicator_fill;
         std::optional<ThemeColor> indicator_border;
@@ -1099,8 +1103,11 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_box_size;
     };
 
-    /** Chip 规则：无选择器，覆盖容器/文本/移除标记/度量字段。 */
+    /**
+     * Chip 规则：支持可选交互状态选择器（位掩码匹配），覆盖容器/文本/移除标记/度量字段。
+     */
     using ChipRecipeRule = struct ChipRecipeRule {
+        std::optional<ChipVisualState> state; // nullopt = 任意
         std::optional<ThemeColor> container_fill;
         std::optional<ThemeColor> container_border;
         std::optional<ThemeScalar> container_border_width;
@@ -2044,7 +2051,8 @@ namespace nandina::theme
         const DesignSystem& system,
         ColorAppearance appearance,
         bool checked,
-        CheckboxVisualState state
+        CheckboxVisualState state,
+        bool indeterminate = false
     ) -> ResolvedCheckboxStyle;
 
     [[nodiscard]] auto
@@ -2165,8 +2173,11 @@ namespace nandina::theme
     [[nodiscard]] auto resolve_avatar(const DesignSystem& system, ColorAppearance appearance)
         -> ResolvedAvatarStyle;
 
-    [[nodiscard]] auto resolve_chip(const DesignSystem& system, ColorAppearance appearance)
-        -> ResolvedChipStyle;
+    [[nodiscard]] auto resolve_chip(
+        const DesignSystem& system,
+        ColorAppearance appearance,
+        ChipVisualState state = ChipVisualState::normal
+    ) -> ResolvedChipStyle;
 
     [[nodiscard]] auto resolve_dialog(const DesignSystem& system, ColorAppearance appearance)
         -> ResolvedDialogStyle;

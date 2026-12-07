@@ -18,8 +18,33 @@
 
 ## 2. 三档分类
 
+2026-12-07 v1.0 收口批 2C：Checkbox 半选三态、Chip 禁用/交互态与 ContextMenu 构建器补全
+（experimental 增量，随 2026-12-07 批 2C 提交；无新增头文件，header surface 保持 222 = 201 experimental + 21 internal）：
+- `semantics::State` 增量 `bool mixed = false`（Checkbox indeterminate 时 `checked=false`、
+  `mixed=true`，消费方优先读 `mixed`）。
+- `Checkbox`：新增 `set_indeterminate(bool)` / `indeterminate()`；`checked` 与 `indeterminate`
+  满足 `!(checked && indeterminate)`，`set_checked()` 总是清 indeterminate，
+  `set_indeterminate(true)` 清 checked；`toggle()` / 点击 / `Action::activate` 按平台惯例
+  indeterminate → checked、checked → unchecked、unchecked → checked，并只发一次
+  `on_change`/`checked_changed`；indeterminate 用与选中相同的指示块 + 居中横杠绘制。
+  `CheckboxRecipeRule` 新增可选 `indeterminate` 值选择器，与 `checked`、交互 `state`
+  各自严格匹配；默认配方新增 `indeterminate=true` 的 `primary` 指示块规则。
+- `Chip`：新增 `set_disabled(bool)` / `disabled()`、`visual_state()`；`ChipVisualState`
+  为位掩码（hovered/pressed/focused/disabled + `has_chip_state()`），`ChipRecipeRule`
+  新增 `state` 选择器；默认规则为 hovered（accent/ring/accent_foreground）与 pressed
+  （叠 opacity_pressed_overlay），disabled 统一 alpha 衰减。disabled 或 `removable=false`
+  时不可聚焦、拒绝移除并释放焦点；非 removable Chip 不进入 hover/pressed；不加 on_click。
+- `ContextMenu`：新增 `set_placement` / `set_alignment` / `set_gap` / `set_disabled` /
+  `disabled()`（disabled 拒绝打开并关闭已打开菜单）；`ComponentTraits` 保持通用
+  `NodeBuilder`，新增通用链式助手 `.on_select` / `.on_submenu` / `.on_close` /
+  `.selection_mode` / `.checked(id,bool)` / `.max_list_height` / `.placement` /
+  `.alignment` / `.gap` / `.disabled`，以及 `Checkbox` `.indeterminate`、`Chip`
+  `.removable` / `.on_remove`。
+- 无新增 TOML 选择器；遗留 `[[styles.*]]` 仅覆盖 Button/TextField，Checkbox/Chip 仍走
+  DesignSystem 规则与实例 `set_override`。
+
 2026-12-06 v1.0 收口批 2B：弹层长列表滚动、菜单/命令面板可用性与 Select 无选中态契约
-（experimental 行为/签名增量，待提交；新增 internal 头 `widget/internal/popup_scroll.hpp`，
+（experimental 行为/签名增量，已提交 `cda8cb3`；新增 internal 头 `widget/internal/popup_scroll.hpp`，
 header surface 222 = 201 experimental + 21 internal）：
 - 新增 internal `widget/internal/popup_scroll.hpp`：`PopupScrollState`（变高区段 reveal、
   offset 夹取、can_scroll_up/down）与 `resolve_popup_placement`（先按锚点上下可用空间决定

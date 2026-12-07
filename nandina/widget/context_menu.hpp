@@ -66,6 +66,12 @@ namespace nandina::widget
         /// 列表视口最大高度（默认 320；0 表示只受屏幕可用空间限制）。
         void set_max_list_height(float height);
         [[nodiscard]] auto max_list_height() const noexcept -> float;
+        void set_placement(OverlayPlacement placement);
+        void set_alignment(OverlayAlignment alignment);
+        void set_gap(float gap);
+        /// 禁用后不接受指针/键盘打开，已打开菜单会被关闭。
+        void set_disabled(bool disabled);
+        [[nodiscard]] auto disabled() const noexcept -> bool;
 
         void set_on_select(std::function<void(std::string_view id)> callback);
         [[nodiscard]] auto item_selected() const -> const reactive::Event<std::string>&;
@@ -94,6 +100,7 @@ namespace nandina::widget
 
         std::weak_ptr<scene::NanControl> target_;
         std::shared_ptr<DropdownMenu> menu_;
+        bool disabled_ = false;
     };
 } // namespace nandina::widget
 

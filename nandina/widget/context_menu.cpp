@@ -8,6 +8,7 @@
 
 #include "../scene/input_event.hpp"
 
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -81,6 +82,9 @@ namespace nandina::widget
     }
 
     void ContextMenu::open_at(const foundation::NanPoint screen_position) {
+        if (disabled_) {
+            return;
+        }
         const auto owner = target_.lock();
         if (owner == nullptr) {
             return;
@@ -99,6 +103,7 @@ namespace nandina::widget
     }
 
     void ContextMenu::close() {
+        const auto self = weak_from_this().lock();
         menu_->close();
         mark_semantics_dirty();
     }
@@ -121,6 +126,37 @@ namespace nandina::widget
 
     auto ContextMenu::max_list_height() const noexcept -> float {
         return menu_->max_list_height();
+    }
+
+    void ContextMenu::set_placement(const OverlayPlacement placement) {
+        menu_->set_placement(placement);
+    }
+
+    void ContextMenu::set_alignment(const OverlayAlignment alignment) {
+        menu_->set_alignment(alignment);
+    }
+
+    void ContextMenu::set_gap(const float gap) {
+        if (!std::isfinite(gap) || gap < 0.0F) {
+            throw std::invalid_argument("ContextMenu gap must be finite and non-negative");
+        }
+        menu_->set_gap(gap);
+    }
+
+    void ContextMenu::set_disabled(const bool disabled) {
+        if (disabled_ == disabled) {
+            return;
+        }
+        const auto self = weak_from_this().lock();
+        disabled_ = disabled;
+        if (disabled_) {
+            close();
+        }
+        mark_semantics_dirty();
+    }
+
+    auto ContextMenu::disabled() const noexcept -> bool {
+        return disabled_;
     }
 
     auto ContextMenu::item_selected() const -> const reactive::Event<std::string>& {
@@ -152,6 +188,9 @@ namespace nandina::widget
     }
 
     auto ContextMenu::on_input_capture(scene::InputEvent& event) -> bool {
+        if (disabled_) {
+            return false;
+        }
         if (event.type() == scene::EventType::mouse_button) {
             auto& pointer = static_cast<scene::MouseButtonEvent&>(event);
             if (pointer.is_pressed() && pointer.button() == scene::MouseButtonEvent::Button::right)
@@ -198,7 +237,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::generic,
             .value = menu_->is_open() ? "expanded" : "collapsed",
-            .state = {.expanded = menu_->is_open()},
+            .state = {.disabled = disabled_, .expanded = menu_->is_open()},
         };
     }
 
@@ -207,6 +246,9 @@ namespace nandina::widget
     }
 
     void ContextMenu::open_from_keyboard() {
+        if (disabled_) {
+            return;
+        }
         const auto owner = target_.lock();
         if (owner == nullptr) {
             return;

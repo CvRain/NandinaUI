@@ -56,8 +56,13 @@ namespace nandina::widget
         removable_ = removable;
         if (!removable_) {
             focused_ = false;
-            if (is_inside_tree() && get_tree()->focused_node() == this) {
-                get_tree()->set_focus(nullptr);
+            hovered_ = false;
+            pressed_ = false;
+            if (is_inside_tree()) {
+                if (get_tree()->focused_node() == this) {
+                    get_tree()->set_focus(nullptr);
+                }
+                get_tree()->release_pointer_capture(this);
             }
         }
         mark_dirty(
@@ -67,6 +72,50 @@ namespace nandina::widget
 
     auto Chip::removable() const -> bool {
         return removable_;
+    }
+
+    void Chip::set_disabled(const bool disabled) {
+        if (disabled_ == disabled) {
+            return;
+        }
+        disabled_ = disabled;
+        if (disabled_) {
+            focused_ = false;
+            hovered_ = false;
+            pressed_ = false;
+            if (is_inside_tree()) {
+                if (get_tree()->focused_node() == this) {
+                    get_tree()->set_focus(nullptr);
+                }
+                get_tree()->release_pointer_capture(this);
+            }
+        }
+        mark_dirty(
+            scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
+        );
+    }
+
+    auto Chip::disabled() const -> bool {
+        return disabled_;
+    }
+
+    auto Chip::visual_state() const -> theme::ChipVisualState {
+        auto state = theme::ChipVisualState::normal;
+        if (disabled_) {
+            state = state | theme::ChipVisualState::disabled;
+        }
+        else {
+            if (hovered_) {
+                state = state | theme::ChipVisualState::hovered;
+            }
+            if (pressed_) {
+                state = state | theme::ChipVisualState::pressed;
+            }
+            if (focused_) {
+                state = state | theme::ChipVisualState::focused;
+            }
+        }
+        return state;
     }
 
     void Chip::set_on_remove(std::function<void()> callback) {
@@ -96,7 +145,7 @@ namespace nandina::widget
     }
 
     auto Chip::resolved_style() const -> theme::ResolvedChipStyle {
-        auto style = theme::resolve_chip(*system_, appearance_);
+        auto style = theme::resolve_chip(*system_, appearance_, visual_state());
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -135,18 +184,52 @@ namespace nandina::widget
 
     auto Chip::on_input(scene::InputEvent& event) -> bool {
         if (event.type() == scene::EventType::focus_enter) {
-            focused_ = removable_;
+            focused_ = removable_ && !disabled_;
             mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             return false;
         }
         if (event.type() == scene::EventType::focus_leave) {
             focused_ = false;
+            pressed_ = false;
+            if (is_inside_tree()) {
+                get_tree()->release_pointer_capture(this);
+            }
             mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+            return false;
+        }
+        if (disabled_ || !removable_) {
+            return false;
+        }
+        if (event.type() == scene::EventType::mouse_enter
+            || event.type() == scene::EventType::mouse_move)
+        {
+            auto& mouse = static_cast<scene::MouseEvent&>(event);
+            const bool inside = contains_point(to_local(mouse.screen_pos()));
+            const bool next_pressed = inside && pressed_;
+            if (hovered_ != inside || pressed_ != next_pressed) {
+                hovered_ = inside;
+                pressed_ = next_pressed;
+                if (!pressed_ && is_inside_tree()) {
+                    get_tree()->release_pointer_capture(this);
+                }
+                mark_paint_dirty();
+            }
+            return false;
+        }
+        if (event.type() == scene::EventType::mouse_leave) {
+            if (hovered_ || pressed_) {
+                hovered_ = false;
+                pressed_ = false;
+                if (is_inside_tree()) {
+                    get_tree()->release_pointer_capture(this);
+                }
+                mark_paint_dirty();
+            }
             return false;
         }
         if (event.type() == scene::EventType::key) {
             auto& key = static_cast<scene::KeyEvent&>(event);
-            if (!key.is_pressed() || !removable_) {
+            if (!key.is_pressed()) {
                 return false;
             }
             if (key.logical_key() == foundation::LogicalKey::enter
@@ -160,34 +243,72 @@ namespace nandina::widget
             }
             return false;
         }
-        if (event.type() != scene::EventType::mouse_button) {
-            return false;
-        }
-        if (!removable_) {
-            return false;
-        }
-        auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
-        if (mouse.button() != scene::MouseButtonEvent::Button::left || !mouse.is_pressed()) {
-            return false;
-        }
-        const auto local = to_local(mouse.screen_pos());
-        if (remove_rect().contains_point(local)) {
-            remove();
+        if (event.type() == scene::EventType::mouse_button) {
+            auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
+            if (mouse.button() != scene::MouseButtonEvent::Button::left) {
+                return false;
+            }
+            const auto local = to_local(mouse.screen_pos());
+            if (!mouse.is_pressed()) {
+                const bool inside = contains_point(local);
+                const bool was_pressed = pressed_;
+                if (pressed_ || hovered_ != inside) {
+                    pressed_ = false;
+                    hovered_ = inside;
+                    mark_paint_dirty();
+                }
+                if (was_pressed && is_inside_tree()) {
+                    get_tree()->release_pointer_capture(this);
+                }
+                return false;
+            }
+            if (!contains_point(local)) {
+                return false;
+            }
+            const auto self = weak_from_this().lock();
+            hovered_ = true;
+            if (remove_rect().contains_point(local)) {
+                pressed_ = false;
+                if (is_inside_tree()) {
+                    get_tree()->release_pointer_capture(this);
+                }
+                remove();
+                mark_paint_dirty();
+                event.accept();
+                return true;
+            }
+            pressed_ = true;
+            if (is_inside_tree()) {
+                get_tree()->set_pointer_capture(this);
+            }
+            mark_paint_dirty();
             event.accept();
             return true;
         }
         return false;
     }
 
+    void Chip::on_exit_tree() {
+        focused_ = false;
+        hovered_ = false;
+        pressed_ = false;
+        if (is_inside_tree()) {
+            get_tree()->release_pointer_capture(this);
+        }
+        scene::NanControl::on_exit_tree();
+    }
+
     auto Chip::is_focusable() const -> bool {
-        return removable_;
+        return removable_ && !disabled_;
     }
 
     void Chip::on_draw(render::DrawContext& context) {
         const auto style = resolved_style();
         const auto world = render::world_bounds_from_local(context.world_transform(), local_rect());
         primitives::BoxPainter::paint(context, world, style.container, context.opacity());
-        if (focused_ && style.focus.width > 0.0F && primitives::focus_hint_visible(*this)) {
+        if (focused_ && !disabled_ && style.focus.width > 0.0F
+            && primitives::focus_hint_visible(*this))
+        {
             primitives::FocusRingPainter::paint(
                 context,
                 world,
@@ -242,17 +363,18 @@ namespace nandina::widget
     }
 
     auto Chip::semantics_properties() const -> semantics::Properties {
+        const bool interactive = removable_ && !disabled_;
         return {
             .role = removable_ ? semantics::Role::button : semantics::Role::generic,
             .label = text_string_,
-            .state = {.focusable = removable_, .focused = focused_},
-            .actions = removable_ ? (semantics::Action::focus | semantics::Action::activate)
-                                  : semantics::Action::none,
+            .state = {.focusable = interactive, .focused = focused_, .disabled = disabled_},
+            .actions = interactive ? (semantics::Action::focus | semantics::Action::activate)
+                                   : semantics::Action::none,
         };
     }
 
     auto Chip::on_semantics_action(const semantics::ActionRequest& request) -> bool {
-        if (!removable_ || request.action != semantics::Action::activate) {
+        if (disabled_ || !removable_ || request.action != semantics::Action::activate) {
             return false;
         }
         remove();
@@ -276,6 +398,9 @@ namespace nandina::widget
     }
 
     void Chip::remove() {
+        if (disabled_ || !removable_) {
+            return;
+        }
         const auto self = weak_from_this().lock();
         if (auto callback = on_remove_) {
             callback();

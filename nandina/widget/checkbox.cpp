@@ -45,10 +45,13 @@ namespace nandina::widget
     }
 
     void Checkbox::set_checked(const bool checked) {
-        if (checked_ == checked) {
+        if (checked_ == checked && !indeterminate_) {
             return;
         }
+        // An explicit boolean write is always a two-state write: it clears the
+        // mixed value so checked/indeterminate can never both be true.
         checked_ = checked;
+        indeterminate_ = false;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
 
@@ -56,15 +59,37 @@ namespace nandina::widget
         return checked_;
     }
 
+    void Checkbox::set_indeterminate(const bool indeterminate) {
+        if (indeterminate_ == indeterminate && (!indeterminate || !checked_)) {
+            return;
+        }
+        indeterminate_ = indeterminate;
+        if (indeterminate) {
+            checked_ = false;
+        }
+        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+    }
+
+    auto Checkbox::indeterminate() const -> bool {
+        return indeterminate_;
+    }
+
     void Checkbox::toggle() {
         if (disabled()) {
             return;
         }
-        set_checked(!checked_);
-        if (on_change_) {
-            on_change_(checked_);
+        // Platform/ARIA convention: mixed -> checked, checked -> unchecked,
+        // unchecked -> checked. Keep the node alive and copy the callback so an
+        // owner-release callback cannot invalidate the event emission below.
+        const auto self = weak_from_this().lock();
+        const bool next = indeterminate_ ? true : !checked_;
+        checked_ = next;
+        indeterminate_ = false;
+        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        if (auto callback = on_change_) {
+            callback(next);
         }
-        checked_changed_.emit(checked_);
+        checked_changed_.emit(next);
     }
 
     void Checkbox::set_on_change(std::function<void(bool)> callback) {
@@ -114,7 +139,8 @@ namespace nandina::widget
 
     auto Checkbox::resolved_style(const theme::CheckboxVisualState state) const
         -> theme::ResolvedCheckboxStyle {
-        auto style = theme::resolve_checkbox(*system_, appearance_, checked_, state);
+        auto style =
+            theme::resolve_checkbox(*system_, appearance_, checked_, state, indeterminate_);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -168,32 +194,46 @@ namespace nandina::widget
         const float opacity = context.opacity();
 
         primitives::BoxPainter::paint(context, box, style.indicator, opacity);
-        if (checked_) {
+        if (checked_ || indeterminate_) {
             const auto check = style.check.with_alpha(style.check.alpha() * opacity);
-            context.device().draw_line(
-                foundation::NanPoint(
-                    box.get_left() + box_size * 0.22F,
-                    box.get_top() + box_size * 0.52F
-                ),
-                foundation::NanPoint(
-                    box.get_left() + box_size * 0.43F,
-                    box.get_top() + box_size * 0.72F
-                ),
-                context.logical_to_screen(2.0F),
-                check
-            );
-            context.device().draw_line(
-                foundation::NanPoint(
-                    box.get_left() + box_size * 0.43F,
-                    box.get_top() + box_size * 0.72F
-                ),
-                foundation::NanPoint(
-                    box.get_left() + box_size * 0.80F,
-                    box.get_top() + box_size * 0.30F
-                ),
-                context.logical_to_screen(2.0F),
-                check
-            );
+            if (checked_) {
+                context.device().draw_line(
+                    foundation::NanPoint(
+                        box.get_left() + box_size * 0.22F,
+                        box.get_top() + box_size * 0.52F
+                    ),
+                    foundation::NanPoint(
+                        box.get_left() + box_size * 0.43F,
+                        box.get_top() + box_size * 0.72F
+                    ),
+                    context.logical_to_screen(2.0F),
+                    check
+                );
+                context.device().draw_line(
+                    foundation::NanPoint(
+                        box.get_left() + box_size * 0.43F,
+                        box.get_top() + box_size * 0.72F
+                    ),
+                    foundation::NanPoint(
+                        box.get_left() + box_size * 0.80F,
+                        box.get_top() + box_size * 0.30F
+                    ),
+                    context.logical_to_screen(2.0F),
+                    check
+                );
+            }
+            else {
+                // Indeterminate: centered horizontal dash, same check color.
+                const float left = box.get_left() + box_size * 0.25F;
+                const float right = box.get_left() + box_size * 0.75F;
+                const float center_y = box.get_top() + box_size * 0.5F;
+                context.device().draw_line(
+                    foundation::NanPoint(left, center_y),
+                    foundation::NanPoint(right, center_y),
+                    context.logical_to_screen(2.0F),
+                    check
+                );
+            }
         }
 
         apply_text_style();
@@ -257,7 +297,8 @@ namespace nandina::widget
                     .focusable = !disabled(),
                     .focused = focused(),
                     .disabled = disabled(),
-                    .checked = checked_,
+                    .checked = indeterminate_ ? false : checked_,
+                    .mixed = indeterminate_,
                 },
             .actions = disabled() ? semantics::Action::none
                                   : semantics::Action::activate | semantics::Action::focus,
