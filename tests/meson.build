@@ -508,6 +508,13 @@ anchored_positioner_tests = executable(
 )
 test('anchored-positioner', anchored_positioner_tests, suite: 'unit')
 
+popup_scroll_tests = executable(
+    'popup_scroll_tests',
+    files('popup_scroll_tests.cpp'),
+    dependencies : [nandina_dep, catch2_with_main_dep],
+)
+test('popup-scroll', popup_scroll_tests, suite: 'unit')
+
 dismiss_layer_tests = executable(
     'dismiss_layer_tests',
     files('dismiss_layer_tests.cpp'),

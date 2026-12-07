@@ -18,6 +18,7 @@
 
 #include "combobox.hpp"
 
+#include "internal/popup_scroll.hpp"
 #include "internal/text_style_bridge.hpp"
 
 #include "../foundation/input.hpp"
@@ -148,8 +149,16 @@ namespace nandina::widget
         protected:
             [[nodiscard]] auto on_measure(const foundation::NanLayoutConstraints constraints)
                 -> foundation::NanSize override {
-                (void)label_text_.measure_layout(foundation::NanLayoutConstraints::loose());
                 const auto& m = style_.metrics;
+                const auto text_constraints = std::isfinite(constraints.max_width)
+                    ? foundation::NanLayoutConstraints {
+                          .min_width = 0.0F,
+                          .max_width = std::max(0.0F, constraints.max_width - m.list_padding_x * 2.0F),
+                          .min_height = 0.0F,
+                          .max_height = m.item_height,
+                      }
+                    : foundation::NanLayoutConstraints::loose();
+                (void)label_text_.measure_layout(text_constraints);
                 return constraints.constrain(
                     foundation::NanSize(
                         label_text_.measured_text_width() + m.list_padding_x * 2.0F,
@@ -207,6 +216,18 @@ namespace nandina::widget
                 }
             }
 
+            void apply_default_text_pipeline(const text::TextPipeline& pipeline) override {
+                label_text_.apply_default_text_pipeline(pipeline);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+
+            void apply_font_context(text::FontPipelineCache& context) override {
+                label_text_.apply_font_context(context);
+                mark_layout_dirty();
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+
             std::size_t row_index_ = 0;
             std::string label_;
             bool disabled_ = false;
@@ -230,11 +251,15 @@ namespace nandina::widget
                 on_activate_(std::move(on_activate)) {
                 focus_.set_movement(RovingMovement::selection_only);
                 focus_.set_orientation(RovingOrientation::vertical);
+                set_overflow(scene::ControlOverflow::clip);
             }
 
             void set_items(std::vector<MenuItem> items) {
                 items_ = std::move(items);
+                row_tops_.clear();
+                row_bottoms_.clear();
                 rebuild_nodes();
+                scroll_.reset();
                 reset_highlight();
                 mark_dirty(
                     scene::DirtyFlags::paint | scene::DirtyFlags::layout
@@ -275,6 +300,25 @@ namespace nandina::widget
                 sync_roving();
                 focus_.set_active_index(from_end ? last_focusable() : first_focusable());
                 sync_highlight_states();
+                reveal_pending_ = true;
+                mark_layout_dirty();
+            }
+
+            /// 高亮落到指定 id 对应的可聚焦条目（未命中时保留现状）。
+            void highlight_id(const std::string_view id) {
+                if (id.empty()) {
+                    return;
+                }
+                for (std::size_t i = 0; i < items_.size(); ++i) {
+                    if (items_[i].id == id && menu_item_is_focusable(items_[i])) {
+                        sync_roving();
+                        focus_.set_active_index(static_cast<int>(i));
+                        sync_highlight_states();
+                        reveal_pending_ = true;
+                        mark_layout_dirty();
+                        return;
+                    }
+                }
             }
 
             void clear_hover() {
@@ -294,13 +338,86 @@ namespace nandina::widget
                 if (!event.is_press_or_repeat()) {
                     return false;
                 }
+                if (event.logical_key() == foundation::LogicalKey::page_up
+                    || event.logical_key() == foundation::LogicalKey::page_down)
+                {
+                    const bool down = event.logical_key() == foundation::LogicalKey::page_down;
+                    const int target = page_target(down);
+                    if (target >= 0) {
+                        focus_.set_active_index(target);
+                        hovered_ = -1;
+                        sync_highlight_states();
+                        reveal_pending_ = true;
+                        mark_layout_dirty();
+                    }
+                    return true;
+                }
                 if (!focus_.handle_key(event).has_value()) {
                     return false;
                 }
-                // 键盘导航结束指针悬停：此后的高亮用 focus 配色。
+                // 键盘导航结束指针悬停：此后的高亮用 focus 配色；布局阶段把 active 行滚进视口。
                 hovered_ = -1;
                 sync_highlight_states();
+                reveal_pending_ = true;
+                mark_layout_dirty();
                 return true;
+            }
+
+            auto handle_mouse_wheel(scene::MouseWheelEvent& event) -> bool {
+                const auto local = to_local(event.screen_pos());
+                if (!contains_point(local)) {
+                    return false;
+                }
+                const float step = std::max(1.0F, std::max(0.0F, style_.metrics.item_height));
+                const float before = scroll_.offset();
+                scroll_.scroll_by(-event.delta().get_y() * step);
+                if (scroll_.offset() != before) {
+                    reveal_pending_ = false;
+                    clear_hover();
+                    mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::layout);
+                    mark_semantics_dirty();
+                }
+                event.accept();
+                return true;
+            }
+
+            /// 按视口高度翻页（不环绕）；无 active 时从首/末项开始。
+            [[nodiscard]] auto page_target(const bool down) const -> int {
+                const int first = first_focusable();
+                if (first < 0) {
+                    return -1;
+                }
+                const int last = last_focusable();
+                if (scroll_.content_height() <= scroll_.viewport_height()) {
+                    return down ? last : first;
+                }
+                const float item_h = std::max(1.0F, style_.metrics.item_height);
+                const float budget = std::max(item_h, scroll_.viewport_height() - item_h);
+                const int start = focus_.active_index();
+                int target = (start >= 0 && static_cast<std::size_t>(start) < items_.size()
+                              && menu_item_is_focusable(items_[static_cast<std::size_t>(start)]))
+                    ? start
+                    : -1;
+                int index = target >= 0 ? target : (down ? -1 : static_cast<int>(items_.size()));
+                float travelled = 0.0F;
+                while (true) {
+                    index += down ? 1 : -1;
+                    if (index < 0 || static_cast<std::size_t>(index) >= items_.size()) {
+                        break;
+                    }
+                    const float row_height = index < static_cast<int>(row_bottoms_.size())
+                        ? row_bottoms_[static_cast<std::size_t>(index)]
+                            - row_tops_[static_cast<std::size_t>(index)]
+                        : style_.metrics.item_height;
+                    travelled += std::max(0.0F, row_height);
+                    if (menu_item_is_focusable(items_[static_cast<std::size_t>(index)])) {
+                        target = index;
+                    }
+                    if (travelled >= budget && target != start && target >= 0) {
+                        break;
+                    }
+                }
+                return target >= 0 ? target : (down ? last : first);
             }
 
             [[nodiscard]] auto is_focusable() const -> bool override {
@@ -326,6 +443,8 @@ namespace nandina::widget
                         return false;
                     case scene::EventType::mouse_button:
                         return handle_mouse_button(static_cast<scene::MouseButtonEvent&>(event));
+                    case scene::EventType::mouse_wheel:
+                        return handle_mouse_wheel(static_cast<scene::MouseWheelEvent&>(event));
                     default:
                         return false;
                 }
@@ -351,10 +470,13 @@ namespace nandina::widget
                     content_width = std::max(content_width, measured.get_width());
                     content_height += measured.get_height();
                 }
+                const float viewport_height = std::isfinite(constraints.max_height)
+                    ? std::max(internal::kMinimumPopupExtent, constraints.max_height)
+                    : content_height;
                 return constraints.constrain(
                     foundation::NanSize(
                         std::max(m.min_width, content_width + m.list_padding_x * 2.0F),
-                        content_height
+                        std::min(content_height, viewport_height)
                     )
                 );
             }
@@ -362,20 +484,47 @@ namespace nandina::widget
             void on_layout() override {
                 const auto& m = style_.metrics;
                 const float content_width = std::max(0.0F, width() - m.list_padding_x * 2.0F);
+                row_tops_.resize(item_nodes_.size());
+                row_bottoms_.resize(item_nodes_.size());
                 float y = m.list_padding_y;
-                for (auto& node: item_nodes_) {
+                for (std::size_t i = 0; i < item_nodes_.size(); ++i) {
+                    auto& node = *item_nodes_[i];
                     const auto measured =
-                        node->measure_layout(foundation::NanLayoutConstraints::loose());
-                    const float row_height = measured.get_height();
-                    node->layout_to(
+                        node.measure_layout(foundation::NanLayoutConstraints::loose());
+                    row_tops_[i] = y;
+                    y += measured.get_height();
+                    row_bottoms_[i] = y;
+                }
+                scroll_.set_metrics(y + m.list_padding_y, height());
+                if (reveal_pending_) {
+                    reveal_pending_ = false;
+                    const int active = focus_.active_index();
+                    if (active >= 0 && static_cast<std::size_t>(active) < row_tops_.size()) {
+                        const float top = active == first_focusable()
+                            ? 0.0F
+                            : row_tops_[static_cast<std::size_t>(active)];
+                        const float bottom = active == last_focusable()
+                            ? scroll_.content_height()
+                            : row_bottoms_[static_cast<std::size_t>(active)];
+                        (void)scroll_.reveal(top, bottom);
+                    }
+                }
+                const float offset = scroll_.offset();
+                for (std::size_t i = 0; i < item_nodes_.size(); ++i) {
+                    const float row_height = row_bottoms_[i] - row_tops_[i];
+                    (void)item_nodes_[i]->measure_layout(
+                        foundation::NanLayoutConstraints::tight(
+                            foundation::NanSize(content_width, row_height)
+                        )
+                    );
+                    item_nodes_[i]->layout_to(
                         foundation::NanRect::from_xywh(
                             m.list_padding_x,
-                            y,
+                            row_tops_[i] - offset,
                             content_width,
                             row_height
                         )
                     );
-                    y += row_height;
                 }
             }
 
@@ -453,10 +602,14 @@ namespace nandina::widget
             }
 
             [[nodiscard]] auto hit_index(const float local_y) const -> int {
+                if (!std::isfinite(local_y) || local_y < 0.0F || local_y > height()) {
+                    return -1;
+                }
+                const float content_y = local_y + scroll_.offset();
                 for (std::size_t i = 0; i < item_nodes_.size(); ++i) {
-                    const float top = item_nodes_[i]->position().get_y();
-                    const float bottom = top + item_nodes_[i]->height();
-                    if (local_y >= top && local_y <= bottom) {
+                    if (i < row_tops_.size() && content_y >= row_tops_[i]
+                        && content_y <= row_bottoms_[i])
+                    {
                         return static_cast<int>(i);
                     }
                 }
@@ -518,6 +671,10 @@ namespace nandina::widget
 
             std::vector<MenuItem> items_;
             std::vector<std::shared_ptr<ComboboxOptionNode>> item_nodes_;
+            std::vector<float> row_tops_;
+            std::vector<float> row_bottoms_;
+            internal::PopupScrollState scroll_;
+            bool reveal_pending_ = false;
             RovingFocus focus_;
             std::weak_ptr<scene::NanControl> delegate_;
             int hovered_ = -1;
@@ -569,6 +726,17 @@ namespace nandina::widget
             });
         surface_->set_focus_delegate(text_field_);
 
+        // 初始文本与选中的一致性：value 恰好等于某个可激活条目的 label 时即选中它；
+        // 先建立选中/已提交态再灌列表，这样带默认选中值的 Combobox 首次打开仍列出全部选项。
+        (void)sync_selected_from_text();
+        if (!selected_id_.empty()) {
+            committed_label_ = std::string(text());
+            filter_active_ = false;
+        }
+        else {
+            filter_active_ = !text().empty();
+        }
+
         // 先给出真实配方再灌条目：条目节点在重建时就能拿到有效的字号 / 度量。
         sync_field_style();
         sync_surface_style();
@@ -576,14 +744,10 @@ namespace nandina::widget
         popover_->set_content(surface_);
         popover_->set_trigger(text_field_);
         sync_popover_gap();
+        popover_->set_on_open([this] { handle_opened(); });
         popover_->set_on_close([this] { handle_closed(); });
+        popover_->configure_scrollable_content(max_list_height_);
         add_child(popover_);
-
-        // 初始文本与选中的一致性：value 恰好等于某个可激活条目的 label 时即选中它。
-        (void)sync_selected_from_text();
-        if (!selected_id_.empty()) {
-            committed_label_ = std::string(text());
-        }
     }
 
     Combobox::~Combobox() = default;
@@ -637,6 +801,7 @@ namespace nandina::widget
     void Combobox::set_text(std::string text) {
         text_field_->set_value(std::move(text));
         change_emitted_ = false;
+        filter_active_ = true;
         (void)sync_selected_from_text();
         refresh_filter();
         mark_layout_dirty();
@@ -673,6 +838,7 @@ namespace nandina::widget
         selected_id_ = stable_id;
         committed_label_ = label;
         change_emitted_ = false;
+        filter_active_ = false;
         refresh_filter();
         mark_layout_dirty();
         mark_semantics_dirty();
@@ -684,6 +850,7 @@ namespace nandina::widget
         selected_id_.clear();
         committed_label_.clear();
         change_emitted_ = false;
+        filter_active_ = false;
         refresh_filter();
         mark_layout_dirty();
         mark_semantics_dirty();
@@ -705,11 +872,9 @@ namespace nandina::widget
         }
         refresh_filter();
         sync_popover_gap();
+        opening_programmatically_ = true;
         popover_->open();
-        // 托管完成后 FocusScope 会把焦点拿走（它需要一个焦点落点）。列表行刻意不可聚焦，
-        // 因此这里把焦点交还输入框；托管尚未完成时（锚点还没布局）由 on_process 重试。
-        focus_restore_pending_ = !restore_field_focus();
-        mark_semantics_dirty();
+        opening_programmatically_ = false;
     }
 
     void Combobox::close() {
@@ -718,6 +883,22 @@ namespace nandina::widget
 
     auto Combobox::is_open() const -> bool {
         return popover_->is_open();
+    }
+
+    void Combobox::set_max_list_height(const float height) {
+        if (!std::isfinite(height) || height < 0.0F) {
+            throw std::invalid_argument("Combobox max list height must be finite and non-negative");
+        }
+        if (max_list_height_ == height) {
+            return;
+        }
+        max_list_height_ = height;
+        popover_->configure_scrollable_content(height);
+        mark_layout_dirty();
+    }
+
+    auto Combobox::max_list_height() const noexcept -> float {
+        return max_list_height_;
     }
 
     auto Combobox::active_index() const -> int {
@@ -863,11 +1044,16 @@ namespace nandina::widget
                 return true;
             }
             if (!popover_->is_open() && event.is_pressed()) {
-                // 关闭状态下这一次按键只负责"打开并落在首/末项"。不再叠加一次移动，
-                // 否则从关闭按 Down 会落到第 2 个匹配项，与平台惯例（Down 打开并
-                // 高亮第一项、Up 打开并高亮最后一项）不符。
-                open();
-                surface_->set_highlight_edge(code == foundation::LogicalKey::up);
+                // 关闭状态下这一次按键只负责"打开并落在首/末项"。先设好目标高亮再
+                // present 浮层，首趟布局即可直接把末项滚入视口。
+                if (!disabled_) {
+                    refresh_filter();
+                    surface_->set_highlight_edge(code == foundation::LogicalKey::up);
+                    sync_popover_gap();
+                    opening_programmatically_ = true;
+                    popover_->open();
+                    opening_programmatically_ = false;
+                }
                 event.accept();
                 return true;
             }
@@ -944,8 +1130,20 @@ namespace nandina::widget
         }
         // 首次打开时锚点可能尚未布局，浮层会在后续帧才托管成功；那时 FocusScope 才
         // 抢走焦点，所以恢复动作也要跟着重试。
-        if (focus_restore_pending_ && restore_field_focus()) {
-            focus_restore_pending_ = false;
+        if (focus_restore_pending_) {
+            focus_restore_pending_ = !restore_field_focus();
+            return;
+        }
+        if (auto* tree = get_tree(); tree != nullptr && surface_->parent() != nullptr) {
+            auto* focused = tree->focused_node();
+            auto* popover_surface = surface_->parent();
+            auto* focus_scope = popover_surface->parent();
+            if (focused != nullptr
+                && (focused == surface_.get() || focused == popover_surface
+                    || (focus_scope != nullptr && focused == focus_scope)))
+            {
+                (void)restore_field_focus();
+            }
         }
     }
 
@@ -1026,7 +1224,11 @@ namespace nandina::widget
     }
 
     void Combobox::refresh_filter() {
-        const auto query = text_field_->value();
+        // 仅当用户主动编辑或程序化 `set_text()` 时按当前文本筛选；若当前只显示已提交的选中项
+        // 标签，打开列表时应展示全部候选项，避免已有选中值把其余选项全部藏掉。
+        const bool apply_query =
+            filter_active_ || selected_id_.empty() || text_field_->value() != committed_label_;
+        const std::string_view query = apply_query ? text_field_->value() : std::string_view {};
         std::vector<MenuItem> visible;
         visible.reserve(items_.size());
         for (const auto& item: items_) {
@@ -1041,7 +1243,13 @@ namespace nandina::widget
             visible.push_back(item);
         }
         surface_->set_items(std::move(visible));
+        if (!apply_query && !selected_id_.empty()) {
+            surface_->highlight_id(selected_id_);
+        }
         sync_surface_style();
+        // In-place filtering changes the content height without changing the trigger
+        // anchor; Popover must recompute its height budget / dismiss hit bounds.
+        popover_->note_content_metrics_changed();
         mark_layout_dirty();
         mark_semantics_dirty();
     }
@@ -1088,6 +1296,7 @@ namespace nandina::widget
 
     void Combobox::handle_field_text_changed(const std::string_view /*text*/) {
         const auto current = text_field_->value();
+        filter_active_ = true;
         (void)sync_selected_from_text();
         notify_change(current, selected_id_);
         refresh_filter();
@@ -1109,17 +1318,33 @@ namespace nandina::widget
         selected_id_ = stable_id;
         committed_label_ = label;
         change_emitted_ = false;
+        filter_active_ = false;
         notify_change(label, stable_id);
         item_selected_.emit(stable_id);
         // 选中即关闭；关闭路径不会再提交未匹配文本（此时文本正好等于标签）。
         close();
+        refresh_filter();
         mark_layout_dirty();
+        mark_semantics_dirty();
+    }
+
+    void Combobox::handle_opened() {
+        if (!opening_programmatically_) {
+            refresh_filter();
+            sync_popover_gap();
+        }
+        // 托管完成后 FocusScope 会把焦点拿走（它需要一个焦点落点）。列表行刻意不可聚焦，
+        // 因此这里把焦点交还输入框；托管尚未完成时（锚点还没布局）由 on_process 重试。
+        focus_restore_pending_ = !restore_field_focus();
         mark_semantics_dirty();
     }
 
     void Combobox::handle_closed() {
         surface_->clear_hover();
         commit_unmatched();
+        if (!selected_id_.empty() && text_field_->value() == committed_label_) {
+            filter_active_ = false;
+        }
         if (on_close_) {
             on_close_();
         }
@@ -1166,6 +1391,7 @@ namespace nandina::widget
         // 静默回退：这不是用户的编辑，不该再发一次 on_change。
         text_field_->set_value(committed_label_);
         change_emitted_ = false;
+        filter_active_ = false;
         (void)sync_selected_from_text();
         refresh_filter();
         mark_layout_dirty();

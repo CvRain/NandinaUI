@@ -10,6 +10,7 @@
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/semantics/semantics.hpp>
+#include <nandina/text/text_layout.hpp>
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/build_context.hpp>
 #include <nandina/widget/builtin_component_traits.hpp>
@@ -19,6 +20,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -323,6 +325,8 @@ TEST_CASE("combobox arrows walk the filtered list", "[combobox][keyboard]") {
         scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
     ); // home
     REQUIRE(harness.combo->active_index() == 0);
+    // Clearing the filter restores all 4 items, so the popup grows back cleanly and
+    // PageDown jumps straight to the last item (index 3).
     harness.tree.dispatch_key(
         scene::KeyEvent(foundation::LogicalKey::page_down, scene::KeyEvent::Action::press)
     ); // page down
@@ -750,6 +754,38 @@ TEST_CASE("combobox handles empty and oversized data", "[combobox][boundary]") {
     REQUIRE_FALSE(harness.combo->set_selected_id(""));
 }
 
+TEST_CASE(
+    "combobox scrolls long candidate lists and re-fits after filtering",
+    "[combobox][scroll]"
+) {
+    std::vector<widget::MenuItem> items;
+    items.reserve(50);
+    for (int i = 0; i < 50; ++i) {
+        items.push_back(item("item-" + std::to_string(i), "Item " + std::to_string(i)));
+    }
+    ComboboxHarness harness(std::move(items));
+    harness.combo->set_max_list_height(80.0F);
+    auto* surface = harness.open_and_layout();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->height() <= 80.0F);
+
+    const float first_before = surface->get_child(0)->as_control()->position().get_y();
+    const auto center = surface->global_bounds().get_center();
+    harness.tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(center, foundation::NanPoint(0.0F, -2.0F))
+    );
+    harness.layout();
+    REQUIRE(surface->get_child(0)->as_control()->position().get_y() < first_before);
+
+    // Filtering to a short list while open must invalidate Popover's cached height
+    // budget and shrink the panel without rebuilding the focus scope.
+    harness.combo->set_text("Item 1");
+    harness.layout();
+    auto* filtered_surface = harness.surface();
+    REQUIRE(filtered_surface != nullptr);
+    REQUIRE(filtered_surface->height() < 80.0F);
+}
+
 TEST_CASE("combobox works without an overlay host", "[combobox][fallback]") {
     auto combo = widget::Combobox::create(sample_items());
     std::vector<std::string> selected;
@@ -1140,4 +1176,157 @@ TEST_CASE("combobox authoring via ComponentTraits", "[combobox][authoring]") {
     REQUIRE(host->overlay_count() == 1);
     combo->close();
     REQUIRE(host->overlay_count() == 0);
+}
+
+TEST_CASE("combobox max list height validates input", "[combobox][scroll]") {
+    auto combo = widget::Combobox::create({}, {}, "Search");
+    REQUIRE_THROWS_AS(combo->set_max_list_height(-1.0F), std::invalid_argument);
+    combo->set_max_list_height(0.0F);
+    REQUIRE(combo->max_list_height() == 0.0F);
+}
+
+TEST_CASE("combobox option rows use the tree text pipeline renderer", "[combobox][render][text]") {
+    class CountingRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            const foundation::NanPoint,
+            const foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    class FallbackRecorder final: public render::IRenderDevice {
+    public:
+        std::vector<std::string> fallback_texts;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            const std::string_view text,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {
+            fallback_texts.emplace_back(text);
+        }
+    };
+
+    CountingRenderer renderer;
+    ComboboxHarness harness;
+    harness.tree.set_default_text_pipeline(
+        text::TextPipeline {
+            .backend = &text::deterministic_text_layout_backend(),
+            .renderer = &renderer,
+        }
+    );
+    REQUIRE(harness.open_and_layout() != nullptr);
+
+    FallbackRecorder device;
+    harness.tree.draw(device);
+    CHECK(renderer.draws >= 4);
+    for (const auto& fallback: device.fallback_texts) {
+        CHECK(fallback != "Apple");
+        CHECK(fallback != "Banana");
+        CHECK(fallback != "Cherry");
+        CHECK(fallback != "apricot");
+    }
+}
+
+TEST_CASE(
+    "combobox clicking field with committed value shows all options, keeps field focus, and allows picking",
+    "[combobox][pointer][filter]"
+) {
+    ComboboxHarness harness(sample_items(), "Apple");
+    harness.layout();
+    REQUIRE(harness.combo->selected_id() == "apple");
+
+    const auto field_center = harness.combo->global_bounds().get_center();
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            field_center
+        )
+    );
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::release,
+            field_center
+        )
+    );
+    harness.layout();
+
+    REQUIRE(harness.combo->is_open());
+    // Opening a combobox that holds its committed selection must list all options
+    // instead of hiding every other choice behind its own selected label.
+    CHECK(
+        harness.combo->filtered_ids()
+        == std::vector<std::string> {"apple", "banana", "cherry", "apricot"}
+    );
+    // Focus must remain on the inner TextField (not stolen by FocusScope), so keyboard
+    // navigation and typing work immediately after clicking the field.
+    REQUIRE(harness.tree.focused_node() != nullptr);
+    CHECK(harness.combo->is_ancestor_of(*harness.tree.focused_node()));
+
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    CHECK(harness.combo->active_index() == 1);
+
+    // Clicking another option commits it and closes the popup.
+    auto* surface = harness.surface();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->child_count() == 4);
+    auto* banana = surface->get_child(1)->as_control();
+    REQUIRE(banana != nullptr);
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            banana->global_bounds().get_center()
+        )
+    );
+    CHECK(harness.combo->selected_id() == "banana");
+    CHECK(harness.combo->text() == "Banana");
+    CHECK_FALSE(harness.combo->is_open());
+
+    // Reopening after picking Banana again shows all options (and typing filters live).
+    harness.combo->open();
+    harness.layout();
+    CHECK(
+        harness.combo->filtered_ids()
+        == std::vector<std::string> {"apple", "banana", "cherry", "apricot"}
+    );
+    harness.tree.dispatch_key(
+        scene::KeyEvent(
+            foundation::LogicalKey::a,
+            scene::KeyEvent::Action::press,
+            scene::KeyModifiers {.ctrl = true}
+        )
+    );
+    harness.tree.dispatch_text_input(scene::TextInputEvent("ap"));
+    CHECK(harness.combo->filtered_ids() == std::vector<std::string> {"apple", "apricot"});
 }

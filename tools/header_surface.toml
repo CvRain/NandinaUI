@@ -728,6 +728,11 @@ path = "nandina/widget/internal/track_solver.hpp"
 level = "internal"
 
 [[headers]]
+path = "nandina/widget/internal/popup_scroll.hpp"
+level = "internal"
+reason = "Pure popup scroll/placement math shared by menu-like popup surfaces; no public API"
+
+[[headers]]
 path = "nandina/widget/internal/uniform_row_window.hpp"
 level = "internal"
 reason = "Uniform-row window math shared by DataTable/ListView/TreeView implementations; no longer included by public headers"

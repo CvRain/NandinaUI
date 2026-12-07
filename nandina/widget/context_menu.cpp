@@ -115,6 +115,14 @@ namespace nandina::widget
         menu_->set_on_select(std::move(callback));
     }
 
+    void ContextMenu::set_max_list_height(const float height) {
+        menu_->set_max_list_height(height);
+    }
+
+    auto ContextMenu::max_list_height() const noexcept -> float {
+        return menu_->max_list_height();
+    }
+
     auto ContextMenu::item_selected() const -> const reactive::Event<std::string>& {
         return menu_->item_selected();
     }

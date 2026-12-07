@@ -22,6 +22,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -240,6 +241,99 @@ TEST_CASE("dropdown menu is closed and sized to its trigger by default", "[dropd
     REQUIRE(menu->items().size() == 8);
 }
 
+TEST_CASE(
+    "dropdown menu scrolls long lists, caps their height and pages inside the viewport",
+    "[dropdown-menu][scroll]"
+) {
+    std::vector<widget::MenuItem> items;
+    items.reserve(50);
+    for (int i = 0; i < 50; ++i) {
+        items.push_back(item("item-" + std::to_string(i), "Item " + std::to_string(i)));
+    }
+    MenuHarness harness(std::move(items));
+    harness.menu->set_max_list_height(96.0F);
+    auto* surface = harness.open_and_layout();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->height() <= 96.0F);
+
+    // Open at the first row, then wheel down: the list offset moves and rows shift up.
+    const float first_before = surface->get_child(0)->as_control()->position().get_y();
+    const auto surface_center = surface->global_bounds().get_center();
+    harness.tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(surface_center, foundation::NanPoint(0.0F, -3.0F))
+    );
+    harness.layout();
+    const float first_after = surface->get_child(0)->as_control()->position().get_y();
+    REQUIRE(first_after < first_before);
+
+    // PageDown is handled by the menu surface, not by RovingFocus's first/last mapping.
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::page_down, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    REQUIRE(harness.menu->active_index() > 0);
+    REQUIRE(harness.menu->active_index() < 49);
+
+    // End reveals the last row inside the (clipped) surface.
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    auto* last_row = surface->get_child(surface->child_count() - 1)->as_control();
+    REQUIRE(last_row != nullptr);
+    const auto surface_bounds = surface->global_bounds();
+    const auto last_bounds = last_row->global_bounds();
+    REQUIRE(last_bounds.get_top() >= surface_bounds.get_top() - 1.0F);
+    REQUIRE(last_bounds.get_bottom() <= surface_bounds.get_bottom() + 1.0F);
+
+    // Pointer hit testing uses content coordinates: click a row visible after End and
+    // expect its id (not a row that would be at that screen position without offset).
+    std::string selected;
+    harness.menu->set_on_select([&selected](const std::string_view id) { selected = id; });
+    std::size_t visible_index = 0;
+    for (std::size_t i = 0; i < surface->child_count(); ++i) {
+        auto* row = surface->get_child(i)->as_control();
+        if (row == nullptr) {
+            continue;
+        }
+        const auto bounds = row->global_bounds();
+        const auto center = bounds.get_center();
+        if (center.get_y() > surface_bounds.get_top() + 2.0F
+            && center.get_y() < surface_bounds.get_bottom() - 2.0F)
+        {
+            visible_index = i;
+            break;
+        }
+    }
+    REQUIRE(visible_index < surface->child_count());
+    const auto click_point =
+        surface->get_child(visible_index)->as_control()->global_bounds().get_center();
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            click_point
+        )
+    );
+    REQUIRE(selected == "item-" + std::to_string(visible_index));
+
+    // max_list_height(0) is the "no extra cap" mode, but the panel still cannot exceed
+    // the anchor/viewport budget and must remain scrollable.
+    harness.menu->close();
+    harness.menu->set_max_list_height(0.0F);
+    surface = harness.open_and_layout();
+    REQUIRE(surface != nullptr);
+    REQUIRE(surface->height() > 0.0F);
+    REQUIRE(
+        surface->height()
+        < surface->measure_layout(foundation::NanLayoutConstraints::loose()).get_height()
+    );
+}
+
 TEST_CASE("dropdown menu open and close are idempotent", "[dropdown-menu][overlay]") {
     MenuHarness harness;
     harness.layout();
@@ -350,10 +444,13 @@ TEST_CASE(
         scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
     ); // home
     REQUIRE(harness.menu->active_index() == 0);
+    // PageDown/PageUp page within the content height (not RovingFocus's first/last
+    // mapping); for a short menu this still moves by a viewport-sized step.
     harness.tree.dispatch_key(
         scene::KeyEvent(foundation::LogicalKey::page_down, scene::KeyEvent::Action::press)
     ); // page down
-    REQUIRE(harness.menu->active_index() == 7);
+    REQUIRE(harness.menu->active_index() > 0);
+    REQUIRE(harness.menu->active_index() < 7);
     harness.tree.dispatch_key(
         scene::KeyEvent(foundation::LogicalKey::page_up, scene::KeyEvent::Action::press)
     ); // page up
@@ -559,6 +656,35 @@ TEST_CASE(
     );
     REQUIRE(harness.host->overlay_count() == 1);
     REQUIRE(harness.tree.focused_node() == parent_surface);
+}
+
+TEST_CASE(
+    "dropdown menu wheel closes an open submenu instead of leaving it anchored to a scrolled row",
+    "[dropdown-menu][submenu][scroll]"
+) {
+    MenuHarness harness;
+    auto* parent_surface = harness.open_and_layout();
+    REQUIRE(parent_surface != nullptr);
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press)
+    );
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press)
+    );
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    REQUIRE(harness.host->overlay_count() == 2);
+
+    const auto center = parent_surface->global_bounds().get_center();
+    harness.tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(center, foundation::NanPoint(0.0F, -2.0F))
+    );
+    harness.tree.flush_tree_mutations();
+    harness.layout();
+    REQUIRE(harness.host->overlay_count() == 1);
+    REQUIRE(harness.menu->is_open());
 }
 
 TEST_CASE(
@@ -1212,4 +1338,84 @@ TEST_CASE(
     );
     REQUIRE(harness.menu->is_open());
     REQUIRE(harness.host->overlay_count() == 1);
+}
+
+TEST_CASE("dropdown menu max list height validates input", "[dropdown-menu][scroll]") {
+    auto menu = widget::DropdownMenu::create(nullptr, {});
+    REQUIRE_THROWS_AS(menu->set_max_list_height(-1.0F), std::invalid_argument);
+    menu->set_max_list_height(0.0F);
+    REQUIRE(menu->max_list_height() == 0.0F);
+}
+
+TEST_CASE(
+    "dropdown menu grows back after shrinking, preserves scroll across relayout, and reveals leading header",
+    "[dropdown-menu][scroll][regression]"
+) {
+    std::vector<widget::MenuItem> items;
+    items.push_back(widget::MenuItem {.label = "Group A", .kind = widget::MenuItemKind::label});
+    for (int i = 0; i < 20; ++i) {
+        items.push_back(
+            widget::MenuItem {
+                .id = "item-" + std::to_string(i),
+                .label = "Item " + std::to_string(i),
+            }
+        );
+    }
+    MenuHarness harness(std::move(items));
+    harness.layout();
+    harness.menu->set_max_list_height(96.0F);
+    harness.menu->open();
+    harness.layout();
+
+    auto* panel = harness.panel();
+    REQUIRE(panel != nullptr);
+    const float shrunk_h = panel->height();
+    REQUIRE(shrunk_h <= 96.0F);
+
+    // Growing max_list_height back must expand the panel without tearing down the portal.
+    harness.menu->set_max_list_height(260.0F);
+    harness.layout();
+    panel = harness.panel();
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->height() > shrunk_h);
+    REQUIRE(panel->height() <= 260.0F);
+
+    // Scroll to the end then press Home: the leading group header ("Group A") must be visible at top.
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    REQUIRE(harness.menu->active_index() == 1);
+    // Re-measuring with loose constraints must not reset a scrolled offset to 0.
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press)
+    );
+    harness.layout();
+    const auto* last_item =
+        panel->get_child(0) != nullptr && panel->get_child(0)->child_count() > 20
+        ? panel->get_child(0)->get_child(20)->as_control()
+        : nullptr;
+    REQUIRE(last_item != nullptr);
+    const float last_y_before = last_item->position().get_y();
+    (void)panel->measure_layout(foundation::NanLayoutConstraints::loose());
+    harness.layout();
+    REQUIRE(last_item->position().get_y() == Catch::Approx(last_y_before));
+
+    // Close and reopen: scroll resets to the top so item 0/header is visible again.
+    harness.menu->close();
+    harness.layout();
+    harness.menu->open();
+    harness.layout();
+    panel = harness.panel();
+    REQUIRE(panel != nullptr);
+    const auto* header_node =
+        panel->get_child(0) != nullptr && panel->get_child(0)->child_count() > 0
+        ? panel->get_child(0)->get_child(0)->as_control()
+        : nullptr;
+    REQUIRE(header_node != nullptr);
+    REQUIRE(header_node->position().get_y() >= 0.0F);
 }

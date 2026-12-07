@@ -379,3 +379,10 @@ TEST_CASE("context menu authoring via ComponentTraits", "[context-menu][authorin
     menu->close();
     CHECK(host->overlay_count() == 0);
 }
+
+TEST_CASE("context menu max list height delegates and validates", "[context-menu][scroll]") {
+    auto menu = widget::ContextMenu::create();
+    REQUIRE_THROWS_AS(menu->set_max_list_height(-1.0F), std::invalid_argument);
+    menu->set_max_list_height(120.0F);
+    REQUIRE(menu->max_list_height() == 120.0F);
+}

@@ -4,6 +4,7 @@
 
 #include "popover.hpp"
 #include "internal/anchored_positioner.hpp"
+#include "internal/popup_scroll.hpp"
 
 #include "../foundation/input.hpp"
 #include "../render/draw_context.hpp"
@@ -57,6 +58,13 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint);
             }
 
+            /// Scrollable menu content: cap the measured surface height. The overlay
+            /// parent re-measures the surface with viewport constraints, so the cap has
+            /// to live on the surface itself, not only in Popover's position pass.
+            void set_max_surface_height(const float max_height) noexcept {
+                max_surface_height_ = std::isfinite(max_height) ? std::max(0.0F, max_height) : 0.0F;
+            }
+
             /// 锚点在父容器局部坐标里的落点。
             void set_anchor_origin(const foundation::NanPoint origin) {
                 if (anchor_origin_ == origin) {
@@ -99,24 +107,27 @@ namespace nandina::widget
                     );
                 }
                 // 内容按面板内边距内收后再测量；最小高度保证空内容时面板仍可见。
+                const auto max_height = max_surface_height_ > 0.0F
+                    ? std::min(constraints.max_height, max_surface_height_)
+                    : constraints.max_height;
                 const auto measured = inner->measure_layout(
                     foundation::NanLayoutConstraints {
                         .min_width = 0.0F,
                         .max_width =
                             std::max(0.0F, constraints.max_width - style_.metrics.padding_x * 2.0F),
                         .min_height = 0.0F,
-                        .max_height = std::max(
-                            0.0F,
-                            constraints.max_height - style_.metrics.padding_y * 2.0F
-                        ),
+                        .max_height = std::max(0.0F, max_height - style_.metrics.padding_y * 2.0F),
                     }
                 );
                 return constraints.constrain(
                     foundation::NanSize(
                         measured.get_width() + style_.metrics.padding_x * 2.0F,
-                        std::max(
-                            measured.get_height() + style_.metrics.padding_y * 2.0F,
-                            style_.metrics.min_height
+                        std::min(
+                            max_height,
+                            std::max(
+                                measured.get_height() + style_.metrics.padding_y * 2.0F,
+                                style_.metrics.min_height
+                            )
                         )
                     )
                 );
@@ -153,6 +164,7 @@ namespace nandina::widget
             std::weak_ptr<scene::NanControl> content_;
             theme::ResolvedPopoverStyle style_;
             foundation::NanPoint anchor_origin_ {};
+            float max_surface_height_ = 0.0F;
         };
     } // namespace internal
 
@@ -207,10 +219,30 @@ namespace nandina::widget
     auto Popover::set_content(std::shared_ptr<scene::NanControl> content) -> Popover& {
         content_ = std::move(content);
         surface_->set_content(content_);
+        content_metrics_dirty_ = true;
         refresh_portal();
         mark_layout_dirty();
         mark_semantics_dirty();
         return *this;
+    }
+
+    void Popover::configure_scrollable_content(const float max_height) {
+        if (!std::isfinite(max_height) || max_height < 0.0F) {
+            throw std::invalid_argument(
+                "popover max content height must be finite and non-negative"
+            );
+        }
+        scrollable_content_ = true;
+        max_surface_height_ = max_height;
+        content_metrics_dirty_ = true;
+        sync_portal();
+        mark_layout_dirty();
+    }
+
+    void Popover::note_content_metrics_changed() {
+        content_metrics_dirty_ = true;
+        sync_portal();
+        mark_layout_dirty();
     }
 
     auto Popover::content() const -> scene::NanControl* {
@@ -292,6 +324,7 @@ namespace nandina::widget
             throw std::invalid_argument("popover gap must be finite and non-negative");
         }
         gap_ = gap;
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint);
     }
@@ -305,6 +338,7 @@ namespace nandina::widget
             throw std::invalid_argument("popover viewport padding must be finite and non-negative");
         }
         viewport_padding_ = padding;
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint);
     }
@@ -330,6 +364,7 @@ namespace nandina::widget
         system_explicit_ = true;
         theme_view_ = theme;
         surface_->set_style(resolved_style());
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_layout_dirty();
     }
@@ -341,6 +376,7 @@ namespace nandina::widget
     void Popover::set_override(theme::PopoverRecipeRule rule) {
         override_ = std::move(rule);
         surface_->set_style(resolved_style());
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::layout);
     }
@@ -354,6 +390,7 @@ namespace nandina::widget
     }
 
     void Popover::on_style_context_changed(const theme::ResolvedStyleContext&) {
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_layout_dirty();
     }
@@ -365,6 +402,7 @@ namespace nandina::widget
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
         }
         surface_->set_style(resolved_style());
+        content_metrics_dirty_ = true;
         sync_portal();
         mark_layout_dirty();
     }
@@ -526,6 +564,13 @@ namespace nandina::widget
             return;
         }
 
+        // Content height can change without the anchor/viewport moving (filters,
+        // max_list_height changes). Re-position once when that happens; `position_surface`
+        // clears the dirty flag only once the updated geometry succeeds.
+        if (content_metrics_dirty_) {
+            position_surface(anchor, viewport_size, overlay_dismiss_layer());
+            return;
+        }
         // Nothing that affects the anchor moved: skip re-measuring the content and
         // re-running the positioner.
         if (anchor == portal_anchor_ && viewport_size == portal_viewport_
@@ -583,20 +628,15 @@ namespace nandina::widget
         const foundation::NanSize& viewport_size,
         const std::shared_ptr<internal::DismissLayer>& dismiss
     ) {
-        // Measure against loose constraints so the size is known before the overlay
-        // layout runs; `flip` / `shift` need a concrete size on the first frame.
-        const auto surface_size =
-            surface_->measure_layout(foundation::NanLayoutConstraints::loose());
-        if (!surface_size.is_valid()) {
-            return;
-        }
         const auto viewport =
             foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), viewport_size);
-        const auto position =
-            internal::position_anchored_overlay(anchor, surface_size, viewport, position_options());
+        const auto [surface_size, screen_rect] = measure_positioned_surface(anchor, viewport);
+        if (!surface_size.is_valid() || !screen_rect.is_valid()) {
+            return;
+        }
 
         // 覆盖层的内容层与视口同原点，因此面板在父容器里的局部坐标就是屏幕坐标。
-        surface_->set_anchor_origin(position.rect.get_top_left());
+        surface_->set_anchor_origin(screen_rect.get_top_left());
         surface_->layout_to(
             foundation::NanRect::from_origin_size(surface_->anchor_origin(), surface_size)
         );
@@ -604,13 +644,72 @@ namespace nandina::widget
         // 落定之前运行，那时 content 的边界还是旧值。
         if (dismiss != nullptr) {
             dismiss->set_hit_bounds(
-                foundation::NanRect::from_origin_size(position.rect.get_top_left(), surface_size)
+                foundation::NanRect::from_origin_size(screen_rect.get_top_left(), surface_size)
             );
         }
+        content_metrics_dirty_ = false;
         portal_anchor_ = anchor;
         portal_viewport_ = viewport_size;
         portal_placement_ = placement_;
         portal_alignment_ = alignment_;
+    }
+
+    auto Popover::measure_positioned_surface(
+        const foundation::NanRect& anchor,
+        const foundation::NanRect& viewport
+    ) -> std::pair<foundation::NanSize, foundation::NanRect> {
+        // Always clear any previous surface height cap before measuring the unconstrained
+        // ideal size — otherwise shrinking (e.g. Combobox filter or tighter max_list_height)
+        // permanently caps future grow-back measurements.
+        surface_->set_max_surface_height(0.0F);
+        const auto ideal = surface_->measure_layout(foundation::NanLayoutConstraints::loose());
+        if (!ideal.is_valid()) {
+            return {foundation::NanSize {}, foundation::NanRect {}};
+        }
+        if (!scrollable_content_) {
+            const auto position =
+                internal::position_anchored_overlay(anchor, ideal, viewport, position_options());
+            return {ideal, position.rect};
+        }
+
+        const auto padding = std::isfinite(viewport_padding_)
+            ? std::clamp(
+                  viewport_padding_,
+                  0.0F,
+                  std::min(viewport.get_width(), viewport.get_height()) * 0.5F
+              )
+            : 0.0F;
+        const auto budget = internal::resolve_popup_placement(
+            anchor,
+            viewport,
+            placement_,
+            gap_,
+            padding,
+            ideal.get_height(),
+            max_surface_height_
+        );
+        surface_->set_max_surface_height(budget.surface_height);
+        const auto size = surface_->measure_layout(
+            foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width =
+                    std::max(internal::kMinimumPopupExtent, viewport.get_width() - padding * 2.0F),
+                .min_height = 0.0F,
+                .max_height = budget.surface_height,
+            }
+        );
+        if (!size.is_valid()) {
+            return {foundation::NanSize {}, foundation::NanRect {}};
+        }
+        auto options = position_options();
+        options.placement = budget.placement;
+        // Vertical side was already chosen by the budget; left/right deliberately keep
+        // the positioner's horizontal flip so submenus near the right edge can flip.
+        options.flip = budget.placement == OverlayPlacement::left
+            || budget.placement == OverlayPlacement::right;
+        options.viewport_padding = padding;
+        const auto position = internal::position_anchored_overlay(anchor, size, viewport, options);
+        return {size, position.rect};
     }
 
     auto Popover::refresh_portal() -> void {
@@ -641,6 +740,9 @@ namespace nandina::widget
         if (portal_handle_ != nullptr) {
             portal_handle_->close();
             portal_handle_.reset();
+        }
+        if (surface_ != nullptr) {
+            surface_->set_max_surface_height(0.0F);
         }
         portal_anchor_ = foundation::NanRect {};
         portal_viewport_ = foundation::NanSize {};
@@ -754,20 +856,17 @@ namespace nandina::widget
         // 必须在最前面：面板挂上来之前这里可能提前返回，回退子树就会停在默认尺寸上。
         dismiss_layer_->layout_to(local_rect());
 
-        const auto surface_size =
-            surface_->measure_layout(foundation::NanLayoutConstraints::loose());
-        if (!surface_size.is_valid()) {
-            return;
-        }
         const auto anchor = trigger->global_bounds();
         const auto viewport = tree_viewport();
         if (!anchor.is_valid() || !viewport.is_valid()) {
             return;
         }
-        const auto position =
-            internal::position_anchored_overlay(anchor, surface_size, viewport, position_options());
+        const auto [surface_size, screen_rect] = measure_positioned_surface(anchor, viewport);
+        if (!surface_size.is_valid() || !screen_rect.is_valid()) {
+            return;
+        }
         // 位置器给出的是屏幕坐标；Popover 的局部原点是 DismissLayer 的 (0,0)。
-        const auto screen_origin = position.rect.get_top_left();
+        const auto screen_origin = screen_rect.get_top_left();
 
         surface_->set_anchor_origin(screen_origin - global_bounds().get_top_left());
         surface_->layout_to(

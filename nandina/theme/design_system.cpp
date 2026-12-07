@@ -487,8 +487,10 @@ namespace nandina::theme
                 .container = resolve(system, appearance, recipe.container),
                 .popup = resolve(system, appearance, recipe.popup),
                 .value = resolve(system, appearance, recipe.value),
+                .placeholder = resolve(system, appearance, recipe.placeholder),
                 .option = resolve(system, appearance, recipe.option),
                 .option_selected = resolve(system, appearance, recipe.option_selected),
+                .option_hover_fill = resolve_color(system, appearance, recipe.option_hover_fill),
                 .focus = resolve(system, appearance, recipe.focus),
                 .metrics = resolve(system, appearance, recipe.metrics),
             };
@@ -508,6 +510,7 @@ namespace nandina::theme
             scale_alpha(style.container.fill, alpha);
             scale_alpha(style.container.border, alpha);
             scale_alpha(style.value.color, alpha);
+            scale_alpha(style.placeholder.color, alpha);
         }
 
         /** DividerRecipe → 解析后的片段组合。 */
@@ -1347,12 +1350,12 @@ namespace nandina::theme
     ) -> ResolvedSelectStyle {
         auto style = resolve_recipe(system, appearance, system.components.select.base);
         for (const auto& rule: system.components.select.rules) {
-            if (rule.state && *rule.state != state) {
+            if (rule.state && !has_select_state(state, *rule.state)) {
                 continue;
             }
             apply_rule(system, appearance, style, rule);
         }
-        if (state == SelectVisualState::disabled) {
+        if (has_select_state(state, SelectVisualState::disabled)) {
             apply_select_disabled(system, appearance, style);
         }
         return style;
@@ -2320,12 +2323,16 @@ namespace nandina::theme
             style.popup.radius = resolve_scalar(system, appearance, *rule.popup_radius);
         if (rule.value_color)
             style.value.color = resolve_color(system, appearance, *rule.value_color);
+        if (rule.placeholder_color)
+            style.placeholder.color = resolve_color(system, appearance, *rule.placeholder_color);
         if (rule.option_color)
             style.option.color = resolve_color(system, appearance, *rule.option_color);
         if (rule.option_selected_color) {
             style.option_selected.color =
                 resolve_color(system, appearance, *rule.option_selected_color);
         }
+        if (rule.option_hover_fill)
+            style.option_hover_fill = resolve_color(system, appearance, *rule.option_hover_fill);
         if (rule.option_font_size) {
             style.option.font_size = resolve_scalar(system, appearance, *rule.option_font_size);
             style.option_selected.font_size =
@@ -3593,6 +3600,12 @@ namespace nandina::theme
                     .font_size = ThemeScalar::token(ScalarToken::typography_role_label),
                     .role = theme::TypographyRole::label,
                 },
+            .placeholder =
+                TypeStyle {
+                    .color = ThemeColor::token(ColorToken::muted_foreground),
+                    .font_size = ThemeScalar::token(ScalarToken::typography_role_label),
+                    .role = theme::TypographyRole::label,
+                },
             .option =
                 TypeStyle {
                     .color = ThemeColor::token(ColorToken::foreground),
@@ -3605,6 +3618,7 @@ namespace nandina::theme
                     .font_size = ThemeScalar::token(ScalarToken::typography_role_label),
                     .role = theme::TypographyRole::label,
                 },
+            .option_hover_fill = ThemeColor::token(ColorToken::accent),
             .focus =
                 FocusRingStyle {
                     .color = ThemeColor::token(ColorToken::ring),
@@ -4472,6 +4486,19 @@ namespace nandina::theme
                 .select = SelectRecipes {
                     .base = default_select_recipe(),
                     .rules = {
+                        SelectRecipeRule {
+                            .state = SelectVisualState::hovered,
+                            .container_fill = ThemeColor::token(ColorToken::accent),
+                            .container_border = ThemeColor::token(ColorToken::ring),
+                        },
+                        SelectRecipeRule {
+                            .state = SelectVisualState::pressed,
+                            .container_fill = ThemeColor::mix(
+                                ColorOperand {ColorToken::accent},
+                                ColorOperand {ColorToken::foreground},
+                                ThemeScalar::token(ScalarToken::opacity_pressed_overlay)
+                            ),
+                        },
                         SelectRecipeRule {
                             .state = SelectVisualState::focused,
                             .focus_ring_width =

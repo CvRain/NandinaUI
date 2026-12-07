@@ -107,6 +107,10 @@ const auto ids = menu->checked_ids();
 
 ## 定位与公开状态
 
+`set_max_list_height(float)` / `max_list_height()` 控制条目列表视口最大高度（默认 `320.0F`，
+`0` 表示只受锚点/窗口可用空间限制）。内容超出时列表在面板内滚动（wheel / 键盘漫游自动
+reveal），面板高度按锚点上下可用空间与上限夹取；父列表滚动会关闭已打开的子菜单。
+
 `set_placement()`、`set_alignment()` 和 `set_gap()` 直接转发给内部 Popover。`open()`、`close()`、`toggle()`、`is_open()` 可程序化控制菜单；`active_index()` 返回当前高亮项，`-1` 表示没有可聚焦条目。
 
 `set_items()` 可以替换根层条目；若菜单已打开，组件会先关闭子层，再在安全的场景树提交点重建表面、重新测量并重置焦点。子层 checkbox/radio 的用户变更会同步回根 `items()` 对应的 `children`。

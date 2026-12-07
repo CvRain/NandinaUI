@@ -22,7 +22,7 @@
 | 批次 | 目标与范围 | 退出条件 |
 | --- | --- | --- |
 | **批 1：安全、封装与历史包袱清理（✅ 已完成 2026-12-05，提交 `00afbf0`）** | (1) `TextField` 在 `TextInputPurpose::password` 下语义 `value` 改为字形掩码（含预编辑不泄露、purpose 切换即时刷新，`TextArea` 经 `EditableText` 同样生效）；(2) `OverlayPlacement`/`OverlayAlignment` 升格到公开头 `widget/overlay_placement.hpp`，`RowWindow`/`UniformRowWindow` 从 `DataTable`/`ListView`/`TreeView` 公开头隐藏到 `.cpp`；(3) 移除 `NanColorScheme` 14 个旧兼容别名（字段 + `ColorToken` + TOML 别名）、`ThemeManager::set_style()/style()` 与 `ScalarToken::typography_label_*` | 无公开头签名暴露 `internal::`；密码语义不再暴露明文；旧别名清零；header-surface 221（201 experimental + 20 internal）；全套门禁与测试通过 |
-| **批 2：高频表单/弹层实用性与配方补齐（🚧 进行中：2A 实现待审；2B 设计草案见 [浮层滚动草案](popup_list_scrolling.md)）** | (1) 补齐 `Select`（placeholder、hover/pressed 视觉态、选项悬停高亮、长列表滚动）；(2) 补齐菜单族（`DropdownMenu`/`ContextMenu`/`Combobox`/`CommandPalette`）长列表滚动与 `ContextMenu` 构建器补全；(3) 补齐 `Checkbox` `indeterminate` 三态与 `Chip` 禁用/交互态；(4) 修复配方字段不一致（`TextField` `read_only` 状态、`Checkbox` `check_color`、`Badge` `min_height`、`ProgressBar` 边框、`Divider` 双线测量等） | 对应组件补齐红先单测与文档更新；已有 Linux 页面 golden 无意外回归（有视觉预期变化时显式审阅重采） |
+| **批 2：高频表单/弹层实用性与配方补齐（🚧 进行中：2A 已提交 `38a4072`；2B 已完成，契约见 [浮层滚动契约](popup_list_scrolling.md)；剩余 2C：`Checkbox` `indeterminate`、`Chip` 禁用/交互态、`ContextMenu` 构建器补全）** | (1) 补齐 `Select`（placeholder、hover/pressed 视觉态、选项悬停高亮、长列表滚动）；(2) 补齐菜单族（`DropdownMenu`/`ContextMenu`/`Combobox`/`CommandPalette`）长列表滚动与 `ContextMenu` 构建器补全；(3) 补齐 `Checkbox` `indeterminate` 三态与 `Chip` 禁用/交互态；(4) 修复配方字段不一致（`TextField` `read_only` 状态、`Checkbox` `check_color`、`Badge` `min_height`、`ProgressBar` 边框、`Divider` 双线测量等） | 对应组件补齐红先单测与文档更新；已有 Linux 页面 golden 无意外回归（有视觉预期变化时显式审阅重采） |
 | **批 3：1.0 公开契约拍板与冻结** | (1) 拍板 D6 剩余命名与枚举（`TextOverflow` 拆分为换行与截断、`anchors` vs `anchor`、builder 终结方法、盒模型与绑定覆盖规则）；(2) 补齐核心 `semantics::Role`（`menu`/`menuitem`/`tree`/`treeitem`/`tablist`/`toggle`/`navigation`/`link`、`ListView` 行角色等）；(3) 敲定 [header_surface.toml](../../tools/header_surface.toml) 的 1.0 `public` 升格清单（明确哪些进入 `public`、哪些保留 `experimental`） | 破坏性 API 边界定稿；`header_surface.toml` 升格并经 `check_headers.py` 与下游 SDK fixture 验证通过 |
 
 ### 阶段 2：重写 `showcase` 与重建视觉回归基线
@@ -59,7 +59,7 @@
 | 渲染 | SDL3 为默认后端；生产 SDF 已接入**填充/描边/圆/线段/圆环扇区**，Vulkan(SPIR-V) 与 Windows D3D12(DXIL) 均通过设备级像素验收，直线 AA 数值逐位一致；其余图元仍走 CPU 几何 | 路径契约 §10、§14 |
 | 视觉回归 | 双平台各 14 条页面 golden 已批准（7 页 × CPU/SDF；2026-11-11 中文版重批、2026-11-13 B2a/B2b 增至每平台 14 条），平台隔离；Linux CPU 路径由 CI `visual-golden` 阻断门禁自动采集比较（2026-11-14 起）；比较器与审批工具就绪 | [视觉回归](visual_regression.md) |
 | 性能 | Linux release 基线 8 配置 + 确定性门禁（布局 0、稳态 miss 0、binds 上限）+ 候选计时阈值（`--enforce` 启用）；Windows CPU/SDF 各 4 组参考基线已归档，不参与跨平台比较或计时门禁 | [性能预算](performance_budget.md) |
-| 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 221 个（201 experimental + 20 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
+| 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 222 个（201 experimental + 21 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
 | 工程门禁 | format / suite / header / shader artifact / golden manifest / backend budget；CI 无 GPU（CPU 页面 golden 由独立 workflow 阻断，SDF/GPU 与性能采样仍在本地/发布检查） | README、路径契约 §13 |
 
 ## 2. 推进原则

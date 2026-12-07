@@ -48,6 +48,7 @@
 | `selected_id()` / `set_selected_id(std::string_view)` / `clear_selection()` | 查询、静默选中（未知或不可激活返回 `false`）或清空选择与文本 |
 | `set_allow_custom_value(bool)` / `allow_custom_value()` | 是否允许保留未匹配任何条目的自由文本（默认 `false`） |
 | `open()` / `close()` / `is_open()` / `active_index()` | 开合候选浮层及查询当前过滤列表中的高亮下标（无高亮为 `-1`） |
+| `set_max_list_height(float)` / `max_list_height()` | 候选列表视口最大高度（默认 `320.0F`；`0` 只受屏幕可用空间限制；负数/非有限抛 `std::invalid_argument`） |
 | `set_on_change(std::function<void(std::string_view text, std::string_view id)>)` / `item_selected()` / `set_on_close(std::function<void()>)` | 变更回调（按 `(text, id)` 去重）、选中事件（`const reactive::Event<std::string>&`）与关闭回调 |
 | `set_disabled(bool)` / `disabled()` | 禁用态（默认 `false`，禁用时关闭弹层） |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(ComboboxRecipeRule)` / `visual_state()` / `resolved_style()` | 主题、实例覆盖与解析样式 |
@@ -73,12 +74,12 @@
 | Tab | 聚焦内部输入框 |
 | `Alt+Down` / `Alt+Up` | 显式打开 / 关闭弹层（不移动高亮） |
 | `Down` / `Up` | 关闭时打开并分别高亮首/末项；打开时在过滤列表中上下移动高亮 |
-| `Home` / `End` / `PageUp` / `PageDown` | 打开时在候选列表跳转；关闭时透传给内部 `TextField` 移动光标 |
+| `Home` / `End` / `PageUp` / `PageDown` | 打开时在候选列表跳转（PageUp/PageDown 按视口高度翻页并 reveal；整表可见时落首/末项）；关闭时透传给内部 `TextField` 移动光标 |
 | `Enter` | 打开时激活当前高亮项并关闭；关闭时提交精确匹配项（或 `allow_custom_value() == true` 时提交自由文本） |
 | `Space` | 截获键码防止 `Popover` 误切换开关，空格字符仍经 `TextInputEvent` 写入输入框 |
 | `Escape` | 打开时关闭弹层；关闭时继续冒泡给外层（如 `Dialog`） |
-| 可打印字符 / `Backspace` / 左右键 / 编辑快捷键 | 透传给内部 `TextField` 并实时按文本筛选候选列表 |
-| 指针点击输入框 / 候选项 / 外部 | 点击输入框切换弹层并定位光标；点击候选项激活并关闭；点击外部关闭并按 `allow_custom_value` 处理未匹配文本 |
+| 可打印字符 / `Backspace` / 左右键 / 编辑快捷键 | 透传给内部 `TextField` 并实时按文本筛选候选列表（仅携带已提交选中项标签打开时先展示全部选项，开始编辑后才过滤） |
+| 指针点击输入框 / 候选项 / 外部 | 点击输入框切换弹层、定位光标并保持输入焦点；点击候选项激活并关闭；点击外部关闭并按 `allow_custom_value` 处理未匹配文本 |
 | disabled 时 | 内部输入框禁用、`open()` 为 no-op、`on_input_capture` 忽略输入 |
 
 ## 无障碍语义
@@ -126,5 +127,5 @@
 ## 已知空白
 
 - 过滤列表中的 `separator` / `label` 分组条目会被跳过不显示；子菜单（`submenu`）不在下拉列表内展开。
-- 候选浮层暂不支持长列表内部滚动虚拟化。
+- 候选浮层不做行虚拟化/可见滚动条；长列表在视口内滚动（过滤变化后 Popover 会重新测量高度与命中框）。
 - 展开态已迁移到结构化 `state.expanded`，不再借 `state.checked`；依赖旧映射的读屏适配需同步。

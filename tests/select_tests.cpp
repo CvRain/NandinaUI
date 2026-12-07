@@ -13,7 +13,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -24,13 +26,16 @@ namespace
     class RecordingDevice final: public render::IRenderDevice {
     public:
         int rounded_rects = 0;
+        int rects = 0;
         int text_calls = 0;
 
         void begin_frame() override {}
         void end_frame() override {}
         void set_clip(const foundation::NanRect&) override {}
         void clear_clip() override {}
-        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {
+            ++rects;
+        }
         void
         draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
         }
@@ -115,7 +120,9 @@ TEST_CASE("select selects by index, clamps, and closes on select", "[select][val
     select->set_selected_index(99);
     REQUIRE(select->selected_index() == 2);
     select->set_selected_index(-1);
-    REQUIRE(select->selected_index() == 0);
+    REQUIRE(select->selected_index() == -1);
+    REQUIRE_FALSE(select->has_selection());
+    REQUIRE(select->selected_label().empty());
 }
 
 TEST_CASE("select keyboard opens, navigates, selects, and escapes", "[select][keyboard]") {
@@ -294,6 +301,7 @@ TEST_CASE("mounted select dismisses when clicking outside its popup", "[select][
 
     select->open();
     REQUIRE(host->overlay_count() == 1);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 160.0F)) >= 1);
     tree.dispatch_mouse_button(
         scene::MouseButtonEvent {
             scene::MouseButtonEvent::Button::left,
@@ -876,4 +884,282 @@ TEST_CASE(
     CHECK_FALSE(node->properties.state.focusable);
     CHECK(node->properties.state.expanded == false);
     CHECK(node->properties.actions == semantics::Action::none);
+}
+
+TEST_CASE("select supports placeholder and a no-selection state", "[select][placeholder]") {
+    auto select = widget::Select::create({"Alpha", "Bravo", "Charlie"});
+    select->set_placeholder("Choose one");
+    select->clear_selection();
+    REQUIRE(select->selected_index() == -1);
+    REQUIRE_FALSE(select->has_selection());
+    REQUIRE(select->selected_label().empty());
+    REQUIRE(select->placeholder() == "Choose one");
+
+    // Empty construction -> later set_options keeps the no-selection/placeholder state.
+    auto empty = widget::Select::create({});
+    REQUIRE(empty->selected_index() == -1);
+    empty->set_placeholder("Pick");
+    empty->set_options({"One", "Two"});
+    REQUIRE(empty->selected_index() == -1);
+    REQUIRE_FALSE(empty->has_selection());
+
+    // Open with no committed value previews the first option; cancel restores none.
+    select->open();
+    REQUIRE(select->is_open());
+    REQUIRE(select->selected_index() == 0);
+    select->close();
+    REQUIRE(select->selected_index() == -1);
+    REQUIRE_FALSE(select->has_selection());
+
+    // Commit path fires once and closes; a programmatic clear stays silent.
+    int changes = 0;
+    select->set_on_change([&changes](int) { ++changes; });
+    select->open();
+    select->select(1);
+    REQUIRE(select->selected_index() == 1);
+    REQUIRE(changes == 1);
+    REQUIRE_FALSE(select->is_open());
+    select->clear_selection();
+    REQUIRE(select->selected_index() == -1);
+    REQUIRE(changes == 1);
+}
+
+TEST_CASE(
+    "select no-selection semantics/actions and closed arrow keys follow the contract",
+    "[select][placeholder][semantics]"
+) {
+    auto select = widget::Select::create({"Alpha", "Bravo", "Charlie"});
+    select->set_placeholder("Choose one");
+    select->clear_selection();
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 48.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    auto* node = tree.semantics_tree().find(select->semantics_id());
+    REQUIRE(node != nullptr);
+    REQUIRE(node->properties.label == "Choose one");
+    REQUIRE(node->properties.value.empty());
+    REQUIRE_FALSE(tree.perform_semantics_action(
+        select->semantics_id(),
+        {.action = semantics::Action::set_value, .value = ""}
+    ));
+
+    tree.set_focus(select.get());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->selected_index() == 0);
+    select->clear_selection();
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::up, scene::KeyEvent::Action::press));
+    REQUIRE(select->selected_index() == 2);
+    select->clear_selection();
+    REQUIRE(tree.perform_semantics_action(
+        select->semantics_id(),
+        {.action = semantics::Action::increment}
+    ));
+    REQUIRE(select->selected_index() == 0);
+    select->clear_selection();
+    REQUIRE(tree.perform_semantics_action(
+        select->semantics_id(),
+        {.action = semantics::Action::decrement}
+    ));
+    REQUIRE(select->selected_index() == 2);
+}
+
+TEST_CASE("select trigger exposes hover/pressed visual states", "[select][state]") {
+    auto select = widget::Select::create({"A", "B"});
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 48.0F)) >= 1);
+
+    const auto field = select->global_bounds().get_center();
+    tree.dispatch_mouse_move(scene::MouseMoveEvent(field, foundation::NanPoint {}));
+    REQUIRE(theme::has_select_state(select->visual_state(), theme::SelectVisualState::hovered));
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            field,
+        }
+    );
+    REQUIRE(theme::has_select_state(select->visual_state(), theme::SelectVisualState::pressed));
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::release,
+            field,
+        }
+    );
+    REQUIRE_FALSE(
+        theme::has_select_state(select->visual_state(), theme::SelectVisualState::pressed)
+    );
+    REQUIRE(select->is_open());
+}
+
+TEST_CASE(
+    "select scrolls long popup lists and keeps the committed selection reachable",
+    "[select][scroll]"
+) {
+    std::vector<std::string> options;
+    options.reserve(50);
+    for (int i = 0; i < 50; ++i) {
+        options.push_back("Option " + std::to_string(i));
+    }
+    auto host = scene::OverlayHost::create();
+    auto select = widget::Select::create(std::move(options));
+    select->set_max_list_height(80.0F);
+    select->set_selected_index(40);
+    host->set_content(select);
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    REQUIRE(tree.layout_root(foundation::NanSize(300.0F, 240.0F)) >= 1);
+    tree.set_focus(select.get());
+    select->open();
+    REQUIRE(tree.layout_root(foundation::NanSize(300.0F, 240.0F)) >= 1);
+    REQUIRE(host->overlay_count() == 1);
+
+    auto* dismiss = host->layer_at(1)->layout_root()->get_child(0)->as_control();
+    REQUIRE(dismiss != nullptr);
+    auto* popup = dismiss->get_child(0)->as_control();
+    REQUIRE(popup != nullptr);
+    REQUIRE(popup->height() <= 80.0F);
+    // Opening with index 40 scrolls that option into view instead of starting at row 0.
+    REQUIRE(select->selected_index() == 40);
+
+    const auto center = popup->global_bounds().get_center();
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(center, foundation::NanPoint(0.0F, -2.0F)));
+    REQUIRE(popup->height() <= 80.0F);
+    REQUIRE(popup->height() > 0.0F);
+    (void)tree.layout_root(foundation::NanSize(300.0F, 240.0F));
+    REQUIRE(popup->height() <= 80.0F);
+
+    tree.dispatch_key(scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press));
+    REQUIRE(select->selected_index() == 49);
+}
+
+TEST_CASE(
+    "select tree fallback scrolls and hits options with offset",
+    "[select][scroll][fallback]"
+) {
+    std::vector<std::string> options;
+    for (int i = 0; i < 20; ++i) {
+        options.push_back("Option " + std::to_string(i));
+    }
+    auto select = widget::Select::create(std::move(options));
+    select->set_max_list_height(72.0F);
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 200.0F)) >= 1);
+    select->open();
+    REQUIRE(select->is_open());
+    const auto style = select->resolved_style();
+    const auto popup_top =
+        select->global_bounds().get_top() + style.metrics.height + style.metrics.gap;
+    const auto center =
+        foundation::NanPoint(select->global_bounds().get_left() + 20.0F, popup_top + 20.0F);
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(center, foundation::NanPoint(0.0F, -1.0F)));
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 200.0F)) >= 1);
+    // Click within the clipped popup still resolves to a real option after the offset.
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            center,
+        }
+    );
+    REQUIRE_FALSE(select->is_open());
+}
+
+TEST_CASE("select option hover highlights independently from the preview", "[select][hover]") {
+    auto select = widget::Select::create({"Alpha", "Bravo", "Charlie"});
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(220.0F, 220.0F)) >= 1);
+    select->open();
+    (void)tree.layout_root(foundation::NanSize(220.0F, 220.0F));
+    REQUIRE(select->selected_index() == 0);
+
+    RecordingDevice before;
+    tree.draw(before);
+    const auto style = select->resolved_style();
+    const auto popup_top =
+        select->global_bounds().get_top() + style.metrics.height + style.metrics.gap;
+    const auto row = style.metrics.min_height;
+    const auto second_row =
+        foundation::NanPoint(select->global_bounds().get_left() + 10.0F, popup_top + row * 1.5F);
+    tree.dispatch_mouse_move(scene::MouseMoveEvent(second_row, foundation::NanPoint {}));
+    RecordingDevice after;
+    tree.draw(after);
+    REQUIRE(after.rects > before.rects);
+    // Hover only paints; it must not commit/preview the second row.
+    REQUIRE(select->selected_index() == 0);
+}
+
+TEST_CASE("select rejects invalid max list heights", "[select][scroll]") {
+    auto select = widget::Select::create({"A"});
+    REQUIRE_THROWS_AS(select->set_max_list_height(-1.0F), std::invalid_argument);
+    REQUIRE_THROWS_AS(
+        select->set_max_list_height(std::numeric_limits<float>::infinity()),
+        std::invalid_argument
+    );
+    select->set_max_list_height(0.0F);
+    REQUIRE(select->max_list_height() == 0.0F);
+}
+
+TEST_CASE(
+    "select closed Up/Down opens without overwriting an existing selection, and reveals row 40 on open",
+    "[select][scroll][regression]"
+) {
+    std::vector<std::string> options;
+    for (int i = 0; i < 50; ++i) {
+        options.push_back("Opt " + std::to_string(i));
+    }
+    auto select = widget::Select::create(options);
+    select->set_selected_index(10);
+    select->set_max_list_height(120.0F);
+    int changes = 0;
+    select->set_on_change([&](int) { ++changes; });
+
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 260.0F)) >= 1);
+    tree.set_focus(select.get());
+
+    // Closed with existing selection: Down opens the popup without jumping back to 0.
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(select->is_open());
+    REQUIRE(select->selected_index() == 10);
+    REQUIRE(changes == 0);
+    select->close();
+
+    // Opening with row 40 selected must reveal row 40 in-tree so clicking the visible
+    // popup hits a high-indexed option instead of row 0.
+    select->set_selected_index(40);
+    select->open();
+    (void)tree.layout_root(foundation::NanSize(240.0F, 260.0F));
+    const auto style = select->resolved_style();
+    const float popup_top =
+        select->global_bounds().get_top() + style.metrics.height + style.metrics.gap;
+    const float bottom_row_y = popup_top + 120.0F - style.metrics.min_height * 0.5F;
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent {
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            foundation::NanPoint(select->global_bounds().get_left() + 12.0F, bottom_row_y),
+        }
+    );
+    REQUIRE_FALSE(select->is_open());
+    REQUIRE(select->selected_index() == 40);
+
+    // Programmatic set_selected_index(-1) while open syncs the committed baseline so Escape
+    // keeps unselected instead of reverting to 40.
+    select->open();
+    select->set_selected_index(-1);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::escape, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(select->is_open());
+    REQUIRE(select->selected_index() == -1);
 }

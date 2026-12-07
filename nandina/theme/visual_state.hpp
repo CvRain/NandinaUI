@@ -255,12 +255,30 @@ namespace nandina::theme
         disabled,
     };
 
-    /** Select 交互状态。 */
-    enum class SelectVisualState : std::uint8_t {
-        normal,
-        focused,
-        disabled,
+    /** Select 交互状态（位掩码：focused / disabled / hovered / pressed 可组合）。 */
+    enum class SelectVisualState : unsigned char {
+        normal = 0,
+        focused = 1 << 0,
+        disabled = 1 << 1,
+        hovered = 1 << 2,
+        pressed = 1 << 3,
     };
+
+    [[nodiscard]] constexpr auto operator|(SelectVisualState lhs, SelectVisualState rhs)
+        -> SelectVisualState {
+        return static_cast<SelectVisualState>(
+            static_cast<unsigned char>(lhs) | static_cast<unsigned char>(rhs)
+        );
+    }
+
+    [[nodiscard]] constexpr auto
+    has_select_state(SelectVisualState value, SelectVisualState state) noexcept -> bool {
+        if (state == SelectVisualState::normal) {
+            return value == state;
+        }
+        return (static_cast<unsigned char>(value) & static_cast<unsigned char>(state))
+            == static_cast<unsigned char>(state);
+    }
 
     /**
      * Combobox 交互状态（输入框外壳：normal / focused / disabled）。
