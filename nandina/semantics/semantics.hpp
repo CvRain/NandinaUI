@@ -83,6 +83,8 @@ namespace nandina::semantics
         bool read_only = false;
         bool invalid = false;
         std::optional<bool> checked;
+        /// Checkbox mixed/indeterminate value; consumers should prefer this over checked.
+        bool mixed = false;
         std::optional<bool> selected;
         /// Disclosure state; absent for controls without expandable content.
         std::optional<bool> expanded;

@@ -20,6 +20,35 @@ namespace nandina::theme
         disabled,
     };
 
+    /**
+     * Chip 交互状态（位掩码：hovered / pressed / focused / disabled 可组合）。
+     *
+     * hovered/pressed 只在可移除且未禁用的 Chip 上置位；非可移除的纯展示标签保持 normal。
+     */
+    enum class ChipVisualState : unsigned char {
+        normal = 0,
+        hovered = 1 << 0,
+        pressed = 1 << 1,
+        focused = 1 << 2,
+        disabled = 1 << 3,
+    };
+
+    [[nodiscard]] constexpr auto operator|(ChipVisualState lhs, ChipVisualState rhs)
+        -> ChipVisualState {
+        return static_cast<ChipVisualState>(
+            static_cast<unsigned char>(lhs) | static_cast<unsigned char>(rhs)
+        );
+    }
+
+    [[nodiscard]] constexpr auto
+    has_chip_state(ChipVisualState value, ChipVisualState state) noexcept -> bool {
+        if (state == ChipVisualState::normal) {
+            return value == state;
+        }
+        return (static_cast<unsigned char>(value) & static_cast<unsigned char>(state))
+            == static_cast<unsigned char>(state);
+    }
+
     /** Slider 交互状态。 */
     enum class SliderVisualState : std::uint8_t {
         normal,

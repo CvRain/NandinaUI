@@ -901,11 +901,14 @@ namespace nandina::theme
         const DesignSystem& system,
         const ColorAppearance appearance,
         const bool checked,
-        const CheckboxVisualState state
+        const CheckboxVisualState state,
+        const bool indeterminate
     ) -> ResolvedCheckboxStyle {
         auto style = resolve_recipe(system, appearance, system.components.checkbox.base);
         for (const auto& rule: system.components.checkbox.rules) {
-            if ((rule.checked && *rule.checked != checked) || (rule.state && *rule.state != state))
+            if ((rule.checked && *rule.checked != checked)
+                || (rule.indeterminate && *rule.indeterminate != indeterminate)
+                || (rule.state && *rule.state != state))
             {
                 continue;
             }
@@ -915,6 +918,21 @@ namespace nandina::theme
             apply_checkbox_disabled(system, appearance, style);
         }
         return style;
+    }
+
+    /// Chip disabled transform: container / label / remove marker / focus alpha.
+    void apply_chip_disabled(
+        const DesignSystem& system,
+        const ColorAppearance appearance,
+        ResolvedChipStyle& style
+    ) {
+        const float alpha =
+            resolve_scalar(system, appearance, ThemeScalar::token(ScalarToken::opacity_disabled));
+        scale_alpha(style.container.fill, alpha);
+        scale_alpha(style.container.border, alpha);
+        scale_alpha(style.label.color, alpha);
+        scale_alpha(style.remove_color, alpha);
+        scale_alpha(style.focus.color, alpha);
     }
 
     /**
@@ -1386,13 +1404,22 @@ namespace nandina::theme
     }
 
     /**
-     * 解析 Chip 配方（纯展示：base → 规则列表，后匹配者胜）。
+     * 解析 Chip 配方（base → 按 ChipVisualState 过滤的规则列表 → disabled 衰减）。
      */
-    auto resolve_chip(const DesignSystem& system, const ColorAppearance appearance)
-        -> ResolvedChipStyle {
+    auto resolve_chip(
+        const DesignSystem& system,
+        const ColorAppearance appearance,
+        const ChipVisualState state
+    ) -> ResolvedChipStyle {
         auto style = resolve_recipe(system, appearance, system.components.chip.base);
         for (const auto& rule: system.components.chip.rules) {
+            if (rule.state && !has_chip_state(state, *rule.state)) {
+                continue;
+            }
             apply_rule(system, appearance, style, rule);
+        }
+        if (has_chip_state(state, ChipVisualState::disabled)) {
+            apply_chip_disabled(system, appearance, style);
         }
         return style;
     }
@@ -4104,7 +4131,13 @@ namespace nandina::theme
                             .indicator_border = ThemeColor::token(ColorToken::primary),
                         },
                         CheckboxRecipeRule {
+                            .indeterminate = true,
+                            .indicator_fill = ThemeColor::token(ColorToken::primary),
+                            .indicator_border = ThemeColor::token(ColorToken::primary),
+                        },
+                        CheckboxRecipeRule {
                             .checked = false,
+                            .indeterminate = false,
                             .state = CheckboxVisualState::hovered,
                             .indicator_fill = ThemeColor::with_alpha(
                                 ColorToken::primary,
@@ -4113,6 +4146,7 @@ namespace nandina::theme
                         },
                         CheckboxRecipeRule {
                             .checked = false,
+                            .indeterminate = false,
                             .state = CheckboxVisualState::pressed,
                             .indicator_fill = ThemeColor::with_alpha(
                                 ColorToken::primary,
@@ -4516,7 +4550,28 @@ namespace nandina::theme
                 },
                 .chip = ChipRecipes {
                     .base = default_chip_recipe(),
-                    .rules = {},
+                    .rules = {
+                        ChipRecipeRule {
+                            .state = ChipVisualState::hovered,
+                            .container_fill = ThemeColor::token(ColorToken::accent),
+                            .container_border = ThemeColor::token(ColorToken::ring),
+                            .container_border_width = ThemeScalar::token(ScalarToken::border_thin),
+                            .label_color = ThemeColor::token(ColorToken::accent_foreground),
+                            .remove_color = ThemeColor::token(ColorToken::accent_foreground),
+                        },
+                        ChipRecipeRule {
+                            .state = ChipVisualState::pressed,
+                            .container_fill = ThemeColor::mix(
+                                ColorOperand {ColorToken::accent},
+                                ColorOperand {ColorToken::foreground},
+                                ThemeScalar::token(ScalarToken::opacity_pressed_overlay)
+                            ),
+                            .container_border = ThemeColor::token(ColorToken::ring),
+                            .container_border_width = ThemeScalar::token(ScalarToken::border_thin),
+                            .label_color = ThemeColor::token(ColorToken::accent_foreground),
+                            .remove_color = ThemeColor::token(ColorToken::accent_foreground),
+                        },
+                    },
                 },
                 .dialog = DialogRecipes {
                     .base = default_dialog_recipe(),

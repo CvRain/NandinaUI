@@ -25,13 +25,14 @@
 
 ## 外观与变体
 
-无独立语义变体枚举；视觉状态为 `theme::CheckboxVisualState`（优先级 `disabled > pressed > hovered > focused > normal`，搭配 `checked` 布尔态）。焦点环独立按 focused 规则解析，悬停/按下不会让已聚焦勾选框的焦点环消失。
+无独立语义变体枚举；交互视觉状态为 `theme::CheckboxVisualState`（优先级 `disabled > pressed > hovered > focused > normal`），值态由 `checked` 与 `indeterminate` 两个正交布尔组成（不变量 `!(checked && indeterminate)`）。焦点环独立按 focused 规则解析，悬停/按下不会让已聚焦勾选框的焦点环消失。
 
 | 状态 | 默认规则表现 |
 | --- | --- |
 | `normal`（未选 / 选中） | 未选透明底 + `input` 边框；选中 `primary` 底与边框 + `primary_foreground` 勾号 |
 | `hovered` / `pressed`（未选） | 指示框叠加 `primary` + `0.10F` / `0.16F` alpha |
 | `focused` | 整个控件外围绘制焦点环（`border_focus_ring = 2.0F`） |
+| `indeterminate` | 值态：与选中相同的 `primary` 指示块 + 居中水平横杠（不是独立的交互状态枚举） |
 | `disabled` | `indicator`、`check`、`label` alpha 乘 `opacity_disabled = 0.45F` |
 
 ## 公开 API
@@ -41,11 +42,12 @@
 | 成员 | 说明 |
 | --- | --- |
 | `Checkbox::create(label, checked = false, theme = default_theme())` | 工厂入口 |
-| `ui.make<Checkbox>(label, checked = false)` | 声明式入口；支持 `.checked(bool)`、`.disabled(bool)`、`.on_change(...)` 及 `Pressable` 事件 builder |
+| `ui.make<Checkbox>(label, checked = false)` | 声明式入口；支持 `.checked(bool)`、`.indeterminate(bool)`、`.disabled(bool)`、`.on_change(...)` 及 `Pressable` 事件 builder |
 | `ui.make<Checkbox>(Signal<bool>& checked, label)` | 双向绑定声明式入口（同步 `set_checked` 与 `checked_changed`） |
 | `set_label(std::string)` / `label()` | 设置或查询右侧单行标签文本 |
-| `set_checked(bool)` / `checked()` | 静默设置（不触发事件）或查询勾选态（默认 `false`） |
-| `toggle()` | 非禁用时翻转 `checked()` 并触发 `on_change` 与 `checked_changed` |
+| `set_checked(bool)` / `checked()` | 静默设置（不触发事件，**总是清 indeterminate**）或查询勾选态（默认 `false`；indeterminate 时返回 `false`） |
+| `set_indeterminate(bool)` / `indeterminate()` | 静默设置/查询半选态；`true` 时清 `checked`，`false` 清除半选态（原半选回到未选，已勾选时保持不变）；不触发事件 |
+| `toggle()` | 非禁用时按平台/ARIA 惯例转换：indeterminate → checked，checked → unchecked，unchecked → checked；触发一次 `on_change` 与 `checked_changed` |
 | `set_disabled(bool)` / `disabled()` | 继承自 `Pressable`（禁用时清除悬停/按下/焦点） |
 | `set_on_change(std::function<void(bool)>)` / `checked_changed()` | 状态变化回调与 `const reactive::Event<bool>&` |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(CheckboxRecipeRule)` / `visual_state()` / `resolved_style()` | 主题、实例覆盖与解析样式 |
@@ -69,14 +71,14 @@
 | --- | --- |
 | Tab | `!disabled()` 时可聚焦 |
 | Enter / Space | 非 repeat 按下时激活并调用 `toggle()` |
-| 指针左键 | 在控件内按下并悬停抬起时调用 `toggle()`（按下时捕获指针，移出取消按下态） |
+| 指针左键 | 在控件内按下并悬停抬起时调用 `toggle()`（按下时捕获指针，移出取消按下态）；indeterminate 下同样按上述转换 |
 | disabled 时 | 不可聚焦，`toggle()` 为 no-op，忽略所有键鼠事件 |
 
 ## 无障碍语义
 
 - `role`：`semantics::Role::checkbox`
 - `label`：当前 `label()`
-- `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`
+- `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`（indeterminate 时为 `false`）、`mixed`（indeterminate 时为 `true`；消费方优先看 `mixed`）
 - `actions`：`disabled() ? Action::none : (Action::activate | Action::focus)`；已覆写 `on_semantics_action()` 支持 `Action::activate`
 
 <!-- TODO: 补充无障碍实践说明。 -->
@@ -92,6 +94,8 @@
 | `label` | `foreground`、`TypographyRole::label`（14 px） | 单行标签文本 |
 | `focus` | `ring` / 默认 `0.0F`（`focused` 规则设为 `2.0F`） | 围绕整体控件的焦点环 |
 | `metrics` | `box_size = 16.0F`、`gap = spacing_sm`（`8.0F`）、`min_height = 32.0F` | 勾选框边长、间距与最小高度 |
+
+`CheckboxRecipeRule` 支持可选选择器 `checked`、`indeterminate` 与交互 `state`（三者各自严格匹配）；默认配方为 `indeterminate = true` 单独提供 `primary` 指示块规则。
 
 实例级覆盖示例：
 
@@ -113,5 +117,5 @@
 
 ## 已知空白
 
-- 仅支持二态勾选，尚不支持 `indeterminate`（半选）三态。
 - 标签仅支持单行截断。
+- `on_change`/`checked_changed` 仍为二态 bool；三态事件留给后续需要时再扩展。

@@ -9,6 +9,7 @@
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/design_system.hpp>
 #include <nandina/theme/theme_manager.hpp>
+#include <nandina/widget/authoring.hpp>
 #include <nandina/widget/build_context.hpp>
 #include <nandina/widget/checkbox.hpp>
 #include <nandina/widget/controls.hpp>
@@ -26,6 +27,7 @@ namespace
     class OutlineRecordingDevice final: public render::IRenderDevice {
     public:
         int outlines = 0;
+        int lines = 0;
 
         void begin_frame() override {}
         void end_frame() override {}
@@ -44,7 +46,9 @@ namespace
             const foundation::NanPoint&,
             float,
             const foundation::NanColor&
-        ) override {}
+        ) override {
+            ++lines;
+        }
         void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
         }
         void draw_text(
@@ -209,4 +213,194 @@ TEST_CASE("checkbox keeps its focus ring while pointer-hovered", "[checkbox][pai
     OutlineRecordingDevice hovered_focused;
     tree.draw(hovered_focused);
     REQUIRE(hovered_focused.outlines == 2);
+}
+
+TEST_CASE(
+    "checkbox indeterminate is a value state that never coexists with checked",
+    "[checkbox][indeterminate][semantics]"
+) {
+    auto checkbox = std::make_shared<widget::Checkbox>("Mixed option");
+    int callback_changes = 0;
+    int event_changes = 0;
+    auto subscription =
+        checkbox->checked_changed().subscribe([&event_changes](const bool) { ++event_changes; });
+    checkbox->set_on_change([&callback_changes](const bool) { ++callback_changes; });
+    scene::NanSceneTree tree;
+    tree.set_root(checkbox);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+
+    checkbox->set_indeterminate(true);
+    REQUIRE(checkbox->indeterminate());
+    REQUIRE_FALSE(checkbox->checked());
+    REQUIRE(callback_changes == 0); // programmatic mixed write is silent
+    REQUIRE(event_changes == 0);
+    REQUIRE(tree.update_semantics());
+    const auto* mixed = tree.semantics_tree().find(checkbox->semantics_id());
+    REQUIRE(mixed != nullptr);
+    REQUIRE(mixed->properties.state.checked == false);
+    REQUIRE(mixed->properties.state.mixed);
+
+    // Clicking mixed results in checked=true and exactly one change event.
+    checkbox->toggle();
+    REQUIRE(checkbox->checked());
+    REQUIRE_FALSE(checkbox->indeterminate());
+    REQUIRE(callback_changes == 1);
+    REQUIRE(event_changes == 1);
+    REQUIRE(tree.update_semantics());
+    const auto* after = tree.semantics_tree().find(checkbox->semantics_id());
+    REQUIRE(after != nullptr);
+    REQUIRE(after->properties.state.checked == true);
+    REQUIRE_FALSE(after->properties.state.mixed);
+
+    // Programmatic boolean write always clears the mixed state, even when the
+    // boolean value itself does not change.
+    checkbox->set_indeterminate(true);
+    checkbox->set_checked(false);
+    REQUIRE_FALSE(checkbox->indeterminate());
+    REQUIRE_FALSE(checkbox->checked());
+    REQUIRE(callback_changes == 1);
+    REQUIRE(event_changes == 1);
+
+    // Explicit mixed write clears checked; false leaves it unchecked.
+    checkbox->set_checked(true);
+    checkbox->set_indeterminate(true);
+    REQUIRE_FALSE(checkbox->checked());
+    checkbox->set_indeterminate(false);
+    REQUIRE_FALSE(checkbox->checked());
+    REQUIRE_FALSE(checkbox->indeterminate());
+
+    checkbox->set_disabled(true);
+    checkbox->set_checked(false);
+    checkbox->set_indeterminate(true);
+    checkbox->toggle();
+    REQUIRE(checkbox->indeterminate());
+    REQUIRE_FALSE(checkbox->checked());
+}
+
+TEST_CASE(
+    "checkbox indeterminate paints a horizontal dash instead of a check",
+    "[checkbox][paint]"
+) {
+    auto checkbox = std::make_shared<widget::Checkbox>("Mixed option");
+    scene::NanSceneTree tree;
+    tree.set_root(checkbox);
+    REQUIRE(tree.layout_root(foundation::NanSize(280.0F, 48.0F)) >= 1);
+
+    OutlineRecordingDevice unchecked;
+    tree.draw(unchecked);
+    REQUIRE(unchecked.lines == 0);
+
+    checkbox->set_checked(true);
+    OutlineRecordingDevice checked;
+    tree.draw(checked);
+    REQUIRE(checked.lines == 2);
+
+    checkbox->set_indeterminate(true);
+    OutlineRecordingDevice mixed;
+    tree.draw(mixed);
+    REQUIRE(mixed.lines == 1);
+}
+
+TEST_CASE(
+    "checkbox indeterminate recipe selector matches strictly and has a default fill",
+    "[checkbox][indeterminate][theme]"
+) {
+    auto design = theme::default_design_system();
+    const auto mixed = theme::resolve_checkbox(
+        design,
+        theme::ColorAppearance::light,
+        /*checked=*/false,
+        theme::CheckboxVisualState::normal,
+        /*indeterminate=*/true
+    );
+    REQUIRE(mixed.indicator.fill == design.light.primary);
+
+    design.components.checkbox.rules.push_back(
+        theme::CheckboxRecipeRule {
+            .indeterminate = true,
+            .indicator_fill = theme::ThemeColor::token(theme::ColorToken::error),
+        }
+    );
+    const auto overridden = theme::resolve_checkbox(
+        design,
+        theme::ColorAppearance::light,
+        false,
+        theme::CheckboxVisualState::normal,
+        true
+    );
+    REQUIRE(overridden.indicator.fill == design.light.error);
+    const auto normal = theme::resolve_checkbox(
+        design,
+        theme::ColorAppearance::light,
+        false,
+        theme::CheckboxVisualState::normal,
+        false
+    );
+    REQUIRE(normal.indicator.fill != design.light.error);
+}
+
+TEST_CASE("checkbox authoring exposes indeterminate", "[checkbox][authoring][indeterminate]") {
+    auto checkbox = widget::authoring::make<widget::Checkbox>("Mixed").indeterminate(true).build();
+    REQUIRE(checkbox->indeterminate());
+    REQUIRE_FALSE(checkbox->checked());
+    checkbox->set_checked(true);
+    REQUIRE(checkbox->checked());
+    REQUIRE_FALSE(checkbox->indeterminate());
+
+    // set_indeterminate(false) on an already-checked box preserves checked == true.
+    checkbox->set_indeterminate(false);
+    CHECK(checkbox->checked());
+    CHECK_FALSE(checkbox->indeterminate());
+}
+
+TEST_CASE(
+    "checkbox indeterminate merges semantics mixed, activates via semantics, and survives owner-release",
+    "[checkbox][indeterminate][semantics][regression]"
+) {
+    auto wrapper = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 60.0F));
+    wrapper->set_semantics_composition(semantics::Composition::merge_descendants);
+    auto checkbox = widget::Checkbox::create("Select all");
+    checkbox->set_indeterminate(true);
+    wrapper->add_child(checkbox);
+
+    scene::NanSceneTree tree;
+    tree.set_root(wrapper);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 60.0F)) >= 1);
+    (void)tree.update_semantics();
+
+    const auto* merged = tree.semantics_tree().find(wrapper->semantics_id());
+    REQUIRE(merged != nullptr);
+    CHECK(merged->properties.state.mixed);
+
+    // Semantics Action::activate transitions indeterminate -> checked and emits once.
+    wrapper->set_semantics_composition(semantics::Composition::expose);
+    (void)tree.update_semantics();
+    int changes = 0;
+    bool last_value = false;
+    checkbox->set_on_change([&](const bool value) {
+        ++changes;
+        last_value = value;
+    });
+    REQUIRE(tree.perform_semantics_action(checkbox->semantics_id(), {semantics::Action::activate}));
+    CHECK(checkbox->checked());
+    CHECK_FALSE(checkbox->indeterminate());
+    CHECK(changes == 1);
+    CHECK(last_value);
+
+    // Owner-release inside on_change remains ASan-clean and delivers the same `next` value.
+    checkbox->set_indeterminate(true);
+    bool event_seen = false;
+    auto sub = checkbox->checked_changed().subscribe([&](const bool value) { event_seen = value; });
+    auto tag = std::make_shared<std::string>("checkbox-safe");
+    std::string observed;
+    checkbox->set_on_change([&, tag](const bool value) {
+        CHECK(value);
+        (void)wrapper->remove_child(*checkbox);
+        checkbox.reset();
+        observed = *tag;
+    });
+    checkbox->toggle();
+    CHECK(checkbox == nullptr);
+    CHECK(observed == "checkbox-safe");
+    CHECK(event_seen);
 }

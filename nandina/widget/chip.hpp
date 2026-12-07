@@ -36,6 +36,9 @@ namespace nandina::widget
         [[nodiscard]] auto text() const -> std::string_view;
         void set_removable(bool removable);
         [[nodiscard]] auto removable() const -> bool;
+        void set_disabled(bool disabled);
+        [[nodiscard]] auto disabled() const -> bool;
+        [[nodiscard]] auto visual_state() const -> theme::ChipVisualState;
 
         void set_on_remove(std::function<void()> callback);
         [[nodiscard]] auto removed() const -> const reactive::Event<>&;
@@ -53,6 +56,7 @@ namespace nandina::widget
 
         auto on_input(scene::InputEvent& event) -> bool override;
         auto on_draw(render::DrawContext& context) -> void override;
+        void on_exit_tree() override;
         [[nodiscard]] auto is_focusable() const -> bool override;
 
     protected:
@@ -68,7 +72,10 @@ namespace nandina::widget
 
         std::string text_string_;
         bool removable_ = false;
+        bool disabled_ = false;
         bool focused_ = false;
+        bool hovered_ = false;
+        bool pressed_ = false;
         primitives::Text text_;
         std::function<void()> on_remove_;
         reactive::Event<> removed_;

@@ -32,6 +32,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace nandina::widget::authoring
@@ -301,6 +302,91 @@ namespace nandina::widget::authoring
             }
         auto on_ratio_changed(Handler&& handler) -> NodeBuilder& {
             node_->set_on_ratio_changed(guarded(std::forward<Handler>(handler)));
+            return *this;
+        }
+
+        template<typename Handler>
+            requires requires(Node& node, Handler&& handler) {
+                node.set_on_select(std::forward<Handler>(handler));
+            }
+        auto on_select(Handler&& handler) -> NodeBuilder& {
+            node_->set_on_select(guarded(std::forward<Handler>(handler)));
+            return *this;
+        }
+
+        template<typename Handler>
+            requires requires(Node& node, Handler&& handler) {
+                node.set_on_submenu(std::forward<Handler>(handler));
+            }
+        auto on_submenu(Handler&& handler) -> NodeBuilder& {
+            node_->set_on_submenu(guarded(std::forward<Handler>(handler)));
+            return *this;
+        }
+
+        template<typename Handler>
+            requires requires(Node& node, Handler&& handler) {
+                node.set_on_close(std::forward<Handler>(handler));
+            }
+        auto on_close(Handler&& handler) -> NodeBuilder& {
+            node_->set_on_close(guarded(std::forward<Handler>(handler)));
+            return *this;
+        }
+
+        template<typename Handler>
+            requires requires(Node& node, Handler&& handler) {
+                node.set_on_remove(std::forward<Handler>(handler));
+            }
+        auto on_remove(Handler&& handler) -> NodeBuilder& {
+            node_->set_on_remove(guarded(std::forward<Handler>(handler)));
+            return *this;
+        }
+
+        template<typename Mode>
+            requires requires(Node& node, Mode value) { node.set_selection_mode(value); }
+        auto selection_mode(Mode mode) -> NodeBuilder& {
+            node_->set_selection_mode(mode);
+            return *this;
+        }
+
+        auto checked(std::string_view id, bool checked) -> NodeBuilder&
+            requires requires(Node& node) { node.set_checked(id, checked); }
+        {
+            node_->set_checked(id, checked);
+            return *this;
+        }
+
+        auto indeterminate(bool indeterminate) -> NodeBuilder&
+            requires requires(Node& node) { node.set_indeterminate(indeterminate); }
+        {
+            node_->set_indeterminate(indeterminate);
+            return *this;
+        }
+
+        auto removable(bool removable) -> NodeBuilder&
+            requires requires(Node& node) { node.set_removable(removable); }
+        {
+            node_->set_removable(removable);
+            return *this;
+        }
+
+        auto max_list_height(float height) -> NodeBuilder&
+            requires requires(Node& node) { node.set_max_list_height(height); }
+        {
+            node_->set_max_list_height(height);
+            return *this;
+        }
+
+        template<typename Placement>
+            requires requires(Node& node, Placement value) { node.set_placement(value); }
+        auto placement(Placement placement) -> NodeBuilder& {
+            node_->set_placement(placement);
+            return *this;
+        }
+
+        template<typename Alignment>
+            requires requires(Node& node, Alignment value) { node.set_alignment(value); }
+        auto alignment(Alignment alignment) -> NodeBuilder& {
+            node_->set_alignment(alignment);
             return *this;
         }
 

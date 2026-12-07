@@ -22,6 +22,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -385,4 +386,166 @@ TEST_CASE("context menu max list height delegates and validates", "[context-menu
     REQUIRE_THROWS_AS(menu->set_max_list_height(-1.0F), std::invalid_argument);
     menu->set_max_list_height(120.0F);
     REQUIRE(menu->max_list_height() == 120.0F);
+}
+
+TEST_CASE(
+    "context menu builder chain wires menu setters and callbacks",
+    "[context-menu][authoring]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    auto host = scene::OverlayHost::create();
+    host->set_content(std::make_shared<scene::NanControl>(foundation::NanSize(320.0F, 240.0F)));
+    scene::NanSceneTree host_tree;
+    host_tree.set_root(host);
+    REQUIRE(host_tree.layout_root(foundation::NanSize(320.0F, 240.0F)) >= 1);
+    widget::BuildContext ui {graph, scope, themes, nullptr, host.get()};
+
+    auto target = ui.make<widget::Button>("Target").build();
+    std::vector<std::string> picked;
+    int closes = 0;
+    auto menu = ui.make<widget::ContextMenu>(target, sample_items())
+                    .selection_mode(widget::MenuSelectionMode::single)
+                    .on_select([&picked](const std::string_view id) { picked.emplace_back(id); })
+                    .on_submenu([](std::string_view) {})
+                    .on_close([&closes] { ++closes; })
+                    .max_list_height(100.0F)
+                    .placement(widget::OverlayPlacement::right)
+                    .alignment(widget::OverlayAlignment::end)
+                    .gap(6.0F)
+                    .disabled(false)
+                    .build();
+    REQUIRE(menu->selection_mode() == widget::MenuSelectionMode::single);
+    REQUIRE(menu->max_list_height() == Catch::Approx(100.0F));
+    REQUIRE_FALSE(menu->disabled());
+    REQUIRE(menu->items().size() == 5);
+
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(320.0F, 240.0F));
+    root->add_child(menu);
+    root->add_child(std::make_shared<scene::NanControl>(foundation::NanSize(1.0F, 1.0F)));
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(320.0F, 240.0F)) >= 1);
+    menu->open_at(foundation::NanPoint(20.0F, 20.0F));
+    REQUIRE(menu->is_open());
+    REQUIRE(tree.layout_root(foundation::NanSize(320.0F, 240.0F)) >= 1);
+    REQUIRE(menu->active_index() == 0);
+    menu->close();
+    REQUIRE_FALSE(menu->is_open());
+    REQUIRE(closes == 1);
+    CHECK(picked.empty());
+}
+
+TEST_CASE(
+    "context menu disabled rejects opening, passes through capture events, and survives owner-release on_close",
+    "[context-menu][disabled]"
+) {
+    class EventSpyTarget final: public scene::NanControl {
+    public:
+        int right_clicks = 0;
+        int menu_keys = 0;
+
+        [[nodiscard]] auto is_focusable() const -> bool override {
+            return true;
+        }
+
+        auto on_input(scene::InputEvent& event) -> bool override {
+            if (event.type() == scene::EventType::mouse_button) {
+                const auto& mouse = static_cast<const scene::MouseButtonEvent&>(event);
+                if (mouse.is_pressed() && mouse.button() == scene::MouseButtonEvent::Button::right)
+                {
+                    ++right_clicks;
+                    event.accept();
+                    return true;
+                }
+            }
+            if (event.type() == scene::EventType::key) {
+                const auto& key = static_cast<const scene::KeyEvent&>(event);
+                if (key.is_pressed()
+                    && (key.logical_key() == foundation::LogicalKey::menu
+                        || (key.logical_key() == foundation::LogicalKey::f10
+                            && key.modifiers().shift)))
+                {
+                    ++menu_keys;
+                    event.accept();
+                    return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    auto target = std::make_shared<EventSpyTarget>();
+    target->set_size(foundation::NanSize(120.0F, 40.0F));
+    ContextHarness harness;
+    harness.menu->set_target(target);
+    harness.layout();
+    harness.menu->set_disabled(true);
+    REQUIRE(harness.menu->disabled());
+    REQUIRE_FALSE(harness.menu->is_open());
+    const auto disabled = harness.menu->resolved_semantics_properties();
+    CHECK(disabled.state.disabled);
+    harness.menu->open_at(foundation::NanPoint(40.0F, 40.0F));
+    REQUIRE_FALSE(harness.menu->is_open());
+    REQUIRE(harness.host->overlay_count() == 0);
+
+    // Disabled ContextMenu must not swallow right-click or Menu/Shift+F10 in capture phase.
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::right,
+            scene::MouseButtonEvent::Action::press,
+            target->global_bounds().get_center()
+        )
+    );
+    CHECK(target->right_clicks == 1);
+    CHECK_FALSE(harness.menu->is_open());
+
+    harness.tree.set_focus(target.get());
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::menu, scene::KeyEvent::Action::press)
+    );
+    harness.tree.dispatch_key(
+        scene::KeyEvent(
+            foundation::LogicalKey::f10,
+            scene::KeyEvent::Action::press,
+            scene::KeyModifiers {.shift = true}
+        )
+    );
+    CHECK(target->menu_keys == 2);
+    CHECK_FALSE(harness.menu->is_open());
+
+    // Enabling restores opening; disabling closes and survives an owner-releasing on_close.
+    harness.menu->set_disabled(false);
+    harness.menu->open_at(foundation::NanPoint(40.0F, 40.0F));
+    REQUIRE(harness.menu->is_open());
+    REQUIRE(harness.host->overlay_count() == 1);
+    auto tag = std::make_shared<std::string>("ctx-safe");
+    std::string observed;
+    harness.menu->set_on_close([&, tag] {
+        (void)harness.body->remove_child(*harness.menu);
+        harness.menu.reset();
+        observed = *tag;
+    });
+    harness.menu->set_disabled(true);
+    CHECK(harness.menu == nullptr);
+    CHECK(observed == "ctx-safe");
+    CHECK(harness.host->overlay_count() == 0);
+}
+
+TEST_CASE(
+    "context menu placement/alignment/gap delegate and validate non-finite gaps",
+    "[context-menu][layout]"
+) {
+    auto menu = widget::ContextMenu::create();
+    REQUIRE_THROWS_AS(menu->set_gap(-1.0F), std::invalid_argument);
+    REQUIRE_THROWS_AS(
+        menu->set_gap(std::numeric_limits<float>::quiet_NaN()),
+        std::invalid_argument
+    );
+    REQUIRE_THROWS_AS(menu->set_gap(std::numeric_limits<float>::infinity()), std::invalid_argument);
+    menu->set_placement(widget::OverlayPlacement::left);
+    menu->set_alignment(widget::OverlayAlignment::center);
+    menu->set_gap(8.0F);
 }

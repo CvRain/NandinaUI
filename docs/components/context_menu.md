@@ -46,9 +46,18 @@
 | `set_selection_mode(MenuSelectionMode)` / `selection_mode()` / `checked_ids()` / `set_checked(id, bool)` | 勾选模式与静默勾选控制（`set_checked` 不做 `single` 模式互斥） |
 | `open_at(foundation::NanPoint screen_position)` / `close()` / `is_open()` / `active_index()` | 在屏幕坐标处锚定 `1×1` 矩形弹出菜单（无目标时为 no-op）、关闭及状态查询 |
 | `set_max_list_height(float)` / `max_list_height()` | 条目列表视口最大高度（默认 `320.0F`；`0` 只受屏幕可用空间限制；负数/非有限抛 `std::invalid_argument`） |
+| `set_placement(OverlayPlacement)` / `set_alignment(OverlayAlignment)` / `set_gap(float)` | 透传内部 `DropdownMenu` 的锚定定位（默认 `bottom/start`、`gap = 2.0F`） |
+| `set_disabled(bool)` / `disabled()` | 禁用后拒绝 `open_at`/键盘打开并关闭已打开菜单；语义 `state.disabled` |
 | `set_on_select(std::function<void(std::string_view)>)` / `item_selected()` | 选中回调与 `const reactive::Event<std::string>&` |
 | `set_on_submenu(std::function<void(std::string_view)>)` / `set_on_close(std::function<void()>)` | 子菜单展开与关闭回调 |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(DropdownMenuRecipeRule)` / `resolved_style()` | 复用 `DropdownMenuRecipe` 主题、实例覆盖与解析样式 |
+
+## 构建器
+
+`ui.make<ContextMenu>(...)` 返回通用 `NodeBuilder`，除 `.configure(...)` 外还支持菜单族简写：
+`.on_select(...)`、`.on_submenu(...)`、`.on_close(...)`、`.selection_mode(...)`、
+`.checked(id, bool)`、`.max_list_height(float)`、`.placement(...)`、`.alignment(...)`、
+`.gap(float)`、`.disabled(bool)`。回调走统一的 owner-release 保护包装。
 
 ## 槽位与组合
 
@@ -112,6 +121,5 @@
 
 ## 已知空白
 
-- 不暴露 `set_placement()` / `set_alignment()` / `set_gap()`（构造时固定 `gap = 2.0F`），无组件级 `set_disabled()` 开关。
 - `MenuItem::icon` 字段已定义，但尚无自定义图标绘制槽位。
-- 无 `NodeBuilder` 专用事件简写，回调与勾选模式需经 `.configure(...)` 配置。
+- 子菜单 hover 延时/safe-polygon、打开/关闭动画仍不在 1.0 收尾范围。

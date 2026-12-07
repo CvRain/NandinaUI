@@ -80,6 +80,7 @@ namespace nandina::scene
             if (!target.checked && source.checked) {
                 target.checked = source.checked;
             }
+            target.mixed = target.mixed || source.mixed;
             if (!target.selected && source.selected) {
                 target.selected = source.selected;
             }

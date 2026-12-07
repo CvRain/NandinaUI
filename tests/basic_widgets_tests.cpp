@@ -5,6 +5,7 @@
 #include <nandina/render/render_device.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/theme_manager.hpp>
+#include <nandina/widget/authoring.hpp>
 #include <nandina/widget/avatar.hpp>
 #include <nandina/widget/chip.hpp>
 #include <nandina/widget/divider.hpp>
@@ -320,4 +321,210 @@ TEST_CASE("divider and avatar paint expected primitives", "[divider][avatar][pai
     tree2.draw(dev2);
     REQUIRE(dev2.rounded_rects == 1); // 圆形容器
     REQUIRE(dev2.text_calls == 1);
+}
+
+TEST_CASE("chip disabled state blocks focus and removal", "[chip][disabled][semantics]") {
+    auto chip = widget::Chip::create("Tag", true);
+    scene::NanSceneTree tree;
+    tree.set_root(chip);
+    REQUIRE(tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+    tree.set_focus(chip.get());
+    REQUIRE(tree.focused_node() == chip.get());
+
+    int removed = 0;
+    auto subscription = chip->removed().subscribe([&removed] { ++removed; });
+    chip->set_disabled(true);
+    REQUIRE(chip->disabled());
+    REQUIRE(tree.focused_node() == nullptr);
+    REQUIRE_FALSE(chip->is_focusable());
+    scene::KeyEvent disabled_enter(foundation::LogicalKey::enter, scene::KeyEvent::Action::press);
+    REQUIRE_FALSE(chip->on_input(disabled_enter));
+    scene::MouseButtonEvent disabled_click(
+        scene::MouseButtonEvent::Button::left,
+        scene::MouseButtonEvent::Action::press,
+        foundation::NanPoint(chip->width() - 10.0F, chip->height() * 0.5F)
+    );
+    REQUIRE_FALSE(chip->on_input(disabled_click));
+    REQUIRE(removed == 0);
+
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(chip->semantics_id());
+    REQUIRE(node != nullptr);
+    REQUIRE(node->properties.state.disabled);
+    REQUIRE_FALSE(node->properties.state.focusable);
+    REQUIRE(node->properties.actions == semantics::Action::none);
+    REQUIRE_FALSE(
+        tree.perform_semantics_action(chip->semantics_id(), {.action = semantics::Action::activate})
+    );
+    REQUIRE(removed == 0);
+
+    chip->set_disabled(false);
+    REQUIRE(chip->is_focusable());
+    scene::KeyEvent enabled_enter(foundation::LogicalKey::enter, scene::KeyEvent::Action::press);
+    REQUIRE(chip->on_input(enabled_enter));
+    REQUIRE(removed == 1);
+}
+
+TEST_CASE("chip exposes hover and pressed visual states only when interactive", "[chip][state]") {
+    auto chip = widget::Chip::create("Tag", true);
+    auto plain = widget::Chip::create("Plain", false);
+    scene::NanSceneTree tree;
+    tree.set_root(chip);
+    REQUIRE(tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+
+    REQUIRE_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::hovered));
+    scene::MouseEnterEvent enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)chip->on_input(enter);
+    REQUIRE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::hovered));
+
+    const auto press_point = foundation::NanPoint(4.0F, 4.0F);
+    scene::MouseButtonEvent press(
+        scene::MouseButtonEvent::Button::left,
+        scene::MouseButtonEvent::Action::press,
+        press_point
+    );
+    REQUIRE(chip->on_input(press));
+    REQUIRE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    scene::MouseButtonEvent release(
+        scene::MouseButtonEvent::Button::left,
+        scene::MouseButtonEvent::Action::release,
+        press_point
+    );
+    (void)chip->on_input(release);
+    REQUIRE_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+
+    scene::MouseLeaveEvent leave {foundation::NanPoint(4.0F, 4.0F)};
+    (void)chip->on_input(leave);
+    REQUIRE_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::hovered));
+    const auto plain_state = plain->visual_state();
+    REQUIRE(plain_state == theme::ChipVisualState::normal);
+    scene::MouseEnterEvent plain_enter {foundation::NanPoint(1.0F, 1.0F)};
+    (void)plain->on_input(plain_enter);
+    REQUIRE(plain->visual_state() == theme::ChipVisualState::normal);
+
+    chip->set_disabled(true);
+    REQUIRE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::disabled));
+    REQUIRE_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::hovered));
+}
+
+TEST_CASE("chip recipe resolves hovered and pressed surfaces", "[chip][theme][state]") {
+    const auto design = theme::default_design_system();
+    const auto normal = theme::resolve_chip(design, theme::ColorAppearance::light);
+    const auto hovered =
+        theme::resolve_chip(design, theme::ColorAppearance::light, theme::ChipVisualState::hovered);
+    const auto pressed =
+        theme::resolve_chip(design, theme::ColorAppearance::light, theme::ChipVisualState::pressed);
+    const auto disabled = theme::resolve_chip(
+        design,
+        theme::ColorAppearance::light,
+        theme::ChipVisualState::disabled
+    );
+
+    REQUIRE(hovered.container.fill == design.light.accent);
+    REQUIRE(hovered.container.border == design.light.ring);
+    REQUIRE(hovered.container.border_width > 0.0F);
+    REQUIRE(hovered.label.color == design.light.accent_foreground);
+    REQUIRE(pressed.container.fill != normal.container.fill);
+    REQUIRE(pressed.container.fill != hovered.container.fill);
+    REQUIRE(disabled.container.fill.alpha() < normal.container.fill.alpha());
+    for (const auto appearance: {theme::ColorAppearance::light, theme::ColorAppearance::dark}) {
+        const auto hov = theme::resolve_chip(design, appearance, theme::ChipVisualState::hovered);
+        const auto prs = theme::resolve_chip(design, appearance, theme::ChipVisualState::pressed);
+        CHECK(
+            foundation::nan_contrast_ratio(hov.container.fill, hov.label.color)
+            >= foundation::nan_contrast_aa_text
+        );
+        CHECK(
+            foundation::nan_contrast_ratio(prs.container.fill, prs.label.color)
+            >= foundation::nan_contrast_aa_text
+        );
+    }
+}
+
+TEST_CASE(
+    "chip clears pressed/hovered on outside move, focus leave, exit tree, and stack remove",
+    "[chip][state][regression]"
+) {
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 80.0F));
+    auto chip = widget::Chip::create("Tag", true);
+    root->add_child(chip);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 80.0F)) >= 1);
+
+    // Press inside body without prior hover, then move outside: pressed must clear.
+    scene::MouseButtonEvent press_inside(
+        scene::MouseButtonEvent::Button::left,
+        scene::MouseButtonEvent::Action::press,
+        foundation::NanPoint(4.0F, 4.0F)
+    );
+    REQUIRE(chip->on_input(press_inside));
+    CHECK(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    CHECK(tree.pointer_capture() == chip.get());
+
+    scene::MouseMoveEvent move_outside(
+        foundation::NanPoint(250.0F, 120.0F),
+        foundation::NanPoint(246.0F, 116.0F)
+    );
+    (void)chip->on_input(move_outside);
+    CHECK_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    CHECK_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::hovered));
+    CHECK(tree.pointer_capture() == nullptr);
+
+    // Press inside body, then lose focus: pressed and capture must clear.
+    tree.set_focus(chip.get());
+    REQUIRE(chip->on_input(press_inside));
+    CHECK(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    tree.set_focus(nullptr);
+    CHECK_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    CHECK(tree.pointer_capture() == nullptr);
+
+    // Press inside body, then release outside via captured dispatch: pressed clears.
+    REQUIRE(chip->on_input(press_inside));
+    CHECK(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::release,
+            foundation::NanPoint(195.0F, 75.0F)
+        )
+    );
+    CHECK_FALSE(theme::has_chip_state(chip->visual_state(), theme::ChipVisualState::pressed));
+    CHECK(tree.pointer_capture() == nullptr);
+
+    // Exiting tree clears hover/pressed/focus and pointer capture.
+    REQUIRE(chip->on_input(press_inside));
+    (void)root->remove_child(*chip);
+    CHECK(chip->visual_state() == theme::ChipVisualState::normal);
+    CHECK(tree.pointer_capture() == nullptr);
+
+    // Stack-allocated Chip clicking remove rect must not stick in pressed state.
+    widget::Chip stack_chip("Stack", true);
+    int stack_removed = 0;
+    stack_chip.set_on_remove([&] { ++stack_removed; });
+    const auto measured = stack_chip.measure_layout(foundation::NanLayoutConstraints::loose());
+    stack_chip.layout_to(
+        foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured)
+    );
+    scene::MouseButtonEvent remove_press(
+        scene::MouseButtonEvent::Button::left,
+        scene::MouseButtonEvent::Action::press,
+        foundation::NanPoint(measured.get_width() - 10.0F, measured.get_height() * 0.5F)
+    );
+    REQUIRE(stack_chip.on_input(remove_press));
+    CHECK(stack_removed == 1);
+    CHECK_FALSE(theme::has_chip_state(stack_chip.visual_state(), theme::ChipVisualState::pressed));
+}
+
+TEST_CASE("chip authoring helpers forward removable/remove/disabled", "[chip][authoring]") {
+    auto chip = widget::authoring::make<widget::Chip>("Tag", true)
+                    .removable(true)
+                    .disabled(false)
+                    .on_remove([] {})
+                    .build();
+    REQUIRE(chip->removable());
+    REQUIRE_FALSE(chip->disabled());
+    chip->set_removable(false);
+    REQUIRE_FALSE(chip->removable());
+    REQUIRE_FALSE(chip->is_focusable());
 }
