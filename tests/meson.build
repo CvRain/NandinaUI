@@ -49,49 +49,52 @@ test('anchors-authoring', anchors_authoring_tests, suite: 'unit')
 
 anchors_showcase_tests = executable(
     'anchors_showcase_tests',
-    files('anchors_showcase_tests.cpp', '../showcase/pages/anchors_page.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('anchors_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('anchors-showcase', anchors_showcase_tests, suite: 'unit')
 
 label_showcase_tests = executable(
     'label_showcase_tests',
-    files('label_showcase_tests.cpp', '../showcase/pages/label_page.cpp',
-          '../showcase/components/component_info_table.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('label_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('label-showcase', label_showcase_tests, suite: 'unit')
 
 table_showcase_tests = executable(
     'table_showcase_tests',
-    files('table_showcase_tests.cpp', '../showcase/pages/table_page.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('table_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('table-showcase', table_showcase_tests, suite: 'unit')
 
 collapsible_showcase_tests = executable(
     'collapsible_showcase_tests',
-    files('collapsible_showcase_tests.cpp', '../showcase/pages/collapsible_page.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('collapsible_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('collapsible-showcase', collapsible_showcase_tests, suite: 'unit')
 
 surface_showcase_tests = executable(
     'surface_showcase_tests',
-    files('surface_showcase_tests.cpp', '../showcase/pages/surface_page.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('surface_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('surface-showcase', surface_showcase_tests, suite: 'unit')
 
-showcase_assets_test_dir = (meson.project_source_root() / 'showcase' / 'assets').replace('\\', '/')
 image_showcase_tests = executable(
     'image_showcase_tests',
-    files('image_showcase_tests.cpp', '../showcase/pages/image_page.cpp',
-          '../showcase/components/component_info_table.cpp'),
-    cpp_args : ['-DNANDINA_SHOWCASE_ASSETS_DIR="' + showcase_assets_test_dir + '"'],
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('image_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('image-showcase', image_showcase_tests, suite: 'unit')
+
+showcase_registry_tests = executable(
+    'showcase_registry_tests',
+    files('showcase_registry_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
+)
+test('showcase-registry', showcase_registry_tests, suite: 'unit')
 
 text_layout_header_tests = executable(
     'text_layout_header_tests',
@@ -166,8 +169,8 @@ test('key-lifecycle', key_lifecycle_tests, suite: 'unit')
 
 input_focus_showcase_tests = executable(
     'input_focus_showcase_tests',
-    files('input_focus_showcase_tests.cpp', '../showcase/pages/input_focus_page.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('input_focus_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('input-focus-showcase', input_focus_showcase_tests, suite: 'unit')
 
@@ -445,8 +448,8 @@ test('router', router_tests, suite: 'unit')
 
 sidebar_showcase_tests = executable(
     'sidebar_showcase_tests',
-    files('sidebar_showcase_tests.cpp', '../showcase/components/sidebar.cpp'),
-    dependencies : [nandina_dep, catch2_with_main_dep],
+    files('sidebar_showcase_tests.cpp'),
+    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
 )
 test('sidebar-showcase', sidebar_showcase_tests, suite: 'unit')
 

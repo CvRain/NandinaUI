@@ -329,6 +329,12 @@ if resource_tools or external_nanres != ''
     }
 endif
 if not meson.is_subproject()
+    # 组件展示共享静态库（showcase_lib）供 showcase、page_probe 与 showcase 测试共用；
+    # 可执行演示程序 nandina_showcase 仍由 -Dshowcase=true 门控。
+    if build_ui and fs.exists('showcase/meson.build')
+        subdir('showcase')
+    endif
+
     if get_option('build_tests')
         if build_ui
             subdir('tests')
@@ -341,16 +347,7 @@ if not meson.is_subproject()
         subdir('playground')
     endif
 
-    # 组件展示子项目：只作为主项目时构建。放在 subproject 保护之外会让下游消费者
-    # 连带编译这个演示程序（见 showcase/meson.build），所以必须留在本块内。
-    if build_ui and get_option('showcase') and fs.exists('showcase/meson.build')
-        if not sdl3_dep.found()
-            error('showcase requires SDL3; use -Dshowcase=false for a build without a window backend')
-        endif
-        subdir('showcase')
-    endif
-
-    # 跨平台探测里「真实页面走 SDL 设备」的那一个：需要 libnandina 与 showcase 的页面源码，
+    # 跨平台探测里「真实页面走 SDL 设备」的那一个：需要 libnandina 与 showcase_lib，
     # 所以它属于本构建（而不是 CMake 的独立探测）。默认关闭：它需要 SDL3 与一个真窗口。
     if build_ui and get_option('sdl_page_probe') and fs.exists('probe/cross_platform/desktop/meson.build')
         subdir('probe/cross_platform/desktop')
