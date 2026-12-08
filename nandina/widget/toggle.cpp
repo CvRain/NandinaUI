@@ -204,7 +204,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Toggle::apply_font_context(text::FontPipelineCache& context) {
+    void Toggle::apply_font_context(text::FontContext& context) {
         text_.apply_font_context(context);
         apply_metrics();
         mark_layout_dirty();
@@ -344,10 +344,7 @@ namespace nandina::widget
 
     auto Toggle::semantics_properties() const -> semantics::Properties {
         return {
-            // Role 枚举里没有 toggle / button_pressed：两态按钮按 checkbox 暴露
-            // （带 checked 状态 + activate 动作），而不是 switch_control —— 后者表示
-            // "立即生效的设置"，语义不同（那种情况用 Switch）。
-            .role = semantics::Role::checkbox,
+            .role = semantics::Role::toggle,
             .label = std::string(text()),
             .state =
                 {

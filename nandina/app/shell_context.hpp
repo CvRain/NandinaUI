@@ -14,12 +14,6 @@ namespace nandina::resource
     class ResourceManager;
 }
 
-namespace nandina::text
-{
-    class FontLoader;
-    class FontFamilyRegistry;
-} // namespace nandina::text
-
 namespace nandina::app
 {
     /// Build-time services for content that remains mounted while pages change.

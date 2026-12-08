@@ -618,7 +618,8 @@ TEST_CASE(
             .open(true)
             .gap(3)
             .child(ui.make<widget::Label>("one two three four five six seven eight nine ten")
-                       .text_overflow(nandina::text::TextOverflow::wrap)
+                       .text_wrap(nandina::text::TextWrap::wrap)
+                       .text_overflow(nandina::text::TextOverflow::clip)
                        .max_lines(50))
             .build();
     auto scroll = widget::ScrollView::create();

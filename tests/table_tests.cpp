@@ -368,7 +368,8 @@ TEST_CASE(
     reactive::Graph graph;
     auto table = widget::Table::create({{}});
     auto text = widget::Label::create(graph, "alpha beta gamma delta epsilon zeta eta theta");
-    text->set_overflow(nandina::text::TextOverflow::wrap);
+    text->set_wrap(nandina::text::TextWrap::wrap);
+    text->set_overflow(nandina::text::TextOverflow::clip);
     text->set_max_lines(100);
     table->add_row({text});
     auto scroll = widget::ScrollView::create();

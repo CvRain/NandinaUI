@@ -134,7 +134,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Breadcrumb::apply_font_context(text::FontPipelineCache& context) {
+    void Breadcrumb::apply_font_context(text::FontContext& context) {
         separator_text_.apply_font_context(context);
         for (auto& item: items_) {
             if (item.text) {
@@ -275,8 +275,7 @@ namespace nandina::widget
         if (items_.empty()) {
             return {};
         }
-        // 平台语义树没有 nav / breadcrumb role：容器用 generic，label 给出整条路径；
-        // 可点击条目由各自的 BreadcrumbLink 暴露为 button。
+        // 容器用 navigation，label 给出整条路径；可点击条目由各自的 BreadcrumbLink 暴露为 link。
         std::string trail;
         for (std::size_t index = 0; index < items_.size(); ++index) {
             if (index > 0) {
@@ -285,7 +284,7 @@ namespace nandina::widget
             trail += items_[index].label;
         }
         return {
-            .role = semantics::Role::generic,
+            .role = semantics::Role::navigation,
             .label = std::move(trail),
         };
     }

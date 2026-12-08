@@ -106,7 +106,7 @@
 
 | 语义字段 | 值 |
 | --- | --- |
-| `role` | `semantics::Role::checkbox`（`Role` 枚举没有 `toggle`；两态按钮按 checkbox 暴露） |
+| `role` | `semantics::Role::toggle`（两态压按切换按钮，区别于 Checkbox 与 Switch） |
 | `label` | `text()` |
 | `state.checked` | `checked()` |
 | `state.focusable` | `!disabled()` |
@@ -160,6 +160,6 @@
 
 <!-- TODO: 如实列出。没有就写"暂无"。 -->
 
-- <!-- TODO -->：没有 `toggle` / `button_pressed` 语义角色，`checked` 借用 checkbox 角色。
+- 语义角色已使用 `semantics::Role::toggle` + `state.checked`。
 - <!-- TODO -->：没有图标槽位，纯图标 toggle 需要自绘。
 - <!-- TODO -->：RTL 下方向键极性未反转（与 `RovingFocus` 的已知空白一致）。

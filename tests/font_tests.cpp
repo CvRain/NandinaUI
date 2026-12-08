@@ -628,7 +628,8 @@ TEST_CASE("HarfBuzz backend honors explicit line limits", "[text][harfbuzz]") {
             .style =
                 text::TextStyle {
                     .font_size = 24.0F,
-                    .overflow = text::TextOverflow::wrap,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
                     .max_lines = 2,
                 },
             .constraints = foundation::NanLayoutConstraints::loose(),
@@ -742,7 +743,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .overflow = text::TextOverflow::wrap,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
                     .max_lines = 4,
                 },
             .constraints = constraints,
@@ -804,7 +806,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .overflow = text::TextOverflow::wrap,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
                     .max_lines = 12,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -1251,7 +1254,8 @@ TEST_CASE(
         "actually moves between adjacent lines.";
     const text::TextStyle wrap_style {
         .font_size = 18.0F,
-        .overflow = text::TextOverflow::wrap,
+        .wrap = text::TextWrap::wrap,
+        .overflow = text::TextOverflow::clip,
         .max_lines = 8,
     };
 
@@ -1445,4 +1449,211 @@ TEST_CASE(
         }
     );
     CHECK_FALSE(soft_hyphen_wrapped.has_wrap_width_range());
+}
+
+TEST_CASE(
+    "HarfBuzz wrap + ellipsis supports max_lines, max_height clamping, unbreakable words, and UTF-8",
+    "[text][harfbuzz][wrap][ellipsis]"
+) {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    text::HarfBuzzTextLayoutBackend backend(face);
+
+    const std::string paragraph =
+        "NandinaUI freezes orthogonal TextWrap and TextOverflow semantics before version one "
+        "so multi-line paragraphs can clamp cleanly with a trailing ellipsis.";
+
+    const auto full_wrap = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
+                    .max_lines = 0,
+                },
+            .constraints =
+                foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 220.0F},
+        }
+    );
+    REQUIRE(full_wrap.lines.size() >= 4);
+    CHECK_FALSE(full_wrap.overflowed);
+    const float line_h = full_wrap.lines[0].size.get_height();
+    REQUIRE(line_h > 0.0F);
+
+    // 1. wrap + ellipsis with explicit max_lines = 2.
+    const auto two_lines = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 2,
+                },
+            .constraints =
+                foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 220.0F},
+        }
+    );
+    REQUIRE(two_lines.lines.size() == 2);
+    CHECK(two_lines.overflowed);
+    CHECK(two_lines.lines.back().visible_text.ends_with("..."));
+    CHECK(two_lines.lines.back().size.get_width() <= 220.0F + 1.0F);
+    CHECK_FALSE(two_lines.has_wrap_width_range());
+
+    // 2. wrap + ellipsis with max_lines = 0 and finite max_height clamps to floor(max_height / lh).
+    const auto height_clamped = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 220.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 2.5F,
+            },
+        }
+    );
+    REQUIRE(height_clamped.lines.size() == 2);
+    CHECK(height_clamped.overflowed);
+    CHECK(height_clamped.lines.back().visible_text.ends_with("..."));
+    CHECK_FALSE(height_clamped.has_wrap_width_range());
+
+    // 3. max_height smaller than a single line still keeps 1 ellipsized line.
+    const auto sub_line_height = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 220.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 0.3F,
+            },
+        }
+    );
+    REQUIRE(sub_line_height.lines.size() == 1);
+    CHECK(sub_line_height.overflowed);
+    CHECK(sub_line_height.lines[0].visible_text.ends_with("..."));
+
+    // 4. wrap + clip MUST NOT truncate by max_height.
+    const auto clip_same_height = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 220.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 2.0F,
+            },
+        }
+    );
+    CHECK(clip_same_height.lines.size() == full_wrap.lines.size());
+    CHECK_FALSE(clip_same_height.overflowed);
+
+    // 5. Long unbroken token wraps by grapheme across max_lines and ellipsizes the last line.
+    const auto unbreakable = backend.layout(
+        text::TextLayoutInput {
+            .text = "SupercalifragilisticexpialidociousTokenWithoutSpaces",
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 3,
+                },
+            .constraints =
+                foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 140.0F},
+        }
+    );
+    REQUIRE(unbreakable.lines.size() == 3);
+    CHECK(unbreakable.overflowed);
+    CHECK(unbreakable.lines.back().visible_text.ends_with("..."));
+    for (const auto& line: unbreakable.lines) {
+        CHECK(line.size.get_width() <= 140.0F + 1.0F);
+    }
+
+    // Tiny width narrower than "..." itself falls back safely without overflowing.
+    const auto tiny_width = backend.layout(
+        text::TextLayoutInput {
+            .text = "Supercalifragilistic",
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 1,
+                },
+            .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 4.0F},
+        }
+    );
+    REQUIRE(tiny_width.lines.size() == 1);
+    CHECK(tiny_width.overflowed);
+    CHECK(tiny_width.lines[0].size.get_width() <= 4.0F + 1.0F);
+
+    // 6. Trailing newline paragraph truncated under wrap + ellipsis still appends ellipsis.
+    const auto newline_trunc = backend.layout(
+        text::TextLayoutInput {
+            .text = "line one\nline two\nline three",
+            .style =
+                text::TextStyle {
+                    .font_size = 16.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 2,
+                },
+            .constraints =
+                foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 300.0F},
+        }
+    );
+    REQUIRE(newline_trunc.lines.size() == 2);
+    CHECK(newline_trunc.overflowed);
+    CHECK(newline_trunc.lines[1].visible_text == "line two...");
+
+    // 7. Multi-byte UTF-8 (CJK & BiDi/RTL) ellipsizes on valid UTF-8 boundaries within max_width.
+    for (const std::string_view sample:
+         {
+             std::string_view {"中文段落测试换行省略号边界处理是否保持合法编码并限制宽度"},
+             std::string_view {"שלום עולם בדיקה של טקסט ארוך מאוד שנחתך עם שלוש נקודות"},
+         })
+    {
+        const auto utf8_ellipsized = backend.layout(
+            text::TextLayoutInput {
+                .text = std::string(sample),
+                .style =
+                    text::TextStyle {
+                        .font_size = 16.0F,
+                        .wrap = text::TextWrap::wrap,
+                        .overflow = text::TextOverflow::ellipsis,
+                        .max_lines = 1,
+                    },
+                .constraints =
+                    foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 120.0F},
+            }
+        );
+        REQUIRE(utf8_ellipsized.lines.size() == 1);
+        CHECK(utf8_ellipsized.overflowed);
+        CHECK(utf8_ellipsized.lines[0].visible_text.ends_with("..."));
+        CHECK(utf8_ellipsized.lines[0].size.get_width() <= 120.0F + 1.0F);
+    }
 }

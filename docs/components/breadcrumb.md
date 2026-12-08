@@ -76,8 +76,8 @@
 
 ## 无障碍语义
 
-<!-- TODO: 说明容器是 `semantics::Role::generic`、label 为用分隔符连接的整条路径；
-     可点击条目暴露 `semantics::Role::button`（平台语义树没有 nav / breadcrumb / link role）。 -->
+<!-- TODO: 说明容器是 `semantics::Role::navigation`、label 为用分隔符连接的整条路径；
+     可点击条目暴露 `semantics::Role::link`。 -->
 
 ## 主题与覆盖
 
@@ -127,5 +127,5 @@
 
 <!-- TODO: 如实列出。没有就写"暂无"。 -->
 
-- <!-- TODO: 无 nav / breadcrumb 语义 role，容器只能用 `Role::generic` + 整条路径 label；可点击条目用 `Role::button` -->
+- <!-- TODO: 容器已使用 `Role::navigation` + 整条路径 label；可点击条目使用 `Role::link`（尚无 `aria-current="page"` 属性）。 -->
 - <!-- TODO: 条目过多时不折叠、不换行，只按自然宽度排布并可能溢出容器 -->

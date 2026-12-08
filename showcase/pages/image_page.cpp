@@ -70,7 +70,8 @@ namespace nandina::showcase
             const std::string_view text
         ) -> widget::authoring::NodeBuilder<widget::Label> {
             return caption_text(ui, chrome, text).configure([](widget::Label& label) {
-                label.set_overflow(text::TextOverflow::wrap);
+                label.set_wrap(text::TextWrap::wrap);
+                label.set_overflow(text::TextOverflow::clip);
                 label.set_max_lines(3);
             });
         }

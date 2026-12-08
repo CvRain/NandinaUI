@@ -123,14 +123,14 @@ namespace nandina::widget
                     return {.role = semantics::Role::static_text, .label = label_};
                 }
 
-                semantics::Role role = semantics::Role::list_item;
+                semantics::Role role = semantics::Role::menu_item;
                 std::optional<bool> checked;
                 if (kind_ == MenuItemKind::checkbox) {
-                    role = semantics::Role::checkbox;
+                    role = semantics::Role::menu_item_checkbox;
                     checked = checked_;
                 }
                 else if (kind_ == MenuItemKind::radio) {
-                    role = semantics::Role::radio;
+                    role = semantics::Role::menu_item_radio;
                     checked = checked_;
                 }
 
@@ -365,7 +365,7 @@ namespace nandina::widget
                 shortcut_text_.apply_default_text_pipeline(pipeline);
             }
 
-            void apply_font_context(text::FontPipelineCache& context) override {
+            void apply_font_context(text::FontContext& context) override {
                 label_text_.apply_font_context(context);
                 shortcut_text_.apply_font_context(context);
             }
@@ -621,10 +621,8 @@ namespace nandina::widget
             }
 
             [[nodiscard]] auto semantics_properties() const -> semantics::Properties override {
-                // 语义角色没有 menu / menuitem（见 semantics::Role）：列表面用 Role::list，
-                // 条目节点分别用 list_item / checkbox / radio / separator / static_text。
                 return {
-                    .role = semantics::Role::list,
+                    .role = semantics::Role::menu,
                     .label = "menu",
                     .state = {.focusable = true, .focused = focused_},
                     .actions = semantics::Action::focus,

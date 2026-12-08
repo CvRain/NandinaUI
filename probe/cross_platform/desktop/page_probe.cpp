@@ -34,6 +34,7 @@
     #include <sys/resource.h>
 #endif
 
+#include <nandina/app/detail/application_font_access.hpp>
 #include <nandina/app/nan_application.hpp>
 #include <nandina/app/nan_router.hpp>
 #include <nandina/app/shell_context.hpp>
@@ -43,6 +44,7 @@
 #include <nandina/resource/backends/memory_backend.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
+#include <nandina/text/font_context_access.hpp>
 #include <nandina/text/font_pipeline.hpp>
 #include <nandina/widget/build_context.hpp>
 #include <nandina/widget/builtin_component_traits.hpp>
@@ -326,9 +328,10 @@ int main() {
         // 的创建、扩容与子矩形更新都走这个后端 —— 这正是探测记录里未验证的那条路径。
         auto fonts = nandina::text::FontPipelineCache(
             device,
-            application.font_loader(),
-            application.font_families()
+            nandina::app::detail::ApplicationFontAccess::font_loader(application),
+            nandina::app::detail::ApplicationFontAccess::font_families(application)
         );
+        auto font_context = nandina::text::detail::FontContextAccess::create(fonts);
         // Install CPU image decoder without async worker callbacks so `Image` uses deterministic
         // frame-0 synchronous `TextureCache::load_resolved()` across fast and slow CI runners.
         auto textures = nandina::render::TextureCache(
@@ -340,7 +343,7 @@ int main() {
         );
 
         nandina::scene::NanSceneTree tree;
-        tree.set_font_context(fonts);
+        tree.set_font_context(*font_context);
         tree.set_texture_cache(textures);
         tree.set_theme_manager(application.theme_manager());
         const auto default_pipeline = fonts.get({});
@@ -358,8 +361,6 @@ int main() {
             nullptr,
             {},
             &application.resources(),
-            &application.font_loader(),
-            &application.font_families(),
             &application.dispatcher(),
             &application.background_executor(),
             overlay_host.get()

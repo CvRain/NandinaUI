@@ -43,6 +43,29 @@ namespace nandina::semantics
         row,
         column_header,
         cell,
+        /// Menu container (e.g. DropdownMenu / ContextMenu popup surface).
+        menu,
+        /// Action or submenu item inside a menu.
+        menu_item,
+        /// Checkable menu item inside a menu.
+        menu_item_checkbox,
+        /// Mutually exclusive radio item inside a menu.
+        menu_item_radio,
+        /// Hierarchical tree view container (per-row tree_item nodes follow in 3B-2).
+        tree,
+        /// Individual item node inside a tree view.
+        tree_item,
+        /// Container of tabs (reserved for multi-node Tabs composition).
+        tab_list,
+        /// Two-state pressable toggle button (distinct from Checkbox and Switch).
+        toggle,
+        /// Navigation landmark container (e.g. Breadcrumb, Pagination).
+        navigation,
+        /// Interactive navigation link (e.g. BreadcrumbLink).
+        link,
+        /// Inline status/alert banner role (role only; platform live-region announcements are
+        /// separate from this enum).
+        alert,
     };
 
     enum class Composition : std::uint8_t {

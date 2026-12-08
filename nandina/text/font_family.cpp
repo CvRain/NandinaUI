@@ -139,6 +139,80 @@ namespace nandina::text
         return {};
     }
 
+    auto FontFamilyRegistry::apply_declarations(
+        const std::span<const theme::FontFamilyDeclaration> declarations
+    ) -> FontResult<void> {
+        std::unique_lock lock(mutex_);
+        std::set<resource::ResourceKey> batch_families;
+        std::vector<std::vector<FontFaceSpec>> batch_faces;
+        batch_faces.reserve(declarations.size());
+        for (const auto& declaration: declarations) {
+            if (declaration.faces.empty()) {
+                return std::unexpected(
+                    font_error(FontErrorCode::no_matching_face, "family requires valid faces")
+                );
+            }
+            std::vector<FontFaceSpec> faces;
+            faces.reserve(declaration.faces.size());
+            for (const auto& face: declaration.faces) {
+                if (face.weight < 1 || face.weight > 1000) {
+                    return std::unexpected(font_error(
+                        FontErrorCode::no_matching_face,
+                        "font face weight must be between 1 and 1000"
+                    ));
+                }
+                faces.push_back(
+                    FontFaceSpec {
+                        .resource = face.resource,
+                        .face_index = face.face_index,
+                        .weight = face.weight,
+                        .slant = face.slant,
+                    }
+                );
+            }
+            if (families_.contains(declaration.family) || aliases_.contains(declaration.family)
+                || !batch_families.insert(declaration.family).second)
+            {
+                return std::unexpected(
+                    font_error(FontErrorCode::duplicate_family, "font family already exists")
+                );
+            }
+            batch_faces.push_back(std::move(faces));
+        }
+
+        for (const auto& declaration: declarations) {
+            for (const auto& fallback: declaration.fallbacks) {
+                if (fallback == declaration.family
+                    || (!families_.contains(fallback) && !batch_families.contains(fallback)))
+                {
+                    return std::unexpected(
+                        font_error(FontErrorCode::invalid_fallback, "invalid font fallback")
+                    );
+                }
+            }
+            if (declaration.is_default && !batch_families.contains(declaration.family)) {
+                return std::unexpected(
+                    font_error(FontErrorCode::unknown_family, "default font family does not exist")
+                );
+            }
+        }
+
+        for (std::size_t index = 0; index < declarations.size(); ++index) {
+            const auto& declaration = declarations[index];
+            families_.emplace(declaration.family, Family {.faces = std::move(batch_faces[index])});
+        }
+        for (const auto& declaration: declarations) {
+            auto& family = families_.at(declaration.family);
+            if (!declaration.fallbacks.empty()) {
+                family.fallbacks = declaration.fallbacks;
+            }
+            if (declaration.is_default) {
+                default_family_ = declaration.family;
+            }
+        }
+        return {};
+    }
+
     auto FontFamilyRegistry::resolve(const theme::FontRequest& request, FontLoader& loader) const
         -> FontResult<ResolvedFontFamily> {
         std::map<resource::ResourceKey, Family> families;
@@ -311,39 +385,7 @@ namespace nandina::text
         FontFamilyRegistry& registry,
         const std::span<const theme::FontFamilyDeclaration> declarations
     ) -> FontResult<void> {
-        for (const auto& declaration: declarations) {
-            std::vector<FontFaceSpec> faces;
-            faces.reserve(declaration.faces.size());
-            for (const auto& face: declaration.faces) {
-                faces.push_back(
-                    FontFaceSpec {
-                        .resource = face.resource,
-                        .face_index = face.face_index,
-                        .weight = face.weight,
-                        .slant = face.slant,
-                    }
-                );
-            }
-            if (auto result = registry.register_family(declaration.family, std::move(faces));
-                !result)
-            {
-                return result;
-            }
-        }
-        for (const auto& declaration: declarations) {
-            if (!declaration.fallbacks.empty()) {
-                if (auto result = registry.set_fallbacks(declaration.family, declaration.fallbacks);
-                    !result)
-                {
-                    return result;
-                }
-            }
-            if (declaration.is_default) {
-                if (auto result = registry.set_default_family(declaration.family); !result) {
-                    return result;
-                }
-            }
-        }
-        return {};
+        return registry.apply_declarations(declarations);
     }
+
 } // namespace nandina::text

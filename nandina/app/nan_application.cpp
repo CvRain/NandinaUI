@@ -5,6 +5,7 @@
 #include "nan_application.hpp"
 
 #include "../render/image_decoder.hpp"
+#include "detail/application_font_access.hpp"
 #include "nan_window.hpp"
 #include "system_preferences.hpp"
 
@@ -15,6 +16,8 @@
 #endif
 #include "../resource/build_location.hpp"
 #include "../resource/platform_resource_locator.hpp"
+#include "../text/font_family.hpp"
+#include "../text/font_loader.hpp"
 #include "../text/system_fonts.hpp"
 
 #include <cmath>
@@ -63,10 +66,26 @@ namespace nandina::app
         }
     } // namespace
 
+    struct NanApplication::FontServices {
+        explicit FontServices(resource::ResourceManager& resources): loader(resources) {}
+
+        text::FontFamilyRegistry families;
+        text::FontLoader loader;
+    };
+
+    auto detail::ApplicationFontAccess::font_loader(NanApplication& app) -> text::FontLoader& {
+        return app.font_services_->loader;
+    }
+
+    auto detail::ApplicationFontAccess::font_families(NanApplication& app)
+        -> text::FontFamilyRegistry& {
+        return app.font_services_->families;
+    }
+
     NanApplication::NanApplication(): image_decoder_(render::make_cpu_image_decoder()) {
         log::initialize();
-        install_builtin_services(resources_, resource_backends_, font_families_);
-        font_loader_ = std::make_unique<text::FontLoader>(resources_);
+        font_services_ = std::make_unique<FontServices>(resources_);
+        install_builtin_services(resources_, resource_backends_, font_services_->families);
         log::get("app.application").info("NanApplication: initialized");
     }
 
@@ -74,7 +93,8 @@ namespace nandina::app
         application_id_(std::move(config.application_id)),
         image_decoder_(render::make_cpu_image_decoder()) {
         log::initialize({.name = application_id_.empty() ? "nandina" : application_id_});
-        install_builtin_services(resources_, resource_backends_, font_families_);
+        font_services_ = std::make_unique<FontServices>(resources_);
+        install_builtin_services(resources_, resource_backends_, font_services_->families);
         // 默认不发现包：只有显式配置 resource_package 才建立平台定位并自动开包。
         // 其他场景由应用通过 mount_resource_backend() 注入后端。
         if (!config.resource_package.empty()) {
@@ -142,7 +162,6 @@ namespace nandina::app
                 --priority;
             }
         }
-        font_loader_ = std::make_unique<text::FontLoader>(resources_);
         log::get("app.application").info("NanApplication: initialized {}", application_id_);
     }
 
@@ -186,7 +205,7 @@ namespace nandina::app
             return applied;
         }
         if (auto fonts_applied =
-                text::apply_font_declarations(font_families_, document.font_families);
+                text::apply_font_declarations(font_services_->families, document.font_families);
             !fonts_applied)
         {
             return std::unexpected(fonts_applied.error().message);
@@ -220,12 +239,24 @@ namespace nandina::app
         (void)resources_.mount(backend, priority);
         resource_backends_.push_back(std::move(backend));
     }
-    auto NanApplication::font_loader() -> text::FontLoader& {
-        return *font_loader_;
+
+    auto NanApplication::register_font_family(const theme::FontFamilyDeclaration& declaration)
+        -> std::expected<void, std::string> {
+        const std::span<const theme::FontFamilyDeclaration, 1> single {&declaration, 1};
+        return register_font_families(single);
     }
-    auto NanApplication::font_families() -> text::FontFamilyRegistry& {
-        return font_families_;
+
+    auto NanApplication::register_font_families(
+        const std::span<const theme::FontFamilyDeclaration> declarations
+    ) -> std::expected<void, std::string> {
+        if (auto applied = text::apply_font_declarations(font_services_->families, declarations);
+            !applied)
+        {
+            return std::unexpected(applied.error().message);
+        }
+        return {};
     }
+
     auto NanApplication::application_id() const noexcept -> std::string_view {
         return application_id_;
     }

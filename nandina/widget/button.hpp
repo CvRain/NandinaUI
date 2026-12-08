@@ -38,7 +38,7 @@ namespace nandina::widget
         void set_text_pipeline(text::TextPipeline pipeline);
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
-        void apply_font_context(text::FontPipelineCache& context) override;
+        void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
         void on_theme_motion_changed(const theme::ThemeManager& manager) override;
@@ -57,6 +57,8 @@ namespace nandina::widget
         /// 当前生效的字号（最近一次样式应用后文本原语实际持有的值）。
         [[nodiscard]] auto font_size() const -> float;
 
+        void set_text_wrap(text::TextWrap wrap);
+        [[nodiscard]] auto text_wrap() const -> text::TextWrap;
         void set_text_overflow(text::TextOverflow overflow);
         [[nodiscard]] auto text_overflow() const -> text::TextOverflow;
 
@@ -126,6 +128,7 @@ namespace nandina::widget
         theme::ButtonTone tone_ = theme::ButtonTone::primary;
         theme::ButtonTreatment treatment_ = theme::ButtonTreatment::filled;
         theme::ButtonSize size_ = theme::ButtonSize::medium;
+        text::TextWrap text_wrap_ = text::TextWrap::no_wrap;
         text::TextOverflow text_overflow_ = text::TextOverflow::ellipsis;
         std::optional<foundation::NanPoint> ripple_origin_local_;
         float ripple_progress_ = 1.0F;

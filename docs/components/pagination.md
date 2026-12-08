@@ -88,7 +88,7 @@
 
 ## 无障碍语义
 
-<!-- TODO: 容器是 `semantics::Role::generic`，label 为 "Page X of Y"，value 为当前页；
+<!-- TODO: 容器是 `semantics::Role::navigation`，label 为 "Page X of Y"，value 为当前页；
      页码槽位不是子控件，无法各自成为语义节点。 -->
 
 ## 主题与覆盖

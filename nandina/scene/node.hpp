@@ -38,7 +38,7 @@ namespace nandina::render
 
 namespace nandina::text
 {
-    class FontPipelineCache;
+    class FontContext;
     struct TextPipeline;
 } // namespace nandina::text
 
@@ -363,7 +363,7 @@ namespace nandina::scene
         }
 
         virtual void apply_default_text_pipeline(const text::TextPipeline& pipeline);
-        virtual void apply_font_context(text::FontPipelineCache& context);
+        virtual void apply_font_context(text::FontContext& context);
         virtual void apply_texture_cache(render::TextureCache& cache);
 
         virtual void on_style_context_changed(const theme::ResolvedStyleContext& context);

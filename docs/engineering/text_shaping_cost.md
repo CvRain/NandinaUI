@@ -543,4 +543,4 @@ tracked benchmark。真实窗口的缩放顺滑度同样只有人工观察，见
 
 - Linux GNOME Wayland + Vulkan 已实机验证；Windows（Vulkan GPU 路径；`SdlPlatformWindow` 当前未接入原生 D3D12 `SDL_GPUDevice`，无 Vulkan 时回退 `SDL_CreateRenderer`）与独立 Xorg 会话下的窗口边缘拖拽手感和 `MAILBOX` 切换仍待实机人工复验。
 - `libdecor < 0.3.0` 客户端标题栏自身的 Cairo 缓冲分配与 SDL 上游 `RemoveSupersededWindowEvents` 合并队列中已被超越的历史尺寸事件属于窗口系统/SDL 正常最新尺寸折叠语义；主线程单帧耗时降入毫秒级后不再产生肉眼可见的起步卡顿跳变。
-- 折行宽度区间证书仅对 `TextOverflow::wrap`、纯 LTR 常规分析段（`simple_ltr`）且不含软连字符 `U+00AD` 的结果签发；含复杂 BiDi/RTL 混排或软连字符的段落保持默认 `[0, 0)` 不签发区间，按原路径精确重算。
+- 折行宽度区间证书仅对 `TextWrap::wrap` + `TextOverflow::clip`、纯 LTR 常规分析段（`simple_ltr`）且不含软连字符 `U+00AD` 的结果签发；含复杂 BiDi/RTL 混排、软连字符或 `wrap + ellipsis` 高度/行数截断的段落保持默认 `[0, 0)` 不签发区间，按原路径精确重算。

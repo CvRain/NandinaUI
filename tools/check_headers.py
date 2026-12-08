@@ -5,9 +5,10 @@
 
 1. **分类完整**：`nandina/` 下每个头文件在 `tools/header_surface.toml` 里恰好一条；多陈述/漏列/
    陈旧条目都失败。
-2. **不越界**：public/experimental 头不得 `#include` internal 头（含相对路径、模块根路径与
-   `<nandina/...>` 规范化解析），也不得引入未豁免的第三方/目录外头文件；同时全仓 `nandina/`
-   的 `.hpp`/`.cpp` 必须满足 11 模块单向无环依赖图（`ALLOWED_MODULE_DEPS`）。
+2. **不越界**：public 头不得 `#include` experimental 或 internal 头，experimental 头不得
+   `#include` internal 头（含相对路径、模块根路径与 `<nandina/...>` 规范化解析），也不得引入
+   未豁免的第三方/目录外头文件，且 public 头代码体不得泄露实验级字体/后端引擎符号；同时全仓
+   `nandina/` 的 `.hpp`/`.cpp` 必须满足 11 模块单向无环依赖图（`ALLOWED_MODULE_DEPS`）。
 3. **独立可包含**：public/experimental 头各用一个只包含它的 TU 做 `-fsyntax-only`；编译 flag 从
    `compile_commands.json` 汇总（`-I` / `-isystem` / `-D` / `-std=`），避免手写第二份。
 
@@ -237,6 +238,39 @@ STANDARD_HEADERS = {
     "wchar.h",
     "wctype.h",
 }
+
+# 1.0 public 头文件不得在代码/声明中泄露的实验级引擎符号（防止仅靠前向声明绕过 include 门禁）。
+FORBIDDEN_PUBLIC_SYMBOLS = (
+    "FontLoader",
+    "FontFamilyRegistry",
+    "FreeTypeFontFace",
+    "FontPipeline",
+    "FontPipelineCache",
+    "GlyphAtlas",
+    "GlyphRunRenderer",
+    "HarfBuzzTextLayoutBackend",
+    "SQLiteBackend",
+    "PhysicsWorld2D",
+)
+# app/ public 头文件额外禁止暴露字体管线缓存细节（scene/widget 只保留不透明 FontContext 前向声明）。
+FORBIDDEN_PUBLIC_APP_SYMBOLS = ()
+FORBIDDEN_PUBLIC_SYMBOL_RE = re.compile(
+    r"\b(" + "|".join(FORBIDDEN_PUBLIC_SYMBOLS) + r")\b"
+)
+FORBIDDEN_PUBLIC_APP_SYMBOL_RE = (
+    re.compile(r"\b(" + "|".join(FORBIDDEN_PUBLIC_APP_SYMBOLS) + r")\b")
+    if FORBIDDEN_PUBLIC_APP_SYMBOLS
+    else None
+)
+CPP_COMMENT_OR_STRING_RE = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+    re.MULTILINE,
+)
+
+
+def strip_cpp_comments_and_strings(text: str) -> str:
+    return CPP_COMMENT_OR_STRING_RE.sub(" ", text)
+
 
 # 目录规则：只用于 `--write` 给新头文件一个**默认**等级；已登记条目永不自动改写。
 INTERNAL_MARKERS = ("/detail/", "/internal/")
@@ -578,7 +612,8 @@ def main() -> int:
     for relative in invalid:
         problems.append(f"invalid level for {relative}: {headers[relative]['level']}")
 
-    # 门禁 2：包含方向（public/experimental 不得包含 internal）
+    # 门禁 2：包含方向（public 不得包含 experimental/internal；experimental 不得包含 internal）
+    # 以及 public 头文件实验引擎符号泄露扫描。
     for relative in discovered:
         entry = headers.get(relative)
         if entry is None or entry["level"] == "internal":
@@ -588,9 +623,23 @@ def main() -> int:
             target = resolve_include(source, headers, relative, delimiter, spec)
             if target is None or target not in headers:
                 continue
-            if headers[target]["level"] == "internal":
+            target_level = headers[target]["level"]
+            if target_level == "internal":
                 problems.append(
                     f"{entry['level']} header includes an internal header: {relative} -> {target}"
+                )
+            elif entry["level"] == "public" and target_level == "experimental":
+                problems.append(
+                    f"public header includes an experimental header: {relative} -> {target}"
+                )
+        if entry["level"] == "public":
+            code_only = strip_cpp_comments_and_strings(text)
+            leaked = sorted(set(FORBIDDEN_PUBLIC_SYMBOL_RE.findall(code_only)))
+            if relative.startswith("nandina/app/") and FORBIDDEN_PUBLIC_APP_SYMBOL_RE is not None:
+                leaked = sorted(set(leaked) | set(FORBIDDEN_PUBLIC_APP_SYMBOL_RE.findall(code_only)))
+            for symbol in leaked:
+                problems.append(
+                    f"public header references experimental engine symbol '{symbol}': {relative}"
                 )
 
     # 门禁 2b：单向模块依赖 DAG 与公开头第三方头文件隔离（docs/engineering/module_dependency.md）
@@ -622,9 +671,12 @@ def main() -> int:
         for problem in problems:
             print(f"  - {problem}", file=sys.stderr)
         return 1
+    public_count = sum(1 for e in headers.values() if e["level"] == "public")
+    experimental_count = sum(1 for e in headers.values() if e["level"] == "experimental")
+    internal_count = sum(1 for e in headers.values() if e["level"] == "internal")
     print(
         f"header surface ok: {len(discovered)} headers classified "
-        f"({sum(1 for e in headers.values() if e['level'] == 'internal')} internal)"
+        f"({public_count} public, {experimental_count} experimental, {internal_count} internal)"
     )
     return 0
 

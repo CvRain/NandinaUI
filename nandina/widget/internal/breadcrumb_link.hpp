@@ -43,7 +43,7 @@ namespace nandina::widget::internal
         void set_focus_ring(theme::ResolvedFocusRing ring);
 
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
-        void apply_font_context(text::FontPipelineCache& context) override;
+        void apply_font_context(text::FontContext& context) override;
 
         auto on_draw(render::DrawContext& context) -> void override;
 

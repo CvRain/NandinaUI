@@ -656,7 +656,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Select::apply_font_context(text::FontPipelineCache& context) {
+    void Select::apply_font_context(text::FontContext& context) {
         value_text_.apply_font_context(context);
         for (auto& text: option_texts_) {
             text->apply_font_context(context);

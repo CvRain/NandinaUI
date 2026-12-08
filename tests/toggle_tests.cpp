@@ -330,7 +330,7 @@ TEST_CASE("toggle exposes checkbox semantics with checked state", "[toggle][sema
     const auto* before = tree.semantics_tree().find(toggle->semantics_id());
     REQUIRE(before != nullptr);
     // Role 枚举没有 toggle：两态按钮按 checkbox 暴露 checked + activate。
-    REQUIRE(before->properties.role == semantics::Role::checkbox);
+    REQUIRE(before->properties.role == semantics::Role::toggle);
     REQUIRE(before->properties.label == "Bold");
     REQUIRE(before->properties.state.checked == false);
     REQUIRE(before->properties.state.focusable);

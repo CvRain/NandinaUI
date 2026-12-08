@@ -253,7 +253,8 @@ namespace nandina::widget
             .font_size =
                 context.font_size_from_context ? context.font_size : style.description.font_size,
             .font = context.font_from_context ? context.font : description_text_->font(),
-            .overflow = text::TextOverflow::wrap,
+            .wrap = text::TextWrap::wrap,
+            .overflow = text::TextOverflow::clip,
             .max_lines = kDescriptionMaxLines,
         };
         internal::apply_type_metrics(text_style, style.description, context.font_from_context);

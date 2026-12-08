@@ -58,10 +58,10 @@ auto page = ui.anchor_canvas()
     .children(
         ui.column()
             .bind(sidebar)
-            .anchors(/* left, top, bottom */),
+            .anchor_to(/* left, top, bottom */),
         ui.editor()
             .bind(editor)
-            .anchors({
+            .anchor_to({
                 editor.anchor.left = sidebar.anchor.right + 12_px,
                 editor.anchor.right = editor.parent.anchor.right,
                 editor.anchor.top = editor.parent.anchor.top,
@@ -134,7 +134,7 @@ auto page = ui.anchor_canvas()
         ui.column()
             .bind(sidebar)
             .max_width(widget::authoring::percent(30.0F))
-            .anchors({
+            .anchor_to({
                 sidebar.anchor.left = sidebar.parent.anchor.left,
                 sidebar.anchor.top = sidebar.parent.anchor.top,
                 sidebar.anchor.bottom = sidebar.parent.anchor.bottom,
@@ -142,7 +142,7 @@ auto page = ui.anchor_canvas()
             .children(header, list, footer),
         ui.editor()
             .bind(editor)
-            .anchors({
+            .anchor_to({
                 editor.anchor.left = sidebar.anchor.right + 12_px,
                 editor.anchor.right = editor.parent.anchor.right,
                 editor.anchor.top = editor.parent.anchor.top,
@@ -233,7 +233,7 @@ canvas->add_child(sidebar);
 
 #### 审核补充（2026-10-09）
 
-`.anchors(source)` 首次执行若因非法关系抛错，effect 的创建必须回滚：从 Graph 释放刚注册的
+`.anchor_to(source)` 首次执行若因非法关系抛错，effect 的创建必须回滚：从 Graph 释放刚注册的
 effect 并移除依赖/待执行队列，不允许留下尚未纳入 ReactiveScope 的订阅。此规则归 reactive
 公共设施，不能只在 anchors 门面绕过。测试须验证异常后改变 source 不会再修改节点，且原有
 合法 effect 仍能继续工作；scope 清理后也不得恢复这条失败的绑定。
@@ -252,7 +252,7 @@ effect 并移除依赖/待执行队列，不允许留下尚未纳入 ReactiveSco
   裸 scene 节点继续使用 `parent()`；直接持有 shared_ptr 的作者可显式构造 NodeRef。
   不在每个运行时节点上预分配十二条 DSL 锚线。builder 可复制构造，引用表达式不拥有节点；
   含只读关系门面的 builder 不提供赋值操作，请链式配置或用新变量命名。
-- `.anchors(AnchorSpec)` 完整替换，`.anchors(source)` 将有 `get() -> AnchorSpec` 的响应式源
+- `.anchor_to(AnchorSpec)` 完整替换，`.anchor_to(source)` 将有 `get() -> AnchorSpec` 的响应式源
   绑定到同一 setter；后者要求 BuildContext，effect 由当前 scope 管理、目标为弱引用。
   不支持旧伪代码中的锚线赋值表达式，避免“给代理赋值却没更新节点”。
 - 多节点切换用 `AnchorCanvas::set_child_anchors()`；本轮不引入自动延期的批量响应式绑定。
@@ -278,8 +278,8 @@ v1 不包含文本 baseline、旋转、约束求解器、跨锚定画布引用�
 内核已覆盖引用生命周期、有限画布约束、尺寸冲突、兄弟依赖与环、布局系统混用、重复布局、
 父目标随 reparent 更新，以及 bounds / hit test / semantics 一致性。作者层集成同日落地：
 
-- `ui.ref<T>()`、builder `.bind(ref)`、只读 `.anchor.*` / `.parent.anchor.*` 门面、`.anchors(AnchorSpec)`
-  与 `.anchors(source)`、`ui.anchor_canvas()` 均已实现于 `widget/authoring.hpp` 与
+- `ui.ref<T>()`、builder `.bind(ref)`、只读 `.anchor.*` / `.parent.anchor.*` 门面、`.anchor_to(AnchorSpec)`
+  与 `.anchor_to(source)`、`ui.anchor_canvas()` 均已实现于 `widget/authoring.hpp` 与
   `widget/build_context.hpp`，由 `tests/anchors_authoring_tests.cpp` 覆盖（11 用例，含审核补充）：
   复制 builder、离开 build 栈后的表达式、scope 清理、节点销毁后的弱绑定、无 BuildContext 报错。
 - 应用级组合回归：`[page-root]` 覆盖"画布作页面根 + header/侧边栏/编辑区依赖链 + 批量换边"，

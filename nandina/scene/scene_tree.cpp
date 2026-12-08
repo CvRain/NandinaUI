@@ -304,7 +304,7 @@ namespace nandina::scene
         return default_text_pipeline_ ? &*default_text_pipeline_ : nullptr;
     }
 
-    void NanSceneTree::set_font_context(text::FontPipelineCache& context) noexcept {
+    void NanSceneTree::set_font_context(text::FontContext& context) noexcept {
         font_context_ = &context;
     }
 
@@ -312,7 +312,7 @@ namespace nandina::scene
         font_context_ = nullptr;
     }
 
-    auto NanSceneTree::font_context() const noexcept -> text::FontPipelineCache* {
+    auto NanSceneTree::font_context() const noexcept -> text::FontContext* {
         return font_context_;
     }
 

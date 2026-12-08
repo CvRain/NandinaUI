@@ -1322,3 +1322,16 @@ TEST_CASE(
     REQUIRE(dev.clips[0].get_left() == Catch::Approx(10.0F));
     REQUIRE(dev.clips[0].get_top() == Catch::Approx(20.0F));
 }
+
+TEST_CASE("button exposes orthogonal text wrap and overflow controls", "[widget][button][text]") {
+    auto button = std::make_shared<widget::Button>("Long Action Button Label");
+    CHECK(button->text_wrap() == text::TextWrap::no_wrap);
+    CHECK(button->text_overflow() == text::TextOverflow::ellipsis);
+
+    button->set_text_wrap(text::TextWrap::wrap);
+    button->set_text_overflow(text::TextOverflow::clip);
+    CHECK(button->text_wrap() == text::TextWrap::wrap);
+    CHECK(button->text_overflow() == text::TextOverflow::clip);
+    CHECK(button->text_node().wrap() == text::TextWrap::wrap);
+    CHECK(button->text_node().overflow() == text::TextOverflow::clip);
+}

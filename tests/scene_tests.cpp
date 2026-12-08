@@ -1157,3 +1157,56 @@ TEST_CASE("focus follows the press and is not re-resolved on release", "[scene][
     REQUIRE(tree.focused_node() == field.get());
     REQUIRE(count(trace, "field:focus_leave") == 0);
 }
+
+TEST_CASE("semantics::role_name maps every frozen Role deterministically", "[semantics][role]") {
+    using semantics::Role;
+    using semantics::role_name;
+
+    struct RoleCase {
+        Role role;
+        std::string_view expected;
+    };
+
+    const RoleCase cases[] = {
+        {Role::none, "none"},
+        {Role::generic, "generic"},
+        {Role::button, "button"},
+        {Role::static_text, "static-text"},
+        {Role::text_field, "text-field"},
+        {Role::list, "list"},
+        {Role::list_item, "list-item"},
+        {Role::checkbox, "checkbox"},
+        {Role::slider, "slider"},
+        {Role::switch_control, "switch"},
+        {Role::progress_bar, "progress-bar"},
+        {Role::radio, "radio"},
+        {Role::tab, "tab"},
+        {Role::tooltip, "tooltip"},
+        {Role::combobox, "combobox"},
+        {Role::separator, "separator"},
+        {Role::dialog, "dialog"},
+        {Role::alert_dialog, "alertdialog"},
+        {Role::table, "table"},
+        {Role::row, "row"},
+        {Role::column_header, "columnheader"},
+        {Role::cell, "cell"},
+        {Role::menu, "menu"},
+        {Role::menu_item, "menu-item"},
+        {Role::menu_item_checkbox, "menu-item-checkbox"},
+        {Role::menu_item_radio, "menu-item-radio"},
+        {Role::tree, "tree"},
+        {Role::tree_item, "tree-item"},
+        {Role::tab_list, "tab-list"},
+        {Role::toggle, "toggle"},
+        {Role::navigation, "navigation"},
+        {Role::link, "link"},
+        {Role::alert, "alert"},
+    };
+
+    // Guard against new enum values appended without updating this table.
+    STATIC_REQUIRE(static_cast<std::size_t>(Role::alert) + 1U == std::size(cases));
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        CHECK(static_cast<std::size_t>(cases[i].role) == i);
+        CHECK(role_name(cases[i].role) == cases[i].expected);
+    }
+}

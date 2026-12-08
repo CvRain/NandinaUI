@@ -78,6 +78,28 @@ namespace nandina::semantics
                 return "cell";
             case Role::alert_dialog:
                 return "alertdialog";
+            case Role::menu:
+                return "menu";
+            case Role::menu_item:
+                return "menu-item";
+            case Role::menu_item_checkbox:
+                return "menu-item-checkbox";
+            case Role::menu_item_radio:
+                return "menu-item-radio";
+            case Role::tree:
+                return "tree";
+            case Role::tree_item:
+                return "tree-item";
+            case Role::tab_list:
+                return "tab-list";
+            case Role::toggle:
+                return "toggle";
+            case Role::navigation:
+                return "navigation";
+            case Role::link:
+                return "link";
+            case Role::alert:
+                return "alert";
         }
         return "none";
     }

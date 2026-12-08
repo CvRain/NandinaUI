@@ -929,36 +929,6 @@ namespace nandina::text
             );
         }
 
-        [[nodiscard]] auto max_shaped_width(std::string_view text, float pixel_size) const
-            -> float {
-            const auto font_metrics = combined_metrics(pixel_size);
-            const float line_height =
-                font_metrics.line_height > 0.0F ? font_metrics.line_height : pixel_size * 1.2F;
-            float width = 0.0F;
-            std::size_t offset = 0;
-            bool pending_empty_line = text.empty();
-            while (offset < text.size() || pending_empty_line) {
-                const auto newline = text.find('\n', offset);
-                const auto end = newline != std::string_view::npos ? newline : text.size();
-                const auto line = shape_source_line(
-                    text.substr(offset, end - offset),
-                    offset,
-                    pixel_size,
-                    line_height,
-                    font_metrics.ascender,
-                    false
-                );
-                width = std::max(width, line.size.get_width());
-                pending_empty_line = false;
-                offset = end;
-                if (offset < text.size() && text[offset] == '\n') {
-                    ++offset;
-                    pending_empty_line = offset == text.size();
-                }
-            }
-            return width;
-        }
-
         [[nodiscard]] auto clusters(const TextLayoutLine& line, std::size_t paragraph_end) const
             -> std::vector<ClusterRange> {
             std::vector<ClusterRange> result;
@@ -1154,26 +1124,7 @@ namespace nandina::text
         const float width_limit =
             has_width_limit ? input.constraints.max_width : std::numeric_limits<float>::infinity();
 
-        float font_size = std::max(1.0F, input.style.font_size);
-        if (input.style.overflow == TextOverflow::scale && has_width_limit) {
-            const float natural_width = impl_->max_shaped_width(input.text, font_size);
-            if (natural_width > width_limit) {
-                float lower = 1.0F;
-                float upper = font_size;
-                if (impl_->max_shaped_width(input.text, lower) <= width_limit) {
-                    for (int iteration = 0; iteration < 12; ++iteration) {
-                        const float candidate = (lower + upper) * 0.5F;
-                        if (impl_->max_shaped_width(input.text, candidate) <= width_limit) {
-                            lower = candidate;
-                        }
-                        else {
-                            upper = candidate;
-                        }
-                    }
-                }
-                font_size = lower;
-            }
-        }
+        const float font_size = std::max(1.0F, input.style.font_size);
 
         const auto metrics = impl_->combined_metrics(font_size);
         // TextStyle carries an explicit multiplier when a theme/author leading wins; otherwise
@@ -1182,16 +1133,96 @@ namespace nandina::text
             ? font_size * input.style.line_height
             : (metrics.line_height > 0.0F ? metrics.line_height : font_size * 1.2F);
         const float baseline = metrics.ascender;
-        const auto max_lines = static_cast<std::size_t>(std::max(1, input.style.max_lines));
+        const bool wrapping = input.style.wrap == TextWrap::wrap;
+        const bool wrap_ellipsis = wrapping && input.style.overflow == TextOverflow::ellipsis;
+        const bool height_clamps =
+            wrap_ellipsis && std::isfinite(input.constraints.max_height) && line_height > 0.0F;
+        std::size_t max_lines = 1;
+        if (wrapping) {
+            const std::size_t style_max_lines = input.style.max_lines > 0
+                ? static_cast<std::size_t>(input.style.max_lines)
+                : std::numeric_limits<std::size_t>::max();
+            const std::size_t height_max_lines = height_clamps
+                ? static_cast<std::size_t>(std::max(
+                      1.0F,
+                      std::floor(std::max(0.0F, input.constraints.max_height) / line_height)
+                  ))
+                : std::numeric_limits<std::size_t>::max();
+            max_lines = std::min(style_max_lines, height_max_lines);
+        }
+
+        const auto ellipsize_line = [&](TextLayoutLine& line,
+                                        const std::string_view source_slice,
+                                        const bool trim_trailing_spaces) {
+            const bool rtl = line.right_to_left;
+            const std::size_t line_offset = line.text_offset;
+            if (!has_width_limit) {
+                std::size_t keep = source_slice.size();
+                if (trim_trailing_spaces) {
+                    while (keep > 0 && source_slice[keep - 1] == ' ') {
+                        --keep;
+                    }
+                }
+                auto visible = std::string(source_slice.substr(0, keep));
+                visible += "...";
+                line = impl_->shape_bidi_line(
+                    visible,
+                    line_offset,
+                    keep,
+                    font_size,
+                    line_height,
+                    baseline,
+                    rtl
+                );
+                return;
+            }
+            const auto dots =
+                impl_->shape_source_line("...", line_offset, font_size, line_height, baseline);
+            if (dots.size.get_width() <= width_limit) {
+                std::size_t length = impl_->fitted_source_length(
+                    line,
+                    line_offset + source_slice.size(),
+                    width_limit - dots.size.get_width()
+                );
+                if (trim_trailing_spaces) {
+                    while (length > 0 && source_slice[length - 1] == ' ') {
+                        --length;
+                    }
+                }
+                auto visible = std::string(source_slice.substr(0, length));
+                visible += "...";
+                line = impl_->shape_bidi_line(
+                    visible,
+                    line_offset,
+                    length,
+                    font_size,
+                    line_height,
+                    baseline,
+                    rtl
+                );
+            }
+            else {
+                line = impl_->shape_bidi_line(
+                    {},
+                    line_offset,
+                    0,
+                    font_size,
+                    line_height,
+                    baseline,
+                    rtl
+                );
+            }
+        };
 
         TextLayoutResult result;
         result.font_size = font_size;
         result.baseline = baseline;
-        const bool track_wrap_width_range =
-            input.style.overflow == TextOverflow::wrap && has_width_limit;
-        bool can_certify_wrap_range = track_wrap_width_range;
+        const bool track_wrap_width_range = wrapping && has_width_limit;
+        bool can_certify_wrap_range = track_wrap_width_range && !height_clamps;
         float wrap_floor = 0.0F;
         float wrap_ceiling = std::numeric_limits<float>::infinity();
+        bool wrapped_truncated = false;
+        bool last_line_ellipsized = false;
 
         std::size_t offset = 0;
         bool pending_empty_line = input.text.empty();
@@ -1251,16 +1282,28 @@ namespace nandina::text
                         line_height,
                         baseline
                     );
+                    bool line_ellipsized = false;
                     if (line.size.get_width() > width_limit) {
                         result.overflowed = true;
                         wrap_ceiling = std::min(wrap_ceiling, line.size.get_width());
+                        if (wrap_ellipsis) {
+                            ellipsize_line(
+                                line,
+                                paragraph.substr(relative_offset, range.length),
+                                true
+                            );
+                            line_ellipsized = true;
+                            can_certify_wrap_range = false;
+                        }
                     }
                     else {
                         wrap_floor = std::max(wrap_floor, line.size.get_width());
                     }
                     result.lines.push_back(std::move(line));
+                    last_line_ellipsized = line_ellipsized;
                     if (range_index + 1 < ranges.size() && result.lines.size() == max_lines) {
                         result.overflowed = true;
+                        wrapped_truncated = true;
                     }
                 }
             }
@@ -1280,50 +1323,17 @@ namespace nandina::text
                     );
                     Impl::normalize_caret_stops(shaped);
                 }
+                bool line_ellipsized = false;
                 if (has_width_limit && shaped.size.get_width() > width_limit) {
                     result.overflowed = true;
                     if (input.style.overflow == TextOverflow::ellipsis) {
-                        const auto dots = impl_->shape_source_line(
-                            "...",
-                            offset,
-                            font_size,
-                            line_height,
-                            baseline
-                        );
-                        if (dots.size.get_width() <= width_limit) {
-                            const auto length = impl_->fitted_source_length(
-                                shaped,
-                                end,
-                                width_limit - dots.size.get_width()
-                            );
-                            auto visible = std::string(paragraph.substr(0, length));
-                            visible += "...";
-                            const bool paragraph_right_to_left = shaped.right_to_left;
-                            shaped = impl_->shape_bidi_line(
-                                visible,
-                                offset,
-                                length,
-                                font_size,
-                                line_height,
-                                baseline,
-                                paragraph_right_to_left
-                            );
-                        }
-                        else {
-                            const bool paragraph_right_to_left = shaped.right_to_left;
-                            shaped = impl_->shape_bidi_line(
-                                {},
-                                offset,
-                                0,
-                                font_size,
-                                line_height,
-                                baseline,
-                                paragraph_right_to_left
-                            );
-                        }
+                        ellipsize_line(shaped, paragraph, false);
+                        line_ellipsized = true;
+                        can_certify_wrap_range = false;
                     }
                 }
                 result.lines.push_back(std::move(shaped));
+                last_line_ellipsized = line_ellipsized;
             }
 
             pending_empty_line = false;
@@ -1334,6 +1344,15 @@ namespace nandina::text
             }
         }
 
+        const bool has_trailing_text = offset < input.text.size() || pending_empty_line;
+        if (wrap_ellipsis && (wrapped_truncated || has_trailing_text) && !result.lines.empty()
+            && !last_line_ellipsized)
+        {
+            auto& last = result.lines.back();
+            ellipsize_line(last, input.text.substr(last.text_offset, last.text_length), true);
+            can_certify_wrap_range = false;
+        }
+
         float width = 0.0F;
         for (const auto& line: result.lines) {
             width = std::max(width, line.size.get_width());
@@ -1342,7 +1361,7 @@ namespace nandina::text
         if (has_width_limit && width > width_limit) {
             result.overflowed = true;
         }
-        result.overflowed = result.overflowed || offset < input.text.size() || pending_empty_line;
+        result.overflowed = result.overflowed || has_trailing_text;
         if (can_certify_wrap_range && wrap_floor < wrap_ceiling) {
             result.wrap_width_floor = wrap_floor;
             result.wrap_width_ceiling = wrap_ceiling;

@@ -80,7 +80,7 @@ namespace nandina::widget
         [[nodiscard]] auto resolved_style() const -> theme::ResolvedPaginationStyle;
 
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
-        void apply_font_context(text::FontPipelineCache& context) override;
+        void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
 

@@ -44,7 +44,8 @@ namespace nandina::showcase
                 .font_size(14.0F)
                 .width(widget::authoring::fill)
                 .configure([](widget::Label& label) {
-                    label.set_overflow(text::TextOverflow::wrap);
+                    label.set_wrap(text::TextWrap::wrap);
+                    label.set_overflow(text::TextOverflow::clip);
                     label.set_max_lines(4);
                 })
                 .build();
@@ -159,7 +160,8 @@ namespace nandina::showcase
                                   .width(widget::authoring::fill)
                                   .leading(theme::Leading::normal)
                                   .configure([](widget::Label& label) {
-                                      label.set_overflow(text::TextOverflow::wrap);
+                                      label.set_wrap(text::TextWrap::wrap);
+                                      label.set_overflow(text::TextOverflow::clip);
                                       label.set_max_lines(4);
                                   })
                                   .build();

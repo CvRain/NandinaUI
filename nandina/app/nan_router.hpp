@@ -327,8 +327,6 @@ namespace nandina::app
             NanStore* store = nullptr,
             StoreKey store_key = {},
             resource::ResourceManager* resources = nullptr,
-            text::FontLoader* font_loader = nullptr,
-            text::FontFamilyRegistry* font_families = nullptr,
             UiDispatcher* dispatcher = nullptr,
             BackgroundExecutor* background_executor = nullptr,
             scene::OverlayHost* overlay_host = nullptr
@@ -339,8 +337,6 @@ namespace nandina::app
             NanStore* store = nullptr,
             StoreKey store_key = {},
             resource::ResourceManager* resources = nullptr,
-            text::FontLoader* font_loader = nullptr,
-            text::FontFamilyRegistry* font_families = nullptr,
             UiDispatcher* dispatcher = nullptr,
             BackgroundExecutor* background_executor = nullptr,
             scene::OverlayHost* overlay_host = nullptr
@@ -572,8 +568,6 @@ namespace nandina::app
         NanStore* store_ = nullptr;
         StoreKey store_key_ = {};
         resource::ResourceManager* resources_ = nullptr;
-        text::FontLoader* font_loader_ = nullptr;
-        text::FontFamilyRegistry* font_families_ = nullptr;
         UiDispatcher* dispatcher_ = nullptr;
         BackgroundExecutor* background_executor_ = nullptr;
         scene::OverlayHost* overlay_host_ = nullptr;

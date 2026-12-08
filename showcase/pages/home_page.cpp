@@ -51,7 +51,8 @@ namespace nandina::showcase
                                    .leading(theme::Leading::normal)
                                    .width(widget::authoring::fill)
                                    .configure([](widget::Label& label) {
-                                       label.set_overflow(text::TextOverflow::wrap);
+                                       label.set_wrap(text::TextWrap::wrap);
+                                       label.set_overflow(text::TextOverflow::clip);
                                        label.set_max_lines(8);
                                        label.set_color(foundation::NanColor::from_hex(0x6c6f85));
                                    })
@@ -119,7 +120,8 @@ namespace nandina::showcase
                         .leading(theme::Leading::normal)
                         .width(widget::authoring::fill)
                         .configure([](widget::Label& label) {
-                            label.set_overflow(text::TextOverflow::wrap);
+                            label.set_wrap(text::TextWrap::wrap);
+                            label.set_overflow(text::TextOverflow::clip);
                             label.set_max_lines(8);
                             label.set_color(foundation::NanColor::from_hex(0x7c7f93));
                         })

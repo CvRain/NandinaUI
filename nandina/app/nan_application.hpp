@@ -21,8 +21,7 @@
 #include "../reactive/graph.hpp"
 #include "../resource/platform_resource_locator.hpp"
 #include "../resource/resource_manager.hpp"
-#include "../text/font_family.hpp"
-#include "../text/font_loader.hpp"
+#include "../theme/font_request.hpp"
 #include "../theme/style_document.hpp"
 #include "../theme/theme_manager.hpp"
 #include "application_config.hpp"
@@ -39,10 +38,13 @@ namespace nandina::render
 #include "window_config.hpp"
 
 #include <concepts>
+#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace nandina::app
@@ -50,6 +52,11 @@ namespace nandina::app
 
     class NanWindow;
     class ISystemPreferencesSource;
+
+    namespace detail
+    {
+        struct ApplicationFontAccess;
+    } // namespace detail
 
     class NanApplication {
     public:
@@ -83,8 +90,13 @@ namespace nandina::app
             std::shared_ptr<resource::IResourceBackend> backend,
             int priority = 0
         );
-        [[nodiscard]] auto font_loader() -> text::FontLoader&;
-        [[nodiscard]] auto font_families() -> text::FontFamilyRegistry&;
+        /// 注册一个字体族声明（后端无关公开契约，与 StyleDocument `[[fonts.family]]` 共用校验）。
+        [[nodiscard]] auto register_font_family(const theme::FontFamilyDeclaration& declaration)
+            -> std::expected<void, std::string>;
+        /// 批量注册字体族声明（按声明顺序校验 fallback 引用，全部通过后生效）。
+        [[nodiscard]] auto
+        register_font_families(std::span<const theme::FontFamilyDeclaration> declarations)
+            -> std::expected<void, std::string>;
         [[nodiscard]] auto application_id() const noexcept -> std::string_view;
         [[nodiscard]] auto platform_paths() const -> const resource::PlatformResourceLocator&;
         /// 图片解码服务。默认是后端无关的 CPU 解码器（stb），应用可替换成自己的实现。
@@ -199,6 +211,10 @@ namespace nandina::app
         }
 
     private:
+        friend struct detail::ApplicationFontAccess;
+
+        struct FontServices;
+
         using WindowSetup = std::move_only_function<void(NanRouter&)>;
 
         auto run_configured(WindowConfig config, WindowSetup setup) -> int;
@@ -215,8 +231,7 @@ namespace nandina::app
         std::shared_ptr<render::IImageDecoder> image_decoder_;
         std::optional<resource::PlatformResourceLocator> platform_paths_;
         resource::ResourceManager resources_;
-        std::unique_ptr<text::FontLoader> font_loader_;
-        text::FontFamilyRegistry font_families_;
+        std::unique_ptr<FontServices> font_services_;
         std::vector<std::shared_ptr<resource::IResourceBackend>> resource_backends_;
         std::unique_ptr<NanStore> store_;
         StoreKey store_key_ = {};

@@ -34,18 +34,8 @@ namespace
         reactive::Graph graph;
         reactive::ReactiveScope scope {graph};
         theme_test::Manager themes;
-        app::PageContext context {
-            graph,
-            scope,
-            themes.theme(),
-            nullptr,
-            {},
-            nullptr,
-            nullptr,
-            nullptr,
-            nullptr,
-            &themes
-        };
+        app::PageContext
+            context {graph, scope, themes.theme(), nullptr, {}, nullptr, nullptr, &themes};
         showcase::AnchorsPage page;
         widget::View root = page.build(context);
     };

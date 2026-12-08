@@ -43,7 +43,7 @@ namespace nandina::widget::internal
 
         void set_text_pipeline(text::TextPipeline pipeline);
         void apply_default_text_pipeline(const text::TextPipeline& pipeline);
-        void apply_font_context(text::FontPipelineCache& context);
+        void apply_font_context(text::FontContext& context);
 
         auto on_draw(render::DrawContext& context) -> void override;
 

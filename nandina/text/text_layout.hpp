@@ -55,11 +55,14 @@ namespace nandina::text
         bottom,
     };
 
-    enum class TextOverflow {
+    enum class TextWrap : std::uint8_t {
+        no_wrap,
+        wrap,
+    };
+
+    enum class TextOverflow : std::uint8_t {
         clip,
         ellipsis,
-        wrap,
-        scale,
     };
 
     /// 允许字形墨迹在 measured advance 之外悬垂的余量（逻辑 px）。
@@ -82,8 +85,13 @@ namespace nandina::text
         /// Themes drive this through `theme::Leading` factors, not by rewriting font metrics.
         float line_height = 0.0F;
         theme::FontRequest font;
+        /// Whether text wraps across lines at finite `max_width`. `no_wrap` stays single-line
+        /// and ignores `max_lines`.
+        TextWrap wrap = TextWrap::no_wrap;
         TextOverflow overflow = TextOverflow::ellipsis;
-        int max_lines = 1;
+        /// Maximum line count when `wrap == TextWrap::wrap`. `0` means unlimited; ignored when
+        /// `wrap == TextWrap::no_wrap`.
+        int max_lines = 0;
         /// 在给定宽度内的水平对齐；见 text_align_offset()。默认 `start`，与加入之前的行为一致。
         TextAlign align = TextAlign::start;
         /// Vertical placement of the natural text block; insufficient space keeps the top visible.
@@ -161,7 +169,7 @@ namespace nandina::text
         float font_size = 16.0F;
         float baseline = 0.0F;
         /// Half-open `constraints.max_width` interval `[wrap_width_floor, wrap_width_ceiling)`
-        /// certified by a `TextOverflow::wrap` backend to yield identical line breaks, glyphs,
+        /// certified by a `TextWrap::wrap` backend to yield identical line breaks, glyphs,
         /// caret stops, and `overflowed` state prior to `constraints.constrain()`.
         float wrap_width_floor = 0.0F;
         float wrap_width_ceiling = 0.0F;

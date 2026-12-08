@@ -1261,7 +1261,8 @@ TEST_CASE(
         .style =
             text::TextStyle {
                 .font_size = 20.0F,
-                .overflow = text::TextOverflow::wrap,
+                .wrap = text::TextWrap::wrap,
+                .overflow = text::TextOverflow::clip,
                 .max_lines = 3,
             },
         .constraints = foundation::NanLayoutConstraints {
@@ -1631,7 +1632,8 @@ TEST_CASE("Text wrap produces and draws actual UTF-8 lines", "[widget][text][wra
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .overflow = text::TextOverflow::wrap,
+            .wrap = text::TextWrap::wrap,
+            .overflow = text::TextOverflow::clip,
             .max_lines = 3,
         }
     );
@@ -1668,7 +1670,8 @@ TEST_CASE("Text wrap honors explicit newlines and max lines", "[widget][text][wr
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .overflow = text::TextOverflow::wrap,
+            .wrap = text::TextWrap::wrap,
+            .overflow = text::TextOverflow::clip,
             .max_lines = 2,
         }
     );
@@ -3303,7 +3306,8 @@ TEST_CASE(
     text_node.set_style(
         text::TextStyle {
             .font_size = 16.0F,
-            .overflow = text::TextOverflow::wrap,
+            .wrap = text::TextWrap::wrap,
+            .overflow = text::TextOverflow::clip,
             .max_lines = 8,
         }
     );
@@ -3410,7 +3414,12 @@ TEST_CASE(
     RecordingDevice device;
     render::DrawContext ctx(device);
     widget::primitives::Text value("ab\ncd");
-    value.set_style({.font_size = 10, .overflow = text::TextOverflow::wrap, .max_lines = 3});
+    value.set_style(
+        {.font_size = 10,
+         .wrap = text::TextWrap::wrap,
+         .overflow = text::TextOverflow::clip,
+         .max_lines = 3}
+    );
     (void)value.measure_layout(foundation::NanLayoutConstraints {.max_width = 100});
     REQUIRE(value.layout_result().lines.size() == 2);
     REQUIRE(value.measured_text_height() == Catch::Approx(24));
@@ -3561,7 +3570,8 @@ TEST_CASE(
         "constraints as the surrounding card, without a fixed label height."
     );
     label->set_font_size(10);
-    label->set_overflow(text::TextOverflow::wrap);
+    label->set_wrap(text::TextWrap::wrap);
+    label->set_overflow(text::TextOverflow::clip);
     label->set_max_lines(100);
     auto column = widget::Column::create();
     column->set_cross_alignment(widget::LayoutAlignment::stretch).add(label);
@@ -3614,7 +3624,12 @@ TEST_CASE(
         {.logical_to_screen = scale}
     );
     widget::primitives::Text value("abcd\nx");
-    value.set_style({.font_size = 10, .overflow = text::TextOverflow::wrap, .max_lines = 3});
+    value.set_style(
+        {.font_size = 10,
+         .wrap = text::TextWrap::wrap,
+         .overflow = text::TextOverflow::clip,
+         .max_lines = 3}
+    );
     value.set_align(theme::TextAlign::end);
     value.set_vertical_align(text::TextVerticalAlign::bottom);
     value.draw_at(ctx, foundation::NanPoint(10, 20));
@@ -3680,7 +3695,8 @@ TEST_CASE(
 ) {
     reactive::Graph graph;
     auto label = widget::Label::create(graph, "one two three four five 中文 日本語");
-    label->set_overflow(text::TextOverflow::wrap);
+    label->set_wrap(text::TextWrap::wrap);
+    label->set_overflow(text::TextOverflow::clip);
     label->set_font_size(10);
     label->set_max_lines(20);
     (void)label->measure_layout(foundation::NanLayoutConstraints {.max_width = 70});
@@ -3946,7 +3962,8 @@ TEST_CASE(
                 .weight = 500,
                 .slant = theme::FontSlant::normal,
             },
-        .overflow = text::TextOverflow::wrap,
+        .wrap = text::TextWrap::wrap,
+        .overflow = text::TextOverflow::clip,
         .max_lines = 4,
         .align = theme::TextAlign::center,
         .vertical_align = text::TextVerticalAlign::center,
@@ -3961,7 +3978,8 @@ TEST_CASE(
     CHECK(value->line_height() == Catch::Approx(1.4F));
     CHECK(value->font().family == resource::ResourceKey("fonts/derived"));
     CHECK(value->font().weight == 500);
-    CHECK(value->overflow() == text::TextOverflow::wrap);
+    CHECK(value->wrap() == text::TextWrap::wrap);
+    CHECK(value->overflow() == text::TextOverflow::clip);
     CHECK(value->max_lines() == 4);
     CHECK(value->align() == theme::TextAlign::center);
 
@@ -4062,11 +4080,13 @@ TEST_CASE(
     CHECK_FALSE(value->has_font_override());
     CHECK(value->font_size() == Catch::Approx(15.0F));
     CHECK(value->line_height() == Catch::Approx(1.25F));
-    CHECK(value->overflow() == text::TextOverflow::wrap);
+    CHECK(value->wrap() == text::TextWrap::wrap);
+    CHECK(value->overflow() == text::TextOverflow::clip);
     CHECK(value->max_lines() == 4);
 
     // Clear box overrides set by set_style(snapshot) so clear_derived_style() unwinds to
-    // TextStyle{} box defaults (ellipsis / 1 / start / top).
+    // TextStyle{} box defaults (no_wrap / ellipsis / 0 / start / top).
+    value->clear_wrap();
     value->clear_overflow();
     value->clear_max_lines();
     value->clear_align();
@@ -4076,8 +4096,9 @@ TEST_CASE(
     CHECK(value->font_size() == Catch::Approx(16.0F));
     CHECK(value->line_height() == Catch::Approx(0.0F));
     CHECK_FALSE(value->font().family.has_value());
+    CHECK(value->wrap() == text::TextWrap::no_wrap);
     CHECK(value->overflow() == text::TextOverflow::ellipsis);
-    CHECK(value->max_lines() == 1);
+    CHECK(value->max_lines() == 0);
     CHECK(value->align() == theme::TextAlign::start);
     CHECK(value->vertical_align() == text::TextVerticalAlign::top);
 
@@ -4263,4 +4284,232 @@ TEST_CASE(
     field->set_value("");
     REQUIRE(tree.update_semantics());
     CHECK(tree.semantics_tree().find(field->semantics_id())->properties.value.empty());
+}
+
+TEST_CASE(
+    "TextWrap and TextOverflow contracts cover max_lines=0, wrap+ellipsis, height clamp, and cache invalidation",
+    "[widget][text][wrap][ellipsis]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    const text::TextStyle default_style {};
+    CHECK(default_style.wrap == text::TextWrap::no_wrap);
+    CHECK(default_style.overflow == text::TextOverflow::ellipsis);
+    CHECK(default_style.max_lines == 0);
+
+    // 1. no_wrap ignores max_lines and remains single-line; ellipsis vs clip.
+    {
+        const auto ellipsized = backend.layout(
+            text::TextLayoutInput {
+                .text = "abcdefghijklmno",
+                .style =
+                    text::TextStyle {
+                        .font_size = 12.0F,
+                        .wrap = text::TextWrap::no_wrap,
+                        .overflow = text::TextOverflow::ellipsis,
+                        .max_lines = 5,
+                    },
+                .constraints =
+                    foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 60.0F},
+            }
+        );
+        REQUIRE(ellipsized.lines.size() == 1);
+        CHECK(ellipsized.overflowed);
+        CHECK(ellipsized.lines[0].visible_text.ends_with("..."));
+        CHECK(ellipsized.lines[0].size.get_width() <= 60.0F + foundation::nan_epsilon);
+
+        const auto clipped = backend.layout(
+            text::TextLayoutInput {
+                .text = "abcdefghijklmno",
+                .style =
+                    text::TextStyle {
+                        .font_size = 12.0F,
+                        .wrap = text::TextWrap::no_wrap,
+                        .overflow = text::TextOverflow::clip,
+                        .max_lines = 5,
+                    },
+                .constraints =
+                    foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 60.0F},
+            }
+        );
+        REQUIRE(clipped.lines.size() == 1);
+        CHECK(clipped.overflowed);
+        CHECK_FALSE(clipped.lines[0].visible_text.ends_with("..."));
+    }
+
+    // 2. wrap + max_lines == 0 wraps all lines unlimited.
+    const std::string paragraph = "one two three four five six seven eight nine ten eleven twelve";
+    const auto unlimited = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 80.0F},
+        }
+    );
+    REQUIRE(unlimited.lines.size() >= 4);
+    CHECK_FALSE(unlimited.overflowed);
+
+    // 3. wrap + clip MUST NOT truncate on finite max_height (TextArea / scrollable text contract).
+    const float line_h = unlimited.lines[0].size.get_height();
+    const auto clip_tight_height = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 80.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 2.0F,
+            },
+        }
+    );
+    CHECK(clip_tight_height.lines.size() == unlimited.lines.size());
+    CHECK_FALSE(clip_tight_height.overflowed);
+
+    // 4. wrap + ellipsis clamps by max_lines and adds trailing ellipsis.
+    const auto max_lines_ellipsis = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 2,
+                },
+            .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 80.0F},
+        }
+    );
+    REQUIRE(max_lines_ellipsis.lines.size() == 2);
+    CHECK(max_lines_ellipsis.overflowed);
+    CHECK(max_lines_ellipsis.lines.back().visible_text.ends_with("..."));
+    CHECK(max_lines_ellipsis.lines.back().size.get_width() <= 80.0F + foundation::nan_epsilon);
+
+    // 5. wrap + ellipsis clamps by finite max_height (including max_height < line_height -> 1 line).
+    const auto height_clamped_2 = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 80.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 2.4F,
+            },
+        }
+    );
+    REQUIRE(height_clamped_2.lines.size() == 2);
+    CHECK(height_clamped_2.overflowed);
+    CHECK(height_clamped_2.lines.back().visible_text.ends_with("..."));
+
+    const auto height_clamped_sub_line = backend.layout(
+        text::TextLayoutInput {
+            .text = paragraph,
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 0,
+                },
+            .constraints = foundation::NanLayoutConstraints {
+                .min_width = 0.0F,
+                .max_width = 80.0F,
+                .min_height = 0.0F,
+                .max_height = line_h * 0.4F,
+            },
+        }
+    );
+    REQUIRE(height_clamped_sub_line.lines.size() == 1);
+    CHECK(height_clamped_sub_line.overflowed);
+    CHECK(height_clamped_sub_line.lines[0].visible_text.ends_with("..."));
+
+    // 6. Truncated trailing newline paragraphs under wrap + ellipsis still ellipsize last line.
+    const auto multi_para_ellipsis = backend.layout(
+        text::TextLayoutInput {
+            .text = "first\nsecond\nthird",
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 2,
+                },
+            .constraints =
+                foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 200.0F},
+        }
+    );
+    REQUIRE(multi_para_ellipsis.lines.size() == 2);
+    CHECK(multi_para_ellipsis.overflowed);
+    CHECK(multi_para_ellipsis.lines[1].visible_text == "second...");
+
+    // 7. Tiny width smaller than "..." falls back cleanly without overflowing max_width.
+    const auto tiny_width = backend.layout(
+        text::TextLayoutInput {
+            .text = "hello world",
+            .style =
+                text::TextStyle {
+                    .font_size = 12.0F,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 1,
+                },
+            .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 4.0F},
+        }
+    );
+    REQUIRE(tiny_width.lines.size() == 1);
+    CHECK(tiny_width.overflowed);
+    CHECK(tiny_width.lines[0].size.get_width() <= 4.0F + foundation::nan_epsilon);
+
+    // 8. Text metrics cache must invalidate on max_height changes under wrap + ellipsis,
+    //    and set_wrap/clear_wrap/has_wrap_override behave orthogonally.
+    widget::primitives::Text text_node(paragraph, backend);
+    CHECK_FALSE(text_node.has_wrap_override());
+    CHECK(text_node.wrap() == text::TextWrap::no_wrap);
+    text_node.set_font_size(12.0F);
+    text_node.set_wrap(text::TextWrap::wrap);
+    text_node.set_overflow(text::TextOverflow::ellipsis);
+    text_node.set_max_lines(0);
+    CHECK(text_node.has_wrap_override());
+    CHECK(text_node.wrap() == text::TextWrap::wrap);
+
+    const auto tall_measure = text_node.measure_layout(
+        foundation::NanLayoutConstraints {
+            .min_width = 0.0F,
+            .max_width = 80.0F,
+            .min_height = 0.0F,
+            .max_height = line_h * 5.0F,
+        }
+    );
+    const auto short_measure = text_node.measure_layout(
+        foundation::NanLayoutConstraints {
+            .min_width = 0.0F,
+            .max_width = 80.0F,
+            .min_height = 0.0F,
+            .max_height = line_h * 2.1F,
+        }
+    );
+    CHECK(tall_measure.get_height() > short_measure.get_height() + line_h * 0.5F);
+    CHECK(short_measure.get_height() == Catch::Approx(line_h * 2.0F));
+
+    text_node.clear_wrap();
+    CHECK_FALSE(text_node.has_wrap_override());
+    CHECK(text_node.wrap() == text::TextWrap::no_wrap);
 }

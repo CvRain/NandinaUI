@@ -222,7 +222,7 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint);
             }
 
-            void apply_font_context(text::FontPipelineCache& context) override {
+            void apply_font_context(text::FontContext& context) override {
                 label_text_.apply_font_context(context);
                 mark_layout_dirty();
                 mark_dirty(scene::DirtyFlags::paint);

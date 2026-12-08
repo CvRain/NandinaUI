@@ -106,7 +106,7 @@ namespace nandina::widget::internal
         }
     }
 
-    void DialogPanel::apply_font_context(text::FontPipelineCache& context) {
+    void DialogPanel::apply_font_context(text::FontContext& context) {
         if (title_ != nullptr) {
             title_->apply_font_context(context);
             mark_layout_dirty();

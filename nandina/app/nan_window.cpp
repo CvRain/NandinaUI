@@ -4,6 +4,7 @@
 
 #include "nan_window.hpp"
 
+#include "detail/application_font_access.hpp"
 #if defined(NANDINA_HAS_SDL_BACKEND)
     #include "detail/sdl_platform_window.hpp"
 #endif
@@ -20,6 +21,8 @@
 #include "../scene/control.hpp"
 #include "../scene/input_event.hpp"
 #include "../scene/overlay_host.hpp"
+#include "../text/font_context_access.hpp"
+#include "../text/font_pipeline.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -115,6 +118,12 @@ namespace nandina::app
         }
     } // namespace
 
+    struct NanWindow::FontRuntime {
+        std::unique_ptr<text::FontPipelineCache> cache;
+        std::unique_ptr<text::FontContext> context;
+        std::shared_ptr<text::FontPipeline> default_pipeline;
+    };
+
     NanWindow::NanWindow(NanApplication& app, WindowConfig config):
         app_(app),
         config_(std::move(config)),
@@ -165,8 +174,6 @@ namespace nandina::app
             app_.store_base(),
             app_.store_type_key(),
             &app_.resources(),
-            &app_.font_loader(),
-            &app_.font_families(),
             &app_.dispatcher(),
             &app_.background_executor(),
             overlay_host_.get()
@@ -339,20 +346,21 @@ namespace nandina::app
             }
         );
         tree_.set_texture_cache(*texture_cache_);
-        font_pipeline_cache_ = std::make_unique<text::FontPipelineCache>(
+        font_runtime_ = std::make_unique<FontRuntime>();
+        font_runtime_->cache = std::make_unique<text::FontPipelineCache>(
             *device_,
-            app_.font_loader(),
-            app_.font_families()
+            detail::ApplicationFontAccess::font_loader(app_),
+            detail::ApplicationFontAccess::font_families(app_)
         );
-        tree_.set_font_context(*font_pipeline_cache_);
-        const auto pipeline = font_pipeline_cache_->get({});
+        font_runtime_->context = text::detail::FontContextAccess::create(*font_runtime_->cache);
+        tree_.set_font_context(*font_runtime_->context);
+        const auto pipeline = font_runtime_->cache->get({});
         if (!pipeline) {
             const auto reason = pipeline.error().message;
             tree_.set_root(nullptr);
             tree_.clear_default_text_pipeline();
             tree_.clear_font_context();
-            default_font_pipeline_.reset();
-            font_pipeline_cache_.reset();
+            font_runtime_.reset();
             tree_.clear_texture_cache();
             texture_cache_.reset();
             device_.reset();
@@ -367,8 +375,8 @@ namespace nandina::app
                 .error("NanWindow: cannot create default text pipeline: {}", reason);
             throw std::runtime_error("NanWindow: cannot create default text pipeline: " + reason);
         }
-        default_font_pipeline_ = *pipeline;
-        default_text_pipeline_ = default_font_pipeline_->pipeline();
+        font_runtime_->default_pipeline = *pipeline;
+        default_text_pipeline_ = font_runtime_->default_pipeline->pipeline();
 
         log::get("app.window")
             .info("NanWindow: opened {}x{} \"{}\"", config_.width, config_.height, config_.title);
@@ -693,8 +701,7 @@ namespace nandina::app
         tree_.clear_font_context();
         tree_.clear_texture_cache();
         default_text_pipeline_.reset();
-        default_font_pipeline_.reset();
-        font_pipeline_cache_.reset();
+        font_runtime_.reset();
         texture_cache_.reset();
         router_.reset();
         device_.reset();

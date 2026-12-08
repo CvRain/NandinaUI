@@ -58,6 +58,13 @@ namespace nandina::text
         [[nodiscard]] auto resolve(const theme::FontRequest& request, FontLoader& loader) const
             -> FontResult<ResolvedFontFamily>;
 
+        /// Atomically apply a batch of declarative font families. Validation (duplicates,
+        /// faces, fallback references and default family) happens before any registry
+        /// mutation, so a failed batch leaves the registry unchanged.
+        [[nodiscard]] auto
+        apply_declarations(std::span<const theme::FontFamilyDeclaration> declarations)
+            -> FontResult<void>;
+
     private:
         struct Family {
             std::vector<FontFaceSpec> faces;

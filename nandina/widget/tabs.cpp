@@ -181,7 +181,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Tabs::apply_font_context(text::FontPipelineCache& context) {
+    void Tabs::apply_font_context(text::FontContext& context) {
         for (auto& text: label_texts_) {
             text->apply_font_context(context);
         }

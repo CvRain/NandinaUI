@@ -6,6 +6,7 @@
 #include <nandina/resource/backends/memory_backend.hpp>
 #include <nandina/resource/resource_manager.hpp>
 #include <nandina/scene/scene_tree.hpp>
+#include <nandina/text/font_context_access.hpp>
 #include <nandina/text/font_family.hpp>
 #include <nandina/text/font_pipeline.hpp>
 #include <nandina/text/harfbuzz_text_backend.hpp>
@@ -482,7 +483,8 @@ TEST_CASE("FontPipelineCache owns ordered render resources", "[resource][font][p
     auto text_node = std::make_shared<widget::primitives::Text>("context font");
     text_node->set_font_family(resource::ResourceKey("families/ui"));
     scene::NanSceneTree tree;
-    tree.set_font_context(cache);
+    auto font_context = text::detail::FontContextAccess::create(cache);
+    tree.set_font_context(*font_context);
     tree.set_root(text_node);
     REQUIRE(text_node->font().family == resource::ResourceKey("families/ui"));
     auto requested = cache.get(text_node->font());
@@ -605,7 +607,8 @@ TEST_CASE(
     auto text_node = std::make_shared<widget::primitives::Text>("missing family fallback");
     text_node->set_font(missing_request);
     scene::NanSceneTree tree;
-    tree.set_font_context(cache);
+    auto font_context = text::detail::FontContextAccess::create(cache);
+    tree.set_font_context(*font_context);
     REQUIRE_NOTHROW(tree.set_root(text_node));
     REQUIRE(text_node->font() == missing_request);
     REQUIRE(text_node->text_pipeline().backend != nullptr);
@@ -657,8 +660,9 @@ TEST_CASE(
     text::FontFamilyRegistry empty_families;
     text::FontPipelineCache empty_font_cache(dev, empty_loader, empty_families);
 
+    auto empty_context = text::detail::FontContextAccess::create(empty_font_cache);
     widget::primitives::Text guarded("guarded");
-    REQUIRE_THROWS_AS(guarded.apply_font_context(empty_font_cache), std::runtime_error);
+    REQUIRE_THROWS_AS(guarded.apply_font_context(*empty_context), std::runtime_error);
 
     resource::ResourceManager builtin_resources;
     (void)builtin_resources.mount(resource::BuiltinBackend::create(), -1000);
@@ -673,9 +677,10 @@ TEST_CASE(
                 .has_value());
     text::FontPipelineCache named_only_cache(dev, builtin_loader, named_only_families);
 
+    auto named_only_context = text::detail::FontContextAccess::create(named_only_cache);
     widget::primitives::Text strict_font("strict");
     strict_font.set_font_family(resource::ResourceKey("families/known"));
-    strict_font.apply_font_context(named_only_cache);
+    strict_font.apply_font_context(*named_only_context);
     const float prior_size = strict_font.font_size();
 
     text::TextStyle unresolvable = strict_font.style();
@@ -690,4 +695,44 @@ TEST_CASE(
     REQUIRE_THROWS_AS(strict_font.clear_font_family(), std::runtime_error);
     CHECK(strict_font.has_font_family_override());
     CHECK(strict_font.font().family == resource::ResourceKey("families/known"));
+}
+
+TEST_CASE("font declaration batches are transactional", "[resource][font][declarations]") {
+    text::FontFamilyRegistry families;
+    const std::vector<theme::FontFamilyDeclaration> declarations = {
+        theme::FontFamilyDeclaration {
+            .family = resource::ResourceKey("families/transactional-good"),
+            .faces =
+                {
+                    theme::FontFaceDeclaration {
+                        .resource = resource::ResourceKey("fonts/transactional-good"),
+                        .weight = 400,
+                    },
+                },
+        },
+        theme::FontFamilyDeclaration {
+            .family = resource::ResourceKey("families/transactional-bad"),
+            .faces =
+                {
+                    theme::FontFaceDeclaration {
+                        .resource = resource::ResourceKey("fonts/transactional-bad"),
+                        .weight = 400,
+                    },
+                },
+            .fallbacks = {resource::ResourceKey("families/transactional-missing")},
+        },
+    };
+
+    REQUIRE_FALSE(text::apply_font_declarations(families, declarations).has_value());
+
+    // The first declaration must not have been committed by the failed batch.
+    REQUIRE(families
+                .register_family(
+                    resource::ResourceKey("families/transactional-good"),
+                    {{
+                        .resource = resource::ResourceKey("fonts/transactional-good"),
+                        .weight = 400,
+                    }}
+                )
+                .has_value());
 }

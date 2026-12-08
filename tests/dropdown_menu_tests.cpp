@@ -903,10 +903,10 @@ TEST_CASE("dropdown menu exposes menu surface and item semantics", "[dropdown-me
     REQUIRE(harness.tree.update_semantics());
 
     const auto& tree = harness.tree.semantics_tree();
-    const auto* surface = find_semantics_role(tree, semantics::Role::list, "menu");
+    const auto* surface = find_semantics_role(tree, semantics::Role::menu, "menu");
     REQUIRE(surface != nullptr);
 
-    const auto* action = find_semantics_role(tree, semantics::Role::list_item, "New File");
+    const auto* action = find_semantics_role(tree, semantics::Role::menu_item, "New File");
     REQUIRE(action != nullptr);
     REQUIRE(semantics::supports(action->properties.actions, semantics::Action::activate));
     REQUIRE(action->properties.hint == "Ctrl+N");
@@ -918,17 +918,18 @@ TEST_CASE("dropdown menu exposes menu surface and item semantics", "[dropdown-me
     const auto* group = find_semantics_role(tree, semantics::Role::static_text, "View");
     REQUIRE(group != nullptr);
 
-    const auto* checkbox = find_semantics_role(tree, semantics::Role::checkbox, "Word Wrap");
+    const auto* checkbox =
+        find_semantics_role(tree, semantics::Role::menu_item_checkbox, "Word Wrap");
     REQUIRE(checkbox != nullptr);
     REQUIRE(checkbox->properties.state.checked.has_value());
     REQUIRE(*checkbox->properties.state.checked);
 
-    const auto* radio = find_semantics_role(tree, semantics::Role::radio, "Pro Mode");
+    const auto* radio = find_semantics_role(tree, semantics::Role::menu_item_radio, "Pro Mode");
     REQUIRE(radio != nullptr);
     REQUIRE(radio->properties.state.checked.has_value());
     REQUIRE(*radio->properties.state.checked);
 
-    const auto* disabled = find_semantics_role(tree, semantics::Role::list_item, "Unavailable");
+    const auto* disabled = find_semantics_role(tree, semantics::Role::menu_item, "Unavailable");
     REQUIRE(disabled != nullptr);
     REQUIRE(disabled->properties.state.disabled);
     REQUIRE_FALSE(semantics::supports(disabled->properties.actions, semantics::Action::activate));
@@ -952,13 +953,13 @@ TEST_CASE(
     REQUIRE(harness.tree.update_semantics());
 
     const auto* action =
-        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "New File");
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::menu_item, "New File");
     REQUIRE(action != nullptr);
     const auto action_id = action->id;
 
     const auto* disabled = find_semantics_role(
         harness.tree.semantics_tree(),
-        semantics::Role::list_item,
+        semantics::Role::menu_item,
         "Unavailable"
     );
     REQUIRE(disabled != nullptr);
@@ -973,7 +974,7 @@ TEST_CASE(
     (void)harness.open_and_layout();
     REQUIRE(harness.tree.update_semantics());
     const auto* reopen_action =
-        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::list_item, "New File");
+        find_semantics_role(harness.tree.semantics_tree(), semantics::Role::menu_item, "New File");
     REQUIRE(reopen_action != nullptr);
     const auto reopen_action_id = reopen_action->id;
     auto tag = std::make_shared<std::string>("menu-safe");
