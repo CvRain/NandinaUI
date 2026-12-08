@@ -237,7 +237,8 @@ auto main(int argc, char** argv) -> int {
         .style =
             nandina::text::TextStyle {
                 .font_size = 16.0F,
-                .overflow = nandina::text::TextOverflow::wrap,
+                .wrap = nandina::text::TextWrap::wrap,
+                .overflow = nandina::text::TextOverflow::clip,
                 .max_lines = 100000,
             },
         .constraints = nandina::foundation::NanLayoutConstraints {

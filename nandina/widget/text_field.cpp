@@ -212,7 +212,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void TextField::apply_font_context(text::FontPipelineCache& context) {
+    void TextField::apply_font_context(text::FontContext& context) {
         edit_.apply_font_context(context);
         placeholder_.apply_font_context(context);
         mark_layout_dirty();

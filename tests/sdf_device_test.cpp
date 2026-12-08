@@ -9,6 +9,7 @@
 // 才返回 1。
 //
 
+#include <nandina/app/detail/application_font_access.hpp>
 #include <nandina/app/nan_application.hpp>
 #include <nandina/foundation/composition.hpp>
 #include <nandina/foundation/nandina_color.hpp>
@@ -572,8 +573,8 @@ namespace
         );
         nandina::text::FontPipelineCache fonts(
             device,
-            application.font_loader(),
-            application.font_families()
+            nandina::app::detail::ApplicationFontAccess::font_loader(application),
+            nandina::app::detail::ApplicationFontAccess::font_families(application)
         );
         const auto font = fonts.get({}, {.atlas_width = 32, .atlas_height = 32});
         if (!require(font.has_value(), "load actual font pipeline")) {

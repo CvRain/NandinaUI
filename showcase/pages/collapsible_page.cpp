@@ -38,7 +38,8 @@ namespace nandina::showcase
                               .leading(theme::Leading::normal)
                               .width(widget::authoring::fill)
                               .configure([](widget::Label& label) {
-                                  label.set_overflow(text::TextOverflow::wrap);
+                                  label.set_wrap(text::TextWrap::wrap);
+                                  label.set_overflow(text::TextOverflow::clip);
                                   label.set_max_lines(4);
                               }))
                 .children(ui.make<widget::Button>("内容内的按钮")

@@ -82,7 +82,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Badge::apply_font_context(text::FontPipelineCache& context) {
+    void Badge::apply_font_context(text::FontContext& context) {
         text_.apply_font_context(context);
         apply_metrics();
         mark_layout_dirty();

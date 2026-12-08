@@ -1,9 +1,12 @@
+#include <nandina/app/detail/application_font_access.hpp>
 #include <nandina/app/nan_application.hpp>
 #include <nandina/app/nan_router.hpp>
 #include <nandina/resource/backends/memory_backend.hpp>
 #include <nandina/resource/build_location.hpp>
 #include <nandina/resource/resource.hpp>
 #include <nandina/scene/control.hpp>
+#include <nandina/text/font_family.hpp>
+#include <nandina/text/font_loader.hpp>
 #include <nandina/widget/controls.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -27,8 +30,6 @@ namespace
 
     struct ServiceCapture {
         resource::ResourceManager* resources = nullptr;
-        text::FontLoader* loader = nullptr;
-        text::FontFamilyRegistry* families = nullptr;
     };
 
     struct ServiceParams {
@@ -41,8 +42,6 @@ namespace
         [[nodiscard]] auto build(app::PageContext& context) -> widget::View override {
             REQUIRE(context.has_resource_services());
             params().capture->resources = &context.resources();
-            params().capture->loader = &context.font_loader();
-            params().capture->families = &context.font_families();
             return std::make_shared<scene::NanControl>();
         }
     };
@@ -100,7 +99,8 @@ TEST_CASE("NanApplication always installs builtin resource and font services", "
     auto font = application.resources().require(resource::ResourceKey("fonts/default"));
     REQUIRE(font.has_value());
     REQUIRE(font->resource->storage() == resource::ResourceStorage::embedded_blob);
-    auto family = application.font_families().resolve({}, application.font_loader());
+    auto family = app::detail::ApplicationFontAccess::font_families(application)
+                      .resolve({}, app::detail::ApplicationFontAccess::font_loader(application));
     REQUIRE(family.has_value());
     // 默认族首位必须是内置拉丁字体；系统 CJK 回退（若存在）追加在后。
     REQUIRE_FALSE(family->faces.empty());
@@ -170,7 +170,7 @@ TEST_CASE("recommended pages adapt BuildContext onto the existing router", "[app
 TEST_CASE("optional font fallback is absent without a project package", "[app][resource][font]") {
     app::NanApplication application;
     auto registered = text::register_optional_font_fallback(
-        application.font_families(),
+        app::detail::ApplicationFontAccess::font_families(application),
         application.resources(),
         resource::ResourceKey("families/zh-cn"),
         resource::ResourceKey("fonts/fallback/zh-cn")
@@ -439,10 +439,14 @@ faces = [{ resource = "fonts/builtin/default-ui", weight = 400 }]
     REQUIRE(applied.has_value());
     REQUIRE(application.theme_manager().active_scheme_id() != nullptr);
 
-    const auto resolved_font = application.font_families().resolve(
-        theme::FontRequest {.family = resource::ResourceKey("families/app-custom"), .weight = 500},
-        application.font_loader()
-    );
+    const auto resolved_font = app::detail::ApplicationFontAccess::font_families(application)
+                                   .resolve(
+                                       theme::FontRequest {
+                                           .family = resource::ResourceKey("families/app-custom"),
+                                           .weight = 500,
+                                       },
+                                       app::detail::ApplicationFontAccess::font_loader(application)
+                                   );
     REQUIRE(resolved_font.has_value());
     CHECK_FALSE(resolved_font->faces.empty());
 
@@ -460,4 +464,75 @@ faces = [{ resource = "fonts/builtin/default-ui", weight = 400 }]
 )toml");
     REQUIRE(bad_fonts_doc.has_value());
     CHECK_FALSE(application.apply_styles(*bad_fonts_doc).has_value());
+}
+
+TEST_CASE(
+    "NanApplication registers font families through backend-neutral declarations",
+    "[app][resource][font]"
+) {
+    app::NanApplication application;
+
+    theme::FontFamilyDeclaration fallback_decl {
+        .family = resource::ResourceKey("families/public-fallback"),
+        .faces = {
+            theme::FontFaceDeclaration {
+                .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                .weight = 400,
+            },
+        },
+    };
+    theme::FontFamilyDeclaration primary_decl {
+        .family = resource::ResourceKey("families/public-primary"),
+        .faces =
+            {
+                theme::FontFaceDeclaration {
+                    .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                    .weight = 600,
+                },
+            },
+        .fallbacks = {resource::ResourceKey("families/public-fallback")},
+    };
+
+    const std::vector<theme::FontFamilyDeclaration> batch = {fallback_decl, primary_decl};
+    REQUIRE(application.register_font_families(batch).has_value());
+
+    const auto resolved = app::detail::ApplicationFontAccess::font_families(application)
+                              .resolve(
+                                  theme::FontRequest {
+                                      .family = resource::ResourceKey("families/public-primary"),
+                                      .weight = 600,
+                                  },
+                                  app::detail::ApplicationFontAccess::font_loader(application)
+                              );
+    REQUIRE(resolved.has_value());
+    CHECK_FALSE(resolved->faces.empty());
+
+    theme::FontFamilyDeclaration single_decl {
+        .family = resource::ResourceKey("families/public-single"),
+        .faces = {
+            theme::FontFaceDeclaration {
+                .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                .weight = 400,
+            },
+        },
+    };
+    REQUIRE(application.register_font_family(single_decl).has_value());
+
+    theme::FontFamilyDeclaration bad_decl {
+        .family = resource::ResourceKey("families/public-bad"),
+        .faces =
+            {
+                theme::FontFaceDeclaration {
+                    .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                    .weight = 400,
+                },
+            },
+        .fallbacks = {resource::ResourceKey("families/missing-fallback")},
+    };
+    CHECK_FALSE(application.register_font_family(bad_decl).has_value());
+
+    // The failed declaration must not have left a half-registered family behind.
+    theme::FontFamilyDeclaration retry = bad_decl;
+    retry.fallbacks.clear();
+    REQUIRE(application.register_font_family(retry).has_value());
 }

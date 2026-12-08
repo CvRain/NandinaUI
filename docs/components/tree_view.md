@@ -89,7 +89,7 @@
 
 ## 无障碍语义
 
-- `role`：`semantics::Role::list`（v1 尚未引入 `tree` / `treeitem` 语义角色）
+- `role`：`semantics::Role::tree`（根容器；逐行 `Role::tree_item` 与展开/层级语义属性留给 3B-2）
 - `state`：`focusable = true`，`focused = (tree->focused_node() == this)`
 - 未设置 `label`、`expanded`、`level`、`pos_in_set`、`set_size` 与 `actions`
 
@@ -114,4 +114,4 @@
 ## 已知空白
 
 - v1 仅支持统一行高，不支持变高行、懒加载子节点、内置滚动条或 `disabled` 状态。
-- 语义暂报 `Role::list`，无独立 `tree` / `treeitem` 角色及层级/展开语义属性。
+- 根容器已使用 `Role::tree`，但逐行 `Role::tree_item` 节点及层级/展开语义属性尚留给 3B-2。

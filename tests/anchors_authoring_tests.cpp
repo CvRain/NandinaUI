@@ -92,7 +92,7 @@ TEST_CASE(
     const auto edit = ctx.ui.ref<widget::Column>();
     auto canvas = ctx.ui.anchor_canvas()
                       .children(
-                          ctx.ui.column().bind(edit).anchors(
+                          ctx.ui.column().bind(edit).anchor_to(
                               {.left = side.anchor.right + 12.0F,
                                .right = edit.parent.anchor.right,
                                .top = edit.parent.anchor.top,
@@ -101,7 +101,7 @@ TEST_CASE(
                           ctx.ui.column()
                               .bind(side)
                               .width(scene::percent(30.0F))
-                              .anchors(
+                              .anchor_to(
                                   {.left = side.parent.anchor.left,
                                    .top = side.parent.anchor.top,
                                    .bottom = side.parent.anchor.bottom}
@@ -117,9 +117,9 @@ TEST_CASE(
 
     auto named = ctx.ui.column().width(60.0F).height(25.0F);
     auto copy = named;
-    copy.anchors({.right = copy.parent.anchor.right});
+    copy.anchor_to({.right = copy.parent.anchor.right});
     auto follower =
-        ctx.ui.column().width(20.0F).height(25.0F).anchors({.right = named.anchor.left - 10.0F});
+        ctx.ui.column().width(20.0F).height(25.0F).anchor_to({.right = named.anchor.left - 10.0F});
     auto named_canvas = ctx.ui.anchor_canvas().children(follower, copy).build();
     layout(*named_canvas);
     REQUIRE(named.get().position().get_x() == Catch::Approx(340.0F));
@@ -135,12 +135,12 @@ TEST_CASE(
     const auto canvas = ctx.ui.anchor_canvas().build();
     const auto expression = [&] {
         auto node = ctx.ui.column().width(70.0F).height(20.0F);
-        node.anchors({.left = node.parent.anchor.left + 15.0F});
+        node.anchor_to({.left = node.parent.anchor.left + 15.0F});
         canvas->add(node.build());
         return node.anchor.right;
     }();
     auto follower =
-        ctx.ui.column().width(20.0F).height(20.0F).anchors({.left = expression + 5.0F}).build();
+        ctx.ui.column().width(20.0F).height(20.0F).anchor_to({.left = expression + 5.0F}).build();
     canvas->add(follower);
     layout(*canvas);
     REQUIRE(follower->position().get_x() == Catch::Approx(90.0F));
@@ -158,7 +158,7 @@ TEST_CASE(
 ) {
     Context ctx;
     reactive::Signal<scene::AnchorSpec> source(ctx.graph, {});
-    auto child = ctx.ui.column().width(40.0F).height(20.0F).anchors(source).build();
+    auto child = ctx.ui.column().width(40.0F).height(20.0F).anchor_to(source).build();
     scene::NodeRef<widget::Column> ref(child);
     auto canvas = ctx.ui.anchor_canvas().children(child).build();
     source.set({.left = ref.parent.anchor.left + 10.0F});
@@ -173,7 +173,7 @@ TEST_CASE(
     layout(*canvas);
     REQUIRE(child->position().get_x() == Catch::Approx(355.0F));
     REQUIRE_THROWS_WITH(
-        widget::authoring::column().anchors(source),
+        widget::authoring::column().anchor_to(source),
         ContainsSubstring("BuildContext")
     );
     // Replacing effect with a one-time source.get(), or merging specs, makes this red.
@@ -182,7 +182,7 @@ TEST_CASE(
 TEST_CASE("reactive anchors do not own a destroyed target", "[anchors-authoring][weak-binding]") {
     Context ctx;
     auto& source = ctx.ui.signal_value(scene::AnchorSpec {});
-    auto child = ctx.ui.column().anchors(source).build();
+    auto child = ctx.ui.column().anchor_to(source).build();
     std::weak_ptr<widget::Column> weak = child;
     child.reset();
     REQUIRE(weak.expired());
@@ -196,14 +196,14 @@ TEST_CASE(
 ) {
     Context ctx;
     auto inner = ctx.ui.anchor_canvas();
-    inner.anchors(
+    inner.anchor_to(
         {.left = inner.parent.anchor.left + 20.0F,
          .right = inner.parent.anchor.right - 20.0F,
          .top = inner.parent.anchor.top + 10.0F,
          .bottom = inner.parent.anchor.bottom - 10.0F}
     );
     auto child = ctx.ui.column().width(scene::percent(50.0F)).height(20.0F);
-    child.anchors({.right = child.parent.anchor.right});
+    child.anchor_to({.right = child.parent.anchor.right});
     inner.children(child);
     auto outer = ctx.ui.anchor_canvas().children(inner).build();
     layout(*outer);
@@ -212,7 +212,7 @@ TEST_CASE(
     REQUIRE(child.get().position().get_x() == Catch::Approx(180.0F));
     REQUIRE(child.get().global_bounds().get_x() == Catch::Approx(200.0F));
     scene::NodeRef<scene::AnchorCanvas> outer_ref(outer);
-    child.anchors({.left = outer_ref.anchor.left});
+    child.anchor_to({.left = outer_ref.anchor.left});
     REQUIRE_THROWS_WITH(layout(*outer), ContainsSubstring("outside this canvas"));
     // Using a global/root percentage basis or ancestor search changes the values/diagnostic.
 }
@@ -224,7 +224,7 @@ TEST_CASE(
     Context ctx;
     auto canvas = ctx.ui.anchor_canvas().height(500.0F);
     auto child = ctx.ui.column().width(scene::percent(50.0F)).height(30.0F);
-    child.anchors({.right = child.parent.anchor.right, .top = child.parent.anchor.top + 120.0F});
+    child.anchor_to({.right = child.parent.anchor.right, .top = child.parent.anchor.top + 120.0F});
     canvas.children(child);
     auto scroll = ctx.ui.scroll_view().child(canvas).build();
     scene::NanSceneTree tree;
@@ -249,8 +249,8 @@ TEST_CASE(
             .bind(first)
             .width(scene::percent(50.0F))
             .height(180.0F)
-            .anchors({.left = first.parent.anchor.left, .top = first.parent.anchor.top}),
-        ctx.ui.column().bind(second).height(220.0F).anchors(
+            .anchor_to({.left = first.parent.anchor.left, .top = first.parent.anchor.top}),
+        ctx.ui.column().bind(second).height(220.0F).anchor_to(
             {.left = first.anchor.right + 10.0F,
              .right = second.parent.anchor.right,
              .top = first.anchor.bottom + 20.0F}
@@ -273,9 +273,11 @@ TEST_CASE(
     const auto bad_child = ctx.ui.ref<widget::Column>();
     auto cyclic_scroll =
         ctx.ui
-            .scroll_view(ctx.ui.anchor_canvas(ctx.ui.column().bind(bad_child).height(30.0F).anchors(
-                {.bottom = bad_child.parent.anchor.bottom}
-            )))
+            .scroll_view(
+                ctx.ui.anchor_canvas(ctx.ui.column().bind(bad_child).height(30.0F).anchor_to(
+                    {.bottom = bad_child.parent.anchor.bottom}
+                ))
+            )
             .build();
     REQUIRE_THROWS_WITH(layout(*cyclic_scroll), ContainsSubstring("definite"));
 }
@@ -290,7 +292,7 @@ TEST_CASE(
         node.set_background(foundation::NanColor::from_rgb(1.0F, 1.0F, 1.0F).with_alpha(0.25F));
     });
     auto follower =
-        ctx.ui.column().width(80.0F).height(40.0F).anchors({.left = target.anchor.left});
+        ctx.ui.column().width(80.0F).height(40.0F).anchor_to({.left = target.anchor.left});
     follower.configure([](widget::Column& node) {
         node.set_background(foundation::NanColor::from_rgb(1.0F, 1.0F, 1.0F).with_alpha(0.75F));
     });
@@ -319,7 +321,7 @@ TEST_CASE(
     auto& right = ctx.ui.signal_value(false);
     auto side = ctx.ui.column().width(100.0F).height(40.0F);
     auto edit = ctx.ui.column().height(40.0F);
-    edit.anchors({.left = side.anchor.right + 12.0F, .right = edit.parent.anchor.right});
+    edit.anchor_to({.left = side.anchor.right + 12.0F, .right = edit.parent.anchor.right});
     auto canvas = ctx.ui.anchor_canvas().children(edit, side).build();
     layout(*canvas);
     const auto switch_mode = [side_ref = scene::NodeRef<widget::Column>(side.build()),
@@ -365,7 +367,7 @@ TEST_CASE(
                           ctx.ui.row()
                               .bind(header)
                               .height(kHeaderHeight)
-                              .anchors(
+                              .anchor_to(
                                   {.left = header.parent.anchor.left,
                                    .right = header.parent.anchor.right,
                                    .top = header.parent.anchor.top}
@@ -373,12 +375,12 @@ TEST_CASE(
                           ctx.ui.column()
                               .bind(side)
                               .width(kSidebarWidth)
-                              .anchors(
+                              .anchor_to(
                                   {.left = side.parent.anchor.left,
                                    .top = header.anchor.bottom + kGap,
                                    .bottom = side.parent.anchor.bottom}
                               ),
-                          ctx.ui.column().bind(edit).anchors(
+                          ctx.ui.column().bind(edit).anchor_to(
                               {.left = side.anchor.right + kGap,
                                .right = edit.parent.anchor.right,
                                .top = header.anchor.bottom + kGap,
@@ -438,7 +440,7 @@ TEST_CASE(
                           .children(ctx.ui.column()
                                         .bind(pct_side)
                                         .width(scene::percent(30.0F))
-                                        .anchors(
+                                        .anchor_to(
                                             {.left = pct_side.parent.anchor.left,
                                              .top = pct_side.parent.anchor.top,
                                              .bottom = pct_side.parent.anchor.bottom}
@@ -454,7 +456,7 @@ TEST_CASE(
     // 2. Column + header + Expanded(AnchorCanvas) occupying remaining vertical space, plus forward ref bound after mount.
     const auto exp_side = ctx.ui.ref<widget::Column>();
     const auto exp_edit = ctx.ui.ref<widget::Column>();
-    auto exp_canvas = ctx.ui.anchor_canvas(ctx.ui.column().bind(exp_edit).anchors(
+    auto exp_canvas = ctx.ui.anchor_canvas(ctx.ui.column().bind(exp_edit).anchor_to(
         {.left = exp_side.anchor.right + 12.0F,
          .right = exp_edit.parent.anchor.right,
          .top = exp_edit.parent.anchor.top,
@@ -472,7 +474,7 @@ TEST_CASE(
     exp_canvas.children(ctx.ui.column()
                             .bind(exp_side)
                             .width(scene::percent(25.0F))
-                            .anchors(
+                            .anchor_to(
                                 {.left = exp_side.parent.anchor.left,
                                  .top = exp_side.parent.anchor.top,
                                  .bottom = exp_side.parent.anchor.bottom}
@@ -493,7 +495,7 @@ TEST_CASE(
     const auto card_child = ctx.ui.ref<widget::Column>();
     auto in_card_canvas = ctx.ui.anchor_canvas(ctx.ui.column()
                                                    .bind(card_child)
-                                                   .anchors(
+                                                   .anchor_to(
                                                        {.left = card_child.parent.anchor.left,
                                                         .right = card_child.parent.anchor.right,
                                                         .top = card_child.parent.anchor.top,
@@ -519,14 +521,15 @@ TEST_CASE(
     auto item_canvas =
         ctx.ui
             .anchor_canvas(
-                ctx.ui.column().bind(avatar).width(48.0F).height(48.0F).anchors(
+                ctx.ui.column().bind(avatar).width(48.0F).height(48.0F).anchor_to(
                     {.left = avatar.parent.anchor.left, .top = avatar.parent.anchor.top}
                 ),
                 widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
                     .bind(desc)
-                    .text_overflow(text::TextOverflow::wrap)
+                    .text_wrap(text::TextWrap::wrap)
+                    .text_overflow(text::TextOverflow::clip)
                     .max_lines(8)
-                    .anchors(
+                    .anchor_to(
                         {.left = avatar.anchor.right + 12.0F,
                          .right = desc.parent.anchor.right,
                          .top = avatar.anchor.top}
@@ -551,9 +554,10 @@ TEST_CASE(
     auto row_canvas = ctx.ui.anchor_canvas(
         widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
             .bind(row_lbl)
-            .text_overflow(text::TextOverflow::wrap)
+            .text_wrap(text::TextWrap::wrap)
+            .text_overflow(text::TextOverflow::clip)
             .max_lines(8)
-            .anchors(
+            .anchor_to(
                 {.left = row_lbl.parent.anchor.left,
                  .right = row_lbl.parent.anchor.right,
                  .top = row_lbl.parent.anchor.top}
@@ -574,7 +578,7 @@ TEST_CASE(
         ctx.ui
             .stack(
                 ctx.ui.column().width(300.0F).height(180.0F),
-                ctx.ui.anchor_canvas(ctx.ui.column().bind(hud).width(40.0F).height(20.0F).anchors(
+                ctx.ui.anchor_canvas(ctx.ui.column().bind(hud).width(40.0F).height(20.0F).anchor_to(
                     {.right = hud.parent.anchor.right - 10.0F,
                      .bottom = hud.parent.anchor.bottom - 8.0F}
                 ))
@@ -589,7 +593,7 @@ TEST_CASE(
                          ctx.ui.column(),
                          ctx.ui.anchor_canvas(ctx.ui.column()
                                                   .bind(pane_child)
-                                                  .anchors(
+                                                  .anchor_to(
                                                       {.left = pane_child.parent.anchor.left,
                                                        .right = pane_child.parent.anchor.right,
                                                        .top = pane_child.parent.anchor.top,
@@ -610,24 +614,25 @@ TEST_CASE(
                     .anchor_canvas(ctx.ui.column()
                                        .bind(bad_col_child)
                                        .height(20.0F)
-                                       .anchors({.bottom = bad_col_child.parent.anchor.bottom}))
+                                       .anchor_to({.bottom = bad_col_child.parent.anchor.bottom}))
                     .width(widget::authoring::fill)
             )
             .build();
     REQUIRE_THROWS_WITH(layout(*missing_expanded, 400.0F, 300.0F), ContainsSubstring("definite"));
 
     const auto bad_row_child = ctx.ui.ref<widget::Column>();
-    auto unstretched_row = ctx.ui
-                               .row(
-                                   ctx.ui.column().width(80.0F).height(40.0F),
-                                   ctx.ui.expanded(ctx.ui.anchor_canvas(
-                                       ctx.ui.column()
-                                           .bind(bad_row_child)
-                                           .width(20.0F)
-                                           .anchors({.bottom = bad_row_child.parent.anchor.bottom})
-                                   ))
-                               )
-                               .build();
+    auto unstretched_row =
+        ctx.ui
+            .row(
+                ctx.ui.column().width(80.0F).height(40.0F),
+                ctx.ui.expanded(ctx.ui.anchor_canvas(
+                    ctx.ui.column()
+                        .bind(bad_row_child)
+                        .width(20.0F)
+                        .anchor_to({.bottom = bad_row_child.parent.anchor.bottom})
+                ))
+            )
+            .build();
     REQUIRE_THROWS_WITH(layout(*unstretched_row, 400.0F, 200.0F), ContainsSubstring("definite"));
     unstretched_row->set_cross_alignment(widget::LayoutAlignment::stretch);
     REQUIRE_NOTHROW(layout(*unstretched_row, 400.0F, 200.0F));
@@ -648,7 +653,7 @@ TEST_CASE(
             .column(ctx.ui.expanded(ctx.ui.stack(
                 ctx.ui.column(),
                 ctx.ui.anchor_canvas(
-                    ctx.ui.column().bind(dyn_hud).width(30.0F).height(16.0F).anchors(
+                    ctx.ui.column().bind(dyn_hud).width(30.0F).height(16.0F).anchor_to(
                         {.right = dyn_hud.parent.anchor.right - 6.0F,
                          .bottom = dyn_hud.parent.anchor.bottom - 4.0F}
                     )
@@ -670,14 +675,15 @@ TEST_CASE(
             .bind(stretch_avatar)
             .width(48.0F)
             .height(48.0F)
-            .anchors(
+            .anchor_to(
                 {.left = stretch_avatar.parent.anchor.left, .top = stretch_avatar.parent.anchor.top}
             ),
         widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
             .bind(stretch_desc)
-            .text_overflow(text::TextOverflow::wrap)
+            .text_wrap(text::TextWrap::wrap)
+            .text_overflow(text::TextOverflow::clip)
             .max_lines(8)
-            .anchors(
+            .anchor_to(
                 {.left = stretch_avatar.anchor.right + 12.0F,
                  .right = stretch_desc.parent.anchor.right,
                  .top = stretch_avatar.anchor.top}
@@ -705,7 +711,7 @@ TEST_CASE(
                                .bind(shrink_child)
                                .width(30.0F)
                                .height(18.0F)
-                               .anchors({.right = shrink_child.parent.anchor.right}))
+                               .anchor_to({.right = shrink_child.parent.anchor.right}))
             .build()
     );
     auto shrink_row = widget::Row::create();
@@ -719,9 +725,10 @@ TEST_CASE(
             .anchor_canvas(
                 widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
                     .bind(basis_lbl)
-                    .text_overflow(text::TextOverflow::wrap)
+                    .text_wrap(text::TextWrap::wrap)
+                    .text_overflow(text::TextOverflow::clip)
                     .max_lines(8)
-                    .anchors(
+                    .anchor_to(
                         {.left = basis_lbl.parent.anchor.left,
                          .right = basis_lbl.parent.anchor.right,
                          .top = basis_lbl.parent.anchor.top}
@@ -746,7 +753,7 @@ TEST_CASE(
                     ctx.ui.anchor_canvas(ctx.ui.column()
                                              .bind(cramped_child)
                                              .min_width(100.0F)
-                                             .anchors(
+                                             .anchor_to(
                                                  {.left = cramped_child.parent.anchor.left,
                                                   .right = cramped_child.parent.anchor.right}
                                              ))
@@ -763,10 +770,12 @@ TEST_CASE(
         ctx.ui
             .column(ctx.ui.stack(
                 ctx.ui.column(),
-                ctx.ui.anchor_canvas(ctx.ui.column()
-                                         .bind(bad_stack_child)
-                                         .height(20.0F)
-                                         .anchors({.bottom = bad_stack_child.parent.anchor.bottom}))
+                ctx.ui.anchor_canvas(
+                    ctx.ui.column()
+                        .bind(bad_stack_child)
+                        .height(20.0F)
+                        .anchor_to({.bottom = bad_stack_child.parent.anchor.bottom})
+                )
             ))
             .build();
     REQUIRE_THROWS_WITH(
@@ -783,7 +792,7 @@ TEST_CASE(
                                 .bind(bad_hscroll_child)
                                 .width(80.0F)
                                 .height(20.0F)
-                                .anchors({.bottom = bad_hscroll_child.parent.anchor.bottom})
+                                .anchor_to({.bottom = bad_hscroll_child.parent.anchor.bottom})
                         )))
             .build();
     REQUIRE_THROWS_WITH(layout(*hscroll_col, 300.0F, 200.0F), ContainsSubstring("definite"));
@@ -796,7 +805,7 @@ TEST_CASE(
                                          .bind(both_child)
                                          .width(90.0F)
                                          .height(50.0F)
-                                         .anchors(
+                                         .anchor_to(
                                              {.left = both_child.parent.anchor.left + 10.0F,
                                               .top = both_child.parent.anchor.top + 8.0F}
                                          ))
@@ -833,7 +842,7 @@ TEST_CASE(
                                         .bind(wrapped_hud)
                                         .width(32.0F)
                                         .height(16.0F)
-                                        .anchors(
+                                        .anchor_to(
                                             {.right = wrapped_hud.parent.anchor.right - 4.0F,
                                              .bottom = wrapped_hud.parent.anchor.bottom - 6.0F}
                                         )
@@ -856,7 +865,7 @@ TEST_CASE(
                 ctx.ui.anchor_canvas(ctx.ui.column()
                                          .bind(inset_pane_child)
                                          .height(20.0F)
-                                         .anchors(
+                                         .anchor_to(
                                              {.left = inset_pane_child.parent.anchor.left + 12.0F,
                                               .right = inset_pane_child.parent.anchor.right - 12.0F,
                                               .bottom =
@@ -884,7 +893,7 @@ TEST_CASE(
                                .bind(late_pane_dep)
                                .width(20.0F)
                                .height(20.0F)
-                               .anchors({.left = late_pane_target.anchor.right + 4.0F}))
+                               .anchor_to({.left = late_pane_target.anchor.right + 4.0F}))
             .build();
     REQUIRE_NOTHROW(split->set_second_child(late_canvas));
     auto bound_target = ctx.ui.column().bind(late_pane_target).width(30.0F).height(20.0F).build();
@@ -896,14 +905,15 @@ TEST_CASE(
     const auto unbound_ref = ctx.ui.ref<widget::Column>();
     const auto waiting_ref = ctx.ui.ref<widget::Column>();
     auto resolved_peer = ctx.ui.column().width(40.0F).height(16.0F).build();
-    auto retry_canvas = ctx.ui
-                            .anchor_canvas(ctx.ui.column()
-                                               .bind(waiting_ref)
-                                               .width(24.0F)
-                                               .height(16.0F)
-                                               .anchors({.left = unbound_ref.anchor.right + 5.0F}))
-                            .width(widget::authoring::fill)
-                            .build();
+    auto retry_canvas =
+        ctx.ui
+            .anchor_canvas(ctx.ui.column()
+                               .bind(waiting_ref)
+                               .width(24.0F)
+                               .height(16.0F)
+                               .anchor_to({.left = unbound_ref.anchor.right + 5.0F}))
+            .width(widget::authoring::fill)
+            .build();
     retry_canvas->add_child(resolved_peer);
     auto retry_scroll =
         ctx.ui.scroll_view(widget::ScrollAxis::vertical).child(retry_canvas).build();
@@ -924,7 +934,7 @@ TEST_CASE(
     Context ctx;
     auto child = ctx.ui.column().width(40.0F).height(20.0F);
     reactive::Signal<scene::AnchorSpec> source(ctx.graph, {.left = child.parent.anchor.top});
-    REQUIRE_THROWS_WITH(child.anchors(source), ContainsSubstring("cannot be mixed"));
+    REQUIRE_THROWS_WITH(child.anchor_to(source), ContainsSubstring("cannot be mixed"));
     REQUIRE(child.get().anchors().empty());
     ctx.scope.clear();
     source.set({.right = child.parent.anchor.right});

@@ -19,8 +19,7 @@
 
 namespace nandina::text
 {
-    class FontPipeline;
-    class FontPipelineCache;
+    class FontContext;
 } // namespace nandina::text
 
 namespace nandina::widget::primitives
@@ -116,6 +115,11 @@ namespace nandina::widget::primitives
         /// `vertical_align`) and semantic component tokens are preserved.
         void clear_style_overrides();
 
+        void set_wrap(text::TextWrap wrap);
+        void clear_wrap();
+        [[nodiscard]] auto has_wrap_override() const noexcept -> bool;
+        [[nodiscard]] auto wrap() const -> text::TextWrap;
+
         void set_overflow(text::TextOverflow overflow);
         void clear_overflow();
         [[nodiscard]] auto has_overflow_override() const noexcept -> bool;
@@ -155,7 +159,7 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto metrics_cache_misses() const noexcept -> long;
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
-        void apply_font_context(text::FontPipelineCache& context) override;
+        void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
 
         /// The referenced backend must outlive this Text instance.
@@ -200,6 +204,7 @@ namespace nandina::widget::primitives
             bool font_family = false;
             bool font_weight = false;
             bool font_slant = false;
+            bool wrap = false;
             bool overflow = false;
             bool max_lines = false;
             bool align = false;
@@ -290,12 +295,13 @@ namespace nandina::widget::primitives
         bool font_family_explicit_ = false;
         bool font_weight_explicit_ = false;
         bool font_slant_explicit_ = false;
+        bool wrap_explicit_ = false;
         bool overflow_explicit_ = false;
         bool max_lines_explicit_ = false;
         bool align_explicit_ = false;
         bool vertical_align_explicit_ = false;
-        text::FontPipelineCache* font_context_ = nullptr;
-        std::shared_ptr<text::FontPipeline> resolved_font_pipeline_;
+        text::FontContext* font_context_ = nullptr;
+        std::shared_ptr<void> resolved_font_pipeline_;
     };
 
 } // namespace nandina::widget::primitives

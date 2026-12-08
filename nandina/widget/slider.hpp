@@ -62,7 +62,7 @@ namespace nandina::widget
         void set_text_pipeline(text::TextPipeline pipeline);
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
-        void apply_font_context(text::FontPipelineCache& context) override;
+        void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
 
         /// 高级接口：以完整 NanTheme 覆盖控件主题（不再跟随系统切换）。

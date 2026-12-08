@@ -231,13 +231,13 @@ TEST_CASE(
     const auto* container = tree.semantics_tree().find(crumb->semantics_id());
     REQUIRE(container != nullptr);
     // 平台语义树没有 nav / breadcrumb role：容器用 generic，label 是整条路径。
-    REQUIRE(container->properties.role == semantics::Role::generic);
+    REQUIRE(container->properties.role == semantics::Role::navigation);
     REQUIRE(container->properties.label == "Home / Library / Data");
 
     auto* first_link = crumb->get_child(0)->as_control();
     const auto* link_node = tree.semantics_tree().find(first_link->semantics_id());
     REQUIRE(link_node != nullptr);
-    REQUIRE(link_node->properties.role == semantics::Role::button);
+    REQUIRE(link_node->properties.role == semantics::Role::link);
     REQUIRE(link_node->properties.label == "Home");
 
     auto* second_link = crumb->get_child(1)->as_control();

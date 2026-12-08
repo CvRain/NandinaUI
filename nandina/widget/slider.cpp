@@ -192,7 +192,7 @@ namespace nandina::widget
         }
     }
 
-    void Slider::apply_font_context(text::FontPipelineCache& context) {
+    void Slider::apply_font_context(text::FontContext& context) {
         value_text_.apply_font_context(context);
         if (show_value_label_) {
             mark_layout_dirty();

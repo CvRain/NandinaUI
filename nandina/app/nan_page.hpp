@@ -29,12 +29,6 @@
 #include <string_view>
 #include <utility>
 
-namespace nandina::text
-{
-    class FontLoader;
-    class FontFamilyRegistry;
-} // namespace nandina::text
-
 namespace nandina::theme
 {
     class ThemeManager;
@@ -226,8 +220,6 @@ namespace nandina::app
             NanStore* store,
             StoreKey store_key,
             resource::ResourceManager* resources = nullptr,
-            text::FontLoader* font_loader = nullptr,
-            text::FontFamilyRegistry* font_families = nullptr,
             AsyncScope* async_scope = nullptr,
             theme::ThemeManager* theme_manager = nullptr,
             UiDispatcher* dispatcher = nullptr,
@@ -242,8 +234,6 @@ namespace nandina::app
             store_(store),
             store_key_(store_key),
             resources_(resources),
-            font_loader_(font_loader),
-            font_families_(font_families),
             async_scope_(async_scope),
             theme_manager_(theme_manager),
             dispatcher_(dispatcher),
@@ -338,7 +328,7 @@ namespace nandina::app
         }
 
         [[nodiscard]] auto has_resource_services() const -> bool {
-            return resources_ != nullptr && font_loader_ != nullptr && font_families_ != nullptr;
+            return resources_ != nullptr;
         }
 
         [[nodiscard]] auto has_async_scope() const noexcept -> bool {
@@ -384,20 +374,6 @@ namespace nandina::app
             return *resources_;
         }
 
-        [[nodiscard]] auto font_loader() -> text::FontLoader& {
-            if (!font_loader_) {
-                throw std::runtime_error("PageContext::font_loader: services are unavailable");
-            }
-            return *font_loader_;
-        }
-
-        [[nodiscard]] auto font_families() -> text::FontFamilyRegistry& {
-            if (!font_families_) {
-                throw std::runtime_error("PageContext::font_families: services are unavailable");
-            }
-            return *font_families_;
-        }
-
         template<typename StoreT>
             requires std::derived_from<StoreT, NanStore>
         [[nodiscard]] auto store() -> StoreT& {
@@ -416,8 +392,6 @@ namespace nandina::app
         NanStore* store_;
         StoreKey store_key_ = {};
         resource::ResourceManager* resources_ = nullptr;
-        text::FontLoader* font_loader_ = nullptr;
-        text::FontFamilyRegistry* font_families_ = nullptr;
         AsyncScope* async_scope_ = nullptr;
         theme::ThemeManager* theme_manager_ = nullptr;
         UiDispatcher* dispatcher_ = nullptr;

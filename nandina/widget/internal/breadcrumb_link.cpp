@@ -63,7 +63,7 @@ namespace nandina::widget::internal
         mark_layout_dirty();
     }
 
-    void BreadcrumbLink::apply_font_context(text::FontPipelineCache& context) {
+    void BreadcrumbLink::apply_font_context(text::FontContext& context) {
         text_.apply_font_context(context);
         mark_layout_dirty();
     }
@@ -85,7 +85,7 @@ namespace nandina::widget::internal
 
     auto BreadcrumbLink::semantics_properties() const -> semantics::Properties {
         return {
-            .role = semantics::Role::button,
+            .role = semantics::Role::link,
             .label = std::string(text_.text()),
             .state = {.focusable = !disabled(), .focused = focused(), .disabled = disabled()},
             .actions = disabled() ? semantics::Action::none

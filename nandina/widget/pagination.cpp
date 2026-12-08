@@ -223,7 +223,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Pagination::apply_font_context(text::FontPipelineCache& context) {
+    void Pagination::apply_font_context(text::FontContext& context) {
         for (auto& item: items_) {
             if (item.text) {
                 item.text->apply_font_context(context);
@@ -611,10 +611,9 @@ namespace nandina::widget
         if (page_count_ < 1) {
             return {};
         }
-        // 页码槽位是绘制出来的，无法各自成为语义节点（见文档"已知空白"）；容器用
-        // generic + "Page X of Y" 暴露当前位置。
+        // 页码槽位是绘制出来的，无法各自成为语义节点；容器用 navigation + "Page X of Y" 暴露当前位置。
         return {
-            .role = semantics::Role::generic,
+            .role = semantics::Role::navigation,
             .label = "Page " + std::to_string(current_page_) + " of " + std::to_string(page_count_),
             .value = std::to_string(current_page_),
             .state =

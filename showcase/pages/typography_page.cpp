@@ -173,8 +173,9 @@ namespace nandina::showcase
                                                     .leading(leading)
                                                     .width(kSampleColumnWidth)
                                                     .configure([](widget::Label& label) {
+                                                        label.set_wrap(text::TextWrap::wrap);
                                                         label.set_overflow(
-                                                            text::TextOverflow::wrap
+                                                            text::TextOverflow::clip
                                                         );
                                                         label.set_max_lines(4);
                                                     }))
@@ -260,7 +261,8 @@ namespace nandina::showcase
                     .color_token(theme::ColorToken::foreground)
                     .width(640.0F)
                     .configure([](widget::Label& label) {
-                        label.set_overflow(text::TextOverflow::wrap);
+                        label.set_wrap(text::TextWrap::wrap);
+                        label.set_overflow(text::TextOverflow::clip);
                         label.set_max_lines(6);
                     });
 

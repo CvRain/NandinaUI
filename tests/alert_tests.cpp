@@ -409,7 +409,7 @@ TEST_CASE(
 
     const auto* node = tree.semantics_tree().find(alert->semantics_id());
     REQUIRE(node != nullptr);
-    REQUIRE(node->properties.role == semantics::Role::generic);
+    REQUIRE(node->properties.role == semantics::Role::alert);
     REQUIRE(node->properties.label == "Saved");
     REQUIRE(node->properties.hint == "Your changes are safe");
 }

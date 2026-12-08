@@ -25,7 +25,7 @@
 | 颜色 | `set_color_token()`、`clear_color_token()`、builder `.color_token()`；继承的 `set_color()` / `clear_color()` / `has_color_override()` | 颜色只影响绘制（清除显式色值同样不重排）；token 跟随主题，`clear_color()` 恢复继承色或当前 `color_token`，`clear_style_overrides()` 一次清除全部实例显式样式覆盖 |
 | 水平对齐 | `set_align()` / `clear_align()` / `align()`、builder `.text_align()` | start / center / end，默认 start；每行在指派宽度内摆放 |
 | 垂直对齐 | `set_vertical_align()` / `clear_vertical_align()` / `vertical_align()`、builder `.text_vertical_align()` | top / center / bottom，默认 top；整个文本块在指派高度内摆放 |
-| 换行/溢出 | `set_overflow(text::TextOverflow)` / `clear_overflow()`、`set_max_lines()` / `clear_max_lines()`；builder `.text_overflow()` / `.max_lines()` | 当前仍共用 clip / ellipsis / wrap / scale 枚举；最大行数至少 1 |
+| 换行/溢出 | `set_wrap(text::TextWrap)` / `clear_wrap()` / `has_wrap_override()` / `wrap()`、`set_overflow(text::TextOverflow)` / `clear_overflow()`、`set_max_lines()` / `clear_max_lines()`；builder `.text_wrap()` / `.text_overflow()` / `.max_lines()` | `TextWrap::no_wrap` 恒为单行；`TextWrap::wrap` 多行；`TextOverflow::clip` / `ellipsis` 独立控制末行；`max_lines = 0` 不限行数，`no_wrap` 下忽略 |
 | 测量输出 | `measured_text_width/height()`、`layout_result()`、`line_count()` / `overflowed()` | 当前布局的逻辑内容尺寸、行列表与 overflowed；不是指派盒子的尺寸 |
 
 ## 盒内对齐
@@ -44,8 +44,7 @@
 ## 测量与绑定
 
 <!-- TODO: 手写有限宽度自然长高、Column/Card/ScrollView 与窄宽度示例；
-     当前 wrap/overflow 共用枚举；文本绑定替代规则见下表；
-     不将 D6 后续样式 reset/独立 wrap 提案当作可用 API。 -->
+     文本绑定替代规则见下表；wrap 与 overflow 已拆为正交字段，见 D6 §14。 -->
 
 | 项目 | 已核对规则（P4.1 第二子批） |
 | --- | --- |
@@ -61,4 +60,4 @@
 <!-- TODO: 补维护者的真实窗口使用体验与后续完整 P4.1 验收记录。 -->
 
 - 自动回归：两轴偏移、clip、viewport/DPI、缓存、有限宽度自然行高与真实 Label 页/ComponentInfoTable。
-- P4.1a 的实现与验证记录见 D6 §16；文本绑定契约见 D6 §17；派生样式与逐字段样式覆盖/清除契约见 [D6 §21](../engineering/authoring_dsl_and_content_measurement.md#21-p41-文本派生样式逐字段显式覆盖与分层清除契约2026-11-27)；独立 wrap 与完整作者体验验收仍按后续批次推进。
+- P4.1a 的实现与验证记录见 D6 §16；文本绑定契约见 D6 §17；派生样式与逐字段样式覆盖/清除契约见 [D6 §21](../engineering/authoring_dsl_and_content_measurement.md#21-p41-文本派生样式逐字段显式覆盖与分层清除契约2026-11-27)；`TextWrap`/`TextOverflow` 正交拆分见 D6 §14。

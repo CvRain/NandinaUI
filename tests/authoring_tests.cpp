@@ -1020,14 +1020,16 @@ TEST_CASE(
                      .font_slant(theme::FontSlant::italic)
                      .font_family(resource::ResourceKey("fonts/body"))
                      .font_size(12)
-                     .text_overflow(text::TextOverflow::wrap)
+                     .text_wrap(text::TextWrap::wrap)
+                     .text_overflow(text::TextOverflow::clip)
                      .max_lines(2)
                      .width(50)
                      .build();
     REQUIRE(label->font().weight == 650);
     REQUIRE(label->font().slant == theme::FontSlant::italic);
     REQUIRE(label->font().family == resource::ResourceKey("fonts/body"));
-    REQUIRE(label->overflow() == text::TextOverflow::wrap);
+    REQUIRE(label->wrap() == text::TextWrap::wrap);
+    REQUIRE(label->overflow() == text::TextOverflow::clip);
     REQUIRE(label->max_lines() == 2);
     (void)label->measure_layout(foundation::NanLayoutConstraints {.max_width = 50});
     REQUIRE(label->line_count() == 2);
@@ -1054,7 +1056,8 @@ namespace
     concept LabelTypographyBuilder = requires(T& builder) {
         builder.font_weight(400);
         builder.font_slant(theme::FontSlant::normal);
-        builder.text_overflow(text::TextOverflow::wrap);
+        builder.text_wrap(text::TextWrap::wrap);
+        builder.text_overflow(text::TextOverflow::clip);
         builder.max_lines(3);
     };
     static_assert(LabelTypographyBuilder<widget::authoring::NodeBuilder<widget::Label>>);
@@ -1465,4 +1468,30 @@ TEST_CASE(
     REQUIRE(field->placeholder() == "Enter a value");
     REQUIRE(field->read_only());
     REQUIRE(field->invalid());
+}
+
+TEST_CASE(
+    "authoring text_wrap and text_overflow shorthands work on Label and Button",
+    "[authoring][text][wrap]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+
+    auto label = ui.make<widget::Label>("Multi-line text")
+                     .text_wrap(text::TextWrap::wrap)
+                     .text_overflow(text::TextOverflow::ellipsis)
+                     .max_lines(2)
+                     .build();
+    CHECK(label->wrap() == text::TextWrap::wrap);
+    CHECK(label->overflow() == text::TextOverflow::ellipsis);
+    CHECK(label->max_lines() == 2);
+
+    auto button = ui.make<widget::Button>("Wrapped Button")
+                      .text_wrap(text::TextWrap::wrap)
+                      .text_overflow(text::TextOverflow::clip)
+                      .build();
+    CHECK(button->text_wrap() == text::TextWrap::wrap);
+    CHECK(button->text_overflow() == text::TextOverflow::clip);
 }

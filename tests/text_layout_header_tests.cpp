@@ -108,7 +108,8 @@ TEST_CASE("deterministic wrap splits a long run into bounded lines", "[text][hea
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .overflow = text::TextOverflow::wrap,
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::clip,
                     .max_lines = 100000,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -179,7 +180,8 @@ TEST_CASE("deterministic wrap breaks at word boundaries", "[text][header][wrap]"
                 .style =
                     text::TextStyle {
                         .font_size = 10.0F,
-                        .overflow = text::TextOverflow::wrap,
+                        .wrap = text::TextWrap::wrap,
+                        .overflow = text::TextOverflow::clip,
                         .max_lines = 10,
                     },
                 .constraints = foundation::NanLayoutConstraints {

@@ -98,7 +98,8 @@ namespace nandina::showcase
             .leading(theme::Leading::normal)
             .width(widget::authoring::fill)
             .configure([max_lines](widget::Label& label) {
-                label.set_overflow(text::TextOverflow::wrap);
+                label.set_wrap(text::TextWrap::wrap);
+                label.set_overflow(text::TextOverflow::clip);
                 label.set_max_lines(max_lines);
             });
     }

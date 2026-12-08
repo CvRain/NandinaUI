@@ -343,7 +343,8 @@ TEST_CASE(
         graph,
         "Content follows a finite width and grows naturally when a card becomes narrow. 中文 日本語."
     );
-    label->set_overflow(text::TextOverflow::wrap);
+    label->set_wrap(nandina::text::TextWrap::wrap);
+    label->set_overflow(nandina::text::TextOverflow::clip);
     label->set_max_lines(30);
     auto card = widget::Card::create();
     card->set_child(label);

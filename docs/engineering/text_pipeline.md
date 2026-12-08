@@ -9,7 +9,7 @@
 
 ## 归属
 
-`TextStyle`、`TextLayoutInput/Line/Result`、caret 值与查询、`TextOverflow` / `TextAffinity`、
+`TextStyle`、`TextLayoutInput/Line/Result`、caret 值与查询、`TextWrap` / `TextOverflow` / `TextAffinity`、
 对齐及 overhang 辅助函数归 `text/text_layout.hpp/.cpp`。`TextAlign` 继续使用现有 theme 枚举，
 不在本步骤改写主题类型。
 

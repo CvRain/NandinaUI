@@ -137,6 +137,9 @@ module_text = files(
     'text/font_family.cpp',
     'text/system_fonts.hpp',
     'text/system_fonts.cpp',
+    'text/font_context.hpp',
+    'text/font_context.cpp',
+    'text/font_context_access.hpp',
     'text/font_pipeline.hpp',
     'text/font_pipeline.cpp',
     'text/glyph_atlas.hpp',
@@ -347,6 +350,7 @@ module_app += files(
     'app/platform_window.hpp',
     'app/system_preferences.hpp',
     'app/window_config.cpp',
+    'app/detail/application_font_access.hpp',
     'app/detail/windows_system_text_scale.hpp',
     'app/detail/windows_system_text_scale.cpp',
 )

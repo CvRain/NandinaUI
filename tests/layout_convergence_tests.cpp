@@ -71,7 +71,8 @@ namespace
     [[nodiscard]] auto make_wrapping_text(float width_percent)
         -> std::shared_ptr<widget::primitives::Text> {
         auto text = std::make_shared<widget::primitives::Text>(std::string(kLongText));
-        text->set_overflow(text::TextOverflow::wrap);
+        text->set_wrap(nandina::text::TextWrap::wrap);
+        text->set_overflow(nandina::text::TextOverflow::clip);
         text->set_max_lines(8);
         text->set_width(scene::percent(width_percent));
         return text;
@@ -145,7 +146,8 @@ TEST_CASE(
 
 TEST_CASE("text stores the size its measure contract reports", "[layout][convergence][text]") {
     widget::primitives::Text text {std::string(kLongText)};
-    text.set_overflow(text::TextOverflow::wrap);
+    text.set_wrap(nandina::text::TextWrap::wrap);
+    text.set_overflow(nandina::text::TextOverflow::clip);
     text.set_max_lines(8);
 
     const auto tight = foundation::NanLayoutConstraints::tight(foundation::NanSize(200.0F, 400.0F));
@@ -369,7 +371,8 @@ TEST_CASE(
     row->set_width(scene::fill);
     for (int index = 0; index < 2; ++index) {
         auto label = widget::Label::create(graph, std::string(kLongText));
-        label->set_overflow(text::TextOverflow::wrap);
+        label->set_wrap(nandina::text::TextWrap::wrap);
+        label->set_overflow(nandina::text::TextOverflow::clip);
         label->set_max_lines(8);
         label->set_width(scene::fill);
         auto expanded = widget::Expanded::create();
@@ -393,7 +396,8 @@ TEST_CASE(
     // width, not at the full row width used by the naive first measure pass.
     const float child_width = (viewport.get_width() - 8.0F) / 2.0F;
     auto probe = widget::Label::create(graph, std::string(kLongText));
-    probe->set_overflow(text::TextOverflow::wrap);
+    probe->set_wrap(nandina::text::TextWrap::wrap);
+    probe->set_overflow(nandina::text::TextOverflow::clip);
     probe->set_max_lines(8);
     const auto required = probe
                               ->measure_layout(
@@ -421,12 +425,14 @@ TEST_CASE(
     col->set_gap(6.0F);
 
     auto px_capped = std::make_shared<widget::primitives::Text>(std::string(kLongText));
-    px_capped->set_overflow(text::TextOverflow::wrap);
+    px_capped->set_wrap(nandina::text::TextWrap::wrap);
+    px_capped->set_overflow(nandina::text::TextOverflow::clip);
     px_capped->set_max_lines(8);
     px_capped->set_max_width(180.0F);
 
     auto pct_capped = std::make_shared<widget::primitives::Text>(std::string(kLongText));
-    pct_capped->set_overflow(text::TextOverflow::wrap);
+    pct_capped->set_wrap(nandina::text::TextWrap::wrap);
+    pct_capped->set_overflow(nandina::text::TextOverflow::clip);
     pct_capped->set_max_lines(8);
     pct_capped->set_max_width(scene::percent(40.0F));
 
@@ -459,7 +465,8 @@ TEST_CASE(
 
     auto free_expanded = widget::Expanded::create();
     auto inner_capped = std::make_shared<widget::primitives::Text>(std::string(kLongText));
-    inner_capped->set_overflow(text::TextOverflow::wrap);
+    inner_capped->set_wrap(nandina::text::TextWrap::wrap);
+    inner_capped->set_overflow(nandina::text::TextOverflow::clip);
     inner_capped->set_max_lines(8);
     inner_capped->set_max_width(140.0F);
     inner_capped->set_max_height(90.0F);

@@ -466,7 +466,7 @@ TEST_CASE("pagination exposes a generic page-position semantics node", "[paginat
 
     const auto* node = tree.semantics_tree().find(pagination->semantics_id());
     REQUIRE(node != nullptr);
-    REQUIRE(node->properties.role == semantics::Role::generic);
+    REQUIRE(node->properties.role == semantics::Role::navigation);
     REQUIRE(node->properties.label == "Page 3 of 10");
     REQUIRE(node->properties.value == "3");
     REQUIRE(node->properties.state.focusable);

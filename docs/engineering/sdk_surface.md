@@ -18,6 +18,23 @@
 
 ## 2. 三档分类
 
+2026-12-07 v1.0 收口批 3：D6 文本/锚点契约冻结、核心语义角色冻结与 H1+ 字体解耦 / 1.0 `public` 升格
+（破坏性 API 冻结，新增公开 opaque `text/font_context.hpp`、internal 桥接头 `app/detail/application_font_access.hpp` 与 `text/font_context_access.hpp`，2 个 SDF 渲染后端头降为 internal，核心公开闭集升格为 `public`；header surface **225 = 178 public + 22 experimental + 25 internal**）：
+- **3A-1 / 3A-2（D6 文本换行/截断拆分与 `anchor_to` 重命名）**：
+  - `text/text_layout.hpp`：将 `TextOverflow` 拆分为正交枚举 `TextWrap { no_wrap, wrap }` 与 `TextOverflow { clip, ellipsis }`（移除未使用的 `TextOverflow::scale`）；`TextStyle` 默认 `wrap = TextWrap::no_wrap`、`overflow = TextOverflow::ellipsis`、`max_lines = 0`（`0` 表示不限行数，`no_wrap` 下忽略 `max_lines` 恒为单行）；仓库内旧 `.overflow = TextOverflow::wrap` 调用点统一迁移为 `.wrap = TextWrap::wrap, .overflow = TextOverflow::clip`（`TextArea` 同步迁至 `max_lines = 0`）。
+  - `DeterministicTextLayoutBackend` 与 `HarfBuzzTextLayoutBackend` 完整支持 `wrap + ellipsis`：有限 `max_height` 下计算 `effective_max_lines = min(max_lines_or_inf, max(1, floor(max_height / line_height)))`（高度小于单行高仍保底 1 行并省略），`wrap + clip` 不按 `max_height` 截断；超宽不可断行与极窄宽度安全省略/回退；`Text::find_metrics_cache()` 对 `wrap + ellipsis` 纳入 `max_height` 失效判定。
+  - `primitives::Text` 新增 `set_wrap`/`clear_wrap`/`has_wrap_override`/`wrap`，`Button` 新增 `set_text_wrap`/`text_wrap`，`NodeBuilder` 新增 `.text_wrap(TextWrap)` 并扩展 `.text_overflow(TextOverflow)` 同时支持 `Text`/`Label` 与 `Button`。
+  - `widget/authoring.hpp`：`NodeBuilder::anchors(AnchorSpec)` / `.anchors(Source&)` 重命名为 `.anchor_to(...)`（不保留旧别名）；只读门面 `.anchor.*` / `.parent.anchor.*` 与 `NanControl::set_anchors()` 不变。
+- **3B-1（核心 `semantics::Role` 冻结）**：
+  - `semantics/semantics.hpp` 末尾追加 11 个枚举值并保持既有数值不变：`menu`、`menu_item`、`menu_item_checkbox`、`menu_item_radio`、`tree`、`tree_item`、`tab_list`、`toggle`、`navigation`、`link`、`alert`；`semantics::role_name()` 对应返回连字符名（`"menu"` / `"menu-item"` / `"menu-item-checkbox"` / `"menu-item-radio"` / `"tree"` / `"tree-item"` / `"tab-list"` / `"toggle"` / `"navigation"` / `"link"` / `"alert"`）。
+  - 接入已有语义节点的组件：`DropdownMenu` 表面改 `menu`、条目改 `menu_item` / `menu_item_checkbox` / `menu_item_radio`；`Toggle` 改 `toggle`；`Breadcrumb` / `Pagination` 改 `navigation`；`BreadcrumbLink` 改 `link`；`Alert` 改 `alert`（仅语义角色，非 ARIA live-region 自动播报）；`TreeView` 根改 `tree`（逐行 `tree_item`、`ListView` 行包装节点与 `Tabs` 子 `tab` 节点按计划留给 3B-2）。
+- **3C（H1+ 字体解耦、1.0 `header_surface.toml` 升格与门禁强化）**：
+  - `NanApplication` 移除 `#include "../text/font_{family,loader}.hpp"` 与公开 `font_loader()`/`font_families()`，新增后端无关公开接口 `register_font_family(const theme::FontFamilyDeclaration&)` 与 `register_font_families(std::span<const theme::FontFamilyDeclaration>)`；内部服务经 `app/detail/application_font_access.hpp`（`internal`）供 `NanWindow`、probe 与白盒测试访问。
+  - `NanWindow` 移除 `#include "../text/font_pipeline.hpp"`（内部 `FontRuntime` pimpl）；`PageContext` 与 `NanRouter` 移除 `text::FontLoader*`/`text::FontFamilyRegistry*` 构造参数与访问器（`PageContext::has_resource_services()` 改为 `resources_ != nullptr`）；`ShellContext` 移除无用前向声明。
+  - 公开 `text/font_context.hpp` 只暴露不透明 `FontContext`（由 internal `text/font_context_access.hpp` 创建/取缓存），scene/widget 公开 `apply_font_context()` / `NanSceneTree::set_font_context()` 不再出现 `FontPipelineCache`/`FontPipeline`；`FontFamilyRegistry::apply_declarations()` 将一批声明先完整校验再原子提交，`register_font_family` / `register_font_families` 失败时不留下半注册族。
+  - `tools/header_surface.toml` 升格 **178** 个核心闭集头为 `public`（含 `app/platform_window.hpp`、`app/system_preferences.hpp`、`widget/overlay_placement.hpp`、opaque `text/font_context.hpp` 与数据视图公开契约），**22** 个底层字体引擎/SQLite 打包工具/物理扩展/painter 辅助头保留 `experimental`，**25** 个内部头为 `internal`（含 `app/detail/application_font_access.hpp`、`text/font_context_access.hpp` 及降格的 `render/backends/sdf_{primitive_geometry,rounded_spirv}.hpp`）。
+  - `tools/check_headers.py` 强化为硬门禁：`public` 头不得 `#include` `experimental` 或 `internal` 头，并扫描剥离注释/字面量后的 `public` 头代码体，禁止泄露 `FontLoader` / `FontFamilyRegistry` / `FreeTypeFontFace` / `FontPipeline` / `FontPipelineCache` / `GlyphAtlas` / `GlyphRunRenderer` / `HarfBuzzTextLayoutBackend` / `SQLiteBackend` / `PhysicsWorld2D`；scene/widget 公开头只暴露 backend-neutral 的 opaque `FontContext`，同时输出三档计数。
+
 2026-12-07 v1.0 收口批 2C：Checkbox 半选三态、Chip 禁用/交互态与 ContextMenu 构建器补全
 （experimental 增量，随 2026-12-07 批 2C 提交；无新增头文件，header surface 保持 222 = 201 experimental + 21 internal）：
 - `semantics::State` 增量 `bool mixed = false`（Checkbox indeterminate 时 `checked=false`、

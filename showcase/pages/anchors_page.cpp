@@ -170,7 +170,7 @@ namespace nandina::showcase
                                         ui.expanded(),
                                         toggle
                                     )
-                                    .anchors(
+                                    .anchor_to(
                                         {.left = header.parent.anchor.left,
                                          .right = header.parent.anchor.right,
                                          .top = header.parent.anchor.top}
@@ -186,7 +186,7 @@ namespace nandina::showcase
                                  .width(kSidebarWidth)
                                  .max_width(scene::percent(30.0F))
                                  .child(build_sidebar_body(ui, status))
-                                 .anchors(
+                                 .anchor_to(
                                      {.left = side.parent.anchor.left,
                                       .top = header.anchor.bottom,
                                       .bottom = side.parent.anchor.bottom}
@@ -200,7 +200,7 @@ namespace nandina::showcase
                                 })
                                 .bind(edit)
                                 .child(build_editor_body(ui, relation))
-                                .anchors(
+                                .anchor_to(
                                     {.left = side.anchor.right,
                                      .right = edit.parent.anchor.right,
                                      .top = header.anchor.bottom,

@@ -27,7 +27,7 @@ namespace nandina::render
 
 namespace nandina::text
 {
-    class FontPipelineCache;
+    class FontContext;
 }
 
 namespace nandina::scene
@@ -87,9 +87,9 @@ namespace nandina::scene
         void set_default_text_pipeline(text::TextPipeline pipeline);
         void clear_default_text_pipeline();
         [[nodiscard]] auto default_text_pipeline() const -> const text::TextPipeline*;
-        void set_font_context(text::FontPipelineCache& context) noexcept;
+        void set_font_context(text::FontContext& context) noexcept;
         void clear_font_context() noexcept;
-        [[nodiscard]] auto font_context() const noexcept -> text::FontPipelineCache*;
+        [[nodiscard]] auto font_context() const noexcept -> text::FontContext*;
         void set_texture_cache(render::TextureCache& cache) noexcept;
         void clear_texture_cache() noexcept;
         [[nodiscard]] auto texture_cache() const noexcept -> render::TextureCache*;
@@ -373,7 +373,7 @@ namespace nandina::scene
         TextInputSession text_input_session_ {};
         std::uint64_t next_text_input_session_ = 0;
         std::optional<text::TextPipeline> default_text_pipeline_;
-        text::FontPipelineCache* font_context_ = nullptr;
+        text::FontContext* font_context_ = nullptr;
         render::TextureCache* texture_cache_ = nullptr;
         theme::ThemeManager* theme_manager_ = nullptr;
         IClipboard* clipboard_ = nullptr;

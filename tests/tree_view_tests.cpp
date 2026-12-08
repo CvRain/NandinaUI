@@ -920,3 +920,17 @@ TEST_CASE(
     CHECK(harness.view->item_count() == 40);
     CHECK(harness.delegate->created == 40);
 }
+
+TEST_CASE("TreeView root semantics exposes Role::tree", "[tree-view][semantics]") {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+
+    REQUIRE(tree->update_semantics());
+    const auto* node = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.role == semantics::Role::tree);
+    CHECK(node->properties.state.focusable);
+}

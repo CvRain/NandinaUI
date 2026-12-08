@@ -30,7 +30,7 @@ D6 的目标是让作者能从类型化 API 中发现一个组件**承诺支持*
 | `.children(...)` 复用 `materialize()`，同时接受 `NodeBuilder<T>` 与已构造节点指针；`.child(...)` 是单子项对应入口 | [`authoring.hpp`](../../nandina/widget/authoring.hpp) |
 | `BuildContext::make<T>()` 通过 `ComponentTraits<T>` 注入服务，或要求 `BuildContext` 感知构造函数；自定义节点可继承 `NanControl` 并经同一构建路径创建 | [`build_context.hpp`](../../nandina/widget/build_context.hpp)、[`component_traits.hpp`](../../nandina/widget/component_traits.hpp) |
 | `Label` 公有继承 `primitives::Text`；字体、文本、测量、溢出等接口可从基类调用，但 Label 的头文件只显式声明少量入口 | [`label.hpp`](../../nandina/widget/label.hpp)、[`text.hpp`](../../nandina/widget/primitives/text.hpp) |
-| Text 持有完整 `TextStyle`；`TextOverflow` 当前同时包含 clip、ellipsis、wrap、scale；`TextLayoutInput` 使用布局约束 | [`text_layout.hpp`](../../nandina/text/text_layout.hpp) |
+| Text 持有完整 `TextStyle`；`TextWrap`（no_wrap/wrap）与 `TextOverflow`（clip/ellipsis）正交；`TextLayoutInput` 使用布局约束 | [`text_layout.hpp`](../../nandina/text/text_layout.hpp) |
 | Builder 已有 `.font_size()`、尺寸、颜色 token、文本对齐等受约束入口，但没有完整的 Label typography 配置表 | [`authoring.hpp`](../../nandina/widget/authoring.hpp) |
 | Card 已消费 box style 和公共 BoxPainter；Row/Column 等排列容器没有同一套语义边框入口 | [`card.cpp`](../../nandina/widget/card.cpp)、[`box_painter.hpp`](../../nandina/widget/primitives/box_painter.hpp) |
 | `Column` 以传入约束测量子项；`ScrollView` 在滚动方向放宽子项约束，并将非滚动方向约束传入 | [`layout.cpp`](../../nandina/widget/layout.cpp)、[`scroll_view.cpp`](../../nandina/widget/scroll_view.cpp) |
@@ -454,8 +454,7 @@ Linux home/label/anchors 的 CPU/SDF 六张页面 golden 与各自批准基线�
   builder `.text(string)` 和 `.unbind_text()` 为直接写入/解绑。纯 authoring::make 的
   `.bind_text()` 使用 Label 的控件作用域；绑定于页面时使用已注入的页面 scope。
 - 常用 builder：`.font(FontRequest)`、`.font_family(ResourceKey)`、`.font_weight(int)`、
-  `.font_slant(FontSlant)`、`.text_overflow(TextOverflow)`、`.max_lines(int)`，均按 setter
-  能力约束。既有字号/颜色 token/两轴对齐入口保留；不承诺新字体后端特性或分离换行策略。
+  `.font_slant(FontSlant)`、`.text_wrap(TextWrap)`、`.text_overflow(TextOverflow)`、`.max_lines(int)`，均按 setter 能力约束。既有字号/颜色 token/两轴对齐入口保留。
 - Text/Label 新增 `line_count()` / `overflowed()`，直接查询当前 TextLayoutResult，不另存
   行数/截断事实；未规定作者调用前自动执行完整父布局。颜色/对齐仍 paint-only，文本/字体/
   宽度变化按已有测量契约更新。`set_style()` 的显式覆盖语义保持 P4.1a 的定义。
@@ -586,17 +585,17 @@ home/label/anchors 的 CPU/SDF 六张页面 golden 与各自已批准基线逐�
 收口 §2.1 与 §14 第 3 项留下的“`Text::set_style(TextStyle)` 将派生样式与实例显式覆盖混为一态、字体子字段互相锁死、显式覆盖不可分层清除”问题：
 
 - **四层优先级与单一调和管线（`Text::resolve_component_style_fallbacks` + `reconcile_style`）**：
-  1. **实例显式覆盖（`Text` / `Label`）**：`set_color`、`set_font_size`、`set_line_height(> 0)`、`set_font` / `set_font_family` / `set_font_weight` / `set_font_slant`、`set_overflow` / `set_max_lines` / `set_align` / `set_vertical_align` 及整份快照覆盖 `set_style(TextStyle)`；
+  1. **实例显式覆盖（`Text` / `Label`）**：`set_color`、`set_font_size`、`set_line_height(> 0)`、`set_font` / `set_font_family` / `set_font_weight` / `set_font_slant`、`set_wrap` / `set_overflow` / `set_max_lines` / `set_align` / `set_vertical_align` 及整份快照覆盖 `set_style(TextStyle)`；
   2. **继承样式上下文（`StyleContext`）**：`text_color_from_context`、`font_size_from_context`、`font_from_context`；
   3. **组件语义令牌（`Label`）**：`color_token`、`text_size`、`leading`、`typography_role`；
   4. **组件/原语基线**：`Label` 默认语义角色 `TypographyRole::body`（`16 px`、`1.5` 行高、`400` 字重、`normal` 斜体、`surface_foreground` 色）或 `primitives::Text` 的 `derived_style_` / `TextStyle{}` 初始值。
   - 原先 `Label` 在角色切换/主题更新时分三次独立重整形（`apply_label_font_size` → `apply_leading` → `apply_role_font_style`）收敛为单次 `reconcile_style` 提交；`Text` 旧受保护分片助手 `apply_component_*` / `font_request_is_explicit` 同步退役。
 - **派生样式基线 vs 显式整份快照**：
-  - `Text::apply_derived_style(TextStyle)` / `clear_derived_style()` / `has_derived_style()` 为 `primitives::Text` 部件设置或清除派生基线，**不置位任何 `*_explicit_` 标志**；当前生效的实例逐字段覆盖与父级 `StyleContext` 继续优先，未显式覆盖的盒子字段（`overflow` / `max_lines` / `align` / `vertical_align`）随 `clear_derived_style()` 恢复 `TextStyle{}` 默认。
+  - `Text::apply_derived_style(TextStyle)` / `clear_derived_style()` / `has_derived_style()` 为 `primitives::Text` 部件设置或清除派生基线，**不置位任何 `*_explicit_` 标志**；当前生效的实例逐字段覆盖与父级 `StyleContext` 继续优先，未显式覆盖的盒子字段（`wrap` / `overflow` / `max_lines` / `align` / `vertical_align`）随 `clear_derived_style()` 恢复 `TextStyle{}` 默认（`no_wrap` / `ellipsis` / `0` / `start` / `top`）。
   - `Text::set_style(TextStyle)` 保持作者整份显式快照语义（同步校验 `line_height >= 0` 有限值），置位全部实例显式标志。
 - **字体三子字段正交拆分与逐字段查询/清除**：
   - 原单一 `font_explicit_` 拆分为独立的 `font_family_explicit_`、`font_weight_explicit_`、`font_slant_explicit_`：仅设置 `set_font_family` 或 `set_font_slant` 不再锁死 `TypographyRole` 或 `StyleContext` 的 `weight`，`clear_font_family()` 解除族覆盖并回退到继承 `StyleContext::font.family` / `derived_style_`（不再反向置位 `font_explicit_ = true`）。
-  - `Text`（及公有继承它的 `Label`）公开只读查询 `has_color_override()`、`has_font_size_override()`、`has_line_height_override()`、`has_font_override()`、`has_font_family_override()`、`has_font_weight_override()`、`has_font_slant_override()`、`has_overflow_override()`、`has_max_lines_override()`、`has_align_override()`、`has_vertical_align_override()`，以及逐项清除入口 `clear_color()`、`clear_font_size()`、`clear_line_height()`、`clear_font()`、`clear_font_family()`、`clear_font_weight()`、`clear_font_slant()`、`clear_overflow()`、`clear_max_lines()`、`clear_align()`、`clear_vertical_align()` 与批量样式覆盖清除 `clear_style_overrides()`（保留盒子配置与 `Label` 语义令牌）。
+  - `Text`（及公有继承它的 `Label`）公开只读查询 `has_color_override()`、`has_font_size_override()`、`has_line_height_override()`、`has_font_override()`、`has_font_family_override()`、`has_font_weight_override()`、`has_font_slant_override()`、`has_wrap_override()`、`has_overflow_override()`、`has_max_lines_override()`、`has_align_override()`、`has_vertical_align_override()`，以及逐项清除入口 `clear_color()`、`clear_font_size()`、`clear_line_height()`、`clear_font()`、`clear_font_family()`、`clear_font_weight()`、`clear_font_slant()`、`clear_wrap()`、`clear_overflow()`、`clear_max_lines()`、`clear_align()`、`clear_vertical_align()` 与批量样式覆盖清除 `clear_style_overrides()`（保留盒子配置与 `Label` 语义令牌）。
   - `Label` 同步补齐语义令牌清除入口 `clear_color_token()`、`clear_text_size()`、`clear_leading()`、`clear_typography_role()`，统一 `set_text_size()` 在离树与入树/主题切换后均立即按契约回退后端默认行高 `0`（`clear_text_size()` 恢复 `body` 默认 `1.5` 行高），同时修复 `label->property(visual::font_size_t{}).set(px)` 旁路 `Label` 行高重算的遗漏。
 - **失效边界与异常安全**：
   - `clear_color()` / `clear_color_token()` 仅标 `paint` 脏，零字体解析、零重整形、零布局失效；无覆盖时调用任一 `clear_*()` 为纯空操作。

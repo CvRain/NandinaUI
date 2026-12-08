@@ -208,7 +208,7 @@ namespace nandina::widget
         panel_->apply_default_text_pipeline(pipeline);
     }
 
-    void Dialog::apply_font_context(text::FontPipelineCache& context) {
+    void Dialog::apply_font_context(text::FontContext& context) {
         panel_->apply_font_context(context);
     }
 

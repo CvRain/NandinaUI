@@ -673,8 +673,6 @@ TEST_CASE(
         nullptr,
         app::StoreKey {},
         nullptr,
-        nullptr,
-        nullptr,
         &dispatcher,
     };
     router.set_store(store);
@@ -706,8 +704,6 @@ TEST_CASE("navigation coalesces requests queued in one UI task phase", "[app][ro
         theme::default_theme(),
         &store,
         app::store_key<TestStore>(),
-        nullptr,
-        nullptr,
         nullptr,
         &dispatcher,
     };
@@ -817,8 +813,6 @@ TEST_CASE(
         nullptr,
         app::StoreKey {},
         nullptr,
-        nullptr,
-        nullptr,
         &dispatcher,
     };
     REQUIRE(router.configure(
@@ -878,8 +872,7 @@ TEST_CASE("router exposes its UI dispatcher through page context", "[app][router
     reactive::Graph graph;
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     bool available = false;
     app::UiDispatcher* observed = nullptr;
 
@@ -906,16 +899,7 @@ TEST_CASE(
     const auto theme = theme::default_theme();
     TestStore store {graph};
     app::UiDispatcher dispatcher;
-    app::NanRouter router {
-        graph,
-        theme,
-        &store,
-        app::store_key<TestStore>(),
-        nullptr,
-        nullptr,
-        nullptr,
-        &dispatcher
-    };
+    app::NanRouter router {graph, theme, &store, app::store_key<TestStore>(), nullptr, &dispatcher};
     REQUIRE(router.configure(
         app::Routes {
             app::route<HomePage>({.address = "home"}),
@@ -950,16 +934,7 @@ TEST_CASE("queued navigation expires with its router", "[app][router][navigate]"
     app::UiDispatcher dispatcher;
     app::Navigation navigation;
     {
-        app::NanRouter router {
-            graph,
-            theme,
-            nullptr,
-            app::StoreKey {},
-            nullptr,
-            nullptr,
-            nullptr,
-            &dispatcher
-        };
+        app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
         REQUIRE(router.configure(
             app::Routes {
                 app::route<PlainPage>({.address = "plain"}),
@@ -985,17 +960,8 @@ TEST_CASE("router frame cancellation suppresses page async completion", "[app][r
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     app::BackgroundExecutor executor {1};
-    app::NanRouter router {
-        graph,
-        theme,
-        nullptr,
-        app::StoreKey {},
-        nullptr,
-        nullptr,
-        nullptr,
-        &dispatcher,
-        &executor
-    };
+    app::NanRouter
+        router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher, &executor};
     std::atomic_bool started = false;
     std::atomic_bool cancelled = false;
     bool completed = false;
@@ -1258,18 +1224,8 @@ TEST_CASE(
     auto host = scene::OverlayHost::create();
     g_overlay_probe = {};
 
-    app::NanRouter router {
-        graph,
-        themes,
-        nullptr,
-        app::StoreKey {},
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        host.get()
-    };
+    app::NanRouter
+        router {graph, themes, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, host.get()};
     REQUIRE(router.configure(
         app::Routes {
             app::route<OverlayProbePage>({.address = "overlay-probe"}),
@@ -1707,8 +1663,7 @@ TEST_CASE("deferred page sections mount one per dispatcher drain", "[app][router
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
 
     int builds = 0;
@@ -1786,8 +1741,7 @@ TEST_CASE("retiring a page drops pending deferred sections", "[app][router][defe
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
 
     int builds = 0;
@@ -1824,8 +1778,7 @@ TEST_CASE(
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
 
     std::string reported_route;
@@ -1874,8 +1827,7 @@ TEST_CASE("pending deferred pumps do not extend the page lifetime", "[app][route
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
 
     int builds = 0;
@@ -1991,8 +1943,7 @@ TEST_CASE(
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
 
     REQUIRE(router.configure(
@@ -2109,8 +2060,7 @@ TEST_CASE(
     const auto theme = theme::default_theme();
     app::UiDispatcher dispatcher;
     scene::NanSceneTree tree;
-    app::NanRouter
-        router {graph, theme, nullptr, app::StoreKey {}, nullptr, nullptr, nullptr, &dispatcher};
+    app::NanRouter router {graph, theme, nullptr, app::StoreKey {}, nullptr, &dispatcher};
     tree.set_root(router.outlet());
     REQUIRE(router.configure(
         app::Routes {

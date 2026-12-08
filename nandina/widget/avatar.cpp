@@ -97,7 +97,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Avatar::apply_font_context(text::FontPipelineCache& context) {
+    void Avatar::apply_font_context(text::FontContext& context) {
         text_.apply_font_context(context);
         mark_layout_dirty();
     }

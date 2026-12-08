@@ -194,7 +194,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Alert::apply_font_context(text::FontPipelineCache& context) {
+    void Alert::apply_font_context(text::FontContext& context) {
         title_text_.apply_font_context(context);
         description_text_.apply_font_context(context);
         mark_layout_dirty();
@@ -399,7 +399,7 @@ namespace nandina::widget
             return {};
         }
         return {
-            .role = semantics::Role::generic,
+            .role = semantics::Role::alert,
             .label = std::string(title_text_.text()),
             .hint = std::string(description_text_.text()),
         };
@@ -410,12 +410,14 @@ namespace nandina::widget
         const auto& context = resolved_style_context();
         const auto apply = [&](primitives::Text& text,
                                const theme::ResolvedTypeStyle& type,
+                               const text::TextWrap wrap,
                                const text::TextOverflow overflow,
                                const int max_lines) {
             text::TextStyle text_style {
                 .color = context.text_color_from_context ? context.text_color : type.color,
                 .font_size = context.font_size_from_context ? context.font_size : type.font_size,
                 .font = context.font_from_context ? context.font : text.font(),
+                .wrap = wrap,
                 .overflow = overflow,
                 .max_lines = max_lines,
             };
@@ -424,8 +426,14 @@ namespace nandina::widget
                 text.set_style(text_style);
             }
         };
-        apply(title_text_, style.title, text::TextOverflow::clip, 1);
-        apply(description_text_, style.description, text::TextOverflow::wrap, kDescriptionMaxLines);
+        apply(title_text_, style.title, text::TextWrap::no_wrap, text::TextOverflow::clip, 1);
+        apply(
+            description_text_,
+            style.description,
+            text::TextWrap::wrap,
+            text::TextOverflow::clip,
+            kDescriptionMaxLines
+        );
     }
 
     void Alert::sync_dismiss_appearance() {

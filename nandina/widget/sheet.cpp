@@ -224,7 +224,7 @@ namespace nandina::widget
                 mark_layout_dirty();
             }
 
-            void apply_font_context(text::FontPipelineCache& context) override {
+            void apply_font_context(text::FontContext& context) override {
                 if (title_text_ != nullptr) {
                     title_text_->apply_font_context(context);
                 }
@@ -634,7 +634,8 @@ namespace nandina::widget
                                                                     : style_.description.font_size,
                         .font =
                             context.font_from_context ? context.font : description_text_->font(),
-                        .overflow = text::TextOverflow::wrap,
+                        .wrap = text::TextWrap::wrap,
+                        .overflow = text::TextOverflow::clip,
                         .max_lines = kDescriptionMaxLines,
                     };
                     apply_type_metrics(desc_style, style_.description, context.font_from_context);
@@ -918,7 +919,7 @@ namespace nandina::widget
         panel_->apply_default_text_pipeline(pipeline);
     }
 
-    void Sheet::apply_font_context(text::FontPipelineCache& context) {
+    void Sheet::apply_font_context(text::FontContext& context) {
         panel_->apply_font_context(context);
     }
 

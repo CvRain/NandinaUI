@@ -14,8 +14,9 @@ namespace nandina::text
         return color.approx_equals(other.color)
             && std::abs(font_size - other.font_size) <= foundation::nan_epsilon
             && std::abs(line_height - other.line_height) <= foundation::nan_epsilon
-            && font == other.font && overflow == other.overflow && align == other.align
-            && vertical_align == other.vertical_align && max_lines == other.max_lines;
+            && font == other.font && wrap == other.wrap && overflow == other.overflow
+            && align == other.align && vertical_align == other.vertical_align
+            && max_lines == other.max_lines;
     }
 
     auto TextLayoutLine::caret_for_source(

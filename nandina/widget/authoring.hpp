@@ -92,7 +92,7 @@ namespace nandina::widget::authoring
             return *this;
         }
 
-        auto anchors(scene::AnchorSpec spec) -> NodeBuilder&
+        auto anchor_to(scene::AnchorSpec spec) -> NodeBuilder&
             requires std::derived_from<Node, scene::NanControl>
         {
             node_->set_anchors(std::move(spec));
@@ -103,9 +103,9 @@ namespace nandina::widget::authoring
             requires std::derived_from<Node, scene::NanControl> && requires(Source& source) {
                 { source.get() } -> std::convertible_to<scene::AnchorSpec>;
             }
-        auto anchors(Source& source) -> NodeBuilder& {
+        auto anchor_to(Source& source) -> NodeBuilder& {
             if (!binding_scope_) {
-                throw std::logic_error("NodeBuilder anchors binding requires a BuildContext");
+                throw std::logic_error("NodeBuilder anchor_to binding requires a BuildContext");
             }
             binding_scope_->effect([weak = std::weak_ptr<Node>(node_), &source] {
                 if (const auto current = weak.lock()) {
@@ -747,10 +747,29 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto text_wrap(text::TextWrap wrap) -> NodeBuilder&
+            requires requires(Node& node) { node.set_wrap(wrap); }
+        || requires(Node& node) { node.set_text_wrap(wrap); }
+        {
+            if constexpr (requires(Node& node) { node.set_wrap(wrap); }) {
+                node_->set_wrap(wrap);
+            }
+            else {
+                node_->set_text_wrap(wrap);
+            }
+            return *this;
+        }
+
         auto text_overflow(text::TextOverflow overflow) -> NodeBuilder&
             requires requires(Node& node) { node.set_overflow(overflow); }
+        || requires(Node& node) { node.set_text_overflow(overflow); }
         {
-            node_->set_overflow(overflow);
+            if constexpr (requires(Node& node) { node.set_overflow(overflow); }) {
+                node_->set_overflow(overflow);
+            }
+            else {
+                node_->set_text_overflow(overflow);
+            }
             return *this;
         }
 

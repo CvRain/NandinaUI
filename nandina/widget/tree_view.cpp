@@ -1086,7 +1086,7 @@ namespace nandina::widget
     auto TreeView::semantics_properties() const -> semantics::Properties {
         const bool focused_now = get_tree() != nullptr && get_tree()->focused_node() == this;
         return {
-            .role = semantics::Role::list,
+            .role = semantics::Role::tree,
             .state = {.focusable = true, .focused = focused_now},
         };
     }

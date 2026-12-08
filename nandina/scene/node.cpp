@@ -475,7 +475,7 @@ namespace nandina::scene
 
     void NanNode::apply_default_text_pipeline(const text::TextPipeline& /*pipeline*/) {}
 
-    void NanNode::apply_font_context(text::FontPipelineCache& /*context*/) {}
+    void NanNode::apply_font_context(text::FontContext& /*context*/) {}
 
     void NanNode::apply_texture_cache(render::TextureCache& /*cache*/) {}
 

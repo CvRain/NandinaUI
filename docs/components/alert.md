@@ -100,7 +100,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| `role` | `semantics::Role::generic`（`Role` 枚举没有 alert / banner 成员） |
+| `role` | `semantics::Role::alert`（仅语义角色标注，不触发平台 ARIA live-region 自动播报） |
 | `label` | 标题文本 |
 | `hint` | 描述文本 |
 | `state` / `actions` | 不设置 |
@@ -160,6 +160,6 @@
 
 - 关闭按钮的焦点环颜色直接取 `ColorToken::ring`，没有进 `AlertRecipe` / `AlertRecipeRule`，因此主题作者能改 `ring` token 但无法只为 Alert 的关闭按钮覆盖环色。
 - 标题用 `foreground` 而不是 tone 的 `*_foreground`：后者是"实色 tone 填充上的文字色"，默认主题里 `info_foreground` / `error_foreground` 接近白色，落在 12% 透明度的浅色填充上不可读。若要按 tone 着色标题，目前只能靠 `set_override()`。
-- 描述最多 4 行且固定 `TextOverflow::wrap`，没有配方字段可调；超长描述会被截断。
+- 描述最多 4 行且固定 `TextWrap::wrap` + `TextOverflow::clip`，没有配方字段可调；超长描述会被截断。
 - `Escape` 不关闭、也不收起 Alert；关闭只能通过关闭按钮或调用方自己移除节点。
 - 关闭按钮的 accessible label 固定为 `"Dismiss"`，没有公开 setter。

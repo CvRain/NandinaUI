@@ -91,7 +91,8 @@ namespace nandina::showcase
                                             .font_size(chrome.body)
                                             .width(widget::authoring::fill)
                                             .configure([](widget::Label& label) {
-                                                label.set_overflow(text::TextOverflow::wrap);
+                                                label.set_wrap(text::TextWrap::wrap);
+                                                label.set_overflow(text::TextOverflow::clip);
                                                 label.set_max_lines(4);
                                             }))
                 );
@@ -311,7 +312,8 @@ namespace nandina::showcase
                                   .leading(theme::Leading::normal)
                                   .color_token(theme::ColorToken::foreground)
                                   .configure([](widget::Label& label) {
-                                      label.set_overflow(text::TextOverflow::wrap);
+                                      label.set_wrap(text::TextWrap::wrap);
+                                      label.set_overflow(text::TextOverflow::clip);
                                       label.set_max_lines(20);
                                   }));
 
@@ -335,23 +337,42 @@ namespace nandina::showcase
 
             struct Policy {
                 std::string_view name;
+                text::TextWrap wrap;
                 text::TextOverflow overflow;
                 int lines;
                 std::string_view note;
             };
 
-            // 三个策略共用同一段文字与同一个可用宽度，差异只来自 overflow 本身。
+            // 三个策略共用同一段文字与同一个可用宽度，差异只来自 wrap / overflow 本身。
             const std::array policies {
-                Policy {"裁剪", text::TextOverflow::clip, 1, "在边界处直接截断，不留标记"},
-                Policy {"省略号", text::TextOverflow::ellipsis, 1, "截断后以尾部标记提示"},
-                Policy {"换行", text::TextOverflow::wrap, 3, "在后续行继续显示"},
+                Policy {
+                    "裁剪",
+                    text::TextWrap::no_wrap,
+                    text::TextOverflow::clip,
+                    1,
+                    "在边界处直接截断，不留标记",
+                },
+                Policy {
+                    "省略号",
+                    text::TextWrap::no_wrap,
+                    text::TextOverflow::ellipsis,
+                    1,
+                    "截断后以尾部标记提示",
+                },
+                Policy {
+                    "换行",
+                    text::TextWrap::wrap,
+                    text::TextOverflow::clip,
+                    3,
+                    "在后续行继续显示",
+                },
             };
 
             auto rows = ui.column()
                             .width(widget::authoring::fill)
                             .gap(chrome.block)
                             .cross_alignment(widget::LayoutAlignment::stretch);
-            for (const auto& [name, overflow, lines, note]: policies) {
+            for (const auto& [name, wrap, overflow, lines, note]: policies) {
                 rows.children(
                     ui.column()
                         .width(widget::authoring::fill)
@@ -365,7 +386,8 @@ namespace nandina::showcase
                                       .font_size(chrome.body)
                                       .leading(theme::Leading::normal)
                                       .color_token(theme::ColorToken::foreground)
-                                      .configure([overflow, lines](widget::Label& label) {
+                                      .configure([wrap, overflow, lines](widget::Label& label) {
+                                          label.set_wrap(wrap);
                                           label.set_overflow(overflow);
                                           label.set_max_lines(lines);
                                       }))
@@ -453,7 +475,8 @@ namespace nandina::showcase
                                                 .leading(theme::Leading::normal)
                                                 .color_token(theme::ColorToken::info)
                                                 .configure([](widget::Label& label) {
-                                                    label.set_overflow(text::TextOverflow::wrap);
+                                                    label.set_wrap(text::TextWrap::wrap);
+                                                    label.set_overflow(text::TextOverflow::clip);
                                                     label.set_max_lines(4);
                                                 })),
                         ui.make<widget::Button>("更新 Label")

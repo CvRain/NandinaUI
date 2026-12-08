@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace nandina::text
@@ -64,7 +65,7 @@ namespace nandina::text
                 const bool has_width_constraint = std::isfinite(input.constraints.max_width);
                 result.baseline = result.font_size;
 
-                if (input.style.overflow == TextOverflow::wrap) {
+                if (input.style.wrap == TextWrap::wrap) {
                     const float line_height = result.font_size
                         * (input.style.line_height > 0.0F ? input.style.line_height : 1.2F);
                     const float char_width = std::max(1.0F, result.font_size * 0.56F);
@@ -79,8 +80,18 @@ namespace nandina::text
                               1,
                               foundation::utf8::grapheme_ranges(input.text).size()
                           );
-                    const auto max_lines =
-                        static_cast<std::size_t>(std::max(1, input.style.max_lines));
+                    const std::size_t style_max_lines = input.style.max_lines > 0
+                        ? static_cast<std::size_t>(input.style.max_lines)
+                        : std::numeric_limits<std::size_t>::max();
+                    const bool height_clamps = input.style.overflow == TextOverflow::ellipsis
+                        && std::isfinite(input.constraints.max_height) && line_height > 0.0F;
+                    const std::size_t height_max_lines = height_clamps
+                        ? static_cast<std::size_t>(std::max(
+                              1.0F,
+                              std::floor(std::max(0.0F, input.constraints.max_height) / line_height)
+                          ))
+                        : std::numeric_limits<std::size_t>::max();
+                    const std::size_t max_lines = std::min(style_max_lines, height_max_lines);
 
                     std::size_t offset = 0;
                     bool pending_empty_line = input.text.empty();
@@ -113,12 +124,16 @@ namespace nandina::text
 
                         const auto line_text =
                             input.text.substr(line_offset, line_end - line_offset);
+                        const float raw_line_width =
+                            estimated_text_width(line_text, result.font_size);
+                        if (has_width_constraint
+                            && raw_line_width > input.constraints.max_width + text_layout_epsilon)
+                        {
+                            result.overflowed = true;
+                        }
                         const float line_width = has_width_constraint
-                            ? std::min(
-                                  estimated_text_width(line_text, result.font_size),
-                                  input.constraints.max_width
-                              )
-                            : estimated_text_width(line_text, result.font_size);
+                            ? std::min(raw_line_width, input.constraints.max_width)
+                            : raw_line_width;
                         result.lines.push_back(
                             TextLayoutLine {
                                 .text_offset = line_offset,
@@ -137,7 +152,63 @@ namespace nandina::text
                         }
                     }
 
-                    result.overflowed = offset < input.text.size() || pending_empty_line;
+                    result.overflowed =
+                        result.overflowed || offset < input.text.size() || pending_empty_line;
+                    if (result.overflowed && input.style.overflow == TextOverflow::ellipsis
+                        && !result.lines.empty())
+                    {
+                        auto& last = result.lines.back();
+                        constexpr std::string_view dots = "...";
+                        const float dots_width = estimated_text_width(dots, result.font_size);
+                        const std::string_view source_slice =
+                            input.text.substr(last.text_offset, last.text_length);
+                        if (!has_width_constraint) {
+                            std::size_t trimmed = source_slice.size();
+                            while (trimmed > 0 && source_slice[trimmed - 1] == ' ') {
+                                --trimmed;
+                            }
+                            const auto kept = source_slice.substr(0, trimmed);
+                            last.text_length = kept.size();
+                            last.visible_text = std::string(kept) + std::string(dots);
+                            last.caret_stops = caret_stops_for(kept, last.text_offset, char_width);
+                            last.size = foundation::NanSize(
+                                estimated_text_width(last.visible_text, result.font_size),
+                                line_height
+                            );
+                        }
+                        else if (dots_width <= input.constraints.max_width + text_layout_epsilon) {
+                            const float budget =
+                                std::max(0.0F, input.constraints.max_width - dots_width);
+                            const auto keep =
+                                static_cast<std::size_t>(std::floor(budget / char_width));
+                            const auto graphemes = foundation::utf8::grapheme_ranges(source_slice);
+                            std::size_t kept_bytes = keep >= graphemes.size()
+                                ? source_slice.size()
+                                : graphemes[keep].offset;
+                            while (kept_bytes > 0 && source_slice[kept_bytes - 1] == ' ') {
+                                --kept_bytes;
+                            }
+                            const auto kept = source_slice.substr(0, kept_bytes);
+                            last.text_length = kept.size();
+                            last.visible_text = std::string(kept) + std::string(dots);
+                            last.caret_stops = caret_stops_for(kept, last.text_offset, char_width);
+                            last.size = foundation::NanSize(
+                                std::min(
+                                    estimated_text_width(last.visible_text, result.font_size),
+                                    input.constraints.max_width
+                                ),
+                                line_height
+                            );
+                        }
+                        else {
+                            // Width cannot even fit "...": fall back to clip.
+                            last.text_length = 0;
+                            last.visible_text.clear();
+                            last.caret_stops = caret_stops_for({}, last.text_offset, char_width);
+                            last.size = foundation::NanSize(0.0F, line_height);
+                        }
+                    }
+
                     float width = 0.0F;
                     for (const auto& line: result.lines) {
                         width = std::max(width, line.size.get_width());
@@ -149,34 +220,38 @@ namespace nandina::text
                     return result;
                 }
 
-                std::string laid_out_text {input.text};
-                std::size_t source_text_length = input.text.size();
+                // TextWrap::no_wrap: strictly single-line (truncate at first '\n' if any).
+                const auto newline = input.text.find('\n');
+                const std::string_view single_source =
+                    newline != std::string_view::npos ? input.text.substr(0, newline) : input.text;
+                std::string laid_out_text {single_source};
+                std::size_t source_text_length = single_source.size();
                 const float unconstrained_width =
-                    estimated_text_width(input.text, input.style.font_size);
+                    estimated_text_width(single_source, input.style.font_size);
 
                 if (has_width_constraint && input.constraints.max_width >= 0.0F
                     && unconstrained_width > input.constraints.max_width + text_layout_epsilon)
                 {
                     result.overflowed = true;
                     const float char_width = std::max(1.0F, input.style.font_size * 0.56F);
-                    if (input.style.overflow == TextOverflow::scale && unconstrained_width > 0.0F) {
-                        result.font_size = std::max(
-                            1.0F,
-                            input.style.font_size
-                                * (input.constraints.max_width / unconstrained_width)
-                        );
-                    }
-                    else if (input.style.overflow == TextOverflow::ellipsis) {
+                    if (input.style.overflow == TextOverflow::ellipsis) {
                         constexpr std::string_view dots = "...";
                         const float dots_width = estimated_text_width(dots, input.style.font_size);
-                        const float budget =
-                            std::max(0.0F, input.constraints.max_width - dots_width);
-                        const auto keep = static_cast<std::size_t>(std::floor(budget / char_width));
-                        const auto graphemes = foundation::utf8::grapheme_ranges(input.text);
-                        source_text_length =
-                            keep >= graphemes.size() ? input.text.size() : graphemes[keep].offset;
-                        laid_out_text = std::string(input.text.substr(0, source_text_length))
-                            + std::string(dots);
+                        if (dots_width <= input.constraints.max_width + text_layout_epsilon) {
+                            const float budget =
+                                std::max(0.0F, input.constraints.max_width - dots_width);
+                            const auto keep =
+                                static_cast<std::size_t>(std::floor(budget / char_width));
+                            const auto graphemes = foundation::utf8::grapheme_ranges(single_source);
+                            source_text_length = keep >= graphemes.size() ? single_source.size()
+                                                                          : graphemes[keep].offset;
+                            laid_out_text = std::string(single_source.substr(0, source_text_length))
+                                + std::string(dots);
+                        }
+                        else {
+                            source_text_length = 0;
+                            laid_out_text.clear();
+                        }
                     }
                 }
 
@@ -193,7 +268,7 @@ namespace nandina::text
                         .text_length = source_text_length,
                         .visible_text = std::move(laid_out_text),
                         .caret_stops = caret_stops_for(
-                            input.text.substr(0, source_text_length),
+                            single_source.substr(0, source_text_length),
                             0,
                             result.font_size * 0.56F
                         ),

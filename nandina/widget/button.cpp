@@ -76,7 +76,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void Button::apply_font_context(text::FontPipelineCache& context) {
+    void Button::apply_font_context(text::FontContext& context) {
         text_.apply_font_context(context);
         mark_layout_dirty();
     }
@@ -171,6 +171,16 @@ namespace nandina::widget
 
     auto Button::font_size() const -> float {
         return text_.font_size();
+    }
+
+    void Button::set_text_wrap(text::TextWrap wrap) {
+        text_wrap_ = wrap;
+        mark_layout_dirty();
+        apply_metrics();
+    }
+
+    auto Button::text_wrap() const -> text::TextWrap {
+        return text_wrap_;
     }
 
     void Button::set_text_overflow(text::TextOverflow overflow) {
@@ -476,8 +486,9 @@ namespace nandina::widget
                 context.font_size_from_context ? context.font_size : style.label.font_size
             ),
             .font = context.font_from_context && !font_explicit_ ? context.font : text_.font(),
+            .wrap = text_wrap_,
             .overflow = text_overflow_,
-            .max_lines = 1,
+            .max_lines = text_wrap_ == text::TextWrap::wrap ? 0 : 1,
             // 对齐来自配方（默认配方写的是 center，与加入对齐之前的样子一致）。
             .align = style.label.align,
         };

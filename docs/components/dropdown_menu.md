@@ -135,7 +135,7 @@ menu->set_override(theme::DropdownMenuRecipeRule {
 
 ## 无障碍
 
-容器自身的展开态用结构化 `state.expanded` 表达（不再借 `state.checked`）。菜单表面报告 `list` 角色并持有焦点。action/submenu 使用 `list_item`，checkbox 和 radio 使用对应角色及 checked 状态，分隔线使用 `separator`，分组标题使用 `static_text`。`shortcut` 进入 hint，禁用条目报告 disabled 且不暴露 activate 动作。条目行与菜单表面均覆写 `on_semantics_action()`：行节点的 `activate` 复用与指针/键盘相同的激活路径（动作/勾选/子菜单展开）。
+容器自身的展开态用结构化 `state.expanded` 表达（不再借 `state.checked`）。菜单表面报告 `menu` 角色并持有焦点。action/submenu 使用 `menu_item`，checkbox 和 radio 使用 `menu_item_checkbox` / `menu_item_radio` 及 checked 状态，分隔线使用 `separator`，分组标题使用 `static_text`。`shortcut` 进入 hint，禁用条目报告 disabled 且不暴露 activate 动作。条目行与菜单表面均覆写 `on_semantics_action()`：行节点的 `activate` 复用与指针/键盘相同的激活路径（动作/勾选/子菜单展开）。
 
 ## 已知空白
 
@@ -143,4 +143,4 @@ menu->set_override(theme::DropdownMenuRecipeRule {
 - 子菜单悬停立即展开，尚未实现延时意图判断或 safe-polygon 轨迹容错；
 - 选择事件只提供 leaf id，尚未提供完整菜单路径事件；
 - 尚未提供打开/关闭和子菜单切换动画；
-- 语义角色集合暂时没有专用 `menu` / `menuitem`，当前使用 `list` / `list_item` 表达。
+- 无其他已知语义角色空白（菜单表面与条目已使用 `menu` / `menu_item` / `menu_item_checkbox` / `menu_item_radio`）。

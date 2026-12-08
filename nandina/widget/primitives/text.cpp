@@ -4,6 +4,7 @@
 
 #include "text.hpp"
 #include "../../render/draw_context.hpp"
+#include "../../text/font_context_access.hpp"
 #include "../../text/font_pipeline.hpp"
 
 #include <algorithm>
@@ -20,8 +21,8 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto
         same_layout_style(const text::TextStyle& left, const text::TextStyle& right) -> bool {
             return left.font_size == right.font_size && left.line_height == right.line_height
-                && left.font == right.font && left.overflow == right.overflow
-                && left.max_lines == right.max_lines;
+                && left.font == right.font && left.wrap == right.wrap
+                && left.overflow == right.overflow && left.max_lines == right.max_lines;
         }
 
         [[nodiscard]] auto same_layout_constraints(
@@ -33,7 +34,7 @@ namespace nandina::widget::primitives
         }
 
         void validate_text_style(text::TextStyle& style) {
-            style.max_lines = std::max(1, style.max_lines);
+            style.max_lines = std::max(0, style.max_lines);
             if (!std::isfinite(style.font_size) || style.font_size <= 0.0F) {
                 throw std::invalid_argument("Text font size must be finite and positive");
             }
@@ -126,6 +127,7 @@ namespace nandina::widget::primitives
         font_family_explicit_ = true;
         font_weight_explicit_ = true;
         font_slant_explicit_ = true;
+        wrap_explicit_ = true;
         overflow_explicit_ = true;
         max_lines_explicit_ = true;
         align_explicit_ = true;
@@ -464,6 +466,32 @@ namespace nandina::widget::primitives
         }
     }
 
+    void Text::set_wrap(const text::TextWrap wrap) {
+        wrap_explicit_ = true;
+        if (style_.wrap == wrap) {
+            return;
+        }
+        style_.wrap = wrap;
+        mark_layout_dirty();
+        update_metrics(last_layout_constraints());
+    }
+
+    void Text::clear_wrap() {
+        if (!wrap_explicit_) {
+            return;
+        }
+        wrap_explicit_ = false;
+        reconcile_style(resolved_style_context());
+    }
+
+    auto Text::has_wrap_override() const noexcept -> bool {
+        return wrap_explicit_;
+    }
+
+    auto Text::wrap() const -> text::TextWrap {
+        return style_.wrap;
+    }
+
     void Text::set_overflow(const text::TextOverflow overflow) {
         overflow_explicit_ = true;
         if (style_.overflow == overflow) {
@@ -491,7 +519,7 @@ namespace nandina::widget::primitives
     }
 
     void Text::set_max_lines(const int lines) {
-        const int clamped = std::max(1, lines);
+        const int clamped = std::max(0, lines);
         max_lines_explicit_ = true;
         if (style_.max_lines == clamped) {
             return;
@@ -581,7 +609,7 @@ namespace nandina::widget::primitives
         update_metrics(last_layout_constraints());
     }
 
-    void Text::apply_font_context(text::FontPipelineCache& context) {
+    void Text::apply_font_context(text::FontContext& context) {
         auto* previous = font_context_;
         font_context_ = &context;
         try {
@@ -801,6 +829,7 @@ namespace nandina::widget::primitives
             .font_family = font_family_explicit_,
             .font_weight = font_weight_explicit_,
             .font_slant = font_slant_explicit_,
+            .wrap = wrap_explicit_,
             .overflow = overflow_explicit_,
             .max_lines = max_lines_explicit_,
             .align = align_explicit_,
@@ -816,6 +845,7 @@ namespace nandina::widget::primitives
         font_family_explicit_ = snapshot.font_family;
         font_weight_explicit_ = snapshot.font_weight;
         font_slant_explicit_ = snapshot.font_slant;
+        wrap_explicit_ = snapshot.wrap;
         overflow_explicit_ = snapshot.overflow;
         max_lines_explicit_ = snapshot.max_lines;
         align_explicit_ = snapshot.align;
@@ -845,6 +875,9 @@ namespace nandina::widget::primitives
         }
         if (!font_slant_explicit_) {
             next.font.slant = fallback.font.slant;
+        }
+        if (!wrap_explicit_) {
+            next.wrap = fallback.wrap;
         }
         if (!overflow_explicit_) {
             next.overflow = fallback.overflow;
@@ -876,7 +909,7 @@ namespace nandina::widget::primitives
 
         std::shared_ptr<text::FontPipeline> next_font_pipeline;
         if (font_changed && !pipeline_explicit_ && font_context_ != nullptr) {
-            auto pipeline = font_context_->get(next.font);
+            auto pipeline = text::detail::FontContextAccess::cache(*font_context_).get(next.font);
             if (!pipeline) {
                 throw std::runtime_error("Text cannot resolve font: " + pipeline.error().message);
             }
@@ -899,7 +932,8 @@ namespace nandina::widget::primitives
         }
         if (next_font_pipeline != nullptr) {
             resolved_font_pipeline_ = std::move(next_font_pipeline);
-            const auto resolved = resolved_font_pipeline_->pipeline();
+            const auto resolved =
+                std::static_pointer_cast<text::FontPipeline>(resolved_font_pipeline_)->pipeline();
             backend_ = resolved.backend;
             renderer_ = resolved.renderer;
             clear_metrics_cache();
@@ -938,9 +972,18 @@ namespace nandina::widget::primitives
             if (same_layout_constraints(entry.constraints, input.constraints)) {
                 return index;
             }
-            // 后端整形与断行只依赖 max_width，不依赖 min_width/min_height/max_height；
-            // 当文本未换行且自然宽 + 1 px ≤ 新 max_width，或新 max_width 仍落在后端证明等价的
-            // 折行宽度区间 [wrap_width_floor, wrap_width_ceiling) 内时，断行与字形结果完全不变。
+            // 后端整形与断行通常只依赖 max_width；但 `wrap + ellipsis` 在有限 `max_height` 下
+            // 会触发高度驱动的末行省略，此时 `max_height` 变化必须纳入命中判定。
+            const bool height_sensitive = input.style.wrap == text::TextWrap::wrap
+                && input.style.overflow == text::TextOverflow::ellipsis;
+            const bool height_matches = !height_sensitive
+                || entry.constraints.max_height == input.constraints.max_height
+                || (!entry.result.overflowed
+                    && (!std::isfinite(input.constraints.max_height)
+                        || entry.natural_height <= input.constraints.max_height));
+            if (!height_matches) {
+                continue;
+            }
             const bool same_max_w = entry.constraints.max_width == input.constraints.max_width;
             const bool fits_unwrapped = entry.unwrapped
                 && (!std::isfinite(input.constraints.max_width)
@@ -979,9 +1022,13 @@ namespace nandina::widget::primitives
             natural_height += line.size.get_height();
         }
         const auto newline_count = static_cast<std::size_t>(std::ranges::count(input.text, '\n'));
+        const bool height_sensitive = input.style.wrap == text::TextWrap::wrap
+            && input.style.overflow == text::TextOverflow::ellipsis;
         const bool unwrapped = !result.overflowed && result.lines.size() == newline_count + 1
             && (!std::isfinite(input.constraints.max_width)
-                || natural_width + 1.0F <= input.constraints.max_width);
+                || natural_width + 1.0F <= input.constraints.max_width)
+            && (!height_sensitive || !std::isfinite(input.constraints.max_height)
+                || natural_height <= input.constraints.max_height);
         const std::uint64_t generation = ++metrics_cache_generation_;
 
         const auto bytes = metrics_entry_bytes(input.text, result);
@@ -1093,12 +1140,13 @@ namespace nandina::widget::primitives
         if (pipeline_explicit_ || font_context_ == nullptr) {
             return;
         }
-        auto pipeline = font_context_->get(style_.font);
+        auto pipeline = text::detail::FontContextAccess::cache(*font_context_).get(style_.font);
         if (!pipeline) {
             throw std::runtime_error("Text cannot resolve font: " + pipeline.error().message);
         }
         resolved_font_pipeline_ = std::move(*pipeline);
-        const auto resolved = resolved_font_pipeline_->pipeline();
+        const auto resolved =
+            std::static_pointer_cast<text::FontPipeline>(resolved_font_pipeline_)->pipeline();
         backend_ = resolved.backend;
         renderer_ = resolved.renderer;
         // 从 fallback 后端切到真实字体后端：清缓存（后端不在键里）。

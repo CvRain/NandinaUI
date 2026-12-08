@@ -7,21 +7,31 @@
 schema = 1
 
 [[headers]]
-path = "nandina/resource/resource_package_format.hpp"
-level = "experimental"
-reason = "Shared SQLite package protocol for runtime readers and resource build tools"
-
-[[headers]]
 path = "nandina/app/application_config.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/async_scope.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/app/detail/application_font_access.hpp"
+level = "internal"
+reason = "Internal bridge to NanApplication font services for NanWindow, probes, and white-box tests"
 
 [[headers]]
 path = "nandina/app/detail/linux_clipboard.hpp"
 level = "internal"
+
+[[headers]]
+path = "nandina/text/font_context.hpp"
+level = "public"
+reason = "Opaque framework-owned font pipeline context (no FreeType/HarfBuzz/GlyphAtlas types)"
+
+[[headers]]
+path = "nandina/text/font_context_access.hpp"
+level = "internal"
+reason = "Internal factory/access for the opaque FontContext"
 
 [[headers]]
 path = "nandina/app/detail/linux_system_preferences.hpp"
@@ -42,193 +52,196 @@ path = "nandina/app/detail/sdl_text_input_service.hpp"
 level = "internal"
 
 [[headers]]
-path = "nandina/app/nan_application.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/app/nan_page.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/app/nan_router.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/app/nan_store.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/app/nan_window.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/app/platform_window.hpp"
-level = "experimental"
-reason = "自定义宿主与平台适配器的注入点；D8 会调整输入模型"
-
-[[headers]]
 path = "nandina/app/detail/windows_system_text_scale.hpp"
 level = "internal"
 reason = "Windows registry-backed OS preference source; only meaningful on _WIN32"
 
 [[headers]]
-path = "nandina/app/system_preferences.hpp"
-level = "experimental"
-reason = "Host-injected OS preferences (accessibility text scale, color appearance, reduced motion); the source protocol may grow"
+path = "nandina/app/nan_application.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/app/nan_page.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/app/nan_router.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/app/nan_store.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/app/nan_window.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/app/platform_window.hpp"
+level = "public"
+reason = "Custom host and platform window adapter contract"
 
 [[headers]]
 path = "nandina/app/root_view.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/router_outlet.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/shell_context.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/app/system_preferences.hpp"
+level = "public"
+reason = "Host-injected OS preferences contract (accessibility text scale, color appearance, reduced motion)"
 
 [[headers]]
 path = "nandina/app/ui_dispatcher.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/viewport_scaling.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/window_config.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/app/window_metrics.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/foundation/contrast.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/composition.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
-path = "nandina/foundation/named_color.hpp"
-level = "experimental"
+path = "nandina/foundation/contrast.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/geometry.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/input.hpp"
-level = "experimental"
-reason = "Framework-owned physical and logical keyboard identities; P3.1b breaking input contract"
+level = "public"
+reason = "Framework-owned physical and logical keyboard and pointer input identities"
 
 [[headers]]
 path = "nandina/foundation/json.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/layout_constraints.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/animated_property.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/behavior.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/easing.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/keyframes.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/spec.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/spring.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/motion/tween.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/foundation/named_color.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/nan_logger.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/nandina_color.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/nandina_color_space.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/transform2d.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/foundation/utf8.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/physics2d/physics_world2d.hpp"
 level = "experimental"
+reason = "Optional 2D physics integration built behind physics2d feature"
 requires = "physics2d"
 
 [[headers]]
 path = "nandina/reactive/batch.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/computed.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/effect.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/event.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/graph.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/property.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/reactive.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/scope.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/reactive/signal.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/render/backends/sdf_primitive_geometry.hpp"
-level = "experimental"
+level = "internal"
+reason = "Internal SDF primitive geometry coverage helper for render backends"
 
 [[headers]]
 path = "nandina/render/backends/sdf_rounded_spirv.hpp"
-level = "experimental"
+level = "internal"
+reason = "Internal precompiled SPIR-V bytecode for SDL GPU SDF rounded-rect shader"
 
 [[headers]]
 path = "nandina/render/backends/sdl_device.hpp"
@@ -237,7 +250,7 @@ reason = "SDL3 backend implementation detail; it requires SDL3 headers and is on
 
 [[headers]]
 path = "nandina/render/clip_stack.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/render/detail/parameter_state_cache.hpp"
@@ -245,11 +258,11 @@ level = "internal"
 
 [[headers]]
 path = "nandina/render/draw_context.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/render/image_decoder.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/render/recording_device.hpp"
@@ -258,396 +271,448 @@ reason = "取证格式与成本不是对外契约；外部可用公共 IRenderDe
 
 [[headers]]
 path = "nandina/render/render_device.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/render/texture_cache.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/backends/builtin_backend.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/backends/directory_backend.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/backends/memory_backend.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/backends/sqlite_backend.hpp"
 level = "experimental"
+reason = "Optional SQLite resource package reader behind resource_sqlite feature"
 
 [[headers]]
 path = "nandina/resource/build_location.hpp"
 level = "experimental"
+reason = "Development build-tree resource location metadata reader"
 
 [[headers]]
 path = "nandina/resource/file_resource_stream.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/platform_resource_locator.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/resource.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/resource_backend.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/resource_manager.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/resource_manifest.hpp"
 level = "experimental"
+reason = "Resource packaging manifest model shared by build tools"
+
+[[headers]]
+path = "nandina/resource/resource_package_format.hpp"
+level = "experimental"
+reason = "Shared SQLite package protocol for runtime readers and resource build tools"
 
 [[headers]]
 path = "nandina/resource/resource_scanner.hpp"
 level = "experimental"
+reason = "Resource source directory scanner for build-time packaging"
 
 [[headers]]
 path = "nandina/resource/resource_stream.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/resource/resource_uri.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/anchor_canvas.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/anchors.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/animation_clip.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/animation_group.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/animation_host.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/canvas_layer.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/clipboard.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/control.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/scene/frame_scheduler.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/focus_hint.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/scene/frame_scheduler.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/input_event.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/scene/text_input_service.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/node.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/node2d.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/node_presentation.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/node_ref.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/overlay_host.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/property_endpoint.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/scene_tree.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/scene/text_input_service.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/scene/visual_property.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/semantics/semantics.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/text/font_synthesis.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/text/font_face.hpp"
 level = "experimental"
+reason = "Low-level FreeType-backed font face and rasterizer abstraction"
 
 [[headers]]
 path = "nandina/text/font_family.hpp"
 level = "experimental"
+reason = "Low-level font family registry; application callers use NanApplication::register_font_family()"
 
 [[headers]]
 path = "nandina/text/font_loader.hpp"
 level = "experimental"
+reason = "Low-level font face loader and LRU cache; internal to NanApplication"
 
 [[headers]]
 path = "nandina/text/font_pipeline.hpp"
 level = "experimental"
+reason = "Low-level shaping + glyph-atlas pipeline cache bound to a render device"
+
+[[headers]]
+path = "nandina/text/font_synthesis.hpp"
+level = "experimental"
+reason = "Low-level synthetic bold/oblique parameters for single-face font families"
 
 [[headers]]
 path = "nandina/text/glyph_atlas.hpp"
 level = "experimental"
+reason = "Low-level CPU glyph atlas packer and texture bridge"
 
 [[headers]]
 path = "nandina/text/glyph_run_renderer.hpp"
 level = "experimental"
+reason = "Low-level shaped glyph run renderer over GlyphAtlasTexture"
 
 [[headers]]
 path = "nandina/text/harfbuzz_text_backend.hpp"
 level = "experimental"
+reason = "Concrete HarfBuzz + FriBidi text shaping backend implementation"
 
 [[headers]]
 path = "nandina/text/line_break.hpp"
 level = "experimental"
+reason = "Low-level UAX #14 line-breaking utility"
 
 [[headers]]
 path = "nandina/text/system_fonts.hpp"
 level = "experimental"
+reason = "Platform system font discovery and CJK fallback helper"
 
 [[headers]]
 path = "nandina/text/text_layout.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/text/text_layout_backend.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/appearance.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/builtin_themes.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/design_system.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/font_request.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/motion.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/nan_style.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/style_context.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/style_document.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/theme.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/theme_manager.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/theme_presentation.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/theme/theme_observation.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/contrast_diagnostics.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/design_system.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/font_request.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/motion.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/nan_style.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/style_context.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/style_document.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/theme.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/theme_manager.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/theme_observation.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/theme/theme_presentation.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/theme_scheme.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/tokens.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/typography_scale.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/theme/visual_state.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/accordion.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/alert.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/alert_dialog.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/animation_authoring.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/aspect_ratio.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/authoring.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/avatar.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/badge.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/bindable_rect.hpp"
 level = "experimental"
+reason = "Minimal reactive control sample; not part of the frozen 1.0 widget set"
 
 [[headers]]
 path = "nandina/widget/breadcrumb.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/build_context.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/builtin_component_traits.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/button.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/button_group.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/card.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/checkbox.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/chip.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/collapsible.hpp"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/combobox.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/command_palette.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/component_traits.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/context_menu.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/controls.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/data_identity.hpp"
+level = "public"
+reason = "Public RowId/ColumnId/CellId and ModelIndex identity types for data views"
+
+[[headers]]
+path = "nandina/widget/data_table.hpp"
+level = "public"
+reason = "Public virtualized DataTable widget; ItemHost remains internal"
+
+[[headers]]
+path = "nandina/widget/data_table_column.hpp"
+level = "public"
+reason = "Public DataTableColumn and SortSpec authoring API"
 
 [[headers]]
 path = "nandina/widget/declarative.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/dialog.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/divider.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/drag_controller.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/dropdown_menu.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/empty_state.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/gesture_area.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/grid.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/grid_navigation.hpp"
+level = "public"
+reason = "Public 2D grid keyboard navigation contract for DataTable"
+
+[[headers]]
+path = "nandina/widget/header_delegate.hpp"
+level = "public"
+reason = "Public IHeaderDelegate extension point for DataTable headers"
 
 [[headers]]
 path = "nandina/widget/hover_card.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/image.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/internal/alert_dismiss_button.hpp"
 level = "internal"
-
-[[headers]]
-path = "nandina/widget/overlay_placement.hpp"
-level = "experimental"
-reason = "Public placement/alignment vocabulary for anchored overlays (Popover/HoverCard/DropdownMenu); values may grow"
 
 [[headers]]
 path = "nandina/widget/internal/anchored_positioner.hpp"
@@ -671,60 +736,12 @@ path = "nandina/widget/internal/focus_scope.hpp"
 level = "internal"
 
 [[headers]]
-path = "nandina/widget/internal/text_style_bridge.hpp"
+path = "nandina/widget/internal/inset_validation.hpp"
 level = "internal"
-
-[[headers]]
-path = "nandina/widget/data_identity.hpp"
-level = "experimental"
-reason = "RowId/ColumnId/CellId、ModelIndex 与 std::hash 是 DataTable/ListView/TreeView 公共作者 API"
-
-[[headers]]
-path = "nandina/widget/grid_navigation.hpp"
-level = "experimental"
-reason = "GridNavigation 是二维数据视图的 experimental 作者/宿主协议"
-
-[[headers]]
-path = "nandina/widget/data_table.hpp"
-level = "experimental"
-reason = "DataTable 是 experimental 虚拟化数据表格组件；ItemHost/DataTableHeaderHost 保持内部实现细节"
-
-[[headers]]
-path = "nandina/widget/data_table_column.hpp"
-level = "experimental"
-reason = "DataTableColumn/SortSpec 与列构造糖是 experimental 列作者 API"
-
-[[headers]]
-path = "nandina/widget/header_delegate.hpp"
-level = "experimental"
-reason = "IHeaderDelegate/HeaderBinding 是 experimental 表头作者扩展点"
-
-[[headers]]
-path = "nandina/widget/item_delegate.hpp"
-level = "experimental"
-reason = "IItemDelegate/ItemBinding/TypedItemDelegate/TextItemDelegate 是 experimental 单元格与行作者扩展点"
+reason = "Shared validation for author-controlled Surface/Card content insets"
 
 [[headers]]
 path = "nandina/widget/internal/item_host.hpp"
-level = "internal"
-
-[[headers]]
-path = "nandina/widget/row_model.hpp"
-level = "experimental"
-reason = "IRowModel/RowModelBase/TypedRowModelBase 是 experimental 行模型作者协议"
-
-[[headers]]
-path = "nandina/widget/tree_model.hpp"
-level = "experimental"
-reason = "ITreeModel/TypedTreeModelBase 是 experimental 树形行模型作者协议"
-
-[[headers]]
-path = "nandina/widget/table_selection_model.hpp"
-level = "experimental"
-reason = "TableSelectionModel 是 experimental 二维选择作者/宿主协议"
-
-[[headers]]
-path = "nandina/widget/internal/track_solver.hpp"
 level = "internal"
 
 [[headers]]
@@ -733,188 +750,209 @@ level = "internal"
 reason = "Pure popup scroll/placement math shared by menu-like popup surfaces; no public API"
 
 [[headers]]
+path = "nandina/widget/internal/text_style_bridge.hpp"
+level = "internal"
+
+[[headers]]
+path = "nandina/widget/internal/track_solver.hpp"
+level = "internal"
+
+[[headers]]
 path = "nandina/widget/internal/uniform_row_window.hpp"
 level = "internal"
 reason = "Uniform-row window math shared by DataTable/ListView/TreeView implementations; no longer included by public headers"
 
 [[headers]]
+path = "nandina/widget/item_delegate.hpp"
+level = "public"
+reason = "Public IItemDelegate and TextItemDelegate extension points for data views"
+
+[[headers]]
 path = "nandina/widget/label.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/layout.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/list_view.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/tree_view.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/menu_item.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/overlay_placement.hpp"
+level = "public"
+reason = "Public placement and alignment vocabulary for anchored overlays"
 
 [[headers]]
 path = "nandina/widget/pagination.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/pointer_area.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/popover.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/arc_painter.hpp"
 level = "experimental"
+reason = "Low-level widget painter helper; concrete styling goes through theme recipes"
 
 [[headers]]
 path = "nandina/widget/primitives/box_painter.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/box_presentation.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/editable_text.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/focus_ring_painter.hpp"
 level = "experimental"
+reason = "Low-level widget focus-ring painter helper"
 
 [[headers]]
 path = "nandina/widget/primitives/pressable.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/ripple_painter.hpp"
 level = "experimental"
+reason = "Low-level widget ripple painter helper"
 
 [[headers]]
 path = "nandina/widget/primitives/shadow_painter.hpp"
 level = "experimental"
+reason = "Low-level widget soft-shadow painter helper"
 
 [[headers]]
 path = "nandina/widget/primitives/text.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/primitives/text_presentation.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/progress_bar.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/radio_button.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/radio_group.hpp"
-level = "experimental"
+level = "public"
 
 [[headers]]
 path = "nandina/widget/reactive_control.hpp"
 level = "experimental"
-
-[[headers]]
-path = "nandina/widget/roving_focus.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/scroll_view.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/selection_model.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/select.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/skeleton.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/slider.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/spinner.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/switch.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/tabs.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/text_area.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/text_field.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/toggle.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/toggle_group.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/tooltip.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/visual_property.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/surface.hpp"
-level = "experimental"
-reason = "Single-child surface layout primitive, available via BuildContext.surface"
-
-[[headers]]
-path = "nandina/widget/internal/inset_validation.hpp"
-level = "internal"
-reason = "Shared validation for author-controlled Surface/Card content insets"
-
-[[headers]]
-path = "nandina/widget/table.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/collapsible.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/accordion.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/sheet.hpp"
-level = "experimental"
-
-[[headers]]
-path = "nandina/widget/aspect_ratio.hpp"
-level = "experimental"
+reason = "Low-level reactive control base helper; prefer BuildContext authoring"
 
 [[headers]]
 path = "nandina/widget/resizable.hpp"
-level = "experimental"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/roving_focus.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/row_model.hpp"
+level = "public"
+reason = "Public IRowModel and TypedRowModelBase data-view model contracts"
+
+[[headers]]
+path = "nandina/widget/scroll_view.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/select.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/selection_model.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/sheet.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/skeleton.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/slider.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/spinner.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/surface.hpp"
+level = "public"
+reason = "Single-child surface layout primitive, available via BuildContext.surface"
+
+[[headers]]
+path = "nandina/widget/switch.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/table.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/table_selection_model.hpp"
+level = "public"
+reason = "Public 2D TableSelectionModel contract for DataTable"
+
+[[headers]]
+path = "nandina/widget/tabs.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/text_area.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/text_field.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/toggle.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/toggle_group.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/tooltip.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/tree_model.hpp"
+level = "public"
+reason = "Public ITreeModel and TypedTreeModelBase hierarchical model contracts"
+
+[[headers]]
+path = "nandina/widget/tree_view.hpp"
+level = "public"
+
+[[headers]]
+path = "nandina/widget/visual_property.hpp"
+level = "public"

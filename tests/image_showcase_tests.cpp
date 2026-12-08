@@ -222,8 +222,6 @@ TEST_CASE(
         {},
         &resources,
         nullptr,
-        nullptr,
-        nullptr,
         &themes,
     };
 

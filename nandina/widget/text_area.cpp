@@ -180,7 +180,7 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
-    void TextArea::apply_font_context(text::FontPipelineCache& context) {
+    void TextArea::apply_font_context(text::FontContext& context) {
         edit_.apply_font_context(context);
         placeholder_.apply_font_context(context);
         mark_layout_dirty();
@@ -454,9 +454,10 @@ namespace nandina::widget
             .color = text_color,
             .font_size = font_size,
             .font = font,
-            .overflow = text::TextOverflow::wrap,
-            // 不设行数上限：多行布局必须覆盖全部内容，滚动由外壳负责。
-            .max_lines = std::numeric_limits<int>::max(),
+            .wrap = text::TextWrap::wrap,
+            .overflow = text::TextOverflow::clip,
+            // 0 = 不设行数上限：多行布局必须覆盖全部内容，滚动由外壳负责。
+            .max_lines = 0,
         };
         text::TextStyle placeholder_style {
             .color = context.text_color_from_context ? context.text_color : style.placeholder.color,
