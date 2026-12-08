@@ -21,8 +21,58 @@
 
 namespace nandina::widget
 {
-    namespace
-    {} // namespace
+    class Tabs::TabSemanticsNode final: public scene::NanControl {
+    public:
+        TabSemanticsNode(Tabs* owner, const std::size_t index): owner_(owner), index_(index) {}
+
+        void detach_owner() noexcept {
+            owner_ = nullptr;
+        }
+
+        void set_index(const std::size_t index) noexcept {
+            index_ = index;
+        }
+
+        [[nodiscard]] auto contains_point(foundation::NanPoint) const -> bool override {
+            return false;
+        }
+
+        [[nodiscard]] auto semantics_properties() const -> semantics::Properties override {
+            if (owner_ == nullptr || index_ >= owner_->labels_.size()) {
+                return {};
+            }
+            const bool selected = owner_->selected_index_ == static_cast<int>(index_);
+            const bool disabled = owner_->disabled_;
+            return {
+                .role = semantics::Role::tab,
+                .label = owner_->labels_[index_],
+                .state =
+                    {
+                        .focusable = false,
+                        .focused = owner_->focused_ && selected && !disabled,
+                        .disabled = disabled,
+                        .selected = selected,
+                    },
+                .actions = disabled ? semantics::Action::none : semantics::Action::activate,
+            };
+        }
+
+        auto on_semantics_action(const semantics::ActionRequest& request) -> bool override {
+            if (owner_ == nullptr || owner_->disabled_
+                || request.action != semantics::Action::activate
+                || index_ >= owner_->labels_.size())
+            {
+                return false;
+            }
+            const auto owner_guard = owner_->weak_from_this().lock();
+            owner_->select(static_cast<int>(index_));
+            return true;
+        }
+
+    private:
+        Tabs* owner_ = nullptr;
+        std::size_t index_ = 0;
+    };
 
     Tabs::Tabs(std::vector<std::string> labels, theme::NanTheme theme): labels_(std::move(labels)) {
         system_ = theme::design_system_shared_from_theme(theme);
@@ -30,6 +80,15 @@ namespace nandina::widget
         rebuild_texts();
         apply_text_styles();
         measure_labels();
+        layout_tab_semantics_nodes();
+    }
+
+    Tabs::~Tabs() {
+        for (const auto& node: tab_nodes_) {
+            if (node != nullptr) {
+                node->detach_owner();
+            }
+        }
     }
 
     auto Tabs::create(std::vector<std::string> labels, theme::NanTheme theme)
@@ -76,6 +135,7 @@ namespace nandina::widget
         selected_index_ = clamped;
         apply_text_styles();
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        mark_tab_semantics_dirty();
     }
 
     auto Tabs::selected_index() const -> int {
@@ -117,6 +177,7 @@ namespace nandina::widget
             }
         }
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        mark_tab_semantics_dirty();
     }
 
     auto Tabs::disabled() const -> bool {
@@ -224,11 +285,13 @@ namespace nandina::widget
         if (event.type() == scene::EventType::focus_enter) {
             focused_ = !disabled_;
             mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+            mark_tab_semantics_dirty();
             return false;
         }
         if (event.type() == scene::EventType::focus_leave) {
             focused_ = false;
             mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+            mark_tab_semantics_dirty();
             return false;
         }
         if (disabled_) {
@@ -386,10 +449,16 @@ namespace nandina::widget
         );
     }
 
+    void Tabs::on_layout() {
+        apply_text_styles();
+        measure_labels();
+        layout_tab_semantics_nodes();
+    }
+
     auto Tabs::semantics_properties() const -> semantics::Properties {
         const bool interactive = !disabled_ && !labels_.empty();
         return {
-            .role = semantics::Role::tab,
+            .role = semantics::Role::tab_list,
             .label = std::string(selected_label()),
             .value = std::to_string(selected_index_),
             .state =
@@ -397,7 +466,6 @@ namespace nandina::widget
                     .focusable = interactive,
                     .focused = focused_,
                     .disabled = disabled_,
-                    .selected = true,
                 },
             .actions = interactive ? (semantics::Action::focus | semantics::Action::increment
                                       | semantics::Action::decrement | semantics::Action::set_value)
@@ -438,6 +506,55 @@ namespace nandina::widget
             label_texts_.push_back(std::make_shared<primitives::Text>(label));
         }
         tab_offsets_.assign(labels_.size(), 0.0F);
+        sync_tab_semantics_nodes();
+    }
+
+    void Tabs::sync_tab_semantics_nodes() {
+        while (tab_nodes_.size() > labels_.size()) {
+            auto node = std::move(tab_nodes_.back());
+            tab_nodes_.pop_back();
+            if (node != nullptr) {
+                node->detach_owner();
+                if (node->parent() == this) {
+                    if (is_inside_tree()) {
+                        remove_and_delete(*node);
+                    }
+                    else {
+                        (void)remove_child(*node);
+                    }
+                }
+            }
+        }
+        for (std::size_t i = 0; i < tab_nodes_.size(); ++i) {
+            tab_nodes_[i]->set_index(i);
+            tab_nodes_[i]->mark_dirty(scene::DirtyFlags::semantics);
+        }
+        while (tab_nodes_.size() < labels_.size()) {
+            const std::size_t index = tab_nodes_.size();
+            auto node = std::make_shared<TabSemanticsNode>(this, index);
+            add_child(node);
+            tab_nodes_.push_back(std::move(node));
+        }
+    }
+
+    void Tabs::mark_tab_semantics_dirty() {
+        for (const auto& node: tab_nodes_) {
+            if (node != nullptr) {
+                node->mark_dirty(scene::DirtyFlags::semantics);
+            }
+        }
+    }
+
+    void Tabs::layout_tab_semantics_nodes() {
+        const float tab_height = std::max(0.0F, height());
+        const std::size_t count =
+            std::min({tab_nodes_.size(), label_texts_.size(), tab_offsets_.size()});
+        for (std::size_t i = 0; i < count; ++i) {
+            const float tab_width = std::max(0.0F, label_texts_[i]->measured_text_width());
+            tab_nodes_[i]->layout_to(
+                foundation::NanRect::from_xywh(tab_offsets_[i], 0.0F, tab_width, tab_height)
+            );
+        }
     }
 
     void Tabs::sync_roving() {

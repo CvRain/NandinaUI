@@ -51,6 +51,7 @@ namespace nandina::widget
         }
 
         auto make_request(
+            TreeView& view,
             IRowModel& model,
             const std::shared_ptr<IItemDelegate>& delegate,
             const std::size_t model_row,
@@ -58,6 +59,45 @@ namespace nandina::widget
             const std::size_t display_row,
             const ItemState state
         ) -> ItemHost::ItemRequest {
+            const bool view_focused =
+                view.get_tree() != nullptr && view.get_tree()->focused_node() == &view;
+            semantics::Action actions = semantics::Action::activate;
+            if (state.has_children) {
+                actions |=
+                    state.expanded ? semantics::Action::decrement : semantics::Action::increment;
+            }
+            std::weak_ptr<scene::NanNode> weak_view = view.weak_from_this();
+            ItemHost::ItemSemantics semantics {
+                .role = semantics::Role::tree_item,
+                .selected = state.selected,
+                .expanded = state.has_children ? std::optional<bool>(state.expanded) : std::nullopt,
+                .focused = view_focused && state.current,
+                .actions = actions,
+                .on_action = [weak_view = std::move(weak_view),
+                              id](const semantics::ActionRequest& request) -> bool {
+                    const auto owner = weak_view.lock();
+                    if (!owner) {
+                        return false;
+                    }
+                    auto* tree_view = static_cast<TreeView*>(owner.get());
+                    if (!tree_view->display_row_for(id).has_value()) {
+                        return false;
+                    }
+                    if (request.action == semantics::Action::increment) {
+                        return tree_view->expand(id);
+                    }
+                    if (request.action == semantics::Action::decrement) {
+                        return tree_view->collapse(id);
+                    }
+                    if (request.action != semantics::Action::activate) {
+                        return false;
+                    }
+                    if (auto* tree = tree_view->get_tree()) {
+                        tree->set_focus(tree_view);
+                    }
+                    return tree_view->select(id);
+                },
+            };
             return ItemHost::ItemRequest {
                 .id = CellId {.row = id, .column = ColumnId {}},
                 .model = &model,
@@ -67,6 +107,7 @@ namespace nandina::widget
                 .column = nullptr,
                 .state = state,
                 .delegate = delegate,
+                .semantics = std::move(semantics),
             };
         }
 
@@ -608,6 +649,7 @@ namespace nandina::widget
                 continue;
             }
             requests.push_back(make_request(
+                *this,
                 *model_,
                 delegate_,
                 visible.model_row,
@@ -771,6 +813,7 @@ namespace nandina::widget
         for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             requests.push_back(make_request(
+                *this,
                 *model_,
                 delegate_,
                 visible.model_row,
@@ -1026,6 +1069,7 @@ namespace nandina::widget
         for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
             requests.push_back(make_request(
+                *this,
                 *model_,
                 delegate_,
                 visible.model_row,
@@ -1060,15 +1104,26 @@ namespace nandina::widget
         const std::size_t end = std::min(visible_end_, visible_rows_.size());
         for (std::size_t display = visible_first_; display < end; ++display) {
             const auto& visible = visible_rows_[display];
-            if (auto* node = host_->node_for(CellId {.row = visible.row, .column = ColumnId {}});
-                node != nullptr)
-            {
-                const auto rect = foundation::NanRect::from_xywh(
-                    content_x(visible.depth),
-                    static_cast<float>(display) * row_height_ - scroll_offset_,
-                    content_width(visible.depth),
-                    row_height_
+            const CellId key {.row = visible.row, .column = ColumnId {}};
+            const float row_y = static_cast<float>(display) * row_height_ - scroll_offset_;
+            const float indent = content_x(visible.depth);
+            const float item_width = content_width(visible.depth);
+            if (auto* slot = host_->slot_for(key); slot != nullptr) {
+                slot->layout_to(
+                    foundation::NanRect::from_xywh(0.0F, row_y, viewport_width, row_height_)
                 );
+                if (auto* node = host_->node_for(key); node != nullptr) {
+                    const auto local_rect =
+                        foundation::NanRect::from_xywh(indent, 0.0F, item_width, row_height_);
+                    (void)node->measure_layout(
+                        foundation::NanLayoutConstraints::tight(local_rect.get_size())
+                    );
+                    node->layout_to(local_rect);
+                }
+            }
+            else if (auto* node = host_->node_for(key); node != nullptr) {
+                const auto rect =
+                    foundation::NanRect::from_xywh(indent, row_y, item_width, row_height_);
                 (void)node->measure_layout(
                     foundation::NanLayoutConstraints::tight(rect.get_size())
                 );
@@ -1088,6 +1143,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::tree,
             .state = {.focusable = true, .focused = focused_now},
+            .actions = semantics::Action::focus,
         };
     }
 
@@ -1144,6 +1200,13 @@ namespace nandina::widget
     }
 
     auto TreeView::on_input(scene::InputEvent& event) -> bool {
+        if (event.type() == scene::EventType::focus_enter
+            || event.type() == scene::EventType::focus_leave)
+        {
+            mark_dirty(scene::DirtyFlags::semantics);
+            refresh_item_states();
+            return false;
+        }
         if (event.type() == scene::EventType::mouse_button) {
             auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
             if (mouse.button() != scene::MouseButtonEvent::Button::left || !mouse.is_pressed()) {

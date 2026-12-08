@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-08 v1.0 收口批 3B-2（提交本批）：`Tabs` / `ListView` / `TreeView` 子项语义收口与延迟 `add_child` 保序修复
+（无新增头文件，无公共签名破坏性变更；header surface 保持 **225 = 178 public + 22 experimental + 25 internal**）：
+- `Tabs`：根容器角色由 `Role::tab` 升级为 `Role::tab_list`（保留 `label`/`value`/`focus|increment|decrement|set_value`），为每个标签挂载非指针拦截的子 `Role::tab` 语义节点（独立边界、`selected`/`focused`/`disabled`、owner-release 安全 `Action::activate`）。
+- `ItemHost`（internal）：新增可选 `ItemSemantics` 行包装槽 `SemanticSlot`（`contains_point()==false` 不拦截指针命中、维持显示序 child 顺序、不改变 `node_for()` / `row_node()` 返回值，`DataTable` 保持零额外节点）。
+- `ListView` / `TreeView`：根容器补齐 `Action::focus` 与 `focus_enter`/`focus_leave` 语义刷新；可见行分别包装为 `Role::list_item`（`selected`/`focused`/`Action::activate`）与 `Role::tree_item`（`selected`/`focused`、分支行 `expanded` 与 `Action::increment`/`decrement` 展开收起），全部回调 owner-release 安全。至此 `semantics::Role` 全部 33 个枚举值均已接线，无未消费角色。
+- `NanNode::add_child()` 修复延迟变更期间捕获过期 `children_.size()` 导致多次 `add_child()` 逆序插入的问题（改为 `insert_child(npos, ...)`）。
+
 2026-12-07 v1.0 收口批 3：D6 文本/锚点契约冻结、核心语义角色冻结与 H1+ 字体解耦 / 1.0 `public` 升格
 （破坏性 API 冻结，新增公开 opaque `text/font_context.hpp`、internal 桥接头 `app/detail/application_font_access.hpp` 与 `text/font_context_access.hpp`，2 个 SDF 渲染后端头降为 internal，核心公开闭集升格为 `public`；header surface **225 = 178 public + 22 experimental + 25 internal**）：
 - **3A-1 / 3A-2（D6 文本换行/截断拆分与 `anchor_to` 重命名）**：

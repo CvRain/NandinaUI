@@ -49,12 +49,40 @@ namespace nandina::widget
         }
 
         auto make_request(
+            ListView& view,
             IRowModel& model,
             const std::shared_ptr<IItemDelegate>& delegate,
             const std::size_t row,
             const RowId id,
             const ItemState state
         ) -> ItemHost::ItemRequest {
+            const bool view_focused =
+                view.get_tree() != nullptr && view.get_tree()->focused_node() == &view;
+            std::weak_ptr<scene::NanNode> weak_view = view.weak_from_this();
+            ItemHost::ItemSemantics semantics {
+                .role = semantics::Role::list_item,
+                .selected = state.selected,
+                .focused = view_focused && state.current,
+                .actions = semantics::Action::activate,
+                .on_action = [weak_view = std::move(weak_view),
+                              id](const semantics::ActionRequest& request) -> bool {
+                    if (request.action != semantics::Action::activate) {
+                        return false;
+                    }
+                    const auto owner = weak_view.lock();
+                    if (!owner) {
+                        return false;
+                    }
+                    auto* list = static_cast<ListView*>(owner.get());
+                    if (!list->display_row_for(id).has_value()) {
+                        return false;
+                    }
+                    if (auto* tree = list->get_tree()) {
+                        tree->set_focus(list);
+                    }
+                    return list->select(id);
+                },
+            };
             return ItemHost::ItemRequest {
                 // 1D 列表没有列：空 ColumnId 只作为 ItemHost 的键，ItemBinding 中 column 为 nullptr。
                 .id = CellId {.row = id, .column = ColumnId {}},
@@ -65,6 +93,7 @@ namespace nandina::widget
                 .column = nullptr,
                 .state = state,
                 .delegate = delegate,
+                .semantics = std::move(semantics),
             };
         }
     } // namespace
@@ -453,7 +482,9 @@ namespace nandina::widget
                 continue;
             }
             const RowId id = model_->row_id(row);
-            requests.push_back(make_request(*model_, delegate_, row, id, item_state_for(id)));
+            requests.push_back(
+                make_request(*this, *model_, delegate_, row, id, item_state_for(id))
+            );
         }
         if (!requests.empty()) {
             host_->update_items(requests);
@@ -491,7 +522,9 @@ namespace nandina::widget
         }
         for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
-            requests.push_back(make_request(*model_, delegate_, row, id, item_state_for(id)));
+            requests.push_back(
+                make_request(*this, *model_, delegate_, row, id, item_state_for(id))
+            );
         }
         if (!requests.empty()) {
             host_->update_items(requests);
@@ -679,7 +712,9 @@ namespace nandina::widget
         }
         for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
-            requests.push_back(make_request(*model_, delegate_, row, id, item_state_for(id)));
+            requests.push_back(
+                make_request(*this, *model_, delegate_, row, id, item_state_for(id))
+            );
         }
         host_->set_items(requests);
     }
@@ -699,19 +734,29 @@ namespace nandina::widget
         const std::size_t end = std::min(visible_end_, model_->row_count());
         for (std::size_t row = visible_first_; row < end; ++row) {
             const RowId id = model_->row_id(row);
-            if (auto* node = host_->node_for(CellId {.row = id, .column = ColumnId {}});
-                node != nullptr)
-            {
-                const auto rect = foundation::NanRect::from_xywh(
-                    0.0F,
-                    static_cast<float>(row) * row_height_ - scroll_offset_,
-                    viewport_width,
-                    row_height_
-                );
+            const CellId key {.row = id, .column = ColumnId {}};
+            const auto slot_rect = foundation::NanRect::from_xywh(
+                0.0F,
+                static_cast<float>(row) * row_height_ - scroll_offset_,
+                viewport_width,
+                row_height_
+            );
+            if (auto* slot = host_->slot_for(key); slot != nullptr) {
+                slot->layout_to(slot_rect);
+                if (auto* node = host_->node_for(key); node != nullptr) {
+                    const auto local_rect =
+                        foundation::NanRect::from_xywh(0.0F, 0.0F, viewport_width, row_height_);
+                    (void)node->measure_layout(
+                        foundation::NanLayoutConstraints::tight(local_rect.get_size())
+                    );
+                    node->layout_to(local_rect);
+                }
+            }
+            else if (auto* node = host_->node_for(key); node != nullptr) {
                 (void)node->measure_layout(
-                    foundation::NanLayoutConstraints::tight(rect.get_size())
+                    foundation::NanLayoutConstraints::tight(slot_rect.get_size())
                 );
-                node->layout_to(rect);
+                node->layout_to(slot_rect);
             }
         }
     }
@@ -727,6 +772,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::list,
             .state = {.focusable = true, .focused = focused_now},
+            .actions = semantics::Action::focus,
         };
     }
 
@@ -785,6 +831,13 @@ namespace nandina::widget
     }
 
     auto ListView::on_input(scene::InputEvent& event) -> bool {
+        if (event.type() == scene::EventType::focus_enter
+            || event.type() == scene::EventType::focus_leave)
+        {
+            mark_dirty(scene::DirtyFlags::semantics);
+            refresh_item_states();
+            return false;
+        }
         if (event.type() == scene::EventType::mouse_button) {
             auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
             if (mouse.button() != scene::MouseButtonEvent::Button::left || !mouse.is_pressed()) {

@@ -12,13 +12,16 @@
 
 #include "../../reactive/scope.hpp"
 #include "../../scene/control.hpp"
+#include "../../semantics/semantics.hpp"
 #include "../../widget/build_context.hpp"
 #include "../data_identity.hpp"
 #include "../item_delegate.hpp"
 #include "../row_model.hpp"
 
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -26,7 +29,18 @@ namespace nandina::widget
 {
     class ItemHost final: public scene::NanControl {
     public:
-        /// 一次物化请求：DataTable 把显示序/身份/状态与 delegate 一起交给 host。
+        /// 可选的行/条目语义包装配置（供 ListView `list_item` / TreeView `tree_item` 使用；
+        /// DataTable 传 std::nullopt 保持零额外包装节点）。
+        struct ItemSemantics {
+            semantics::Role role = semantics::Role::none;
+            std::optional<bool> selected;
+            std::optional<bool> expanded;
+            bool focused = false;
+            semantics::Action actions = semantics::Action::none;
+            std::function<bool(const semantics::ActionRequest&)> on_action;
+        };
+
+        /// 一次物化请求：DataTable/ListView/TreeView 把显示序/身份/状态与 delegate 一起交给 host。
         struct ItemRequest {
             CellId id;
             const IRowModel* model = nullptr;
@@ -36,6 +50,7 @@ namespace nandina::widget
             const ColumnId* column = nullptr;
             ItemState state;
             std::shared_ptr<IItemDelegate> delegate;
+            std::optional<ItemSemantics> semantics;
         };
 
         explicit ItemHost(const widget::BuildContext& ui);
@@ -54,6 +69,7 @@ namespace nandina::widget
         void release_scopes();
 
         [[nodiscard]] auto node_for(const CellId& id) const -> scene::NanControl*;
+        [[nodiscard]] auto slot_for(const CellId& id) const -> scene::NanControl*;
         [[nodiscard]] auto item_count() const noexcept -> std::size_t;
 
     protected:
@@ -63,11 +79,16 @@ namespace nandina::widget
         void on_exit_tree() override;
 
     private:
+        class SemanticSlot;
+
         struct Entry {
             CellId id;
             std::shared_ptr<scene::NanControl> node;
+            std::shared_ptr<SemanticSlot> slot;
             std::shared_ptr<IItemDelegate> delegate;
             std::unique_ptr<reactive::ReactiveScope> scope;
+
+            [[nodiscard]] auto mounted_child() const -> scene::NanControl*;
         };
 
         [[nodiscard]] static auto binding_for(const ItemRequest& request) -> ItemBinding;

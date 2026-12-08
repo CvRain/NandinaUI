@@ -6,6 +6,60 @@
 
 namespace nandina::widget
 {
+    class ItemHost::SemanticSlot final: public scene::NanControl {
+    public:
+        explicit SemanticSlot(ItemSemantics semantics): semantics_(std::move(semantics)) {}
+
+        void set_semantics(ItemSemantics next) {
+            const bool changed = semantics_.role != next.role
+                || semantics_.selected != next.selected || semantics_.expanded != next.expanded
+                || semantics_.focused != next.focused || semantics_.actions != next.actions;
+            semantics_ = std::move(next);
+            if (changed) {
+                mark_dirty(scene::DirtyFlags::semantics);
+            }
+        }
+
+        void clear_action() noexcept {
+            semantics_.on_action = {};
+        }
+
+        [[nodiscard]] auto contains_point(foundation::NanPoint) const -> bool override {
+            return false;
+        }
+
+        [[nodiscard]] auto semantics_properties() const -> semantics::Properties override {
+            return {
+                .role = semantics_.role,
+                .state =
+                    {
+                        .focusable = false,
+                        .focused = semantics_.focused,
+                        .selected = semantics_.selected,
+                        .expanded = semantics_.expanded,
+                    },
+                .actions = semantics_.actions,
+            };
+        }
+
+        auto on_semantics_action(const semantics::ActionRequest& request) -> bool override {
+            auto handler = semantics_.on_action;
+            return handler ? handler(request) : false;
+        }
+
+    protected:
+        void on_layout() override {
+            // Owning ListView/TreeView positions the delegate child explicitly.
+        }
+
+    private:
+        ItemSemantics semantics_;
+    };
+
+    auto ItemHost::Entry::mounted_child() const -> scene::NanControl* {
+        return slot ? static_cast<scene::NanControl*>(slot.get()) : node.get();
+    }
+
     ItemHost::ItemHost(const widget::BuildContext& ui): ui_(ui) {
         set_overflow(scene::ControlOverflow::clip);
     }
@@ -62,7 +116,9 @@ namespace nandina::widget
         for (std::size_t item = 0; item < items.size(); ++item) {
             const auto& request = items[item];
             const auto found = index_.find(request.id);
-            if (!recreate_all && found != index_.end()
+            const bool slot_matches = found != index_.end()
+                && ((entries_[found->second].slot != nullptr) == request.semantics.has_value());
+            if (!recreate_all && found != index_.end() && slot_matches
                 && entries_[found->second].delegate == request.delegate)
             {
                 reused[found->second] = true;
@@ -83,9 +139,15 @@ namespace nandina::widget
                 );
             }
             delegate->update_item(*node, binding_for(request));
+            std::shared_ptr<SemanticSlot> slot;
+            if (request.semantics.has_value()) {
+                slot = std::make_shared<SemanticSlot>(*request.semantics);
+                slot->add_child(node);
+            }
             created[item] = std::make_unique<Entry>(Entry {
                 .id = request.id,
                 .node = std::move(node),
+                .slot = std::move(slot),
                 .delegate = delegate,
                 .scope = std::move(scope),
             });
@@ -98,7 +160,11 @@ namespace nandina::widget
             }
             const auto& request = items[item];
             const auto& delegate = request.delegate;
-            delegate->update_item(*entries_[existing[item]].node, binding_for(request));
+            auto& entry = entries_[existing[item]];
+            delegate->update_item(*entry.node, binding_for(request));
+            if (entry.slot && request.semantics.has_value()) {
+                entry.slot->set_semantics(*request.semantics);
+            }
         }
 
         std::vector<Entry> next;
@@ -113,19 +179,42 @@ namespace nandina::widget
         }
 
         for (auto& entry: next) {
-            if (entry.node->parent() != this) {
-                add_child(entry.node);
+            auto* child = entry.mounted_child();
+            if (child->parent() != this) {
+                if (entry.slot) {
+                    add_child(entry.slot);
+                }
+                else {
+                    add_child(entry.node);
+                }
             }
         }
         for (std::size_t index = 0; index < entries_.size(); ++index) {
             if (reused[index]) {
                 continue;
             }
-            if (entries_[index].node && entries_[index].node->parent() == this) {
+            if (entries_[index].slot) {
+                entries_[index].slot->clear_action();
+            }
+            if (auto* child = entries_[index].mounted_child();
+                child != nullptr && child->parent() == this)
+            {
                 // 遍历期也可能是 set_items 的调用点，remove_and_delete 会安全延迟。
-                remove_and_delete(*entries_[index].node);
+                remove_and_delete(*child);
             }
             entries_[index].scope->clear();
+        }
+        // 保持子项顺序与显示顺序一致：新增项由 add_child 按顺序追加在尾部，随后按目标下标
+        // 逆序调用 move_child 将复用项落位到准确位置（含延迟提交场景，数学上保证任意复用/插入
+        // 组合最终顺序严格等于 next）。
+        const bool deferred = get_tree() != nullptr && get_tree()->defers_tree_mutation();
+        for (std::size_t index = next.size(); index-- > 0;) {
+            if (auto* child = next[index].mounted_child(); child != nullptr
+                && child->parent() == this
+                && (deferred || index >= child_count() || get_child(index) != child))
+            {
+                (void)move_child(*child, index);
+            }
         }
 
         entries_ = std::move(next);
@@ -139,16 +228,23 @@ namespace nandina::widget
             if (const auto found = index_.find(request.id);
                 found != index_.end() && entries_[found->second].delegate == request.delegate)
             {
+                auto& entry = entries_[found->second];
                 const auto& delegate = request.delegate;
-                delegate->update_item(*entries_[found->second].node, binding_for(request));
+                delegate->update_item(*entry.node, binding_for(request));
+                if (entry.slot && request.semantics.has_value()) {
+                    entry.slot->set_semantics(*request.semantics);
+                }
             }
         }
     }
 
     void ItemHost::reset_items() {
         for (auto& entry: entries_) {
-            if (entry.node && entry.node->parent() == this) {
-                remove_and_delete(*entry.node);
+            if (entry.slot) {
+                entry.slot->clear_action();
+            }
+            if (auto* child = entry.mounted_child(); child != nullptr && child->parent() == this) {
+                remove_and_delete(*child);
             }
             if (entry.scope) {
                 entry.scope->clear();
@@ -176,6 +272,11 @@ namespace nandina::widget
     auto ItemHost::node_for(const CellId& id) const -> scene::NanControl* {
         const auto found = index_.find(id);
         return found == index_.end() ? nullptr : entries_[found->second].node.get();
+    }
+
+    auto ItemHost::slot_for(const CellId& id) const -> scene::NanControl* {
+        const auto found = index_.find(id);
+        return found == index_.end() ? nullptr : entries_[found->second].slot.get();
     }
 
     auto ItemHost::item_count() const noexcept -> std::size_t {

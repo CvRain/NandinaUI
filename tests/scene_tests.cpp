@@ -1210,3 +1210,29 @@ TEST_CASE("semantics::role_name maps every frozen Role deterministically", "[sem
         CHECK(role_name(cases[i].role) == cases[i].expected);
     }
 }
+
+TEST_CASE("deferred add_child preserves insertion order on flush", "[scene][mutation][order]") {
+    auto root = std::make_shared<scene::NanNode2D>();
+    root->set_name("root");
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+
+    auto make_named = [](const char* name) {
+        auto node = std::make_shared<scene::NanNode2D>();
+        node->set_name(name);
+        return node;
+    };
+
+    {
+        auto phase = tree.enter_phase(scene::FramePhase::layout);
+        root->add_child(make_named("first"));
+        root->add_child(make_named("second"));
+        root->add_child(make_named("third"));
+    }
+    tree.flush_tree_mutations();
+
+    REQUIRE(root->child_count() == 3);
+    CHECK(root->get_child(0)->name() == "first");
+    CHECK(root->get_child(1)->name() == "second");
+    CHECK(root->get_child(2)->name() == "third");
+}
