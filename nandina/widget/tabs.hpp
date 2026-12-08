@@ -27,6 +27,7 @@ namespace nandina::widget
             std::vector<std::string> labels = {},
             theme::NanTheme theme = theme::default_theme()
         );
+        ~Tabs() override;
 
         [[nodiscard]] static auto
         create(std::vector<std::string> labels = {}, theme::NanTheme theme = theme::default_theme())
@@ -69,12 +70,18 @@ namespace nandina::widget
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
+        void on_layout() override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        class TabSemanticsNode;
+
         void on_process(float dt) override;
         void rebuild_texts();
+        void sync_tab_semantics_nodes();
+        void mark_tab_semantics_dirty();
+        void layout_tab_semantics_nodes();
         /// 把标签列表同步给漫游设施（成员顺序 = 标签顺序 = typeahead 文本）。
         void sync_roving();
         void apply_text_styles();
@@ -86,6 +93,7 @@ namespace nandina::widget
         // 标签条的键盘漫游（selection_only：焦点留在标签条上，方向键改选中）。
         RovingFocus focus_;
         std::vector<std::shared_ptr<primitives::Text>> label_texts_;
+        std::vector<std::shared_ptr<TabSemanticsNode>> tab_nodes_;
         std::vector<float> tab_offsets_;
         motion::AnimatedProperty<float> indicator_x_ {0.0F};
         motion::AnimatedProperty<float> indicator_width_ {0.0F};

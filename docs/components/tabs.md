@@ -79,11 +79,9 @@
 
 ## 无障碍语义
 
-- `role`：`semantics::Role::tab`
-- `label`：当前 `selected_label()`
-- `value`：`std::to_string(selected_index())`
-- `state`：`focusable = !disabled && !labels.empty()`，`focused`，`disabled`，`selected = true`
-- `actions`：`(!disabled && !labels.empty()) ? (Action::focus | Action::increment | Action::decrement | Action::set_value) : Action::none`；已覆写 `on_semantics_action()`（`increment`/`decrement`/`set_value` 切换选中标签）
+- `role`：`semantics::Role::tab_list`（根容器）与逐项子 `semantics::Role::tab` 节点
+- 根容器：`label` 为当前 `selected_label()`，`value` 为 `std::to_string(selected_index())`，`state` 暴露 `focusable = !disabled && !labels.empty()` / `focused` / `disabled`，`actions` 为 `focus | increment | decrement | set_value`（空列表或禁用时为 `none`）
+- 子标签节点：每个标签对应一个非指针拦截的 `Role::tab` 子节点，带独立边界矩形、`label = labels[i]`、`state.{selected, focused, disabled}` 与 `Action::activate`（激活时以 owner-release 安全方式调用 `select(i)`）
 
 <!-- TODO: 补充无障碍实践说明。 -->
 
@@ -124,4 +122,3 @@
 
 - 仅提供标签栏，不包含 tabpanel 内容槽位。
 - 不支持单个标签页独立禁用、溢出滚动或 RTL 方向键反转；命中区域仅覆盖标签文本宽度。
-- 语义仅暴露单个 `Role::tab` 节点（尚未拆分为 `tablist` + 子 `tab` 节点）。

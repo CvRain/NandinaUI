@@ -210,7 +210,7 @@ TEST_CASE("tabs arrow keys navigate with wrap-around", "[tabs][keyboard]") {
     REQUIRE(tabs->selected_index() == 2);
 }
 
-TEST_CASE("tabs exposes tab semantics with selected label", "[tabs][semantics]") {
+TEST_CASE("tabs exposes tab_list root and per-tab child semantics", "[tabs][semantics]") {
     auto tabs = widget::Tabs::create({"General", "Appearance"});
     scene::NanSceneTree tree;
     tree.set_root(tabs);
@@ -219,15 +219,72 @@ TEST_CASE("tabs exposes tab semantics with selected label", "[tabs][semantics]")
 
     const auto* node = tree.semantics_tree().find(tabs->semantics_id());
     REQUIRE(node != nullptr);
-    REQUIRE(node->properties.role == semantics::Role::tab);
+    REQUIRE(node->properties.role == semantics::Role::tab_list);
     REQUIRE(node->properties.label == "General");
-    REQUIRE(node->properties.state.selected == true);
+    REQUIRE_FALSE(node->properties.state.selected.has_value());
+    REQUIRE(node->children.size() == 2);
+    CHECK(node->children[0].properties.role == semantics::Role::tab);
+    CHECK(node->children[0].properties.label == "General");
+    CHECK(node->children[0].properties.state.selected == true);
+    CHECK(semantics::supports(node->children[0].properties.actions, semantics::Action::activate));
+    CHECK(node->children[1].properties.role == semantics::Role::tab);
+    CHECK(node->children[1].properties.label == "Appearance");
+    CHECK(node->children[1].properties.state.selected == false);
+    CHECK(node->children[0].bounds.get_width() > 0.0F);
+    CHECK(node->children[1].bounds.get_left() > node->children[0].bounds.get_left());
 
-    tabs->select(1);
+    // Pointer hit-testing must continue targeting Tabs directly (child semantic nodes pass through).
+    const auto hit_point = foundation::NanPoint(
+        node->children[1].bounds.get_left() + 2.0F,
+        node->children[1].bounds.get_top() + 4.0F
+    );
+    CHECK(tree.hit_test(hit_point) == tabs.get());
+
+    // Activating a child Role::tab node selects that tab and updates both root and child states.
+    const auto second_tab_id = node->children[1].id;
+    REQUIRE(tree.perform_semantics_action(second_tab_id, {semantics::Action::activate}));
+    CHECK(tabs->selected_index() == 1);
     REQUIRE(tree.update_semantics());
     const auto* updated = tree.semantics_tree().find(tabs->semantics_id());
     REQUIRE(updated != nullptr);
     REQUIRE(updated->properties.label == "Appearance");
+    REQUIRE(updated->children.size() == 2);
+    CHECK(updated->children[0].properties.state.selected == false);
+    CHECK(updated->children[1].properties.state.selected == true);
+
+    // Focus reflects on the selected tab child only while Tabs is focused.
+    tree.set_focus(tabs.get());
+    REQUIRE(tree.update_semantics());
+    updated = tree.semantics_tree().find(tabs->semantics_id());
+    REQUIRE(updated != nullptr);
+    CHECK_FALSE(updated->children[0].properties.state.focused);
+    CHECK(updated->children[1].properties.state.focused);
+
+    // Disabling Tabs disables all child Role::tab nodes and blocks activation.
+    const auto first_tab_id = updated->children[0].id;
+    tabs->set_disabled(true);
+    REQUIRE(tree.update_semantics());
+    updated = tree.semantics_tree().find(tabs->semantics_id());
+    REQUIRE(updated != nullptr);
+    CHECK(updated->children[0].properties.state.disabled);
+    CHECK(updated->children[0].properties.actions == semantics::Action::none);
+    CHECK_FALSE(tree.perform_semantics_action(first_tab_id, {semantics::Action::activate}));
+    tabs->set_disabled(false);
+    REQUIRE(tree.update_semantics());
+
+    // Owner-release safety when on_change removes/destroys Tabs during child tab activation.
+    auto tag = std::make_shared<std::string>("tabs-safe");
+    std::string observed;
+    tabs->set_on_change([&, tag](const int index) {
+        if (index == 0) {
+            tree.set_root(nullptr);
+            tabs.reset();
+            observed = *tag;
+        }
+    });
+    CHECK(tree.perform_semantics_action(first_tab_id, {semantics::Action::activate}));
+    CHECK(tabs == nullptr);
+    CHECK(observed == "tabs-safe");
 }
 
 TEST_CASE(

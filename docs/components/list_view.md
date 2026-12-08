@@ -81,9 +81,9 @@
 
 ## 无障碍语义
 
-- `role`：`semantics::Role::list`
-- `state`：`focusable = true`，`focused = (tree->focused_node() == this)`
-- 未设置 `label`、`value`、`actions` 与行级集合元数据
+- 根容器：`role = semantics::Role::list`，`state.{focusable, focused}`，`actions = Action::focus`
+- 行包装节点：每个已物化的可见行由内部 `SemanticSlot` 包装为 `semantics::Role::list_item`（按显示顺序排列、占整行边界、不拦截指针命中），暴露 `state.{selected, focused}` 与 `Action::activate`（激活后聚焦并选中该行，且对回调释放宿主安全）
+- 未设置 `label`、`value` 与 `pos_in_set`/`set_size` 集合元数据
 
 <!-- TODO: 补充外部提供可访问名称的建议。 -->
 
@@ -107,4 +107,4 @@
 
 - 仅支持统一行高（`row_height`），不支持变高行或内置滚动条外观。
 - 无 `disabled` 状态，无横向滚动，`ItemState::hovered` 恒为 `false`。
-- 语义仅暴露列表容器级 `Role::list`，尚未逐行暴露 `list_item` / `pos_in_set` / `set_size`。
+- 语义已逐行暴露 `Role::list_item`，尚未提供 `pos_in_set` / `set_size` 集合元数据。

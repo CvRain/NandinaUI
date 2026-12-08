@@ -95,7 +95,7 @@ namespace nandina::scene
     }
 
     auto NanNode::add_child(std::shared_ptr<NanNode> child) -> NanNode& {
-        return insert_child(children_.size(), std::move(child));
+        return insert_child(npos, std::move(child));
     }
 
     auto NanNode::insert_child(const std::size_t index, std::shared_ptr<NanNode> child)

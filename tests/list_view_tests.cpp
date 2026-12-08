@@ -652,3 +652,74 @@ TEST_CASE(
         CHECK(harness.delegate->created == kVisibleRows);
     }
 }
+
+TEST_CASE(
+    "ListView exposes ordered list_item row semantics and supports row activation",
+    "[list-view][semantics]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 30);
+    auto tree = mount(harness.list);
+
+    REQUIRE(tree->update_semantics());
+    const auto* list_node = tree->semantics_tree().find(harness.list->semantics_id());
+    REQUIRE(list_node != nullptr);
+    CHECK(list_node->properties.role == semantics::Role::list);
+    CHECK(list_node->properties.state.focusable);
+    CHECK(semantics::supports(list_node->properties.actions, semantics::Action::focus));
+    REQUIRE(list_node->children.size() == kVisibleRows);
+
+    // Every visible row is wrapped as Role::list_item in ascending display order with full-row bounds.
+    for (std::size_t i = 0; i < list_node->children.size(); ++i) {
+        const auto& row_sem = list_node->children[i];
+        CHECK(row_sem.properties.role == semantics::Role::list_item);
+        CHECK(row_sem.properties.state.selected == false);
+        CHECK(semantics::supports(row_sem.properties.actions, semantics::Action::activate));
+        CHECK(row_sem.bounds.get_width() == Catch::Approx(400.0F));
+        CHECK(row_sem.bounds.get_height() == Catch::Approx(kRowHeight));
+        if (i > 0) {
+            CHECK(row_sem.bounds.get_top() > list_node->children[i - 1].bounds.get_top());
+        }
+    }
+
+    // Activating the 3rd row selects and focuses it.
+    const auto third_id = list_node->children[2].id;
+    REQUIRE(tree->perform_semantics_action(third_id, {semantics::Action::activate}));
+    CHECK(harness.list->selection().contains(row_id(3)));
+    CHECK(tree->focused_node() == harness.list.get());
+    REQUIRE(tree->update_semantics());
+    list_node = tree->semantics_tree().find(harness.list->semantics_id());
+    REQUIRE(list_node != nullptr);
+    CHECK(list_node->properties.state.focused);
+    CHECK(list_node->children[2].properties.state.selected == true);
+    CHECK(list_node->children[2].properties.state.focused);
+
+    // Scrolling down and back up preserves top-to-bottom semantics child order.
+    harness.list->set_scroll_offset(kRowHeight * 5.0F);
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    harness.list->set_scroll_offset(0.0F);
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE(tree->update_semantics());
+    list_node = tree->semantics_tree().find(harness.list->semantics_id());
+    REQUIRE(list_node != nullptr);
+    REQUIRE(list_node->children.size() == kVisibleRows);
+    for (std::size_t i = 1; i < list_node->children.size(); ++i) {
+        CHECK(
+            list_node->children[i].bounds.get_top() > list_node->children[i - 1].bounds.get_top()
+        );
+    }
+
+    // Owner-release safety when selection_changed destroys ListView during row activation.
+    const auto first_id = list_node->children[0].id;
+    auto tag = std::make_shared<std::string>("list-safe");
+    std::string observed;
+    harness.list->set_on_selection_changed([&, tag] {
+        tree->set_root(nullptr);
+        harness.list.reset();
+        observed = *tag;
+    });
+    CHECK(tree->perform_semantics_action(first_id, {semantics::Action::activate}));
+    CHECK(harness.list == nullptr);
+    CHECK(observed == "list-safe");
+}

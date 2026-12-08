@@ -921,7 +921,10 @@ TEST_CASE(
     CHECK(harness.delegate->created == 40);
 }
 
-TEST_CASE("TreeView root semantics exposes Role::tree", "[tree-view][semantics]") {
+TEST_CASE(
+    "TreeView exposes Role::tree root and Role::tree_item rows with expand/collapse/activate actions",
+    "[tree-view][semantics]"
+) {
     Fixture fixture;
     TestTreeModel model;
     model.reset_standard();
@@ -929,8 +932,80 @@ TEST_CASE("TreeView root semantics exposes Role::tree", "[tree-view][semantics]"
     auto tree = mount(harness.view);
 
     REQUIRE(tree->update_semantics());
-    const auto* node = tree->semantics_tree().find(harness.view->semantics_id());
-    REQUIRE(node != nullptr);
-    CHECK(node->properties.role == semantics::Role::tree);
-    CHECK(node->properties.state.focusable);
+    const auto* root = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(root != nullptr);
+    CHECK(root->properties.role == semantics::Role::tree);
+    CHECK(root->properties.state.focusable);
+    CHECK(semantics::supports(root->properties.actions, semantics::Action::focus));
+    // Standard model has 2 root rows initially: A (branch, id 1) and B (leaf, id 5).
+    REQUIRE(root->children.size() == 2);
+
+    const auto& branch_a = root->children[0];
+    const auto& leaf_b = root->children[1];
+    CHECK(branch_a.properties.role == semantics::Role::tree_item);
+    CHECK(branch_a.properties.state.expanded == false);
+    CHECK(branch_a.properties.state.selected == false);
+    CHECK(semantics::supports(branch_a.properties.actions, semantics::Action::activate));
+    CHECK(semantics::supports(branch_a.properties.actions, semantics::Action::increment));
+    CHECK_FALSE(semantics::supports(branch_a.properties.actions, semantics::Action::decrement));
+    CHECK(branch_a.bounds.get_left() == Catch::Approx(0.0F));
+    CHECK(branch_a.bounds.get_width() == Catch::Approx(400.0F));
+
+    CHECK(leaf_b.properties.role == semantics::Role::tree_item);
+    CHECK_FALSE(leaf_b.properties.state.expanded.has_value());
+    CHECK(semantics::supports(leaf_b.properties.actions, semantics::Action::activate));
+    CHECK_FALSE(semantics::supports(leaf_b.properties.actions, semantics::Action::increment));
+    CHECK_FALSE(semantics::supports(leaf_b.properties.actions, semantics::Action::decrement));
+
+    // Action::increment expands branch A; Action::decrement collapses it.
+    const auto branch_a_id = branch_a.id;
+    REQUIRE(tree->perform_semantics_action(branch_a_id, {semantics::Action::increment}));
+    CHECK(harness.view->is_expanded(row_id(1)));
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE(tree->update_semantics());
+    root = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(root != nullptr);
+    // Visible rows: A (1), A.1 (2), A.2 (4), B (5).
+    REQUIRE(root->children.size() == 4);
+    CHECK(root->children[0].properties.state.expanded == true);
+    CHECK(semantics::supports(root->children[0].properties.actions, semantics::Action::decrement));
+    CHECK_FALSE(
+        semantics::supports(root->children[0].properties.actions, semantics::Action::increment)
+    );
+    for (std::size_t i = 1; i < root->children.size(); ++i) {
+        CHECK(root->children[i].bounds.get_top() > root->children[i - 1].bounds.get_top());
+    }
+
+    // Action::activate selects and focuses child row A.1 (id 2).
+    const auto child_a1_id = root->children[1].id;
+    REQUIRE(tree->perform_semantics_action(child_a1_id, {semantics::Action::activate}));
+    CHECK(harness.view->selection().contains(row_id(2)));
+    CHECK(tree->focused_node() == harness.view.get());
+    REQUIRE(tree->update_semantics());
+    root = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(root != nullptr);
+    CHECK(root->children[1].properties.state.selected == true);
+    CHECK(root->children[1].properties.state.focused);
+
+    // Action::decrement collapses branch A back to 2 visible rows.
+    REQUIRE(tree->perform_semantics_action(root->children[0].id, {semantics::Action::decrement}));
+    CHECK_FALSE(harness.view->is_expanded(row_id(1)));
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE(tree->update_semantics());
+    root = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(root != nullptr);
+    REQUIRE(root->children.size() == 2);
+
+    // Owner-release safety when expansion_changed destroys TreeView during Action::increment.
+    const auto destroy_branch_id = root->children[0].id;
+    auto tag = std::make_shared<std::string>("tree-safe");
+    std::string observed;
+    harness.view->set_on_expansion_changed([&, tag] {
+        tree->set_root(nullptr);
+        harness.view.reset();
+        observed = *tag;
+    });
+    CHECK(tree->perform_semantics_action(destroy_branch_id, {semantics::Action::increment}));
+    CHECK(harness.view == nullptr);
+    CHECK(observed == "tree-safe");
 }
