@@ -28,6 +28,7 @@
 ### 阶段 2：重写 `showcase` 与重建视觉回归基线
 
 - 基于冻结后的 1.0 API 重新规划并重写 `showcase/`，将其确立为**框架官方组件视觉验收与回归基准应用**。
+- **S2-B 基础设施（2026-12-08，提交本批）**：`showcase_lib` 静态库统一页面源码（showcase/probe/tests 共用，`-Dshowcase=false` 或 `-Dresource_sqlite=disabled` 仍可链接）；`showcase/pages.toml` 与 `page_registry` 承载 13 个 Stage 2 页面 + 9 个 legacy 并行页面，13 页覆盖 46/46 公开组件；`lab_chrome` 提供 ≤84px 页头、语义 token 页壳和 960px 内容列；13 页确定性骨架已通过 probe。Python manifest gate 与 C++ `showcase-registry` 双层校验页面注册表、元数据、覆盖和挂载；既有 9 页/32 条 golden 保持并行、0 差异。下一批 S2-C 才开始替换具体组件页。
 - 统一重拍并人工审批 Linux（CPU + SDF）与 Windows 页面 golden 基线，确保 CI `visual-golden` 持续守门。
 
 ### 阶段 3：人类友好文档与外部生态完善

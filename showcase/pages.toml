@@ -1,0 +1,285 @@
+# Single machine-readable showcase page manifest shared by C++ page_registry tests
+# and Python golden/manifest gates (Stage 2 S2-B).
+#
+# During S2-B..S2-D, `legacy = true` pages remain mounted alongside the 13 new Stage 2
+# pages (`legacy = false`) so existing Linux/Windows golden baselines stay green until
+# S2-E cuts over cleanly.
+
+schema = 1
+
+# ─── Stage 2 Pages (13 pages, 46/46 public catalog component coverage) ───────
+
+[[pages]]
+key = "overview"
+route_address = "overview"
+title = "总览"
+english_title = "Overview"
+nav_group = "总览"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "foundations"
+route_address = "foundations"
+title = "令牌与排版"
+english_title = "Foundations"
+nav_group = "基础"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["label", "divider"]
+
+[[pages]]
+key = "actions"
+route_address = "components/actions"
+title = "动作与切换"
+english_title = "Actions"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["button", "button_group", "toggle", "toggle_group", "chip"]
+
+[[pages]]
+key = "inputs"
+route_address = "components/inputs"
+title = "输入与表单"
+english_title = "Inputs"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = [
+  "text_field",
+  "text_area",
+  "select",
+  "combobox",
+  "checkbox",
+  "radio_button",
+  "switch_control",
+  "slider",
+]
+
+[[pages]]
+key = "display"
+route_address = "components/display"
+title = "展示与媒体"
+english_title = "Display"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = true
+components = ["image", "avatar", "badge", "divider", "label"]
+
+[[pages]]
+key = "feedback"
+route_address = "components/feedback"
+title = "反馈与状态"
+english_title = "Feedback"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["alert", "progress_bar", "spinner", "skeleton", "empty_state"]
+
+[[pages]]
+key = "data_views"
+route_address = "components/data_views"
+title = "数据视图"
+english_title = "Data Views"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["table", "data_table", "list_view", "tree_view"]
+
+[[pages]]
+key = "navigation"
+route_address = "components/navigation"
+title = "导航与折叠"
+english_title = "Navigation"
+nav_group = "组件"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["tabs", "breadcrumb", "pagination", "collapsible", "accordion"]
+
+[[pages]]
+key = "overlays"
+route_address = "overlays/menus"
+title = "弹层与菜单"
+english_title = "Overlays"
+nav_group = "浮层"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["tooltip", "popover", "hover_card", "dropdown_menu", "context_menu"]
+
+[[pages]]
+key = "dialogs"
+route_address = "overlays/dialogs"
+title = "对话框与面板"
+english_title = "Dialogs & Sheets"
+nav_group = "浮层"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["dialog", "alert_dialog", "sheet", "command_palette"]
+
+[[pages]]
+key = "layout"
+route_address = "layout/composition"
+title = "布局与容器"
+english_title = "Layout & Composition"
+nav_group = "布局"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["card", "aspect_ratio", "resizable"]
+
+[[pages]]
+key = "interaction"
+route_address = "system/interaction"
+title = "交互与焦点"
+english_title = "Interaction & Focus"
+nav_group = "系统"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = ["pointer_area", "gesture_area"]
+
+[[pages]]
+key = "theme_motion"
+route_address = "system/theme_motion"
+title = "主题与动效"
+english_title = "Theme & Motion"
+nav_group = "系统"
+legacy = false
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+# ─── Legacy Stage 1 Pages (retained in parallel until S2-E cutover) ──────────
+
+[[pages]]
+key = "home"
+route_address = "home"
+title = "首页"
+english_title = "Home (Legacy)"
+nav_group = "手册"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "anchors"
+route_address = "anchors"
+title = "锚点"
+english_title = "Anchors (Legacy)"
+nav_group = "手册"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "label"
+route_address = "content_and_display/label"
+title = "标签"
+english_title = "Label (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "typography"
+route_address = "content_and_display/typography"
+title = "排版"
+english_title = "Typography (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "image"
+route_address = "content_and_display/image"
+title = "图片"
+english_title = "Image (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = true
+components = []
+
+[[pages]]
+key = "input_focus"
+route_address = "input_and_focus/focus"
+title = "输入与焦点"
+english_title = "Input & Focus (Legacy)"
+nav_group = "输入与焦点"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "table"
+route_address = "content_and_display/table"
+title = "表格"
+english_title = "Table (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "collapsible"
+route_address = "content_and_display/collapsible"
+title = "折叠内容"
+english_title = "Collapsible (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []
+
+[[pages]]
+key = "surface"
+route_address = "content_and_display/surface"
+title = "表面与卡片"
+english_title = "Surface (Legacy)"
+nav_group = "内容与展示"
+legacy = true
+golden = true
+deterministic = true
+needs_assets = false
+components = []

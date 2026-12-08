@@ -53,15 +53,7 @@
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/primitives/pressable.hpp>
 #include <showcase/components/sidebar.hpp>
-#include <showcase/pages/anchors_page.hpp>
-#include <showcase/pages/collapsible_page.hpp>
-#include <showcase/pages/home_page.hpp>
-#include <showcase/pages/image_page.hpp>
-#include <showcase/pages/input_focus_page.hpp>
-#include <showcase/pages/label_page.hpp>
-#include <showcase/pages/surface_page.hpp>
-#include <showcase/pages/table_page.hpp>
-#include <showcase/pages/typography_page.hpp>
+#include <showcase/page_registry.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -378,54 +370,13 @@ int main() {
         const std::string_view page = page_env != nullptr ? page_env : "label";
         const char* interaction_env = std::getenv("NANDINA_PROBE_INTERACTION");
         const bool inject_interaction = interaction_env != nullptr;
-        const auto routes = nandina::app::Routes {
-            nandina::app::route<nandina::showcase::ShowcaseHomePage>(nandina::app::RouteOptions {
-                .address = "home",
-                .title = "首页",
-                .nav_group = "手册",
-            }),
-            nandina::app::route<nandina::showcase::AnchorsPage>(nandina::app::RouteOptions {
-                .address = "anchors",
-                .title = "锚点",
-                .nav_group = "手册",
-            }),
-            nandina::app::route<nandina::showcase::LabelPage>(nandina::app::RouteOptions {
-                .address = "form/label",
-                .title = "标签",
-                .nav_group = "表单",
-            }),
-            nandina::app::route<nandina::showcase::TypographyPage>(nandina::app::RouteOptions {
-                .address = "content_and_display/typography",
-                .title = "排版",
-                .nav_group = "内容与展示"
-            }),
-            nandina::app::route<nandina::showcase::InputFocusPage>(nandina::app::RouteOptions {
-                .address = "input_and_focus/focus",
-                .title = "输入与焦点",
-                .nav_group = "输入与焦点",
-            }),
-            nandina::app::route<nandina::showcase::TablePage>(nandina::app::RouteOptions {
-                .address = "content_and_display/table",
-                .title = "表格",
-                .nav_group = "内容与展示",
-            }),
-            nandina::app::route<nandina::showcase::CollapsiblePage>(nandina::app::RouteOptions {
-                .address = "content_and_display/collapsible",
-                .title = "折叠内容",
-                .nav_group = "内容与展示",
-            }),
-            nandina::app::route<nandina::showcase::SurfacePage>(nandina::app::RouteOptions {
-                .address = "content_and_display/surface",
-                .title = "表面与卡片",
-                .nav_group = "内容与展示",
-            }),
-            nandina::app::route<nandina::showcase::ImagePage>(nandina::app::RouteOptions {
-                .address = "content_and_display/image",
-                .title = "图片",
-                .nav_group = "内容与展示",
-                .show_in_nav = !inject_interaction,
-            }),
-        };
+        const auto* descriptor = nandina::showcase::find_page_by_key(page);
+        if (descriptor == nullptr) {
+            throw std::runtime_error("unknown NANDINA_PROBE_PAGE: " + std::string(page));
+        }
+        const auto routes = descriptor->legacy
+            ? nandina::showcase::build_legacy_probe_routes(inject_interaction)
+            : nandina::showcase::build_v2_routes();
         if (const auto configured = router.configure(routes); !configured) {
             throw std::runtime_error("router.configure failed");
         }
@@ -436,7 +387,7 @@ int main() {
         }
 
         const bool shell_enabled = std::getenv("NANDINA_PROBE_SHELL") != nullptr;
-        if (page == "image" || (shell_enabled && !inject_interaction)) {
+        if (descriptor->needs_assets || (shell_enabled && !inject_interaction)) {
             mount_showcase_assets(application.resources());
         }
         auto shell_scope = std::make_unique<nandina::reactive::ReactiveScope>(application.graph());
@@ -468,38 +419,7 @@ int main() {
             tree.set_root(outlet);
         }
 
-        auto started = false;
-        if (page == "home") {
-            started = router.start<nandina::showcase::ShowcaseHomePage>();
-        }
-        else if (page == "anchors") {
-            started = router.start<nandina::showcase::AnchorsPage>();
-        }
-        else if (page == "label") {
-            started = router.start<nandina::showcase::LabelPage>();
-        }
-        else if (page == "typography") {
-            started = router.start<nandina::showcase::TypographyPage>();
-        }
-        else if (page == "input_focus") {
-            started = router.start<nandina::showcase::InputFocusPage>();
-        }
-        else if (page == "table") {
-            started = router.start<nandina::showcase::TablePage>();
-        }
-        else if (page == "collapsible") {
-            started = router.start<nandina::showcase::CollapsiblePage>();
-        }
-        else if (page == "surface") {
-            started = router.start<nandina::showcase::SurfacePage>();
-        }
-        else if (page == "image") {
-            started = router.start<nandina::showcase::ImagePage>();
-        }
-        else {
-            throw std::runtime_error("unknown NANDINA_PROBE_PAGE: " + std::string(page));
-        }
-        if (!started) {
+        if (!descriptor->start_fn(router)) {
             throw std::runtime_error("router.start failed for page: " + std::string(page));
         }
 
@@ -577,28 +497,11 @@ int main() {
                   << " soft_shadows=" << device.supports_soft_shadows() << '\n';
 
         const auto page_name = [&router]() -> std::string_view {
-            if (router.current_page_key()
-                == nandina::app::page_key<nandina::showcase::ShowcaseHomePage>())
+            if (const auto* current =
+                    nandina::showcase::find_page_by_page_key(router.current_page_key());
+                current != nullptr)
             {
-                return "home";
-            }
-            if (router.current_page_key() == nandina::app::page_key<nandina::showcase::LabelPage>())
-            {
-                return "label";
-            }
-            if (router.current_page_key()
-                == nandina::app::page_key<nandina::showcase::AnchorsPage>())
-            {
-                return "anchors";
-            }
-            if (router.current_page_key() == nandina::app::page_key<nandina::showcase::ImagePage>())
-            {
-                return "image";
-            }
-            if (router.current_page_key()
-                == nandina::app::page_key<nandina::showcase::InputFocusPage>())
-            {
-                return "input_focus";
+                return current->key;
             }
             return "unknown";
         };
@@ -757,8 +660,10 @@ int main() {
                 );
                 // 换页是投递给 dispatcher 的：宿主在 tasks 阶段取出来（与 NanWindow 一致）。
                 (void)application.dispatcher().drain();
-                interaction.route_switched = router.current_page_key()
-                    == nandina::app::page_key<nandina::showcase::AnchorsPage>();
+                const auto* anchors_descriptor =
+                    nandina::showcase::find_page_by_id(nandina::showcase::PageId::legacy_anchors);
+                interaction.route_switched = anchors_descriptor != nullptr
+                    && router.current_page_key() == anchors_descriptor->page_key_fn();
                 interaction.selected_treatment =
                     anchors_button->treatment() == nandina::theme::ButtonTreatment::filled;
             }
