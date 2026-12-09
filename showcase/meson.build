@@ -21,12 +21,17 @@ legacy_page_files = [
 
 v2_page_files = [
     'pages/v2/lab_pages.hpp',
+    'pages/v2/actions_page.cpp',
+    'pages/v2/inputs_page.cpp',
+    'pages/v2/display_page.cpp',
     'pages/v2/lab_skeleton_pages.cpp',
 ]
 
 components = [
     'components/sidebar.hpp',
     'components/sidebar.cpp',
+    'components/lab_shell.hpp',
+    'components/lab_shell.cpp',
     'components/page_chrome.hpp',
     'components/lab_chrome.hpp',
     'components/component_info_table.hpp',

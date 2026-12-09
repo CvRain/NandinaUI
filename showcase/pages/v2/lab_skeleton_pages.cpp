@@ -106,36 +106,6 @@ namespace nandina::showcase
         );
     }
 
-    auto ActionsPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::actions,
-            "按钮、按钮组、两态切换与可移除标签的变体、尺寸、禁用态与交互实验。",
-            "并排展示 Button tone/treatment/size、ButtonGroup、Toggle/ToggleGroup、Chip 静态态。",
-            "实时验证 hover/pressed/Tab 聚焦与 Chip 移除回调。"
-        );
-    }
-
-    auto InputsPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::inputs,
-            "单行/多行输入、选择器、可筛选下拉、复选半选、单选、开关与滑块的表单矩阵。",
-            "覆盖 normal / disabled / read_only / invalid / indeterminate / placeholder 静态态。",
-            "实时输入、IME 组合、下拉滚动筛选与键盘导航验收。"
-        );
-    }
-
-    auto DisplayPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::display,
-            "文本换行省略、对齐、图片裁剪锚点、头像、徽章与单双线分隔符。",
-            "首屏展示 Label wrap+ellipsis、Image cover 锚点、Avatar、Badge 与 Divider 矩阵。",
-            "验证动态文本绑定、图片缩放裁切与自定义徽章规格。"
-        );
-    }
-
     auto FeedbackPage::build(app::PageContext& context) -> widget::View {
         return build_skeleton_page(
             context,
