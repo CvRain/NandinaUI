@@ -580,3 +580,50 @@ TEST_CASE("pagination is buildable through BuildContext", "[pagination][authorin
     page.set(2);
     REQUIRE(bound->current_page() == 2);
 }
+
+TEST_CASE(
+    "pagination rebuilt slots inherit default text pipeline",
+    "[pagination][text][pipeline]"
+) {
+    class SpyRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            foundation::NanPoint,
+            foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    SpyRenderer renderer;
+    scene::NanSceneTree tree;
+    tree.set_default_text_pipeline({
+        .backend = &text::deterministic_text_layout_backend(),
+        .renderer = &renderer,
+    });
+
+    // Mount empty first, then populate and mutate sibling count & current page.
+    auto pagination = widget::Pagination::create();
+    tree.set_root(pagination);
+    pagination->set_page_count(18);
+    pagination->set_current_page(5);
+    pagination->set_sibling_count(2);
+    REQUIRE(tree.layout_root(foundation::NanSize(640.0F, 80.0F)) >= 1);
+
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(device.text_draws == 0);
+    CHECK(renderer.draws == static_cast<int>(pagination->visible_item_count()));
+
+    // Navigating via go_to_page rebuilds all slot Text objects again.
+    renderer.draws = 0;
+    device.text_draws = 0;
+    pagination->go_to_page(9);
+    REQUIRE(tree.layout_root(foundation::NanSize(640.0F, 80.0F)) >= 1);
+    tree.draw(device);
+    CHECK(device.text_draws == 0);
+    CHECK(renderer.draws == static_cast<int>(pagination->visible_item_count()));
+}

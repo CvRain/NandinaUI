@@ -1163,3 +1163,37 @@ TEST_CASE(
     REQUIRE_FALSE(select->is_open());
     REQUIRE(select->selected_index() == -1);
 }
+
+TEST_CASE("select rebuilt options inherit text pipeline", "[select][text][pipeline]") {
+    class SpyRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            foundation::NanPoint,
+            foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    SpyRenderer renderer;
+    scene::NanSceneTree tree;
+    tree.set_default_text_pipeline({
+        .backend = &text::deterministic_text_layout_backend(),
+        .renderer = &renderer,
+    });
+
+    auto select = widget::Select::create({"Old"});
+    tree.set_root(select);
+    select->set_options({"Alpha", "Beta", "Gamma"});
+    select->open();
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 260.0F)) >= 1);
+
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(device.text_calls == 0);
+    // 1 trigger value text + 3 inline popup option texts = 4 draws.
+    CHECK(renderer.draws == 4);
+}

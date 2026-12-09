@@ -109,6 +109,10 @@ namespace nandina::widget
         theme::NanTheme theme_view_;
         std::optional<theme::TabsRecipeRule> override_;
         bool system_explicit_ = false;
+        /// 供后续 set_labels() 重建离树标签文本时继承管线与字体上下文。
+        std::optional<text::TextPipeline> explicit_text_pipeline_;
+        std::optional<text::TextPipeline> default_text_pipeline_;
+        text::FontContext* font_context_ = nullptr;
     };
 } // namespace nandina::widget
 

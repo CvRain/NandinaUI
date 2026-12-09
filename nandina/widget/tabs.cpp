@@ -229,6 +229,7 @@ namespace nandina::widget
     }
 
     void Tabs::set_text_pipeline(text::TextPipeline pipeline) {
+        explicit_text_pipeline_ = pipeline;
         for (auto& text: label_texts_) {
             text->set_text_pipeline(pipeline);
         }
@@ -236,6 +237,7 @@ namespace nandina::widget
     }
 
     void Tabs::apply_default_text_pipeline(const text::TextPipeline& pipeline) {
+        default_text_pipeline_ = pipeline;
         for (auto& text: label_texts_) {
             text->apply_default_text_pipeline(pipeline);
         }
@@ -243,6 +245,7 @@ namespace nandina::widget
     }
 
     void Tabs::apply_font_context(text::FontContext& context) {
+        font_context_ = &context;
         for (auto& text: label_texts_) {
             text->apply_font_context(context);
         }
@@ -503,7 +506,19 @@ namespace nandina::widget
         label_texts_.clear();
         label_texts_.reserve(labels_.size());
         for (const auto& label: labels_) {
-            label_texts_.push_back(std::make_shared<primitives::Text>(label));
+            auto text = std::make_shared<primitives::Text>(label);
+            if (explicit_text_pipeline_) {
+                text->set_text_pipeline(*explicit_text_pipeline_);
+            }
+            else {
+                if (default_text_pipeline_) {
+                    text->apply_default_text_pipeline(*default_text_pipeline_);
+                }
+                if (font_context_ != nullptr) {
+                    text->apply_font_context(*font_context_);
+                }
+            }
+            label_texts_.push_back(std::move(text));
         }
         tab_offsets_.assign(labels_.size(), 0.0F);
         sync_tab_semantics_nodes();

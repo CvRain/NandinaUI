@@ -41,9 +41,25 @@ namespace nandina::widget
             link->set_on_click(std::move(on_click));
             item.link = link;
             add_child(link);
+            if (default_text_pipeline_
+                && (!is_inside_tree() || get_tree()->default_text_pipeline() == nullptr))
+            {
+                link->apply_default_text_pipeline(*default_text_pipeline_);
+            }
+            if (font_context_ != nullptr
+                && (!is_inside_tree() || get_tree()->font_context() == nullptr))
+            {
+                link->apply_font_context(*font_context_);
+            }
         }
         else {
             item.text = std::make_shared<primitives::Text>(item.label);
+            if (default_text_pipeline_) {
+                item.text->apply_default_text_pipeline(*default_text_pipeline_);
+            }
+            if (font_context_ != nullptr) {
+                item.text->apply_font_context(*font_context_);
+            }
         }
         items_.push_back(std::move(item));
         mark_layout_dirty();
@@ -124,6 +140,7 @@ namespace nandina::widget
     }
 
     void Breadcrumb::apply_default_text_pipeline(const text::TextPipeline& pipeline) {
+        default_text_pipeline_ = pipeline;
         // 只作用于容器自绘文本；链接子控件由场景树各自传播。
         separator_text_.apply_default_text_pipeline(pipeline);
         for (auto& item: items_) {
@@ -135,6 +152,7 @@ namespace nandina::widget
     }
 
     void Breadcrumb::apply_font_context(text::FontContext& context) {
+        font_context_ = &context;
         separator_text_.apply_font_context(context);
         for (auto& item: items_) {
             if (item.text) {

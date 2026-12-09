@@ -470,3 +470,50 @@ TEST_CASE("tabs typeahead jumps to a label", "[tabs][keyboard]") {
     tree.dispatch_text_input(scene::TextInputEvent("d"));
     REQUIRE(tabs->selected_index() == 2);
 }
+
+TEST_CASE("tabs rebuilt labels inherit text pipeline", "[tabs][text][pipeline]") {
+    class SpyRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            foundation::NanPoint,
+            foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    SpyRenderer default_renderer;
+    scene::NanSceneTree tree;
+    tree.set_default_text_pipeline({
+        .backend = &text::deterministic_text_layout_backend(),
+        .renderer = &default_renderer,
+    });
+
+    auto tabs = widget::Tabs::create({"One", "Two"});
+    tree.set_root(tabs);
+    tabs->set_labels({"Alpha", "Beta", "Gamma"});
+    REQUIRE(tree.layout_root(foundation::NanSize(420.0F, 48.0F)) >= 1);
+
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(device.text_calls == 0);
+    CHECK(default_renderer.draws == 3);
+
+    SpyRenderer explicit_renderer;
+    tabs->set_text_pipeline({
+        .backend = &text::deterministic_text_layout_backend(),
+        .renderer = &explicit_renderer,
+    });
+    tabs->set_labels({"First", "Second"});
+    REQUIRE(tree.layout_root(foundation::NanSize(420.0F, 48.0F)) >= 1);
+
+    default_renderer.draws = 0;
+    device.text_calls = 0;
+    tree.draw(device);
+    CHECK(device.text_calls == 0);
+    CHECK(default_renderer.draws == 0);
+    CHECK(explicit_renderer.draws == 2);
+}
