@@ -106,36 +106,6 @@ namespace nandina::showcase
         );
     }
 
-    auto FeedbackPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::feedback,
-            "告警提示、确定性进度条、加载指示、骨架占位与空状态。",
-            "并排展示 Alert 各 tone、ProgressBar、固定 dt Spinner、Skeleton 与 EmptyState。",
-            "交互关闭 Alert、调整进度值与切换减弱动效。"
-        );
-    }
-
-    auto DataViewsPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::data_views,
-            "静态 Table 与虚拟化 DataTable / ListView / TreeView 的选择、排序与展开契约。",
-            "首屏并排展示 Table、DataTable、ListView 与 TreeView 选中/当前行/展开态。",
-            "实时滚动虚拟化窗口、列排序、Shift/Ctrl 多选与树节点折叠。"
-        );
-    }
-
-    auto NavigationPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::navigation,
-            "标签栏、面包屑、分页与折叠/手风琴的导航与展开状态。",
-            "首屏展示 Tabs、Breadcrumb、Pagination、Collapsible 与 Accordion 展开/收起态。",
-            "键盘左右漫游、分页切换与手风琴单/多展开交互验收。"
-        );
-    }
-
     auto OverlaysPage::build(app::PageContext& context) -> widget::View {
         return build_skeleton_page(
             context,

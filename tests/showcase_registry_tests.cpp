@@ -7,19 +7,30 @@
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/semantics/semantics.hpp>
+#include <nandina/widget/accordion.hpp>
+#include <nandina/widget/alert.hpp>
 #include <nandina/widget/avatar.hpp>
+#include <nandina/widget/breadcrumb.hpp>
 #include <nandina/widget/button.hpp>
 #include <nandina/widget/checkbox.hpp>
 #include <nandina/widget/chip.hpp>
+#include <nandina/widget/collapsible.hpp>
 #include <nandina/widget/combobox.hpp>
+#include <nandina/widget/data_table.hpp>
 #include <nandina/widget/image.hpp>
 #include <nandina/widget/label.hpp>
+#include <nandina/widget/list_view.hpp>
+#include <nandina/widget/pagination.hpp>
+#include <nandina/widget/progress_bar.hpp>
 #include <nandina/widget/select.hpp>
+#include <nandina/widget/skeleton.hpp>
 #include <nandina/widget/slider.hpp>
 #include <nandina/widget/switch.hpp>
+#include <nandina/widget/table.hpp>
 #include <nandina/widget/tabs.hpp>
 #include <nandina/widget/text_field.hpp>
 #include <nandina/widget/toggle.hpp>
+#include <nandina/widget/tree_view.hpp>
 #include <showcase/component_catalog.hpp>
 #include <showcase/components/lab_chrome.hpp>
 #include <showcase/components/lab_shell.hpp>
@@ -313,4 +324,146 @@ TEST_CASE(
         static_cast<widget::Avatar*>(find_named(router.outlet().get(), "display-live-avatar"));
     REQUIRE(live_avatar != nullptr);
     CHECK(live_avatar->initials() == "南");
+}
+
+TEST_CASE(
+    "Stage 2 Feedback, DataViews, and Navigation pages wire virtualization and interactive flows",
+    "[showcase][v2][batch-c2]"
+) {
+    reactive::Graph graph;
+    theme_test::Manager themes;
+    auto overlay_host = scene::OverlayHost::create();
+    app::NanRouter router {
+        graph,
+        themes,
+        nullptr,
+        {},
+        nullptr,
+        nullptr,
+        nullptr,
+        overlay_host.get(),
+    };
+    const auto routes = showcase::build_v2_routes();
+    REQUIRE(router.configure(routes).has_value());
+
+    overlay_host->set_content(router.outlet());
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(overlay_host);
+
+    // 1. FeedbackPage: Alert / ProgressBar / Skeleton+EmptyState 切换验证。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::feedback)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* hero_alert =
+        static_cast<widget::Alert*>(find_named(router.outlet().get(), "feedback-hero-alert"));
+    auto* mode_progress =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "feedback-mode-1"));
+    auto* mode_loading =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "feedback-mode-2"));
+    REQUIRE(hero_alert != nullptr);
+    REQUIRE(mode_progress != nullptr);
+    REQUIRE(mode_loading != nullptr);
+    CHECK(hero_alert->tone() == theme::AlertTone::info);
+    CHECK(hero_alert->dismissible());
+
+    mode_progress->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* progress_bar = static_cast<widget::ProgressBar*>(
+        find_named(router.outlet().get(), "feedback-progress-bar")
+    );
+    REQUIRE(progress_bar != nullptr);
+    CHECK(progress_bar->value() > 0.6F);
+
+    mode_loading->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* skel_text =
+        static_cast<widget::Skeleton*>(find_named(router.outlet().get(), "feedback-skeleton-text"));
+    REQUIRE(skel_text != nullptr);
+    CHECK(skel_text->lines() == 3);
+
+    // 2. DataViewsPage: 500 行 DataTable 窗口化物化 + 1000 行 ListView + TreeView + Table。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::data_views)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* data_table =
+        static_cast<widget::DataTable*>(find_named(router.outlet().get(), "data-views-table"));
+    auto* data_tabs =
+        static_cast<widget::Tabs*>(find_named(router.outlet().get(), "data-views-tabs"));
+    REQUIRE(data_table != nullptr);
+    REQUIRE(data_tabs != nullptr);
+    CHECK(data_table->row_count() == 500);
+    // 窗口化物化：可见单元格数量远小于 500 * 4 = 2000。
+    CHECK(data_table->item_count() > 0);
+    CHECK(data_table->item_count() < 200);
+
+    data_tabs->select(1);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* list_view =
+        static_cast<widget::ListView*>(find_named(router.outlet().get(), "data-views-list"));
+    REQUIRE(list_view != nullptr);
+    CHECK(list_view->row_count() == 1000);
+    CHECK(list_view->item_count() > 0);
+    CHECK(list_view->item_count() < 50);
+
+    data_tabs->select(2);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* tree_view =
+        static_cast<widget::TreeView*>(find_named(router.outlet().get(), "data-views-tree"));
+    REQUIRE(tree_view != nullptr);
+    CHECK(tree_view->node_count() == 12);
+    CHECK(tree_view->is_expanded(widget::RowId {1}));
+    CHECK(tree_view->is_expanded(widget::RowId {3}));
+
+    data_tabs->select(3);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* static_table =
+        static_cast<widget::Table*>(find_named(router.outlet().get(), "data-views-static-table"));
+    REQUIRE(static_table != nullptr);
+    CHECK(static_table->row_count() == 4);
+
+    // 3. NavigationPage: Breadcrumb + Pagination + Collapsible + Accordion 模式切换。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::navigation)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* breadcrumb =
+        static_cast<widget::Breadcrumb*>(find_named(router.outlet().get(), "nav-breadcrumb"));
+    auto* pagination =
+        static_cast<widget::Pagination*>(find_named(router.outlet().get(), "nav-pagination"));
+    auto* nav_cat_acc =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "nav-cat-3"));
+    REQUIRE(breadcrumb != nullptr);
+    REQUIRE(pagination != nullptr);
+    REQUIRE(nav_cat_acc != nullptr);
+    CHECK(breadcrumb->item_count() == 4);
+    CHECK(pagination->page_count() == 18);
+    CHECK(pagination->current_page() == 5);
+    pagination->go_to_page(6);
+    CHECK(pagination->current_page() == 6);
+
+    REQUIRE(tree.perform_semantics_action(
+        nav_cat_acc->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* accordion =
+        static_cast<widget::Accordion*>(find_named(router.outlet().get(), "nav-accordion"));
+    auto* acc_mode =
+        static_cast<widget::Switch*>(find_named(router.outlet().get(), "nav-accordion-mode"));
+    REQUIRE(accordion != nullptr);
+    REQUIRE(acc_mode != nullptr);
+    CHECK(accordion->mode() == widget::AccordionMode::single);
+    CHECK(accordion->is_open("reactive"));
+    acc_mode->toggle();
+    graph.flush();
+    CHECK(accordion->mode() == widget::AccordionMode::multiple);
+    CHECK(accordion->toggle("tokens"));
+    CHECK(accordion->is_open("reactive"));
+    CHECK(accordion->is_open("tokens"));
 }
