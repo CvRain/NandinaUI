@@ -6,14 +6,29 @@
 #include <nandina/reactive/scope.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
+#include <nandina/semantics/semantics.hpp>
+#include <nandina/widget/avatar.hpp>
+#include <nandina/widget/button.hpp>
+#include <nandina/widget/checkbox.hpp>
+#include <nandina/widget/chip.hpp>
+#include <nandina/widget/combobox.hpp>
+#include <nandina/widget/image.hpp>
+#include <nandina/widget/label.hpp>
+#include <nandina/widget/select.hpp>
+#include <nandina/widget/slider.hpp>
+#include <nandina/widget/switch.hpp>
+#include <nandina/widget/tabs.hpp>
+#include <nandina/widget/text_field.hpp>
+#include <nandina/widget/toggle.hpp>
 #include <showcase/component_catalog.hpp>
 #include <showcase/components/lab_chrome.hpp>
-#include <showcase/components/sidebar.hpp>
+#include <showcase/components/lab_shell.hpp>
 #include <showcase/page_registry.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
 #include <set>
 #include <string>
 
@@ -91,7 +106,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "showcase Stage 2 pages mount in router with Sidebar shell and compact <=84px header",
+    "showcase Stage 2 pages mount in LabShell with compact header and centered wide layout",
     "[showcase][registry][layout]"
 ) {
     reactive::Graph graph;
@@ -123,8 +138,8 @@ TEST_CASE(
         routes,
         router.current_page(),
     };
-    const showcase::Sidebar sidebar {shell_context};
-    auto shell_view = sidebar.build_shell();
+    const showcase::LabShell lab_shell {shell_context};
+    auto shell_view = lab_shell.build_shell();
     REQUIRE(shell_view != nullptr);
     auto* shell_control = shell_view->as_control();
     REQUIRE(shell_control != nullptr);
@@ -145,4 +160,157 @@ TEST_CASE(
         CHECK(header->height() > 0.0F);
         CHECK(header->height() <= showcase::kLabHeaderMaxHeight);
     }
+
+    // 宽屏/全屏弹性居中检验：阅读列 max_width=1040 在 1920 宽视口下应左右对称居中。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::actions)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1920.0F, 1080.0F)) >= 1);
+    auto* wide_header = find_named(router.outlet().get(), "lab_page_header");
+    REQUIRE(wide_header != nullptr);
+    const auto outlet_rect = router.outlet()->global_bounds();
+    const auto header_rect = wide_header->global_bounds();
+    const float left_margin = header_rect.get_left() - outlet_rect.get_left();
+    const float right_margin = outlet_rect.get_right() - header_rect.get_right();
+    CHECK(header_rect.get_width() <= showcase::kLabContentMaxWidth + 1.0F);
+    CHECK(std::abs(left_margin - right_margin) <= 2.0F);
+    CHECK(left_margin > 100.0F);
+}
+
+TEST_CASE(
+    "Stage 2 Actions, Inputs, and Display pages wire live playgrounds and varied switchers",
+    "[showcase][v2][batch-c1]"
+) {
+    reactive::Graph graph;
+    theme_test::Manager themes;
+    auto overlay_host = scene::OverlayHost::create();
+    app::NanRouter router {
+        graph,
+        themes,
+        nullptr,
+        {},
+        nullptr,
+        nullptr,
+        nullptr,
+        overlay_host.get(),
+    };
+    const auto routes = showcase::build_v2_routes();
+    REQUIRE(router.configure(routes).has_value());
+
+    overlay_host->set_content(router.outlet());
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(overlay_host);
+
+    // 1. ActionsPage: 顶部 Tabs 切换 + Button 实时响应式属性台 + Chip 移除/恢复。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::actions)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* hero_btn =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "actions-hero-button"));
+    auto* disabled_sw =
+        static_cast<widget::Switch*>(find_named(router.outlet().get(), "actions-disabled-switch"));
+    auto* actions_tabs =
+        static_cast<widget::Tabs*>(find_named(router.outlet().get(), "actions-tabs"));
+    REQUIRE(hero_btn != nullptr);
+    REQUIRE(disabled_sw != nullptr);
+    REQUIRE(actions_tabs != nullptr);
+
+    CHECK_FALSE(hero_btn->disabled());
+    disabled_sw->toggle();
+    graph.flush();
+    CHECK(hero_btn->disabled());
+
+    // 切到 Tab 3（Chip 标签），验证真实移除与恢复。
+    actions_tabs->select(3);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* chip_wrap = find_named(router.outlet().get(), "actions-chip-wrap");
+    auto* cpp_chip =
+        static_cast<widget::Chip*>(find_named(router.outlet().get(), "actions-chip-C++26"));
+    auto* reset_btn =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "actions-chip-reset"));
+    REQUIRE(chip_wrap != nullptr);
+    REQUIRE(cpp_chip != nullptr);
+    REQUIRE(reset_btn != nullptr);
+    const std::size_t initial_chips = chip_wrap->child_count();
+    REQUIRE(initial_chips == 7);
+    REQUIRE(tree.perform_semantics_action(
+        cpp_chip->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(chip_wrap->child_count() == initial_chips - 1);
+    REQUIRE(tree.perform_semantics_action(
+        reset_btn->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(chip_wrap->child_count() == initial_chips);
+
+    // 2. InputsPage: 左侧纵向分类栏切换 + TextField 实时 invalid + Checkbox 父子半选联动。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::inputs)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* hero_field = static_cast<widget::TextField*>(
+        find_named(router.outlet().get(), "inputs-hero-text-field")
+    );
+    auto* invalid_sw =
+        static_cast<widget::Switch*>(find_named(router.outlet().get(), "inputs-invalid-switch"));
+    auto* cat_boolean =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "inputs-cat-2"));
+    REQUIRE(hero_field != nullptr);
+    REQUIRE(invalid_sw != nullptr);
+    REQUIRE(cat_boolean != nullptr);
+
+    CHECK_FALSE(hero_field->invalid());
+    invalid_sw->toggle();
+    graph.flush();
+    CHECK(hero_field->invalid());
+
+    REQUIRE(tree.perform_semantics_action(
+        cat_boolean->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* master_cb = static_cast<widget::Checkbox*>(
+        find_named(router.outlet().get(), "inputs-checkbox-indeterminate")
+    );
+    REQUIRE(master_cb != nullptr);
+    CHECK(master_cb->indeterminate());
+    master_cb->toggle();
+    CHECK_FALSE(master_cb->indeterminate());
+    CHECK(master_cb->checked());
+
+    // 3. DisplayPage: 分段 ToggleGroup 切换（图片画廊 → 排版实验室 → 头像与徽章）。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::display)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* hero_img =
+        static_cast<widget::Image*>(find_named(router.outlet().get(), "display-image-hero"));
+    auto* mode_typo =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "display-mode-1"));
+    auto* mode_prim =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "display-mode-2"));
+    REQUIRE(hero_img != nullptr);
+    REQUIRE(mode_typo != nullptr);
+    REQUIRE(mode_prim != nullptr);
+    CHECK(hero_img->scale_mode() == widget::ImageScale::cover);
+    CHECK(hero_img->height() == 232.0F);
+
+    mode_typo->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* wrap_label =
+        static_cast<widget::Label*>(find_named(router.outlet().get(), "display-wrap-demo-label"));
+    REQUIRE(wrap_label != nullptr);
+    CHECK(wrap_label->wrap() == text::TextWrap::wrap);
+    CHECK(wrap_label->overflow() == text::TextOverflow::ellipsis);
+
+    mode_prim->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* live_avatar =
+        static_cast<widget::Avatar*>(find_named(router.outlet().get(), "display-live-avatar"));
+    REQUIRE(live_avatar != nullptr);
+    CHECK(live_avatar->initials() == "南");
 }

@@ -7,14 +7,25 @@
 
 #include <nandina/app/nan_window.hpp>
 
+#include <string>
+
 namespace nandina::showcase
 {
     class MainWindow final: public app::NanWindow {
     public:
-        explicit MainWindow(app::NanApplication& application, const app::WindowConfig& config);
+        explicit MainWindow(
+            app::NanApplication& application,
+            const app::WindowConfig& config,
+            bool use_v2 = false,
+            std::string initial_page = {}
+        );
 
     protected:
         void on_setup() override;
+
+    private:
+        bool use_v2_ = false;
+        std::string initial_page_;
     };
 } // namespace nandina::showcase
 

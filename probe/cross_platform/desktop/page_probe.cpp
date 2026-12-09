@@ -52,6 +52,7 @@
 #include <nandina/widget/dialog.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/primitives/pressable.hpp>
+#include <showcase/components/lab_shell.hpp>
 #include <showcase/components/sidebar.hpp>
 #include <showcase/page_registry.hpp>
 
@@ -404,8 +405,9 @@ int main() {
                 routes,
                 router.current_page()
             );
-            const nandina::showcase::Sidebar sidebar(shell_context);
-            auto shell_view = sidebar.build_shell();
+            auto shell_view = descriptor->legacy
+                ? nandina::showcase::Sidebar(shell_context).build_shell()
+                : nandina::showcase::LabShell(shell_context).build_shell();
             auto* shell_control = shell_view ? shell_view->as_control() : nullptr;
             if (shell_control == nullptr) {
                 throw std::runtime_error("showcase sidebar did not build a control root");
