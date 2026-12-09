@@ -9,6 +9,8 @@
 #include <nandina/semantics/semantics.hpp>
 #include <nandina/widget/accordion.hpp>
 #include <nandina/widget/alert.hpp>
+#include <nandina/widget/alert_dialog.hpp>
+#include <nandina/widget/aspect_ratio.hpp>
 #include <nandina/widget/avatar.hpp>
 #include <nandina/widget/breadcrumb.hpp>
 #include <nandina/widget/button.hpp>
@@ -16,13 +18,20 @@
 #include <nandina/widget/chip.hpp>
 #include <nandina/widget/collapsible.hpp>
 #include <nandina/widget/combobox.hpp>
+#include <nandina/widget/command_palette.hpp>
+#include <nandina/widget/context_menu.hpp>
 #include <nandina/widget/data_table.hpp>
+#include <nandina/widget/dialog.hpp>
+#include <nandina/widget/dropdown_menu.hpp>
 #include <nandina/widget/image.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/list_view.hpp>
 #include <nandina/widget/pagination.hpp>
+#include <nandina/widget/popover.hpp>
 #include <nandina/widget/progress_bar.hpp>
+#include <nandina/widget/resizable.hpp>
 #include <nandina/widget/select.hpp>
+#include <nandina/widget/sheet.hpp>
 #include <nandina/widget/skeleton.hpp>
 #include <nandina/widget/slider.hpp>
 #include <nandina/widget/switch.hpp>
@@ -466,4 +475,167 @@ TEST_CASE(
     CHECK(accordion->toggle("tokens"));
     CHECK(accordion->is_open("reactive"));
     CHECK(accordion->is_open("tokens"));
+}
+
+TEST_CASE(
+    "Stage 2 Overlays, Dialogs, and Layout pages wire portals, modals, and split layout",
+    "[showcase][v2][batch-c3]"
+) {
+    reactive::Graph graph;
+    theme_test::Manager themes;
+    auto overlay_host = scene::OverlayHost::create();
+    app::NanRouter router {
+        graph,
+        themes,
+        nullptr,
+        {},
+        nullptr,
+        nullptr,
+        nullptr,
+        overlay_host.get(),
+    };
+    const auto routes = showcase::build_v2_routes();
+    REQUIRE(router.configure(routes).has_value());
+
+    overlay_host->set_content(router.outlet());
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(overlay_host);
+
+    // 1. OverlaysPage: Popover 打开/关闭 + DropdownMenu + ContextMenu disabled 切换。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::overlays)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* popover =
+        static_cast<widget::Popover*>(find_named(router.outlet().get(), "overlays-popover"));
+    auto* overlays_tabs =
+        static_cast<widget::Tabs*>(find_named(router.outlet().get(), "overlays-tabs"));
+    REQUIRE(popover != nullptr);
+    REQUIRE(overlays_tabs != nullptr);
+    CHECK_FALSE(popover->is_open());
+    popover->open();
+    CHECK(popover->is_open());
+    popover->close();
+    CHECK_FALSE(popover->is_open());
+
+    overlays_tabs->select(2);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* ctx_menu = static_cast<widget::ContextMenu*>(
+        find_named(router.outlet().get(), "overlays-context-menu")
+    );
+    auto* ctx_disabled =
+        static_cast<widget::Switch*>(find_named(router.outlet().get(), "overlays-ctx-disabled"));
+    REQUIRE(ctx_menu != nullptr);
+    REQUIRE(ctx_disabled != nullptr);
+    CHECK_FALSE(ctx_menu->disabled());
+    ctx_disabled->toggle();
+    graph.flush();
+    CHECK(ctx_menu->disabled());
+
+    // 2. DialogsPage: Dialog / AlertDialog / Sheet / CommandPalette 真实打开关闭。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::dialogs)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* dialog =
+        static_cast<widget::Dialog*>(find_named(router.outlet().get(), "dialogs-standard"));
+    auto* alert_dialog =
+        static_cast<widget::AlertDialog*>(find_named(router.outlet().get(), "dialogs-alert"));
+    auto* mode_sheet =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "dialogs-mode-1"));
+    auto* mode_palette =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "dialogs-mode-2"));
+    REQUIRE(dialog != nullptr);
+    REQUIRE(alert_dialog != nullptr);
+    REQUIRE(mode_sheet != nullptr);
+    REQUIRE(mode_palette != nullptr);
+
+    dialog->open();
+    CHECK(dialog->is_open());
+    dialog->close();
+    CHECK_FALSE(dialog->is_open());
+
+    alert_dialog->open();
+    CHECK(alert_dialog->is_open());
+    alert_dialog->close();
+    CHECK_FALSE(alert_dialog->is_open());
+
+    mode_sheet->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* sheet = static_cast<widget::Sheet*>(find_named(router.outlet().get(), "dialogs-sheet"));
+    REQUIRE(sheet != nullptr);
+    sheet->open();
+    CHECK(sheet->is_open());
+    sheet->close();
+    CHECK_FALSE(sheet->is_open());
+
+    mode_palette->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* palette = static_cast<widget::CommandPalette*>(
+        find_named(router.outlet().get(), "dialogs-command-palette")
+    );
+    REQUIRE(palette != nullptr);
+    palette->open();
+    CHECK(palette->is_open());
+    palette->close();
+    CHECK_FALSE(palette->is_open());
+
+    // 3. LayoutPage: Resizable + AspectRatio + AnchorCanvas。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::layout)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* resizable =
+        static_cast<widget::Resizable*>(find_named(router.outlet().get(), "layout-resizable"));
+    auto* cat_aspect =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "layout-cat-1"));
+    auto* cat_anchor =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "layout-cat-2"));
+    REQUIRE(resizable != nullptr);
+    REQUIRE(cat_aspect != nullptr);
+    REQUIRE(cat_anchor != nullptr);
+    CHECK(resizable->first_pane_rect().get_width() >= 120.0F);
+    CHECK(resizable->second_pane_rect().get_width() >= 160.0F);
+
+    // 切到垂直分栏后，高度与最小面板高度应留出充足拖拽区间，不能被最小约束锁死。
+    auto* vert_toggle =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "layout-resizable-vert"));
+    REQUIRE(vert_toggle != nullptr);
+    vert_toggle->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    CHECK(resizable->axis() == widget::LayoutAxis::vertical);
+    resizable->set_ratio(0.30F);
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    const float top_at_30 = resizable->first_pane_rect().get_height();
+    resizable->set_ratio(0.65F);
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    const float top_at_65 = resizable->first_pane_rect().get_height();
+    CHECK(top_at_30 >= 80.0F);
+    CHECK(top_at_65 > top_at_30 + 80.0F);
+    CHECK(resizable->second_pane_rect().get_height() >= 96.0F);
+
+    REQUIRE(tree.perform_semantics_action(
+        cat_aspect->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* aspect =
+        static_cast<widget::AspectRatio*>(find_named(router.outlet().get(), "layout-aspect-ratio"));
+    REQUIRE(aspect != nullptr);
+    const auto cr = aspect->content_rect();
+    REQUIRE(cr.get_height() > 0.0F);
+    CHECK(std::abs((cr.get_width() / cr.get_height()) - (16.0F / 9.0F)) < 0.05F);
+
+    REQUIRE(tree.perform_semantics_action(
+        cat_anchor->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* anchor_canvas = find_named(router.outlet().get(), "layout-anchor-canvas");
+    REQUIRE(anchor_canvas != nullptr);
+    CHECK(anchor_canvas->child_count() == 4);
 }
