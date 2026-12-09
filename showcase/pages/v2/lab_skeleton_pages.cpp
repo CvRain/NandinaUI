@@ -106,36 +106,6 @@ namespace nandina::showcase
         );
     }
 
-    auto OverlaysPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::overlays,
-            "Tooltip、Popover、HoverCard、DropdownMenu 与 ContextMenu 的停靠、翻转与长列表滚动。",
-            "首屏展示锚定触发器、说明标签与长列表/勾选菜单入口。",
-            "真实打开浮层、右键菜单、递归子菜单与滚轮/键盘漫游。"
-        );
-    }
-
-    auto DialogsPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::dialogs,
-            "Dialog、AlertDialog、Sheet 抽屉与 CommandPalette 命令面板的焦点圈定与恢复。",
-            "首屏展示四类模态入口与焦点恢复摘要。",
-            "真实打开模态面板，验收 Esc 取消、背景遮罩、焦点陷阱与关闭恢复。"
-        );
-    }
-
-    auto LayoutPage::build(app::PageContext& context) -> widget::View {
-        return build_skeleton_page(
-            context,
-            PageId::layout,
-            "Card、Surface、AspectRatio、Resizable、AnchorCanvas 与线性/换行/滚动容器。",
-            "首屏展示 Surface/Card、AspectRatio 比例框、Resizable 分栏与 AnchorCanvas 停靠。",
-            "拖拽 Resizable 手柄、切换锚点停靠边与验证滚动边界。"
-        );
-    }
-
     auto InteractionPage::build(app::PageContext& context) -> widget::View {
         return build_skeleton_page(
             context,

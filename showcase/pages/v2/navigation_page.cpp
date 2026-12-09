@@ -96,7 +96,7 @@ namespace nandina::showcase
             );
             ui.bind(
                 breadcrumb,
-                [rebuild_bc](widget::Breadcrumb&, const std::string&) { rebuild_bc(); },
+                [](widget::Breadcrumb& bc, const std::string& sep) { bc.set_separator(sep); },
                 sep_sig
             );
 

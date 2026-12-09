@@ -27,6 +27,9 @@ v2_page_files = [
     'pages/v2/feedback_page.cpp',
     'pages/v2/data_views_page.cpp',
     'pages/v2/navigation_page.cpp',
+    'pages/v2/overlays_page.cpp',
+    'pages/v2/dialogs_page.cpp',
+    'pages/v2/layout_page.cpp',
     'pages/v2/lab_skeleton_pages.cpp',
 ]
 
