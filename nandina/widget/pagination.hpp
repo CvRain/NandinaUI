@@ -152,6 +152,9 @@ namespace nandina::widget
         std::optional<theme::PaginationRecipeRule> override_;
         /// set_theme(NanTheme) 整份覆盖后不再跟随系统切换。
         bool system_explicit_ = false;
+        /// 供后续翻页 / 改邻页重建槽位文本时继承场景默认文本管线与字体上下文。
+        std::optional<text::TextPipeline> default_text_pipeline_;
+        text::FontContext* font_context_ = nullptr;
     };
 } // namespace nandina::widget
 

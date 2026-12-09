@@ -40,6 +40,8 @@ namespace nandina::widget
                 std::vector<std::string> options,
                 theme::ResolvedSelectStyle style,
                 text::TextPipeline pipeline,
+                bool explicit_pipeline,
+                text::FontContext* font_context,
                 text::TextStyle option_style,
                 text::TextStyle option_selected_style,
                 int selected_index,
@@ -56,10 +58,34 @@ namespace nandina::widget
                 option_texts_.reserve(options_.size());
                 for (const auto& option: options_) {
                     auto text = std::make_shared<primitives::Text>(option);
-                    text->set_text_pipeline(pipeline);
+                    if (explicit_pipeline) {
+                        text->set_text_pipeline(pipeline);
+                    }
+                    else {
+                        if (pipeline.backend != nullptr) {
+                            text->apply_default_text_pipeline(pipeline);
+                        }
+                        if (font_context != nullptr) {
+                            text->apply_font_context(*font_context);
+                        }
+                    }
                     option_texts_.push_back(std::move(text));
                 }
                 set_selected(selected_index);
+            }
+
+            void apply_default_text_pipeline(const text::TextPipeline& pipeline) override {
+                for (auto& text: option_texts_) {
+                    text->apply_default_text_pipeline(pipeline);
+                }
+                mark_layout_dirty();
+            }
+
+            void apply_font_context(text::FontContext& context) override {
+                for (auto& text: option_texts_) {
+                    text->apply_font_context(context);
+                }
+                mark_layout_dirty();
             }
 
             /// Move the highlight only. Arrow-key navigation must not rebuild the
@@ -639,6 +665,7 @@ namespace nandina::widget
     }
 
     void Select::set_text_pipeline(text::TextPipeline pipeline) {
+        explicit_text_pipeline_ = pipeline;
         value_text_.set_text_pipeline(pipeline);
         for (auto& text: option_texts_) {
             text->set_text_pipeline(pipeline);
@@ -648,6 +675,7 @@ namespace nandina::widget
     }
 
     void Select::apply_default_text_pipeline(const text::TextPipeline& pipeline) {
+        default_text_pipeline_ = pipeline;
         value_text_.apply_default_text_pipeline(pipeline);
         for (auto& text: option_texts_) {
             text->apply_default_text_pipeline(pipeline);
@@ -657,6 +685,7 @@ namespace nandina::widget
     }
 
     void Select::apply_font_context(text::FontContext& context) {
+        font_context_ = &context;
         value_text_.apply_font_context(context);
         for (auto& text: option_texts_) {
             text->apply_font_context(context);
@@ -1215,7 +1244,11 @@ namespace nandina::widget
             width(),
             options_,
             style,
-            value_text_.text_pipeline(),
+            explicit_text_pipeline_
+                ? *explicit_text_pipeline_
+                : (default_text_pipeline_ ? *default_text_pipeline_ : value_text_.text_pipeline()),
+            explicit_text_pipeline_.has_value(),
+            font_context_,
             make_text_style(context, style.option, option_font),
             make_text_style(context, style.option_selected, option_font),
             selected_index_,
@@ -1361,7 +1394,19 @@ namespace nandina::widget
         option_texts_.clear();
         option_texts_.reserve(options_.size());
         for (const auto& option: options_) {
-            option_texts_.push_back(std::make_shared<primitives::Text>(option));
+            auto text = std::make_shared<primitives::Text>(option);
+            if (explicit_text_pipeline_) {
+                text->set_text_pipeline(*explicit_text_pipeline_);
+            }
+            else {
+                if (default_text_pipeline_) {
+                    text->apply_default_text_pipeline(*default_text_pipeline_);
+                }
+                if (font_context_ != nullptr) {
+                    text->apply_font_context(*font_context_);
+                }
+            }
+            option_texts_.push_back(std::move(text));
         }
     }
 

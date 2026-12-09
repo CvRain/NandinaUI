@@ -286,3 +286,80 @@ TEST_CASE("breadcrumb is buildable through BuildContext", "[breadcrumb][authorin
     crumb->add_item("Current");
     REQUIRE(crumb->item_count() == 2);
 }
+
+TEST_CASE(
+    "breadcrumb dynamically rebuilt items inherit default text pipeline",
+    "[breadcrumb][text][pipeline]"
+) {
+    class SpyRenderer final: public text::ITextLayoutRenderer {
+    public:
+        int draws = 0;
+        void draw(
+            const text::TextLayoutResult&,
+            render::DrawContext&,
+            foundation::NanPoint,
+            foundation::NanColor
+        ) override {
+            ++draws;
+        }
+    };
+
+    class CountingDevice final: public render::IRenderDevice {
+    public:
+        int fallback_texts = 0;
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            std::string_view,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {
+            ++fallback_texts;
+        }
+    };
+
+    SpyRenderer renderer;
+    scene::NanSceneTree tree;
+    tree.set_default_text_pipeline({
+        .backend = &text::deterministic_text_layout_backend(),
+        .renderer = &renderer,
+    });
+
+    auto crumb = widget::Breadcrumb::create();
+    crumb->add_item("Root", [] {});
+    crumb->add_item("Initial");
+    tree.set_root(crumb);
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 48.0F)) >= 1);
+
+    // Dynamically rebuild after mount (like separator/depth toggles in real apps).
+    crumb->clear();
+    crumb->set_separator(">");
+    crumb->add_item("Home", [] {});
+    crumb->add_item("Docs", [] {});
+    crumb->add_item("Current");
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 48.0F)) >= 1);
+
+    CountingDevice device;
+    tree.draw(device);
+    CHECK(device.fallback_texts == 0);
+    // 2 links + 2 separators + 1 current off-tree text = 5 draws via the inherited pipeline.
+    CHECK(renderer.draws == 5);
+}

@@ -215,6 +215,7 @@ namespace nandina::widget
     }
 
     void Pagination::apply_default_text_pipeline(const text::TextPipeline& pipeline) {
+        default_text_pipeline_ = pipeline;
         for (auto& item: items_) {
             if (item.text) {
                 item.text->apply_default_text_pipeline(pipeline);
@@ -224,6 +225,7 @@ namespace nandina::widget
     }
 
     void Pagination::apply_font_context(text::FontContext& context) {
+        font_context_ = &context;
         for (auto& item: items_) {
             if (item.text) {
                 item.text->apply_font_context(context);
@@ -332,6 +334,12 @@ namespace nandina::widget
                     break;
             }
             item.text = std::make_shared<primitives::Text>(std::move(glyph));
+            if (default_text_pipeline_) {
+                item.text->apply_default_text_pipeline(*default_text_pipeline_);
+            }
+            if (font_context_ != nullptr) {
+                item.text->apply_font_context(*font_context_);
+            }
         }
 
         model_dirty_ = false;

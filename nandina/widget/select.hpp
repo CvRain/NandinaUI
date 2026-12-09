@@ -167,6 +167,10 @@ namespace nandina::widget
         std::function<void(int)> portal_set_selected_;
         foundation::NanRect portal_anchor_ {};
         foundation::NanSize portal_viewport_ {};
+        /// 供后续 set_options() / portal 重建离树选项文本时继承管线与字体上下文。
+        std::optional<text::TextPipeline> explicit_text_pipeline_;
+        std::optional<text::TextPipeline> default_text_pipeline_;
+        text::FontContext* font_context_ = nullptr;
     };
 } // namespace nandina::widget
 

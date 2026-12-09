@@ -10,7 +10,11 @@
 #include <nandina/text/font_family.hpp>
 #include <nandina/text/font_pipeline.hpp>
 #include <nandina/text/harfbuzz_text_backend.hpp>
+#include <nandina/widget/breadcrumb.hpp>
+#include <nandina/widget/pagination.hpp>
 #include <nandina/widget/primitives/text.hpp>
+#include <nandina/widget/select.hpp>
+#include <nandina/widget/tabs.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -45,7 +49,9 @@ namespace
             const foundation::NanPoint&,
             float,
             const foundation::NanColor&
-        ) override {}
+        ) override {
+            ++fallback_text_draws;
+        }
         [[nodiscard]] auto supports_alpha_textures() const -> bool override {
             return true;
         }
@@ -53,11 +59,21 @@ namespace
             -> render::TextureHandle override {
             return {.value = next_texture++};
         }
+        void draw_texture_region(
+            render::TextureHandle,
+            const foundation::NanRect&,
+            const foundation::NanRect&,
+            const foundation::NanColor&
+        ) override {
+            ++textured_draws;
+        }
         void destroy_texture(render::TextureHandle) override {
             ++destroyed_textures;
         }
         std::uint64_t next_texture = 1;
         std::size_t destroyed_textures = 0;
+        std::size_t fallback_text_draws = 0;
+        std::size_t textured_draws = 0;
     };
 
     [[nodiscard]] auto read_font(const std::filesystem::path& path) -> std::vector<std::uint8_t> {
@@ -735,4 +751,91 @@ TEST_CASE("font declaration batches are transactional", "[resource][font][declar
                     }}
                 )
                 .has_value());
+}
+
+TEST_CASE(
+    "dynamic widget text rebuilds retain scene FontContext without fallback text",
+    "[resource][font][widgets]"
+) {
+    resource::ResourceManager resources;
+    auto memory = std::make_shared<resource::MemoryBackend>();
+    REQUIRE(memory
+                ->insert(
+                    id("00112233-4455-4677-8899-aabbccddeeff"),
+                    resource::ResourceKey("fonts/ui/regular"),
+                    "font/ttf",
+                    read_font(std::filesystem::path(NANDINA_BOLD_TEST_FONT_PATH))
+                )
+                .has_value());
+    (void)resources.mount(memory);
+
+    text::FontLoader loader(resources);
+    text::FontFamilyRegistry families;
+    REQUIRE(families
+                .register_family(
+                    resource::ResourceKey("families/ui"),
+                    {{.resource = resource::ResourceKey("fonts/ui/regular")}}
+                )
+                .has_value());
+    REQUIRE(families.set_default_family(resource::ResourceKey("families/ui")).has_value());
+
+    TextureDevice device;
+    text::FontPipelineCache cache(device, loader, families);
+    auto font_context = text::detail::FontContextAccess::create(cache);
+
+    scene::NanSceneTree tree;
+    tree.set_font_context(*font_context);
+
+    // 1) Breadcrumb: clear() + add_item() after mount must keep FontContext on off-tree text.
+    auto crumb = widget::Breadcrumb::create();
+    crumb->add_item("Start", [] {});
+    crumb->add_item("Initial");
+    tree.set_root(crumb);
+    crumb->clear();
+    crumb->set_separator(">");
+    crumb->add_item("Home", [] {});
+    crumb->add_item("Current");
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 48.0F)) >= 1);
+    device.fallback_text_draws = 0;
+    device.textured_draws = 0;
+    tree.draw(device);
+    CHECK(device.fallback_text_draws == 0);
+    CHECK(device.textured_draws > 0);
+
+    // 2) Pagination: set_sibling_count() + go_to_page() after mount must keep FontContext.
+    auto pagination = widget::Pagination::create();
+    pagination->set_page_count(18);
+    pagination->set_current_page(5);
+    tree.set_root(pagination);
+    pagination->set_sibling_count(2);
+    pagination->go_to_page(8);
+    REQUIRE(tree.layout_root(foundation::NanSize(640.0F, 80.0F)) >= 1);
+    device.fallback_text_draws = 0;
+    device.textured_draws = 0;
+    tree.draw(device);
+    CHECK(device.fallback_text_draws == 0);
+    CHECK(device.textured_draws > 0);
+
+    // 3) Tabs: set_labels() after mount must keep FontContext.
+    auto tabs = widget::Tabs::create({"A", "B"});
+    tree.set_root(tabs);
+    tabs->set_labels({"Overview", "Details", "Settings"});
+    REQUIRE(tree.layout_root(foundation::NanSize(480.0F, 48.0F)) >= 1);
+    device.fallback_text_draws = 0;
+    device.textured_draws = 0;
+    tree.draw(device);
+    CHECK(device.fallback_text_draws == 0);
+    CHECK(device.textured_draws > 0);
+
+    // 4) Select: set_options() after mount must keep FontContext in inline popup.
+    auto select = widget::Select::create({"Old"});
+    tree.set_root(select);
+    select->set_options({"Alpha", "Beta", "Gamma"});
+    select->open();
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 260.0F)) >= 1);
+    device.fallback_text_draws = 0;
+    device.textured_draws = 0;
+    tree.draw(device);
+    CHECK(device.fallback_text_draws == 0);
+    CHECK(device.textured_draws > 0);
 }
