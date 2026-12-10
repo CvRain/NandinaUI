@@ -4,6 +4,12 @@
 #include <nandina/app/shell_context.hpp>
 #include <nandina/reactive/graph.hpp>
 #include <nandina/reactive/scope.hpp>
+#include <nandina/render/draw_context.hpp>
+#include <nandina/render/image_decoder.hpp>
+#include <nandina/render/render_device.hpp>
+#include <nandina/render/texture_cache.hpp>
+#include <nandina/resource/backends/memory_backend.hpp>
+#include <nandina/resource/resource_manager.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/semantics/semantics.hpp>
@@ -51,10 +57,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 using namespace nandina;
 
@@ -82,10 +95,8 @@ TEST_CASE(
     "[showcase][registry][coverage]"
 ) {
     const auto v2 = showcase::v2_pages();
-    const auto legacy = showcase::legacy_pages();
     REQUIRE(v2.size() == 13);
-    REQUIRE(legacy.size() == 9);
-    REQUIRE(showcase::all_pages().size() == v2.size() + legacy.size());
+    REQUIRE(showcase::all_pages().size() == v2.size());
 
     std::set<std::string> keys;
     std::set<std::string> v2_addresses;
@@ -114,12 +125,6 @@ TEST_CASE(
             REQUIRE(idx < covered.size());
             covered[idx] = true;
         }
-    }
-
-    for (const auto& page: legacy) {
-        CHECK(page.legacy);
-        CHECK(keys.insert(std::string(page.key)).second);
-        CHECK(showcase::find_page_by_key(page.key) == &page);
     }
 
     for (const auto& info: showcase::kComponentCatalog) {
@@ -825,4 +830,204 @@ TEST_CASE(
     REQUIRE(motion_spinner != nullptr);
     motion_sw->toggle();
     CHECK(themes.system_preferences().reduced_motion);
+}
+
+TEST_CASE(
+    "Stage 2 DisplayPage shares TextureCache uploads across multiple Image views and LabShell syncs external theme changes",
+    "[showcase][v2][assets][shell]"
+) {
+    class ImageProbeDevice final: public render::IRenderDevice {
+    public:
+        std::uint64_t next_id = 1;
+        std::size_t uploads = 0;
+        std::size_t texture_draws = 0;
+        std::unordered_map<std::uint64_t, foundation::NanSize> sizes;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect&) override {}
+        void clear_clip() override {}
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_text(
+            std::string_view,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        [[nodiscard]] auto supports_rgba_texture_upload() const -> bool override {
+            return true;
+        }
+        [[nodiscard]] auto
+        create_rgba_texture(const int width, const int height, std::span<const std::uint8_t> rgba)
+            -> render::TextureHandle override {
+            if (width <= 0 || height <= 0
+                || rgba.size() != static_cast<std::size_t>(width) * height * 4U)
+            {
+                return {};
+            }
+            const auto id = next_id++;
+            ++uploads;
+            sizes.emplace(
+                id,
+                foundation::NanSize(static_cast<float>(width), static_cast<float>(height))
+            );
+            return render::TextureHandle {.value = id};
+        }
+        void destroy_texture(const render::TextureHandle handle) override {
+            sizes.erase(handle.value);
+        }
+        [[nodiscard]] auto texture_size(const render::TextureHandle handle)
+            -> foundation::NanSize override {
+            const auto found = sizes.find(handle.value);
+            return found != sizes.end() ? found->second : foundation::NanSize {};
+        }
+        void draw_texture_region(
+            const render::TextureHandle,
+            const foundation::NanRect&,
+            const foundation::NanRect&,
+            const foundation::NanColor&
+        ) override {
+            ++texture_draws;
+        }
+    };
+
+    resource::ResourceManager resources;
+    const std::filesystem::path root(NANDINA_SHOWCASE_ASSETS_DIR);
+    REQUIRE(std::filesystem::is_directory(root));
+    std::vector<std::pair<std::string, std::filesystem::path>> files;
+    for (const auto& entry: std::filesystem::recursive_directory_iterator(root)) {
+        if (!entry.is_regular_file()) {
+            continue;
+        }
+        const auto relative = std::filesystem::relative(entry.path(), root);
+        const auto key = relative.generic_string();
+        std::string ext = entry.path().extension().string();
+        for (char& ch: ext) {
+            ch = static_cast<char>(ch >= 'A' && ch <= 'Z' ? (ch - 'A' + 'a') : ch);
+        }
+        if (!key.empty() && key.front() != '.' && (ext == ".jpg" || ext == ".jpeg")) {
+            files.emplace_back(key, entry.path());
+        }
+    }
+    std::ranges::sort(files, {}, &std::pair<std::string, std::filesystem::path>::first);
+    REQUIRE(files.size() == 4);
+
+    auto backend = std::make_shared<resource::MemoryBackend>("showcase-assets");
+    std::uint64_t next_id = 1;
+    for (const auto& [key, path]: files) {
+        std::ifstream input(path, std::ios::binary);
+        REQUIRE(input.good());
+        std::vector<std::uint8_t> bytes(
+            (std::istreambuf_iterator<char>(input)),
+            std::istreambuf_iterator<char>()
+        );
+        resource::ResourceId::Bytes id_bytes {};
+        const std::uint64_t current = next_id++;
+        for (int shift = 0; shift < 8; ++shift) {
+            id_bytes[15 - shift] = static_cast<std::uint8_t>((current >> (shift * 8)) & 0xFFU);
+        }
+        REQUIRE(backend
+                    ->insert(
+                        resource::ResourceId(id_bytes),
+                        resource::ResourceKey(key),
+                        "image/jpeg",
+                        std::move(bytes)
+                    )
+                    .has_value());
+    }
+    (void)resources.mount(std::move(backend), 0);
+
+    ImageProbeDevice device;
+    render::TextureCache textures(
+        device,
+        render::TextureCacheLimits {},
+        render::TextureCacheAsyncServices {.decoder = render::make_cpu_image_decoder()}
+    );
+
+    reactive::Graph graph;
+    reactive::ReactiveScope shell_scope {graph};
+    theme_test::Manager themes;
+    theme::register_default_theme_families(themes);
+    auto host = scene::OverlayHost::create();
+    app::NanRouter router {
+        graph,
+        themes,
+        nullptr,
+        {},
+        &resources,
+        nullptr,
+        nullptr,
+        host.get(),
+    };
+    const auto routes = showcase::build_v2_routes();
+    REQUIRE(router.configure(routes).has_value());
+
+    app::ShellContext shell_ctx {
+        graph,
+        shell_scope,
+        themes,
+        &resources,
+        host.get(),
+        nullptr,
+        router.navigation(),
+        router.outlet(),
+        routes,
+        router.current_page(),
+    };
+    auto shell_view = showcase::LabShell(shell_ctx).build_shell();
+    auto shell_root = std::shared_ptr<scene::NanControl>(shell_view, shell_view->as_control());
+    host->set_content(std::move(shell_root));
+
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_texture_cache(textures);
+    tree.set_root(host);
+
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::display)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 1600.0F)) >= 1);
+
+    textures.begin_frame();
+    render::DrawContext draw_ctx {device};
+    tree.render(draw_ctx);
+
+    // DisplayPage renders 1 hero cover + 3 square scale comparisons reusing the cached texture.
+    CHECK(device.uploads >= 2);
+    CHECK(device.uploads <= 4);
+    CHECK(device.texture_draws == 4);
+    CHECK(textures.retained_entries() == device.uploads);
+
+    // External ThemeManager appearance switch must sync LabShell's dark-mode Switch.
+    auto* dark_sw = static_cast<widget::Switch*>(find_named(host.get(), "lab-shell-dark-mode"));
+    REQUIRE(dark_sw != nullptr);
+    CHECK_FALSE(dark_sw->checked());
+    REQUIRE(themes.select(
+        theme::AppearanceThemeSelection {
+            *theme::ThemeSchemeId::parse("nandina:default/light"),
+            *theme::ThemeSchemeId::parse("nandina:default/dark"),
+            theme::ThemePreference::dark,
+        }
+    ));
+    graph.flush();
+    CHECK(dark_sw->checked());
+
+    router.clear();
+    host->clear_content();
+    tree.set_root(nullptr);
+    tree.clear_texture_cache();
+    textures.clear();
+    CHECK(device.sizes.empty());
 }

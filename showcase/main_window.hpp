@@ -16,7 +16,6 @@ namespace nandina::showcase
         explicit MainWindow(
             app::NanApplication& application,
             const app::WindowConfig& config,
-            bool use_v2 = false,
             std::string initial_page = {}
         );
 
@@ -24,7 +23,6 @@ namespace nandina::showcase
         void on_setup() override;
 
     private:
-        bool use_v2_ = false;
         std::string initial_page_;
     };
 } // namespace nandina::showcase

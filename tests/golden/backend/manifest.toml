@@ -8,449 +8,365 @@ schema = 1
 protocol = "30 frames, dt=1/60, 1200x800 window"
 
 [[entries]]
-page = "anchors"
+page = "actions"
 backend = "cpu"
 platform = "linux"
-image = "candidates/anchors-cpu-linux.png"
+image = "candidates/actions-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "bfb6223274b6de804930e89c7668d6a7acbac8b228f504524def5bcd5709280f"
+sha256 = "2e7e1100938938d68c32301d0f1b10db6195b65aeb30e99882781a361fde08b6"
 status = "approved"
-captured = "2026-11-25"
-reviewed_by = "cvrain (maintainer visual & harness review 2026-11-25)"
-reviewed_on = "2026-11-25"
-review_note = "Maintainer approved Linux CPU+SDF recapture after default light/dark desktop-contrast refinement (3-tier muted/secondary/accent separation, crisper border/ring/muted_foreground). Harness pixel attribution confirmed 0 background/glyph-core drift and 100% intentional token delta across all 14 captures. Windows 14 baselines untouched pending Windows recapture."
-
-[[entries]]
-page = "anchors"
-backend = "cpu"
-platform = "windows"
-image = "candidates/anchors-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "61a5b127cd3d7d2627db42974d70d966f5e341c255844f5dd1fec8d9b12dbd76"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "anchors"
-backend = "sdf"
-platform = "linux"
-image = "candidates/anchors-sdf-linux.png"
-width = 1200
-height = 800
-sha256 = "0f348be5d60ec32d5450538acba10ed3af123ebab20bfa5bfb4227dbeda912b1"
-status = "approved"
-captured = "2026-11-25"
-reviewed_by = "cvrain (maintainer visual & harness review 2026-11-25)"
-reviewed_on = "2026-11-25"
-review_note = "Maintainer approved Linux CPU+SDF recapture after default light/dark desktop-contrast refinement (3-tier muted/secondary/accent separation, crisper border/ring/muted_foreground). Harness pixel attribution confirmed 0 background/glyph-core drift and 100% intentional token delta across all 14 captures. Windows 14 baselines untouched pending Windows recapture."
-
-[[entries]]
-page = "anchors"
-backend = "sdf"
-platform = "windows"
-image = "candidates/anchors-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "2c774a26528626adfc6400ada9993459638ddafbdb51542c88a7272bd4006b6b"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "collapsible"
-backend = "cpu"
-platform = "linux"
-image = "candidates/collapsible-cpu-linux.png"
-width = 1200
-height = 800
-sha256 = "5b94f1fe7f8def982502a8b6856b87e27fafd49e843d70d115da9d4039e710d2"
-status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
-
-[[entries]]
-page = "collapsible"
-backend = "cpu"
-platform = "windows"
-image = "candidates/collapsible-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "52a736b0aabb6268c3a96d5d0f8df448169e17a19942887d34b9f1ed97ad3f6b"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
 reviewed_on = "2026-10-20"
-review_note = "Maintainer approved the Collapsible layout-fix recapture on 2026-11-13 (both platforms, CPU/SDF): the flex measure pass now reserves the wrapped height of expanded content, so the set_open(true) instance no longer paints outside its example Card and the runtime toggle reserves its new content; the disabled instance remains a no-op. Linux double capture was byte-identical and the other 12 page baselines are 0-diff."
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "collapsible"
+page = "actions"
 backend = "sdf"
 platform = "linux"
-image = "candidates/collapsible-sdf-linux.png"
+image = "candidates/actions-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "d395cfe094c521b5d43bc53bef50916c3f5e9b166efd08826fd388b165a391d3"
+sha256 = "dd81cb57095c2985ce763b6977ff83cb88878ae60b3ffa7640c733cf6ffedb8c"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
-
-[[entries]]
-page = "collapsible"
-backend = "sdf"
-platform = "windows"
-image = "candidates/collapsible-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "e949647763aabd735ccd77aa40d76fb6850353862a830c7cbbbc191a81a2686a"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
 reviewed_on = "2026-10-20"
-review_note = "Maintainer approved the Collapsible layout-fix recapture on 2026-11-13 (both platforms, CPU/SDF): the flex measure pass now reserves the wrapped height of expanded content, so the set_open(true) instance no longer paints outside its example Card and the runtime toggle reserves its new content; the disabled instance remains a no-op. Linux double capture was byte-identical and the other 12 page baselines are 0-diff."
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "home"
+page = "data_views"
 backend = "cpu"
 platform = "linux"
-image = "candidates/home-cpu-linux.png"
+image = "candidates/data_views-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "137743b2a4ce4575998110c8b90e401fbf83b8e9a4f72aa8a4bf6f207cb73d54"
+sha256 = "d252b7eda359b67eb4f63ff741e067785c2aa4e3d16369a1ef4ff00eb4627cbd"
 status = "approved"
-captured = "2026-11-25"
-reviewed_by = "cvrain (maintainer visual & harness review 2026-11-25)"
-reviewed_on = "2026-11-25"
-review_note = "Maintainer approved Linux CPU+SDF recapture after default light/dark desktop-contrast refinement (3-tier muted/secondary/accent separation, crisper border/ring/muted_foreground). Harness pixel attribution confirmed 0 background/glyph-core drift and 100% intentional token delta across all 14 captures. Windows 14 baselines untouched pending Windows recapture."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "home"
-backend = "cpu"
-platform = "windows"
-image = "candidates/home-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "5b6e0594923f5993485d0493f19d559d16ae40e6f8de8ea5e9ddb1e207274a90"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "home"
+page = "data_views"
 backend = "sdf"
 platform = "linux"
-image = "candidates/home-sdf-linux.png"
+image = "candidates/data_views-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "18b6d22bf0cea93d888c41636e266607d2a7ec9f9f60276099aa0a2965e2cf8c"
+sha256 = "222c295e71d4d5a5b2c17adc2a38252aee0360cc30fc4f3157d2bce9c267521b"
 status = "approved"
-captured = "2026-11-25"
-reviewed_by = "cvrain (maintainer visual & harness review 2026-11-25)"
-reviewed_on = "2026-11-25"
-review_note = "Maintainer approved Linux CPU+SDF recapture after default light/dark desktop-contrast refinement (3-tier muted/secondary/accent separation, crisper border/ring/muted_foreground). Harness pixel attribution confirmed 0 background/glyph-core drift and 100% intentional token delta across all 14 captures. Windows 14 baselines untouched pending Windows recapture."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "home"
-backend = "sdf"
-platform = "windows"
-image = "candidates/home-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "8d591728a34e4c830a35cf1c4887233119586ff9ef9b7a30b2d24e2c95225de7"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "image"
+page = "dialogs"
 backend = "cpu"
 platform = "linux"
-image = "candidates/image-cpu-linux.png"
+image = "candidates/dialogs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d77074e58b2918c49c7ab377cfa923103b3e085ff0fc9b193459011cec9e35aa"
+sha256 = "ddbee80fe3a75a419221ece87a2f38e4aa91f5f7d9b9f946398821ea4c8ea2d9"
 status = "approved"
-captured = "2026-11-28"
-reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
-reviewed_on = "2026-11-29"
-review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "image"
+page = "dialogs"
 backend = "sdf"
 platform = "linux"
-image = "candidates/image-sdf-linux.png"
+image = "candidates/dialogs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "1d43f6088043b3515395418aca5baff5687f3fff8a77c6e84fef99f48bdfd730"
+sha256 = "fa51466711ff5b10d5790832c5e384749ffe90e8302d285605ae1aaa2a3f39be"
 status = "approved"
-captured = "2026-11-28"
-reviewed_by = "cvrain (maintainer visual review 2026-11-29)"
-reviewed_on = "2026-11-29"
-review_note = "Maintainer reviewed and approved Linux CPU (SDL_SOFTWARE_RENDERER) + SDF (Vulkan/RADV) baselines for Image and InputFocus showcase pages (P4.4; byte-identical across double capture; existing 14 Linux baselines 0-diff; Windows baselines pending Windows capture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "input_focus"
+page = "display"
 backend = "cpu"
 platform = "linux"
-image = "candidates/input_focus-cpu-linux.png"
+image = "candidates/display-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d116636a16c6afed8237442fce9ae9b7c0af910e445fd3f5259d59aa38987299"
+sha256 = "f2defd400c9f23cd1a5ae65b7e66d3c4d509d759f139fa00561bbd5dcaef240a"
 status = "approved"
-captured = "2026-12-06"
-reviewed_by = "cvrain (maintainer approval 2026-12-06)"
-reviewed_on = "2026-12-06"
-review_note = "Batch 2A TextFieldVisualState::read_only muted fill on read-only TextField (CPU 3050px / SDF 3080px, max channel diff 18, strictly inside read-only TextField; other 8 Linux pages 0-diff)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "input_focus"
+page = "display"
 backend = "sdf"
 platform = "linux"
-image = "candidates/input_focus-sdf-linux.png"
+image = "candidates/display-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "ce0fe89c09c2dc1bf52c9fa3366b105d4a3fb035a7dac95bd2771ebe7f8c919d"
+sha256 = "2344501f096302e8881aee91f284815fde472344dad8d1ec083e9d95d15135ae"
 status = "approved"
-captured = "2026-12-06"
-reviewed_by = "cvrain (maintainer approval 2026-12-06)"
-reviewed_on = "2026-12-06"
-review_note = "Batch 2A TextFieldVisualState::read_only muted fill on read-only TextField (CPU 3050px / SDF 3080px, max channel diff 18, strictly inside read-only TextField; other 8 Linux pages 0-diff)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "label"
+page = "feedback"
 backend = "cpu"
 platform = "linux"
-image = "candidates/label-cpu-linux.png"
+image = "candidates/feedback-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "72eeb088eff080968cbd536f586289882c099e8c546f318dee7ced825c24fb5e"
+sha256 = "a0792af8201a9af03443f004401ff0d64077f075894d39301043c836eafee888"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "label"
-backend = "cpu"
-platform = "windows"
-image = "candidates/label-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "a1fbb4827c7150e9cf46f3c3340d83714d1e50a53ba58a67a2532e93564f7998"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "label"
+page = "feedback"
 backend = "sdf"
 platform = "linux"
-image = "candidates/label-sdf-linux.png"
+image = "candidates/feedback-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "996b48c5f3e85290ce48d95d909fb6ba45c22bcefeaa067afd759b7b6c03b5b0"
+sha256 = "fd649fdcffa65dae841125831cef1b31b22a7ac261f88caa56ddfcdfb1e0810b"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "label"
-backend = "sdf"
-platform = "windows"
-image = "candidates/label-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "a5ee2a2df423bab2aac1f76b56d949b883fd1575f7e4ccd2b3cd71f43979fee2"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "surface"
+page = "foundations"
 backend = "cpu"
 platform = "linux"
-image = "candidates/surface-cpu-linux.png"
+image = "candidates/foundations-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d4097fe54c2d6740480c22ad89aa261b8ee32d354a7f8ffa1e86207afc8a603e"
+sha256 = "582f9c36bb944f9db6095b050e6e47df586d7218a3f9ed778c5b9a98fa0cde84"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "surface"
-backend = "cpu"
-platform = "windows"
-image = "candidates/surface-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "046545700d99cf85023d24c1db228aba8a06a7d8b858443e80f11c5ad3f10caa"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
-reviewed_on = "2026-11-13"
-review_note = "Maintainer approved the B2b Surface/Card acceptance page on both platforms and both render paths: three card content-inset variants (recipe default / 8 / 24 px), Surface box styles (filled card token + border + radius; transparent background + accent border + square corners) and the documented nested rounded-corner clip boundary all render without clipping or overlap. Linux double capture was byte-identical."
-
-[[entries]]
-page = "surface"
+page = "foundations"
 backend = "sdf"
 platform = "linux"
-image = "candidates/surface-sdf-linux.png"
+image = "candidates/foundations-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "f0a2254b625fdb469a4c9856654f5046145813014532f6afb0e538a9c78bd851"
+sha256 = "30c9faadf54282c11dc05ffda52e986ac0a8873829a8f58268219dec77a584e8"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "surface"
-backend = "sdf"
-platform = "windows"
-image = "candidates/surface-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "251c9310595bda1e669155e939301e0736b741af82a0156f37c782b68a27fc63"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
-reviewed_on = "2026-11-13"
-review_note = "Maintainer approved the B2b Surface/Card acceptance page on both platforms and both render paths: three card content-inset variants (recipe default / 8 / 24 px), Surface box styles (filled card token + border + radius; transparent background + accent border + square corners) and the documented nested rounded-corner clip boundary all render without clipping or overlap. Linux double capture was byte-identical."
-
-[[entries]]
-page = "table"
+page = "inputs"
 backend = "cpu"
 platform = "linux"
-image = "candidates/table-cpu-linux.png"
+image = "candidates/inputs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "925c17cbeea12c843b0870ec97b74b8fc36acfb7a6b465697f077107ecc660da"
+sha256 = "433ec6fc3b08ab13fc9aee09ea5b123e6d070a270e8ad41896da50984ce82c2a"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "table"
-backend = "cpu"
-platform = "windows"
-image = "candidates/table-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "4c2915d6445d77ad5c03030eee8e9f7ca87733ca300002ee0ef6e657f5d903d2"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
-reviewed_on = "2026-11-13"
-review_note = "Maintainer approved the B2a visual acceptance for the new Table and Collapsible showcase pages on both platforms and both render paths (CPU/SDF): tables render shared column tracks, narrow-width wrapping, empty and natural-row-height variants; Collapsible renders closed/open/nested/signal/disabled instances without clipping; Linux double capture was byte-identical, Windows full suite 127/127."
-
-[[entries]]
-page = "table"
+page = "inputs"
 backend = "sdf"
 platform = "linux"
-image = "candidates/table-sdf-linux.png"
+image = "candidates/inputs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "c63e8ec2e983ce150930458e1055b72bbed8bf26aef5a469eaf479725ea6a33f"
+sha256 = "aac5211e5c0a60947aafa92ae4934d0ff0a7c78a3af4c8574117445f38d38d13"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "table"
-backend = "sdf"
-platform = "windows"
-image = "candidates/table-sdf-windows.png"
-width = 1200
-height = 800
-sha256 = "6c97d3cb218d0ed7934484712019506e08a186ca9dc89d069f2bda7ad907441e"
-status = "approved"
-captured = "2026-11-13"
-reviewed_by = "agent review, per maintainer request 2026-11-13"
-reviewed_on = "2026-11-13"
-review_note = "Maintainer approved the B2a visual acceptance for the new Table and Collapsible showcase pages on both platforms and both render paths (CPU/SDF): tables render shared column tracks, narrow-width wrapping, empty and natural-row-height variants; Collapsible renders closed/open/nested/signal/disabled instances without clipping; Linux double capture was byte-identical, Windows full suite 127/127."
-
-[[entries]]
-page = "typography"
+page = "interaction"
 backend = "cpu"
 platform = "linux"
-image = "candidates/typography-cpu-linux.png"
+image = "candidates/interaction-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "ad65722bbd74c278892b2f765b9173b83a9aaafd3ba22a06955b560e0826bd6d"
+sha256 = "098155b2426ba170b6c5e904157adfcdea71047eb03c43bf8d750bbc00e78e35"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "typography"
-backend = "cpu"
-platform = "windows"
-image = "candidates/typography-cpu-windows.png"
-width = 1200
-height = 800
-sha256 = "017847e45c451c1636272742f9f3e95048f98df753b0e20b8b62ee3863d11947"
-status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
-
-[[entries]]
-page = "typography"
+page = "interaction"
 backend = "sdf"
 platform = "linux"
-image = "candidates/typography-sdf-linux.png"
+image = "candidates/interaction-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "7fed8cfaf1f0d62e261227d92a841ffc66df6517fa23a3fee3192f6a9b001322"
+sha256 = "cb127793af89c7739071f8dcdc6bf9b24c7ea523520ab957847d2e8d44acb397"
 status = "approved"
-captured = "2026-11-26"
-reviewed_by = "cvrain (maintainer interactive window review 2026-11-26)"
-reviewed_on = "2026-11-26"
-review_note = "Maintainer interactively verified and approved Linux CPU+SDF recapture for child max_width/max_height precedence over tight parent min (chrome.content_max 960px content column active on bare 1200x800 probes; anchors and home are 0-diff; Windows 14 baselines untouched pending Windows recapture)."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
 
 [[entries]]
-page = "typography"
-backend = "sdf"
-platform = "windows"
-image = "candidates/typography-sdf-windows.png"
+page = "layout"
+backend = "cpu"
+platform = "linux"
+image = "candidates/layout-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "c5497dade83fe9c39dd5fd5cfd41927c80992c94f1ee0a25a9b0d9dfee889e34"
+sha256 = "54537e5a828982c093211120f8f0af33d0445d43134f9855460af97cad1620f4"
 status = "approved"
-captured = "2026-11-12"
-reviewed_by = "agent review, per maintainer request 2026-11-12"
-reviewed_on = "2026-11-12"
-review_note = "Maintainer approved the B1 typography-default recapture: only component label text weight/leading changed (synthetic medium 500 buttons); label/typography pages are 0-pixel diffs, all other diffs are confined to button glyphs/borders. Dual-platform CPU+SDF baselines recaptured from the same trees and reviewed."
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "layout"
+backend = "sdf"
+platform = "linux"
+image = "candidates/layout-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "57d013110046aa7008d449e61ad34a678dd3d168f8cbf8b157aaf8a53871eb1b"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "navigation"
+backend = "cpu"
+platform = "linux"
+image = "candidates/navigation-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "cdec1bc7df4c5cff65b2fa8132b5137dff4fc06854a6c8dd59a0b4a5b755dee1"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "navigation"
+backend = "sdf"
+platform = "linux"
+image = "candidates/navigation-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "2447e55dd69fc4544c67c4b39445f0f2af2c1eae91a0675b3ed5e054ed141009"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "overlays"
+backend = "cpu"
+platform = "linux"
+image = "candidates/overlays-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "968266de87d88c2659d3c8eab33862ec5dd95ea4c24037b1bf10cfc58572cf7e"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "overlays"
+backend = "sdf"
+platform = "linux"
+image = "candidates/overlays-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "e15edbcb2f46433d2713362e0c8d8b72193d368d208bc2968b90cf22421b8d41"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "overview"
+backend = "cpu"
+platform = "linux"
+image = "candidates/overview-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "b70ed1ca64bf9ae5a28fc75393c2de1fba4a4630ee77b21b0e24ddc5eb3490d2"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "overview"
+backend = "sdf"
+platform = "linux"
+image = "candidates/overview-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "9be8d11710286792913bd06b78f9142a2cb69f4b029ce45f74a52295f170594d"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "theme_motion"
+backend = "cpu"
+platform = "linux"
+image = "candidates/theme_motion-cpu-linux.png"
+width = 1200
+height = 800
+sha256 = "3b0be7e3a85430cbab6544b21afcff3d5dc939869bfcbc203f6c75080d0849af"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+
+[[entries]]
+page = "theme_motion"
+backend = "sdf"
+platform = "linux"
+image = "candidates/theme_motion-sdf-linux.png"
+width = 1200
+height = 800
+sha256 = "d2dd551af4f0532025ea083e60f4f6ab67be22b4ddf0d2629f0e59a900f2e33e"
+status = "approved"
+captured = "2026-12-10"
+reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
+reviewed_on = "2026-10-20"
+review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."

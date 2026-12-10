@@ -78,7 +78,11 @@ def load_existing(manifest: pathlib.Path) -> dict[tuple[str, str, str], dict[str
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", type=pathlib.Path, default=DEFAULT_PROBE)
-    parser.add_argument("--pages", default="home,label,anchors")
+    parser.add_argument(
+        "--pages",
+        default="overview,foundations,actions,inputs,display,feedback,data_views,"
+        "navigation,overlays,dialogs,layout,interaction,theme_motion",
+    )
     parser.add_argument("--modes", default="sdf,cpu")
     parser.add_argument("--frames", type=int, default=30)
     parser.add_argument("--output", type=pathlib.Path, default=ROOT / "tests/golden/backend")

@@ -8,8 +8,8 @@ p50/p95，再对重复次数取中位数（不把多次样本混成一个分布�
 
 这是**报告模式**，不是 CI 门禁：性能阈值按 performance_budget.md 的候选规则单独启用。
 用法示例：
-    tools/backend_performance.py --pages label --modes sdf,cpu --stress 0
-    tools/backend_performance.py --pages home,label,anchors --interaction
+    tools/backend_performance.py --pages overview --modes sdf,cpu --stress 0
+    tools/backend_performance.py --pages overview,actions,layout --interaction
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ def summarise(rows: list[dict[str, float]], warmup: int) -> dict[str, float]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", type=pathlib.Path, default=DEFAULT_PROBE)
-    parser.add_argument("--pages", default="label")
+    parser.add_argument("--pages", default="overview")
     parser.add_argument("--modes", default="sdf,cpu")
     parser.add_argument("--warmup", type=int, default=300)
     parser.add_argument("--samples", type=int, default=1200)

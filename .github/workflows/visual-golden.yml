@@ -5,8 +5,9 @@
 # （`NANDINA_PROBE_RENDERER=sdl2d` + `SDL_VIDEODRIVER=dummy`，无需窗口/GPU/swapchain）搬进
 # GitHub Actions：采集 → 两次采集逐字节一致（确定性）→ 与当前平台 approved 基线逐像素比较。
 #
-# 为什么可以在这里比：Linux 的 7 条 CPU 基线（home/anchors/label/typography/table/
-# collapsible/surface）已批准且均为 approved；软件渲染路径在同一台机器上复跑为 0 差异、
+# 为什么可以在这里比：Linux 的 13 条 Stage 2 CPU 基线（overview/foundations/actions/inputs/
+# display/feedback/data_views/navigation/overlays/dialogs/layout/interaction/theme_motion）
+# 均已人工审阅批准（approved）；软件渲染路径在同一台机器上复跑为 0 差异、
 # sdl2d 采集合规（见 visual_regression.md §7）。新页面在 manifest 里 approved 后自动纳入，
 # 不需要改 workflow 的页面列表。
 #

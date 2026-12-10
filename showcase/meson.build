@@ -1,24 +1,3 @@
-legacy_page_files = [
-    'pages/home_page.hpp',
-    'pages/home_page.cpp',
-    'pages/anchors_page.hpp',
-    'pages/anchors_page.cpp',
-    'pages/label_page.hpp',
-    'pages/label_page.cpp',
-    'pages/typography_page.hpp',
-    'pages/typography_page.cpp',
-    'pages/image_page.hpp',
-    'pages/image_page.cpp',
-    'pages/input_focus_page.hpp',
-    'pages/input_focus_page.cpp',
-    'pages/table_page.hpp',
-    'pages/table_page.cpp',
-    'pages/collapsible_page.hpp',
-    'pages/collapsible_page.cpp',
-    'pages/surface_page.hpp',
-    'pages/surface_page.cpp',
-]
-
 v2_page_files = [
     'pages/v2/lab_pages.hpp',
     'pages/v2/overview_page.cpp',
@@ -37,21 +16,16 @@ v2_page_files = [
 ]
 
 components = [
-    'components/sidebar.hpp',
-    'components/sidebar.cpp',
     'components/lab_shell.hpp',
     'components/lab_shell.cpp',
-    'components/page_chrome.hpp',
     'components/lab_chrome.hpp',
-    'components/component_info_table.hpp',
-    'components/component_info_table.cpp',
 ]
 
 showcase_lib_sources = files(
     'component_catalog.hpp',
     'page_registry.hpp',
     'page_registry.cpp',
-) + files(legacy_page_files) + files(v2_page_files) + files(components)
+) + files(v2_page_files) + files(components)
 
 showcase_assets_dir = (meson.project_source_root() / 'showcase' / 'assets').replace('\\', '/')
 

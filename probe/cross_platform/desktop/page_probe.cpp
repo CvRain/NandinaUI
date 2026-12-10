@@ -53,7 +53,6 @@
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/primitives/pressable.hpp>
 #include <showcase/components/lab_shell.hpp>
-#include <showcase/components/sidebar.hpp>
 #include <showcase/page_registry.hpp>
 
 #include <algorithm>
@@ -359,25 +358,17 @@ int main() {
             overlay_host.get()
         );
         // 路由表：Router 只有 configure() 之后才进入 route 模式，`start<Page>()` 才可用。
-        // 注册 showcase 页面，用 NANDINA_PROBE_PAGE 选择挂载哪一个 —— 消费者回归需要
-        // 「每个页面都过一遍这个后端」，而不是只看一页。
-        //
-        // 导航条目的 title 与 Showcase 保持一致，供按标题定位按钮的交互回归使用。
-        // 此 probe 保留历史基准所用的路由表：Label 的 address=form/label、nav_group=表单，
-        // 与当前 Showcase 的 content_and_display/label、内容与展示不同；对齐这些元数据会改变
-        // shell 截图，须另行审阅并重新批准 golden。脚本化交互预算采样（NANDINA_PROBE_INTERACTION）
-        // 不追加第 9 个 Image 侧栏按钮、也不预读 3.2 MB 图片包，保持历史 frame_binds 与 RSS 口径。
+        // 注册 Stage 2 全部 13 个 showcase 页面，用 NANDINA_PROBE_PAGE 选择挂载哪一个 ——
+        // 消费者回归需要「每个页面都过一遍这个后端」，而不是只看一页。
         const auto* page_env = std::getenv("NANDINA_PROBE_PAGE");
-        const std::string_view page = page_env != nullptr ? page_env : "label";
+        const std::string_view page = page_env != nullptr ? page_env : "overview";
         const char* interaction_env = std::getenv("NANDINA_PROBE_INTERACTION");
         const bool inject_interaction = interaction_env != nullptr;
         const auto* descriptor = nandina::showcase::find_page_by_key(page);
         if (descriptor == nullptr) {
             throw std::runtime_error("unknown NANDINA_PROBE_PAGE: " + std::string(page));
         }
-        const auto routes = descriptor->legacy
-            ? nandina::showcase::build_legacy_probe_routes(inject_interaction)
-            : nandina::showcase::build_v2_routes();
+        const auto routes = nandina::showcase::build_v2_routes();
         if (const auto configured = router.configure(routes); !configured) {
             throw std::runtime_error("router.configure failed");
         }
@@ -405,12 +396,10 @@ int main() {
                 routes,
                 router.current_page()
             );
-            auto shell_view = descriptor->legacy
-                ? nandina::showcase::Sidebar(shell_context).build_shell()
-                : nandina::showcase::LabShell(shell_context).build_shell();
+            auto shell_view = nandina::showcase::LabShell(shell_context).build_shell();
             auto* shell_control = shell_view ? shell_view->as_control() : nullptr;
             if (shell_control == nullptr) {
-                throw std::runtime_error("showcase sidebar did not build a control root");
+                throw std::runtime_error("showcase lab shell did not build a control root");
             }
             auto shell_root =
                 std::shared_ptr<nandina::scene::NanControl>(shell_view, shell_control);
@@ -602,10 +591,18 @@ int main() {
                     }
                 );
             };
+            const auto* interaction_target =
+                nandina::showcase::find_page_by_id(nandina::showcase::PageId::actions);
+            const auto* interaction_home =
+                nandina::showcase::find_page_by_id(nandina::showcase::PageId::overview);
+            const std::string_view target_title =
+                interaction_target != nullptr ? interaction_target->title : std::string_view {};
+            const std::string_view home_title =
+                interaction_home != nullptr ? interaction_home->title : std::string_view {};
             if (cycle_interaction) {
-                // 每 30 帧点一次导航，交替"锚点"/"Label"，保证每次都真的换页。
+                // 每 30 帧点一次 LabShell 顶区可见导航按钮，交替 actions / overview，保证每次真的换页。
                 if (frame % 30 == 10) {
-                    click_navigation(interaction.presses % 2 == 0 ? "锚点" : "标签");
+                    click_navigation(interaction.presses % 2 == 0 ? target_title : home_title);
                     ++interaction.presses;
                     ++interaction.releases;
                     (void)application.dispatcher().drain();
@@ -629,22 +626,23 @@ int main() {
                 (void)application.dispatcher().drain();
             }
             else if (inject_interaction && frame == 2) {
-                auto* anchors_button = find_button(overlay_host.get(), "锚点");
-                if (anchors_button == nullptr) {
+                auto* target_button = find_button(overlay_host.get(), target_title);
+                if (target_button == nullptr) {
                     throw std::runtime_error(
-                        "could not find the Anchors navigation button in shell"
+                        "could not find target navigation button in LabShell: "
+                        + std::string(target_title)
                     );
                 }
-                const auto bounds = anchors_button->global_bounds();
+                const auto bounds = target_button->global_bounds();
                 const auto point = nandina::foundation::NanPoint(
                     (bounds.get_left() + bounds.get_right()) * 0.5F,
                     (bounds.get_top() + bounds.get_bottom()) * 0.5F
                 );
-                interaction.radius_before = anchors_button->resolved_style().container.radius;
+                interaction.radius_before = target_button->resolved_style().container.radius;
                 tree.dispatch_mouse_move(
                     nandina::scene::MouseMoveEvent {point, nandina::foundation::NanPoint::zero()}
                 );
-                interaction.hovered = anchors_button->hovered();
+                interaction.hovered = target_button->hovered();
                 tree.dispatch_mouse_button(
                     nandina::scene::MouseButtonEvent {
                         nandina::scene::MouseButtonEvent::Button::left,
@@ -652,7 +650,7 @@ int main() {
                         point,
                     }
                 );
-                interaction.pressed = anchors_button->pressed();
+                interaction.pressed = target_button->pressed();
                 tree.dispatch_mouse_button(
                     nandina::scene::MouseButtonEvent {
                         nandina::scene::MouseButtonEvent::Button::left,
@@ -662,15 +660,14 @@ int main() {
                 );
                 // 换页是投递给 dispatcher 的：宿主在 tasks 阶段取出来（与 NanWindow 一致）。
                 (void)application.dispatcher().drain();
-                const auto* anchors_descriptor =
-                    nandina::showcase::find_page_by_id(nandina::showcase::PageId::legacy_anchors);
-                interaction.route_switched = anchors_descriptor != nullptr
-                    && router.current_page_key() == anchors_descriptor->page_key_fn();
+                interaction.route_switched = interaction_target != nullptr
+                    && router.current_page_key() == interaction_target->page_key_fn();
                 interaction.selected_treatment =
-                    anchors_button->treatment() == nandina::theme::ButtonTreatment::filled;
+                    target_button->treatment() == nandina::theme::ButtonTreatment::filled;
             }
             else if (inject_interaction && !cycle_interaction && frame == 20) {
-                if (auto* button = find_button(overlay_host.get(), "锚点"); button != nullptr) {
+                if (auto* button = find_button(overlay_host.get(), target_title); button != nullptr)
+                {
                     interaction.radius_after = button->resolved_style().container.radius;
                 }
             }
@@ -679,7 +676,7 @@ int main() {
                 && frame % 3 == 0
             )
             {
-                auto* button = find_button(overlay_host.get(), "锚点");
+                auto* button = find_button(overlay_host.get(), target_title);
                 std::cout << "  [anim] frame=" << frame << " radius="
                           << (button != nullptr ? button->resolved_style().container.radius : -1.0F)
                           << " state="

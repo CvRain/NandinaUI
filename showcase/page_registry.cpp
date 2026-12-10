@@ -2,15 +2,6 @@
 
 #include "page_registry.hpp"
 
-#include "pages/anchors_page.hpp"
-#include "pages/collapsible_page.hpp"
-#include "pages/home_page.hpp"
-#include "pages/image_page.hpp"
-#include "pages/input_focus_page.hpp"
-#include "pages/label_page.hpp"
-#include "pages/surface_page.hpp"
-#include "pages/table_page.hpp"
-#include "pages/typography_page.hpp"
 #include "pages/v2/lab_pages.hpp"
 
 #include <array>
@@ -106,9 +97,8 @@ namespace nandina::showcase
         };
 
         constexpr std::size_t kV2PageCount = 13;
-        constexpr std::size_t kLegacyPageCount = 9;
 
-        const std::array<PageDescriptor, kV2PageCount + kLegacyPageCount> kAllPages = {{
+        const std::array<PageDescriptor, kV2PageCount> kAllPages = {{
             // ─── Stage 2 Pages (13) ─────────────────────────────────────────
             {
                 .id = PageId::overview,
@@ -318,152 +308,6 @@ namespace nandina::showcase
                 .route_fn = &make_route_entry<ThemeMotionPage>,
                 .start_fn = &start_page<ThemeMotionPage>,
             },
-
-            // ─── Legacy Stage 1 Pages (9) ───────────────────────────────────
-            {
-                .id = PageId::legacy_home,
-                .key = "home",
-                .route_address = "home",
-                .title = "首页",
-                .english_title = "Home (Legacy)",
-                .nav_group = "手册",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<ShowcaseHomePage>,
-                .route_fn = &make_route_entry<ShowcaseHomePage>,
-                .start_fn = &start_page<ShowcaseHomePage>,
-            },
-            {
-                .id = PageId::legacy_anchors,
-                .key = "anchors",
-                .route_address = "anchors",
-                .title = "锚点",
-                .english_title = "Anchors (Legacy)",
-                .nav_group = "手册",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<AnchorsPage>,
-                .route_fn = &make_route_entry<AnchorsPage>,
-                .start_fn = &start_page<AnchorsPage>,
-            },
-            {
-                .id = PageId::legacy_label,
-                .key = "label",
-                .route_address = "content_and_display/label",
-                .title = "标签",
-                .english_title = "Label (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<LabelPage>,
-                .route_fn = &make_route_entry<LabelPage>,
-                .start_fn = &start_page<LabelPage>,
-            },
-            {
-                .id = PageId::legacy_typography,
-                .key = "typography",
-                .route_address = "content_and_display/typography",
-                .title = "排版",
-                .english_title = "Typography (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<TypographyPage>,
-                .route_fn = &make_route_entry<TypographyPage>,
-                .start_fn = &start_page<TypographyPage>,
-            },
-            {
-                .id = PageId::legacy_image,
-                .key = "image",
-                .route_address = "content_and_display/image",
-                .title = "图片",
-                .english_title = "Image (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = true,
-                .components = {},
-                .page_key_fn = &key_of<ImagePage>,
-                .route_fn = &make_route_entry<ImagePage>,
-                .start_fn = &start_page<ImagePage>,
-            },
-            {
-                .id = PageId::legacy_input_focus,
-                .key = "input_focus",
-                .route_address = "input_and_focus/focus",
-                .title = "输入与焦点",
-                .english_title = "Input & Focus (Legacy)",
-                .nav_group = "输入与焦点",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<InputFocusPage>,
-                .route_fn = &make_route_entry<InputFocusPage>,
-                .start_fn = &start_page<InputFocusPage>,
-            },
-            {
-                .id = PageId::legacy_table,
-                .key = "table",
-                .route_address = "content_and_display/table",
-                .title = "表格",
-                .english_title = "Table (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<TablePage>,
-                .route_fn = &make_route_entry<TablePage>,
-                .start_fn = &start_page<TablePage>,
-            },
-            {
-                .id = PageId::legacy_collapsible,
-                .key = "collapsible",
-                .route_address = "content_and_display/collapsible",
-                .title = "折叠内容",
-                .english_title = "Collapsible (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<CollapsiblePage>,
-                .route_fn = &make_route_entry<CollapsiblePage>,
-                .start_fn = &start_page<CollapsiblePage>,
-            },
-            {
-                .id = PageId::legacy_surface,
-                .key = "surface",
-                .route_address = "content_and_display/surface",
-                .title = "表面与卡片",
-                .english_title = "Surface (Legacy)",
-                .nav_group = "内容与展示",
-                .legacy = true,
-                .golden = true,
-                .deterministic = true,
-                .needs_assets = false,
-                .components = {},
-                .page_key_fn = &key_of<SurfacePage>,
-                .route_fn = &make_route_entry<SurfacePage>,
-                .start_fn = &start_page<SurfacePage>,
-            },
         }};
 
         [[nodiscard]] auto make_entry_for(
@@ -493,11 +337,7 @@ namespace nandina::showcase
     }
 
     auto v2_pages() noexcept -> std::span<const PageDescriptor> {
-        return std::span<const PageDescriptor>(kAllPages.data(), kV2PageCount);
-    }
-
-    auto legacy_pages() noexcept -> std::span<const PageDescriptor> {
-        return std::span<const PageDescriptor>(kAllPages.data() + kV2PageCount, kLegacyPageCount);
+        return kAllPages;
     }
 
     auto find_page_by_id(const PageId id) noexcept -> const PageDescriptor* {
@@ -542,37 +382,6 @@ namespace nandina::showcase
             make_entry_for(PageId::layout),
             make_entry_for(PageId::interaction),
             make_entry_for(PageId::theme_motion),
-        };
-    }
-
-    auto build_legacy_showcase_routes() -> app::Routes {
-        // 保持既有 MainWindow 的路由声明顺序与分组元数据不变，直到 S2-E 切至 v2。
-        return app::Routes {
-            make_entry_for(PageId::legacy_home),
-            make_entry_for(PageId::legacy_anchors),
-            make_entry_for(PageId::legacy_label),
-            make_entry_for(PageId::legacy_typography),
-            make_entry_for(PageId::legacy_image),
-            make_entry_for(PageId::legacy_table),
-            make_entry_for(PageId::legacy_collapsible),
-            make_entry_for(PageId::legacy_surface),
-            make_entry_for(PageId::legacy_input_focus),
-        };
-    }
-
-    auto build_legacy_probe_routes(const bool interaction_mode) -> app::Routes {
-        // 保留既有 page_probe 历史基线顺序与 Label 的 `form/label` / `表单` 分组，
-        // 确保 S2-B..S2-D 期间旧 18 Linux / 14 Windows 页面 golden 保持 0 差异。
-        return app::Routes {
-            make_entry_for(PageId::legacy_home),
-            make_entry_for(PageId::legacy_anchors),
-            make_entry_for(PageId::legacy_label, "form/label", "表单"),
-            make_entry_for(PageId::legacy_typography),
-            make_entry_for(PageId::legacy_input_focus),
-            make_entry_for(PageId::legacy_table),
-            make_entry_for(PageId::legacy_collapsible),
-            make_entry_for(PageId::legacy_surface),
-            make_entry_for(PageId::legacy_image, {}, {}, !interaction_mode),
         };
     }
 } // namespace nandina::showcase

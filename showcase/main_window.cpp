@@ -5,7 +5,6 @@
 #include "main_window.hpp"
 
 #include "components/lab_shell.hpp"
-#include "components/sidebar.hpp"
 #include "page_registry.hpp"
 
 #include <nandina/foundation/nan_logger.hpp>
@@ -17,47 +16,33 @@ namespace nandina::showcase
     MainWindow::MainWindow(
         app::NanApplication& application,
         const app::WindowConfig& config,
-        const bool use_v2,
         std::string initial_page
     ):
         NanWindow(application, config),
-        use_v2_(use_v2),
         initial_page_(std::move(initial_page)) {}
 
     void MainWindow::on_setup() {
         NanWindow::on_setup();
-        auto& router = use_router(use_v2_ ? build_v2_routes() : build_legacy_showcase_routes());
+        auto& router = use_router(build_v2_routes());
 
-        if (use_v2_) {
-            set_shell([](const app::ShellContext& context) -> widget::View {
-                const LabShell shell {context};
-                return shell.build_shell();
-            });
-        }
-        else {
-            set_shell([](const app::ShellContext& context) -> widget::View {
-                const Sidebar sidebar {context};
-                return sidebar.build_shell();
-            });
-        }
+        set_shell([](const app::ShellContext& context) -> widget::View {
+            const LabShell shell {context};
+            return shell.build_shell();
+        });
 
         const PageDescriptor* start_page = nullptr;
         if (!initial_page_.empty()) {
             const auto* requested = find_page_by_key(initial_page_);
-            if (requested != nullptr && requested->legacy != use_v2_) {
+            if (requested != nullptr) {
                 start_page = requested;
             }
             else {
                 nandina::log::get("showcase")
-                    .warn(
-                        "showcase: unknown or mismatched initial page \"{}\" (mode={})",
-                        initial_page_,
-                        use_v2_ ? "v2" : "legacy"
-                    );
+                    .warn("showcase: unknown initial page \"{}\"", initial_page_);
             }
         }
         if (start_page == nullptr) {
-            start_page = find_page_by_id(use_v2_ ? PageId::overview : PageId::legacy_home);
+            start_page = find_page_by_id(PageId::overview);
         }
         if (start_page != nullptr) {
             (void)start_page->start_fn(router);
