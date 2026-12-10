@@ -33,6 +33,8 @@
 - **S2-D 系统与基础页面（`1b4786f`）**：落地 `overview` / `foundations` / `interaction` / `theme_motion` 最后 4 页并删除临时骨架，完整覆盖 **46/46** 公开组件。
 - **S2-E 切换、清理与基线重批（2026-12-10，提交本批）**：默认入口切至 13 页 + `LabShell`，删除旧 9 页 / 旧 `Sidebar` / 8 个旧 showcase 测试（`DisplayPage` 纹理缓存复用与 `LabShell` 外部主题同步迁入 `showcase_registry_tests`），`NANDINA_PROBE_INTERACTION` 迁至 `overview ↔ actions`；清除旧 32 条历史 golden，人工审阅并批准 **26 条 Linux Light 基线**（13 页 × CPU/SDF，双采 `deterministic=True`、0 像素差异）；Windows 基线保持 0 条待阶段 4 真机重拍。
 
+- **Linux 系统默认字体发现（2026-12-10，跨阶段字体基础批）**：`app/detail/desktop_font_preferences` 分层读取 GNOME/GTK、KDE 与纯 WM 偏好；`text/detail/fontconfig_api` 用 `dlopen` 接入 Fontconfig（零新增构建/链接依赖）解析族名、权重/斜体、`FC_FILE`/`FC_INDEX`、可变字体实例与受控 fallback；`font_family` 新增事务性 `apply_system_font_plan()`；公开 `DefaultFontPolicy` 默认 `legacy_builtin`、`for_process()` 默认 `system`，`page_probe` 与确定性测试显式 `legacy_builtin`，既有 26 条 Linux golden 保持 0 差异。详见 [SDK 表面](sdk_surface.md) 与 [排版尺度](typography_scale.md) 的系统字体章节。
+
 ### 阶段 3：人类友好文档与外部生态完善
 
 - 由维护者手工编写（AI 协作润色）`docs/references/`、`docs/guide/` 与 `docs/components/` 剩余 `🟡` 提纲的正文。
@@ -62,7 +64,7 @@
 | 渲染 | SDL3 为默认后端；生产 SDF 已接入**填充/描边/圆/线段/圆环扇区**，Vulkan(SPIR-V) 与 Windows D3D12(DXIL) 均通过设备级像素验收，直线 AA 数值逐位一致；其余图元仍走 CPU 几何 | 路径契约 §10、§14 |
 | 视觉回归 | 双平台各 14 条页面 golden 已批准（7 页 × CPU/SDF；2026-11-11 中文版重批、2026-11-13 B2a/B2b 增至每平台 14 条），平台隔离；Linux CPU 路径由 CI `visual-golden` 阻断门禁自动采集比较（2026-11-14 起）；比较器与审批工具就绪 | [视觉回归](visual_regression.md) |
 | 性能 | Linux release 基线 8 配置 + 确定性门禁（布局 0、稳态 miss 0、binds 上限）+ 候选计时阈值（`--enforce` 启用）；Windows CPU/SDF 各 4 组参考基线已归档，不参与跨平台比较或计时门禁 | [性能预算](performance_budget.md) |
-| 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 225 个（178 public + 22 experimental + 25 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
+| 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 227 个（178 public + 22 experimental + 27 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
 | 工程门禁 | format / suite / header / shader artifact / golden manifest / backend budget；CI 无 GPU（CPU 页面 golden 由独立 workflow 阻断，SDF/GPU 与性能采样仍在本地/发布检查） | README、路径契约 §13 |
 
 ## 2. 推进原则

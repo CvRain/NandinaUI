@@ -301,7 +301,46 @@ text_size_px(scale, size)
     桌面完全隔离。
 - `em` 父字号相对链、每组件独立 fixed 列表不是本批目标；“fixed/cap”指上述显式 px 与全局上限。
 
-## 9. 后续（未实施）
+## 9. Linux 系统默认 UI 字体发现（2026-12-10，本批）
+
+> 背景：Linux 桌面没有统一的“默认 UI 字体”事实源；GNOME 用 gsettings，KDE 用
+> `kdeglobals`/`kreadconfig`，GTK 应用还可能只写 `settings.ini`，而纯 WM 往往只通过
+> Fontconfig 的 `sans-serif` 别名表达偏好。历史实现固定内嵌 Caskaydia Cove，并且只按
+> 文件名扫描 CJK 字体，因此既没有使用桌面 UI 字体，也可能误选 Black 超粗体。
+
+- **分层来源**：`system` 策略按以下顺序读取，显式环境变量优先：
+  1. `NANDINA_FONT_FAMILY` / `NANDINA_MONO_FONT_FAMILY`；
+  2. GNOME/GTK：`gsettings get org.gnome.desktop.interface font-name` /
+     `monospace-font-name`，失败时读 GTK4/GTK3 `settings.ini`；
+  3. KDE Plasma：`kreadconfig6` → `kreadconfig5` → `~/.config/kdeglobals`（KDE 路径不查
+     gsettings，避免机器上附带 GNOME schema 时读到错误默认值）；
+  4. 纯 WM/未知环境：直接使用 Fontconfig 的 `sans-serif` / `monospace`。
+  XDG Desktop Portal 继续只承载外观/文字缩放/减弱动效，不用来读取字体名。
+- **族名校验**：Fontconfig 已知 family 列表用于最长前缀校验，而不是把整串当族名。
+  例如 GNOME 的 `'Google Sans Flex Medium 11'` 解析为 family `Google Sans Flex`、
+  weight 500、size 11；若直接把 `Medium` 留在 family 中，Fontconfig 会回退到
+  `wqy-zenhei`。GTK 逗号格式、Qt5/Qt6 `QFont::toString()` 序列化串与无 Fontconfig
+  启发式都有独立测试。
+- **Fontconfig 接入**：运行时 `dlopen("libfontconfig.so.1")`，不新增编译/链接依赖；
+  `FcGetVersion()`/符号表校验失败时静默降级。通过 `FC_FILE`/`FC_INDEX` 直接加载
+  `FreeTypeFontFace`，支持 `.ttc` 与可变字体命名实例；跳过不可缩放位图字体，
+  `(canonical_path, face_index)` 去重，fallback 链上限 6 个 face，并显式检查常见 CJK
+  码位覆盖，不足时补旧目录 CJK，链尾始终保留内嵌 `families/default-ui`。
+- **策略与确定性**：`NanApplicationConfig::default_font_policy` 为 public
+  `DefaultFontPolicy::{legacy_builtin, system}`。聚合默认 `legacy_builtin`；
+  `NanApplicationConfig::for_process()` 默认 `system`；`NanApplication()` 无参构造保持
+  `legacy_builtin`。`showcase` 使用 system；`page_probe`、`sdf_device_test`、
+  window lifecycle 测试显式 `legacy_builtin`，因此既有 26 条 Linux 页面 golden 与
+  宿主桌面字体完全隔离。
+- **边界**：本批只决定 family 与受控 fallback；桌面字号 `11` 不改变 typography token，
+  GNOME 的 `Medium` 只作为 face/weight 元数据，不全局改写默认 body weight。Windows
+  继续沿用既有字体路径（system 策略在无 Linux 实现时回落 legacy）。字体设置变化需要
+  重启应用，运行时热更新不在本批范围。
+- **验证**：主套件 140/140、ASan 116 +1 SKIP、no-RTTI 117、no-SQLite 113 +1 SKIP、
+  tools 8/8、release_check 8/8；Linux 13 页 CPU/SDF golden 各 13/13、0 差异；
+  当前 GNOME 实测选中 `Google Sans Flex`、CJK 覆盖、mono `JetBrainsMono Nerd Font`。
+
+## 10. 后续（未实施）
 
 - **Step 2b 已收口（2026-11-12）**：默认组件配方消费 role 的尺寸与 leading/weight/slant，
   手工文本样式组件已迁移到统一 bridge；仅 Slider 数值标签按豁免保留字面字号。

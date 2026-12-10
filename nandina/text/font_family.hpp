@@ -13,6 +13,8 @@
 namespace nandina::text
 {
     inline constexpr std::string_view builtin_default_font_family_key = "families/default-ui";
+    inline constexpr std::string_view system_ui_font_family_key = "families/system-ui";
+    inline constexpr std::string_view system_mono_font_family_key = "families/system-mono";
 
     struct FontFaceSpec {
         resource::ResourceKey resource;
@@ -26,6 +28,17 @@ namespace nandina::text
     struct ResolvedFontFamily {
         std::vector<FontFaceSpec> specs;
         std::vector<std::shared_ptr<FreeTypeFontFace>> faces;
+    };
+
+    struct SystemFontFamilyPlan {
+        resource::ResourceKey family;
+        std::vector<FontFaceSpec> faces;
+    };
+
+    struct SystemFontPlan {
+        std::vector<SystemFontFamilyPlan> families;
+        resource::ResourceKey default_family;
+        std::vector<resource::ResourceKey> default_fallbacks;
     };
 
     class FontFamilyRegistry {
@@ -64,6 +77,13 @@ namespace nandina::text
         [[nodiscard]] auto
         apply_declarations(std::span<const theme::FontFamilyDeclaration> declarations)
             -> FontResult<void>;
+
+        /// Atomically validates and installs a pre-loaded system font plan (families, default
+        /// family and default fallback chain). On any validation error, the registry is untouched.
+        [[nodiscard]] auto apply_system_font_plan(SystemFontPlan plan) -> FontResult<void>;
+
+        /// Returns true if a family key is registered (excluding aliases).
+        [[nodiscard]] auto has_family(const resource::ResourceKey& family) const -> bool;
 
     private:
         struct Family {

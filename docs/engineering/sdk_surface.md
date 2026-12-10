@@ -18,6 +18,22 @@
 
 ## 2. 三档分类
 
+2026-12-10 Linux 系统默认 UI 字体发现（提交本批）：
+- public `app/application_config.hpp` 增量 `DefaultFontPolicy { legacy_builtin, system }` 与
+  `NanApplicationConfig::default_font_policy`；聚合构造默认 `legacy_builtin`（确定性、零系统查询），
+  `for_process()` 默认 `system`。`NanApplication()` 无参构造仍为 `legacy_builtin`；`page_probe`
+  与确定性测试显式固定 legacy，已有 26 条 Linux 页面 golden 不受宿主字体影响。
+- experimental `text/system_fonts.hpp` 新增 `SystemFontHint` / `RegisteredSystemFonts` /
+  `register_system_default_fonts()`；`text/font_family.hpp` 新增 `families/system-ui` /
+  `families/system-mono` 键、`SystemFontPlan` 与事务性 `apply_system_font_plan()`。
+- internal `app/detail/desktop_font_preferences.hpp` 分层读取 GNOME/GTK、KDE 与纯 WM 字体偏好；
+  internal `text/detail/fontconfig_api.hpp` 以 `dlopen` 接入 Fontconfig、解析 GNOME/GTK/Qt 字体串、
+  `FC_FILE`/`FC_INDEX` 与受控 fallback。不新增编译/链接依赖，Fontconfig 头缺失时内部最小 ABI
+  兜底可独立编译，缺库/无字体时回退既有内嵌 + 目录 CJK 路径。
+- header surface **227 = 178 public + 22 experimental + 27 internal**；无新增 public/experimental
+  头，公开头不包含 Fontconfig / 字体引擎内部类型。契约与新行为见
+  [排版尺度与单位](typography_scale.md) §9。
+
 2026-12-08 v1.0 收口批 3B-2（提交本批）：`Tabs` / `ListView` / `TreeView` 子项语义收口与延迟 `add_child` 保序修复
 （无新增头文件，无公共签名破坏性变更；header surface 保持 **225 = 178 public + 22 experimental + 25 internal**）：
 - `Tabs`：根容器角色由 `Role::tab` 升级为 `Role::tab_list`（保留 `label`/`value`/`focus|increment|decrement|set_value`），为每个标签挂载非指针拦截的子 `Role::tab` 语义节点（独立边界、`selected`/`focused`/`disabled`、owner-release 安全 `Action::activate`）。
@@ -315,7 +331,7 @@ OS 来源，宿主可注入自己的实现。持久化归应用，框架不写�
 手工构造 `text::TextStyle` 的组件改用 `widget::internal::apply_type_metrics()`。显式样式上
 下文字体、组件级显式 weight/slant 保持优先；Slider 数值标签按豁免保留字面字号。视觉变化
 限于组件标签字重/行高，双平台各 8 条页面 golden 已于 2026-11-12 重新采集并由维护者批准
-（label/typography 页 0 像素差异）。契约见 [排版尺度与单位](typography_scale.md) §5/§7/§9。
+（label/typography 页 0 像素差异）。契约见 [排版尺度与单位](typography_scale.md) §5/§7/§10。
 
 2026-11-11 P4.6 Step 2b role 表主题化与 Label 默认 body（experimental，默认行为变更）：
 `theme::NanTypeScale` 新增 `roles`（7 个 `TypographyRoleStyle`，C++ 主题可覆盖）；新增

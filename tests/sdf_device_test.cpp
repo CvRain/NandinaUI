@@ -568,9 +568,10 @@ namespace
         using nandina::foundation::NanPoint;
         using nandina::foundation::NanRect;
         nandina::render::SdlRenderDevice device(*renderer);
-        auto application = nandina::app::NanApplication(
-            nandina::app::NanApplicationConfig::for_process("com.nandina.test.sdf-font")
-        );
+        auto app_config =
+            nandina::app::NanApplicationConfig::for_process("com.nandina.test.sdf-font");
+        app_config.default_font_policy = nandina::app::DefaultFontPolicy::legacy_builtin;
+        auto application = nandina::app::NanApplication(std::move(app_config));
         nandina::text::FontPipelineCache fonts(
             device,
             nandina::app::detail::ApplicationFontAccess::font_loader(application),

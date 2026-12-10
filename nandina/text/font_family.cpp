@@ -213,6 +213,67 @@ namespace nandina::text
         return {};
     }
 
+    auto FontFamilyRegistry::apply_system_font_plan(SystemFontPlan plan) -> FontResult<void> {
+        if (plan.families.empty()) {
+            return std::unexpected(
+                font_error(FontErrorCode::no_matching_face, "system font plan requires families")
+            );
+        }
+        std::unique_lock lock(mutex_);
+        std::set<resource::ResourceKey> batch_families;
+        for (const auto& entry: plan.families) {
+            if (entry.faces.empty()
+                || std::ranges::any_of(
+                    entry.faces,
+                    [](const FontFaceSpec& face) {
+                        return face.weight < 1 || face.weight > 1000
+                            || (!face.direct_face && face.resource.value().empty());
+                    }
+                ))
+            {
+                return std::unexpected(font_error(
+                    FontErrorCode::no_matching_face,
+                    "system font family requires valid faces"
+                ));
+            }
+            if (families_.contains(entry.family) || aliases_.contains(entry.family)
+                || !batch_families.insert(entry.family).second)
+            {
+                return std::unexpected(
+                    font_error(FontErrorCode::duplicate_family, "system font family already exists")
+                );
+            }
+        }
+        const auto exists_after_commit = [&](const resource::ResourceKey& key) {
+            return families_.contains(key) || batch_families.contains(key);
+        };
+        if (!exists_after_commit(plan.default_family)) {
+            return std::unexpected(font_error(
+                FontErrorCode::unknown_family,
+                "system default font family does not exist"
+            ));
+        }
+        for (const auto& fallback: plan.default_fallbacks) {
+            if (!exists_after_commit(fallback) || fallback == plan.default_family) {
+                return std::unexpected(
+                    font_error(FontErrorCode::invalid_fallback, "invalid system default fallback")
+                );
+            }
+        }
+
+        for (auto& entry: plan.families) {
+            families_.emplace(std::move(entry.family), Family {.faces = std::move(entry.faces)});
+        }
+        default_family_ = std::move(plan.default_family);
+        default_fallbacks_ = std::move(plan.default_fallbacks);
+        return {};
+    }
+
+    auto FontFamilyRegistry::has_family(const resource::ResourceKey& family) const -> bool {
+        std::shared_lock lock(mutex_);
+        return families_.contains(family);
+    }
+
     auto FontFamilyRegistry::resolve(const theme::FontRequest& request, FontLoader& loader) const
         -> FontResult<ResolvedFontFamily> {
         std::map<resource::ResourceKey, Family> families;
@@ -281,6 +342,7 @@ namespace nandina::text
 
         ResolvedFontFamily result;
         std::set<std::pair<std::string, std::uint32_t>> loaded;
+        std::set<const FreeTypeFontFace*> loaded_direct;
         std::optional<FontError> load_error;
         for (const auto& current: order) {
             const auto& candidates = families.at(current).faces;
@@ -307,6 +369,9 @@ namespace nandina::text
                 continue;
             }
             if (best->direct_face) {
+                if (!loaded_direct.insert(best->direct_face.get()).second) {
+                    continue;
+                }
                 result.specs.push_back(*best);
                 result.faces.push_back(best->direct_face);
                 continue;

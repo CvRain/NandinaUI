@@ -20,6 +20,11 @@ level = "internal"
 reason = "Internal bridge to NanApplication font services for NanWindow, probes, and white-box tests"
 
 [[headers]]
+path = "nandina/app/detail/desktop_font_preferences.hpp"
+level = "internal"
+reason = "Linux desktop font preference discovery (gsettings / KDE / GTK INI / pure WM); only meaningful on __linux__"
+
+[[headers]]
 path = "nandina/app/detail/linux_clipboard.hpp"
 level = "internal"
 
@@ -32,6 +37,11 @@ reason = "Opaque framework-owned font pipeline context (no FreeType/HarfBuzz/Gly
 path = "nandina/text/font_context_access.hpp"
 level = "internal"
 reason = "Internal factory/access for the opaque FontContext"
+
+[[headers]]
+path = "nandina/text/detail/fontconfig_api.hpp"
+level = "internal"
+reason = "Linux dlopen libfontconfig thin ABI layer and desktop font spec parser; only meaningful on __linux__"
 
 [[headers]]
 path = "nandina/app/detail/linux_system_preferences.hpp"

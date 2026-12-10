@@ -12,8 +12,10 @@
 
 #include "font_family.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,6 +45,37 @@ namespace nandina::text
     [[nodiscard]] auto
     register_system_cjk_fallback(resource::ResourceManager& resources, FontFamilyRegistry& registry)
         -> FontResult<bool>;
+
+    /// 桌面字体偏好线索（由应用层从桌面环境或显式环境变量提取，不改变默认字号或默认字重）。
+    struct SystemFontHint {
+        std::optional<std::string> ui_raw;
+        std::optional<std::string> mono_raw;
+        bool ui_is_qt_format = false;
+        bool mono_is_qt_format = false;
+        std::string ui_source;
+        std::string mono_source;
+    };
+
+    /// 系统默认字体注册结果（供诊断与日志记录）。
+    struct RegisteredSystemFonts {
+        bool installed_ui_family = false;
+        bool installed_mono_family = false;
+        bool has_cjk_coverage = false;
+        std::string resolved_ui_family;
+        std::string resolved_mono_family;
+        std::size_t ui_face_count = 0;
+        std::size_t fallback_face_count = 0;
+    };
+
+    /// 解析并事务性注册系统默认 UI 字体族（`families/system-ui`）、可选等宽族
+    /// （`families/system-mono`）及受控回退链（末尾保留 `families/default-ui`）。
+    /// 任一步无法建立可用主族时返回 `installed_ui_family = false` 且不修改 `registry`。
+    [[nodiscard]] auto register_system_default_fonts(
+        resource::ResourceManager& resources,
+        FontFamilyRegistry& registry,
+        FontLoader& loader,
+        const SystemFontHint& hint = {}
+    ) -> FontResult<RegisteredSystemFonts>;
 } // namespace nandina::text
 
 #endif // NANDINA_EXPERIMENT_TEXT_SYSTEM_FONTS_HPP

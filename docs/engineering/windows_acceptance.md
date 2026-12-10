@@ -247,4 +247,4 @@ python tools\release_check.py --ci --build-dir buildDir
   恢复原值后再次运行通过（36 断言）。
 - 说明：本轮用「环境变量指定期望值」代替 GUI 截图，因为当前会话无法可靠捕获窗口。证据覆盖
   OS → app → theme 链路，**不代替**“用户在系统设置里改文字大小后窗口文字重排”的人工目检；
-  后者仍是 `typography_scale.md` §8/§9 记录的剩余验收项。
+  后者仍是 `typography_scale.md` §8/§10 记录的剩余验收项。

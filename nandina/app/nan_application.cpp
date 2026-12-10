@@ -19,6 +19,9 @@
 #include "../text/font_family.hpp"
 #include "../text/font_loader.hpp"
 #include "../text/system_fonts.hpp"
+#if defined(__linux__)
+    #include "detail/desktop_font_preferences.hpp"
+#endif
 
 #include <cmath>
 
@@ -50,7 +53,9 @@ namespace nandina::app
         void install_builtin_services(
             resource::ResourceManager& resources,
             std::vector<std::shared_ptr<resource::IResourceBackend>>& backends,
-            text::FontFamilyRegistry& families
+            text::FontFamilyRegistry& families,
+            text::FontLoader& loader,
+            const DefaultFontPolicy font_policy
         ) {
             auto builtin = resource::BuiltinBackend::create();
             (void)resources.mount(builtin, -1000);
@@ -61,7 +66,36 @@ namespace nandina::app
                     "NanApplication: cannot register built-in default font family"
                 );
             }
-            // 系统字体回退：发现并挂载系统 CJK 字体作为默认回退；找不到时静默降级。
+            if (font_policy == DefaultFontPolicy::system) {
+                text::SystemFontHint hint {};
+#if defined(__linux__)
+                const auto prefs = detail::query_linux_desktop_font_preferences();
+                hint.ui_raw = prefs.ui_font_raw;
+                hint.mono_raw = prefs.mono_font_raw;
+                hint.ui_is_qt_format = prefs.ui_is_qt_format;
+                hint.mono_is_qt_format = prefs.mono_is_qt_format;
+                hint.ui_source = prefs.ui_source;
+                hint.mono_source = prefs.mono_source;
+#endif
+                if (const auto installed =
+                        text::register_system_default_fonts(resources, families, loader, hint);
+                    installed && installed->installed_ui_family)
+                {
+                    log::get("app.application")
+                        .info(
+                            "NanApplication: system default font ui='{}' ({} faces, {} fallbacks, cjk={}, source={}) mono='{}'",
+                            installed->resolved_ui_family,
+                            installed->ui_face_count,
+                            installed->fallback_face_count,
+                            installed->has_cjk_coverage,
+                            hint.ui_source.empty() ? "default" : hint.ui_source,
+                            installed->installed_mono_family ? installed->resolved_mono_family
+                                                             : "none"
+                        );
+                    return;
+                }
+            }
+            // 确定性内嵌策略或系统默认字体发现失败时，沿用历史目录扫描 CJK 回退；找不到时静默降级。
             (void)text::register_system_cjk_fallback(resources, families);
         }
     } // namespace
@@ -85,7 +119,13 @@ namespace nandina::app
     NanApplication::NanApplication(): image_decoder_(render::make_cpu_image_decoder()) {
         log::initialize();
         font_services_ = std::make_unique<FontServices>(resources_);
-        install_builtin_services(resources_, resource_backends_, font_services_->families);
+        install_builtin_services(
+            resources_,
+            resource_backends_,
+            font_services_->families,
+            font_services_->loader,
+            DefaultFontPolicy::legacy_builtin
+        );
         log::get("app.application").info("NanApplication: initialized");
     }
 
@@ -94,7 +134,13 @@ namespace nandina::app
         image_decoder_(render::make_cpu_image_decoder()) {
         log::initialize({.name = application_id_.empty() ? "nandina" : application_id_});
         font_services_ = std::make_unique<FontServices>(resources_);
-        install_builtin_services(resources_, resource_backends_, font_services_->families);
+        install_builtin_services(
+            resources_,
+            resource_backends_,
+            font_services_->families,
+            font_services_->loader,
+            config.default_font_policy
+        );
         // 默认不发现包：只有显式配置 resource_package 才建立平台定位并自动开包。
         // 其他场景由应用通过 mount_resource_backend() 注入后端。
         if (!config.resource_package.empty()) {
