@@ -339,18 +339,7 @@ namespace nandina::showcase
             return ui.column()
                 .gap(chrome.lg)
                 .width(widget::authoring::fill)
-                .children(
-                    std::move(actions),
-                    frame_viewport(ui, table),
-                    status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "O(视口) 窗口化物化与非模板模型",
-                        "DataTable 通过 IRowModel + DataTableColumn + IItemDelegate 解耦数据与渲染："
-                        "500 行数据只在场景树中物化当前可见窗口的几十个单元格，零模板膨胀且无 RTTI 依赖。"
-                    )
-                )
+                .children(std::move(actions), frame_viewport(ui, table), status.surface)
                 .build();
         }
 

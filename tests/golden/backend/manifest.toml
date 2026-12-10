@@ -14,12 +14,12 @@ platform = "linux"
 image = "candidates/actions-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "2e7e1100938938d68c32301d0f1b10db6195b65aeb30e99882781a361fde08b6"
+sha256 = "d4945eb5baa2e88061a3f2daf53291c8da6fffcefc10c1602f7aa9e8782eeda6"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "actions"
@@ -28,12 +28,12 @@ platform = "linux"
 image = "candidates/actions-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "dd81cb57095c2985ce763b6977ff83cb88878ae60b3ffa7640c733cf6ffedb8c"
+sha256 = "16cd640928cf31a3dcff58dab919a397f30a0fdccc729670da80f74d21c11af6"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "data_views"
@@ -42,12 +42,12 @@ platform = "linux"
 image = "candidates/data_views-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d252b7eda359b67eb4f63ff741e067785c2aa4e3d16369a1ef4ff00eb4627cbd"
+sha256 = "5c112be7cbd672598f219735698b7de9e839421944cdf16ef810438b37a6f2a6"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "data_views"
@@ -56,12 +56,12 @@ platform = "linux"
 image = "candidates/data_views-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "222c295e71d4d5a5b2c17adc2a38252aee0360cc30fc4f3157d2bce9c267521b"
+sha256 = "ad6f348c5ef28d8c28bebed3ac50a6157c02c9e1d96e9a0375317fb6f5bdadf4"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "dialogs"
@@ -70,12 +70,12 @@ platform = "linux"
 image = "candidates/dialogs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "ddbee80fe3a75a419221ece87a2f38e4aa91f5f7d9b9f946398821ea4c8ea2d9"
+sha256 = "b96c1d55fe7847d37c2dbae8a5121129427403c4a6014b7924070f160b9abc8a"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "dialogs"
@@ -84,12 +84,12 @@ platform = "linux"
 image = "candidates/dialogs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "fa51466711ff5b10d5790832c5e384749ffe90e8302d285605ae1aaa2a3f39be"
+sha256 = "facf8f6c0c33a8356a105eed5a2c89b5d5c6d60597090707f309f15e7603615d"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "display"
@@ -98,12 +98,12 @@ platform = "linux"
 image = "candidates/display-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "f2defd400c9f23cd1a5ae65b7e66d3c4d509d759f139fa00561bbd5dcaef240a"
+sha256 = "8a9b5e986438606dbc5394872f9b49dd8f0997e4ee20a7fda1894c9b0a57280e"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "display"
@@ -112,12 +112,12 @@ platform = "linux"
 image = "candidates/display-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "2344501f096302e8881aee91f284815fde472344dad8d1ec083e9d95d15135ae"
+sha256 = "782e3ae7260049c8c1cc8680499580d571628107be042d0ab2e695e7edfa7c64"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "feedback"
@@ -126,12 +126,12 @@ platform = "linux"
 image = "candidates/feedback-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "a0792af8201a9af03443f004401ff0d64077f075894d39301043c836eafee888"
+sha256 = "1028f90d3a7967bede7c4cd07283b1175233b35d7f26eaa6ca186eebfcbc5c88"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "feedback"
@@ -140,12 +140,12 @@ platform = "linux"
 image = "candidates/feedback-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "fd649fdcffa65dae841125831cef1b31b22a7ac261f88caa56ddfcdfb1e0810b"
+sha256 = "c1c42b4084ec453bde903805e26e21532b660f04245e385176f2134e98f669ce"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "foundations"
@@ -182,12 +182,12 @@ platform = "linux"
 image = "candidates/inputs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "433ec6fc3b08ab13fc9aee09ea5b123e6d070a270e8ad41896da50984ce82c2a"
+sha256 = "b3344d325a9ebd79e335bd1f38fbd02b8ff7b400d603b6d6dc127e48c6711c39"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "inputs"
@@ -196,12 +196,12 @@ platform = "linux"
 image = "candidates/inputs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "aac5211e5c0a60947aafa92ae4934d0ff0a7c78a3af4c8574117445f38d38d13"
+sha256 = "561f881c298a51d656217409e7085a7660f9c8c65c337f65dac06aff2c47c430"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "interaction"
@@ -210,12 +210,12 @@ platform = "linux"
 image = "candidates/interaction-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "098155b2426ba170b6c5e904157adfcdea71047eb03c43bf8d750bbc00e78e35"
+sha256 = "35dca4107f0d252a4dd9834433da9d74a6afa7133e9d378fa49a591585923bc9"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "interaction"
@@ -224,12 +224,12 @@ platform = "linux"
 image = "candidates/interaction-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "cb127793af89c7739071f8dcdc6bf9b24c7ea523520ab957847d2e8d44acb397"
+sha256 = "a4796a92f52bf7b78ee7fb521bafc38b2fcda2df82e846702555fc94e460c972"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "layout"
@@ -238,12 +238,12 @@ platform = "linux"
 image = "candidates/layout-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "54537e5a828982c093211120f8f0af33d0445d43134f9855460af97cad1620f4"
+sha256 = "93fa1a26d0131825d274942591929a5eac3235d012b91412cd6afe867f6af8ed"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "layout"
@@ -252,12 +252,12 @@ platform = "linux"
 image = "candidates/layout-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "57d013110046aa7008d449e61ad34a678dd3d168f8cbf8b157aaf8a53871eb1b"
+sha256 = "1e29a0f1c4d3f7efc10e433b98358c85522ce142425c979de5712e84b11c0980"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "navigation"
@@ -294,12 +294,12 @@ platform = "linux"
 image = "candidates/overlays-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "968266de87d88c2659d3c8eab33862ec5dd95ea4c24037b1bf10cfc58572cf7e"
+sha256 = "5d870f06594584ff1763a0ea7431766b48aa1c42b33868883c32ceea48160653"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "overlays"
@@ -308,12 +308,12 @@ platform = "linux"
 image = "candidates/overlays-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "e15edbcb2f46433d2713362e0c8d8b72193d368d208bc2968b90cf22421b8d41"
+sha256 = "42e5aef0c070a7593ce51042889814b1e3f48a605c5178ac8523f9b1937e2ab2"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "overview"
@@ -350,12 +350,12 @@ platform = "linux"
 image = "candidates/theme_motion-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "3b0be7e3a85430cbab6544b21afcff3d5dc939869bfcbc203f6c75080d0849af"
+sha256 = "bf4a886eed92b6cc790c8fc51161963abff000009810db0ff4b8ae2e7bc44e7f"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "theme_motion"
@@ -364,9 +364,9 @@ platform = "linux"
 image = "candidates/theme_motion-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "d2dd551af4f0532025ea083e60f4f6ab67be22b4ddf0d2629f0e59a900f2e33e"
+sha256 = "adb1ed3f83eac53a13ab2ee1d9fc1f4a0af8f52fc9bc15463fc7fc934935bb77"
 status = "approved"
 captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-10"
+review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"

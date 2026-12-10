@@ -208,13 +208,6 @@ namespace nandina::showcase
                         "品牌与语义状态色（Brand & Feedback）",
                         "所有色块均成对配对前景 token，并受 ThemeContrastPolicy 对比度门禁校验。",
                         std::move(semantic_grid)
-                    ),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "零硬编码颜色与正交外观切换",
-                        "左侧控制坞切换任意主题族或亮暗模式时，页面上所有色卡无需重建节点，由 "
-                        "ThemeInvalidation{appearance} 统一重新解析语义 token 并触发重绘。"
                     )
                 )
                 .build();

@@ -181,13 +181,6 @@ namespace nandina::showcase
                         "多行文本输入（TextArea）",
                         "固定可见行数驱动自然高度，内容超出后自动进入垂直滚动。",
                         std::move(area_pair)
-                    ),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "统一编辑内核与桌面焦点提示策略",
-                        "TextField、TextArea 与 Combobox 共享 primitives::EditableText，行为与快捷键"
-                        "完全一致；按 D1 焦点契约，可编辑字段即便通过鼠标点击聚焦也会保留清晰编辑提示。"
                     )
                 )
                 .build();
