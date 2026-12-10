@@ -244,15 +244,7 @@ namespace nandina::showcase
                         "两个装饰器均透传子控件布局约束，不破坏外层 Flex / Expanded 测量。",
                         std::move(stage)
                     ),
-                    std::move(status.surface),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "分层输入捕获而非强制重写控件",
-                        "PointerArea 在 capture 阶段监听原始 enter/leave/down/move/up；"
-                        "GestureArea 在其之上叠加确定性计时状态机（不读墙钟，由 on_process(dt) 驱动），"
-                        "使单击、双击、长按与拖拽均可单元测试与确定性回放。"
-                    )
+                    std::move(status.surface)
                 )
                 .build();
         }

@@ -3,7 +3,7 @@
 /// 布局哲学：
 ///   1. 纯语义 token（ColorToken / TypographyRole / spacing 4px 网格），不写硬编码颜色；
 ///   2. 水平居中弹性阅读列（max_width = 1040px），在 1200×800 与全屏宽屏下均保持对称留白；
-///   3. 宽敞的预览舞台（lab_stage）+ 清晰的非嵌套分节（lab_section）+ 设计哲学说明条（lab_philosophy_note），
+///   3. 宽敞的预览舞台（lab_stage）+ 清晰的非嵌套分节（lab_section），
 ///      让用户的视线聚焦在当前交互演示上，而不是堆满整个屏幕的密集表格。
 #pragma once
 
@@ -155,44 +155,6 @@ namespace nandina::showcase
         }
         section.children(std::move(head), std::forward<Content>(content));
         return section;
-    }
-
-    /// 框架设计哲学说明条：用克制的次级表面解释“为何 NandinaUI 如此设计”。
-    [[nodiscard]] inline auto lab_philosophy_note(
-        const widget::BuildContext& ui,
-        const LabChrome& chrome,
-        const std::string_view headline,
-        const std::string_view body
-    ) -> widget::authoring::NodeBuilder<widget::Surface> {
-        auto col = ui.column()
-                       .gap(chrome.xs)
-                       .width(widget::authoring::fill)
-                       .children(
-                           ui.make<widget::Label>("设计哲学 · " + std::string(headline))
-                               .typography_role(theme::TypographyRole::label)
-                               .color_token(theme::ColorToken::foreground)
-                               .width(widget::authoring::fill),
-                           ui.make<widget::Label>(std::string(body))
-                               .typography_role(theme::TypographyRole::caption)
-                               .color_token(theme::ColorToken::muted_foreground)
-                               .text_wrap(text::TextWrap::wrap)
-                               .text_overflow(text::TextOverflow::clip)
-                               .width(widget::authoring::fill)
-                       );
-        return ui.surface()
-            .width(widget::authoring::fill)
-            .configure([chrome](widget::Surface& box) {
-                box.set_padding(foundation::NanInsets::symmetric(chrome.lg, chrome.md));
-                box.set_box_style(
-                    theme::BoxStyle {
-                        .fill = theme::ThemeColor::token(theme::ColorToken::surface),
-                        .border = theme::ThemeColor::token(theme::ColorToken::border),
-                        .border_width = theme::ThemeScalar::token(theme::ScalarToken::border_thin),
-                        .radius = theme::ThemeScalar::token(theme::ScalarToken::radius_md),
-                    }
-                );
-            })
-            .child(col.build());
     }
 
     /// 实验室卡片：用于交互控制台或成组对照面。

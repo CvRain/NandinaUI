@@ -312,14 +312,7 @@ namespace nandina::showcase
                         "按交互强度递增：只读提示（Tooltip）→ 可移入预览卡（HoverCard）→ 带焦点圈定的浮层面板（Popover）。",
                         lab_stage(ui, chrome, std::move(stage_col), 210.0F)
                     ),
-                    status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "OverlayHost 窗口级 Portal 与防裁切定位",
-                        "所有浮层内容均由窗口级 OverlayHost 承载，不会受 ScrollView / Card 裁剪限制；"
-                        "靠近窗口边界时由统一锚定算法自动翻转（flip）与平移（shift）。"
-                    )
+                    status.surface
                 )
                 .build();
         }

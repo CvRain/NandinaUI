@@ -412,21 +412,12 @@ namespace nandina::showcase
                 .children(std::move(filter_bar), std::move(directory_panels))
         );
 
-        auto philosophy = lab_philosophy_note(
-            ui,
-            chrome,
-            "单一页面注册表与零偏航验收门禁",
-            "showcase/pages.toml 与 C++ page_registry 共享同一份 13 页清单，LabShell 导航、"
-            "page_probe 离线拍图与 CI golden 校验从同一真相源生成，确保 46 个公开组件持续受回归保护。"
-        );
-
         return lab_page_shell(
             ui,
             chrome,
             std::move(header),
             std::move(hero_stage),
-            std::move(directory_section),
-            std::move(philosophy)
+            std::move(directory_section)
         );
     }
 } // namespace nandina::showcase

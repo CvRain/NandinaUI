@@ -274,13 +274,6 @@ namespace nandina::showcase
                 .children(
                     std::move(frame),
                     lab_card(ui, chrome, "", "", std::move(controls_bar)),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "惰性加载与窗口级纹理缓存",
-                        "同一张 res:// 素材在页面多处复用时只解码上传一次纹理；缩放、对齐、裁剪锚点"
-                        "与主题着色均在绘制阶段零拷贝生效。"
-                    ),
                     lab_section(
                         ui,
                         chrome,

@@ -209,13 +209,6 @@ namespace nandina::showcase
                         lab_stage(ui, chrome, std::move(stage_col), 176.0F)
                     ),
                     status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "语义槽位与零残留条件挂载",
-                        "Alert 本体不抢占焦点，只把交互留给 action 槽位和内部关闭按钮；"
-                        "配合 IfRegion 可按信号干净地卸载或恢复。"
-                    ),
                     lab_section(
                         ui,
                         chrome,

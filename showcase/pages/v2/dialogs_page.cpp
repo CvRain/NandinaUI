@@ -233,15 +233,7 @@ namespace nandina::showcase
                 .width(widget::authoring::fill)
                 .children(
                     lab_grid_row(ui, chrome, std::move(standard_card), std::move(alert_card)),
-                    status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "FocusScope 焦点圈定与闭环归还",
-                        "所有模态组件（Dialog / AlertDialog / Sheet / CommandPalette）共用同一套 "
-                        "DismissLayer + FocusScope：打开时将 Tab 限制在面板内部，关闭时自动把焦点"
-                        "（含键盘焦点环模态）归还给触发按钮。"
-                    )
+                    status.surface
                 )
                 .build();
         }

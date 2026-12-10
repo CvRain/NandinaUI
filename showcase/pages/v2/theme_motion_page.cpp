@@ -75,7 +75,7 @@ namespace nandina::showcase
                 std::string_view dark_id = "nandina:default/dark";
                 if (def.name == "butter") {
                     title = "Butter · 暖色纸卡";
-                    subtitle = "高圆角暖调画布与柔和黏土卡片配方";
+                    subtitle = "2D 扁平暖纸画布与暗色暖炭金配色";
                     light_id = "nandina:butter/light";
                     dark_id = "nandina:butter/dark";
                 }
@@ -329,14 +329,7 @@ namespace nandina::showcase
                         "同屏并排对照四套主题族的亮色语义色板与基础圆角；不改动任何 1.0 公开 API。",
                         std::move(grid)
                     ),
-                    std::move(status.surface),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "实例令牌预览 vs 全局主题族配方",
-                        "控件级 set_theme(NanTheme) 仅覆盖 tokens + palette，保留默认组件配方；"
-                        "完整主题族（如 Butter 黏土卡片与专用按钮规则）通过全局 ThemeManager::select() 统一分发。"
-                    )
+                    std::move(status.surface)
                 )
                 .build();
         }

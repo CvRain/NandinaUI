@@ -194,14 +194,7 @@ namespace nandina::showcase
                             .width(widget::authoring::fill)
                             .children(std::move(controls), resizable)
                     ),
-                    status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "输入阶段延迟重排与同帧鼠标事件合并",
-                        "拖拽分割条时，NanWindow 合并同帧相邻 MouseMoveEvent，Resizable 在 input 阶段"
-                        "延后子节点重排到布局阶段统一收敛，拖动复杂布局依然保持流畅帧率。"
-                    )
+                    status.surface
                 )
                 .build();
         }

@@ -305,14 +305,6 @@ namespace nandina::showcase
                 .width(widget::authoring::fill)
                 .children(
                     std::move(playground),
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "正交语义与细粒度响应式",
-                        "NandinaUI 将按钮的“意图（Tone）”与“视觉权重（Treatment）”解耦，并由"
-                        " Signal 精准驱动单个属性更新——既不需要重建子树，切换左侧 Default / "
-                        "Butter / Fluent / Material 主题族时也能保持语义一致。"
-                    ),
                     lab_section(
                         ui,
                         chrome,
@@ -432,17 +424,7 @@ namespace nandina::showcase
             return ui.column()
                 .gap(chrome.xl)
                 .width(widget::authoring::fill)
-                .children(
-                    std::move(playground),
-                    status.surface,
-                    lab_philosophy_note(
-                        ui,
-                        chrome,
-                        "为何不做强行拼接的“共边按钮”",
-                        "ButtonGroup 故意保持清晰间距而非伪造共享边框：每个子按钮独立解析配方与"
-                        "焦点环，避免相邻 1px 双边框接缝与 hover 状态层重叠。"
-                    )
-                )
+                .children(std::move(playground), status.surface)
                 .build();
         }
 
