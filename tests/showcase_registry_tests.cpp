@@ -7,6 +7,7 @@
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/semantics/semantics.hpp>
+#include <nandina/theme/builtin_themes.hpp>
 #include <nandina/widget/accordion.hpp>
 #include <nandina/widget/alert.hpp>
 #include <nandina/widget/alert_dialog.hpp>
@@ -23,10 +24,12 @@
 #include <nandina/widget/data_table.hpp>
 #include <nandina/widget/dialog.hpp>
 #include <nandina/widget/dropdown_menu.hpp>
+#include <nandina/widget/gesture_area.hpp>
 #include <nandina/widget/image.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/list_view.hpp>
 #include <nandina/widget/pagination.hpp>
+#include <nandina/widget/pointer_area.hpp>
 #include <nandina/widget/popover.hpp>
 #include <nandina/widget/progress_bar.hpp>
 #include <nandina/widget/resizable.hpp>
@@ -34,6 +37,7 @@
 #include <nandina/widget/sheet.hpp>
 #include <nandina/widget/skeleton.hpp>
 #include <nandina/widget/slider.hpp>
+#include <nandina/widget/spinner.hpp>
 #include <nandina/widget/switch.hpp>
 #include <nandina/widget/table.hpp>
 #include <nandina/widget/tabs.hpp>
@@ -638,4 +642,187 @@ TEST_CASE(
     auto* anchor_canvas = find_named(router.outlet().get(), "layout-anchor-canvas");
     REQUIRE(anchor_canvas != nullptr);
     CHECK(anchor_canvas->child_count() == 4);
+}
+
+TEST_CASE(
+    "Stage 2 S2-D pages (Overview, Foundations, Interaction, ThemeMotion) work end-to-end",
+    "[showcase][v2][batch-d]"
+) {
+    reactive::Graph graph;
+    theme_test::Manager themes;
+    theme::register_default_theme_families(themes);
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+
+    auto host = scene::OverlayHost::create();
+    app::NanRouter router {
+        graph,
+        themes,
+        nullptr,
+        {},
+        nullptr,
+        nullptr,
+        nullptr,
+        host.get(),
+    };
+    const auto routes = showcase::build_v2_routes();
+    REQUIRE(router.configure(routes).has_value());
+    host->set_content(router.outlet());
+    tree.set_root(host);
+
+    // 1. OverviewPage: 筛选分组 + 点击跳转至 ActionsPage。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::overview)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    auto* filter_core =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "overview-filter-1"));
+    auto* cta_actions =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "overview-cta-actions"));
+    REQUIRE(filter_core != nullptr);
+    REQUIRE(cta_actions != nullptr);
+    CHECK(find_named(router.outlet().get(), "overview-jump-actions") != nullptr);
+    CHECK(find_named(router.outlet().get(), "overview-jump-theme_motion") != nullptr);
+
+    filter_core->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    CHECK(find_named(router.outlet().get(), "overview-jump-actions") != nullptr);
+    CHECK(find_named(router.outlet().get(), "overview-jump-theme_motion") == nullptr);
+
+    REQUIRE(tree.perform_semantics_action(
+        cta_actions->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(
+        router.current_page().peek()
+        == showcase::find_page_by_id(showcase::PageId::actions)->page_key_fn()
+    );
+
+    // 2. FoundationsPage: Tabs 切换色板 / 排版阶梯 + 滑块 / 间距圆角。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::foundations)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* f_tabs =
+        static_cast<widget::Tabs*>(find_named(router.outlet().get(), "foundations-tabs"));
+    REQUIRE(f_tabs != nullptr);
+    CHECK(f_tabs->selected_index() == 0);
+
+    f_tabs->select(1);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* width_slider = static_cast<widget::Slider*>(
+        find_named(router.outlet().get(), "foundations-wrap-width-slider")
+    );
+    REQUIRE(width_slider != nullptr);
+    REQUIRE(tree.perform_semantics_action(
+        width_slider->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::decrement}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    f_tabs->select(2);
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+
+    // 3. InteractionPage: PointerArea / GestureArea + 键盘焦点禁用跳过 + 实时语义树抽样。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::interaction)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    CHECK(find_named(router.outlet().get(), "interaction-pointer-area") != nullptr);
+    CHECK(find_named(router.outlet().get(), "interaction-gesture-area") != nullptr);
+
+    auto* mode_focus =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "interaction-mode-1"));
+    auto* mode_sem =
+        static_cast<widget::Toggle*>(find_named(router.outlet().get(), "interaction-mode-2"));
+    REQUIRE(mode_focus != nullptr);
+    REQUIRE(mode_sem != nullptr);
+
+    mode_focus->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* focus_1 =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "interaction-focus-1"));
+    auto* focus_3 =
+        static_cast<widget::Checkbox*>(find_named(router.outlet().get(), "interaction-focus-3"));
+    auto* focus_trigger = static_cast<widget::Button*>(
+        find_named(router.outlet().get(), "interaction-focus-trigger")
+    );
+    REQUIRE(focus_1 != nullptr);
+    REQUIRE(focus_3 != nullptr);
+    REQUIRE(focus_trigger != nullptr);
+    CHECK(focus_3->disabled());
+    REQUIRE(tree.perform_semantics_action(
+        focus_trigger->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(tree.focused_node() == focus_1);
+
+    mode_sem->toggle();
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* sem_sample = static_cast<widget::Button*>(
+        find_named(router.outlet().get(), "interaction-semantics-sample")
+    );
+    auto* sem_status = static_cast<widget::Label*>(
+        find_named(router.outlet().get(), "interaction-semantics-status")
+    );
+    REQUIRE(sem_sample != nullptr);
+    REQUIRE(sem_status != nullptr);
+    REQUIRE(tree.perform_semantics_action(
+        sem_sample->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(sem_status->text().find("节点总数") != std::string_view::npos);
+
+    // 4. ThemeMotionPage: 4 主题族预览 + 应用到全局 + 外观偏好 + Reduced Motion。
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::theme_motion)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* apply_fluent =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "theme-apply-fluent"));
+    auto* cat_appearance =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "theme-cat-1"));
+    auto* cat_motion =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "theme-cat-2"));
+    REQUIRE(apply_fluent != nullptr);
+    REQUIRE(cat_appearance != nullptr);
+    REQUIRE(cat_motion != nullptr);
+
+    REQUIRE(tree.perform_semantics_action(
+        apply_fluent->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    const auto* pair = std::get_if<theme::AppearanceThemeSelection>(&themes.selection());
+    REQUIRE(pair != nullptr);
+    CHECK(pair->light == *theme::ThemeSchemeId::parse("nandina:fluent/light"));
+
+    REQUIRE(tree.perform_semantics_action(
+        cat_appearance->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* pref_dark =
+        static_cast<widget::Button*>(find_named(router.outlet().get(), "theme-pref-dark"));
+    REQUIRE(pref_dark != nullptr);
+    REQUIRE(tree.perform_semantics_action(
+        pref_dark->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    CHECK(themes.appearance() == theme::ColorAppearance::dark);
+
+    REQUIRE(tree.perform_semantics_action(
+        cat_motion->semantics_id(),
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 800.0F)) >= 1);
+    auto* motion_sw = static_cast<widget::Switch*>(
+        find_named(router.outlet().get(), "theme-reduced-motion-switch")
+    );
+    auto* motion_spinner =
+        static_cast<widget::Spinner*>(find_named(router.outlet().get(), "theme-motion-spinner"));
+    REQUIRE(motion_sw != nullptr);
+    REQUIRE(motion_spinner != nullptr);
+    motion_sw->toggle();
+    CHECK(themes.system_preferences().reduced_motion);
 }

@@ -21,6 +21,8 @@ legacy_page_files = [
 
 v2_page_files = [
     'pages/v2/lab_pages.hpp',
+    'pages/v2/overview_page.cpp',
+    'pages/v2/foundations_page.cpp',
     'pages/v2/actions_page.cpp',
     'pages/v2/inputs_page.cpp',
     'pages/v2/display_page.cpp',
@@ -30,7 +32,8 @@ v2_page_files = [
     'pages/v2/overlays_page.cpp',
     'pages/v2/dialogs_page.cpp',
     'pages/v2/layout_page.cpp',
-    'pages/v2/lab_skeleton_pages.cpp',
+    'pages/v2/interaction_page.cpp',
+    'pages/v2/theme_motion_page.cpp',
 ]
 
 components = [
