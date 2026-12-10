@@ -15,49 +15,48 @@ namespace nandina::theme
     auto default_theme_families() -> std::vector<ThemeFamilyDefinition> {
         std::vector<ThemeFamilyDefinition> families;
 
-        // ─── butter：清爽暖奶油黏土（Sunlit Butter Clay / Warm Cocoa Clay）────────
-        // 参考柔光黏土卡片（Claymorphism / Soft UI）美学：
-        // - 亮色采用纯暖黄油色相（H≈89°）的通透浅奶油桌面 #FCF7EA（彻底消除偏粉/发灰感），
-        //   上方浮起纯白黏土卡片 #FFFFFF + 暖蜜糖弥散柔影 + 轻浅奶油细边（1.25px）；
-        // - 品牌主色采用明快活泼的阳光蜜橙 #E0640D 配深炭墨字（借鉴高可读暖色卡片实践，
-        //   避免为迁就白字而压暗成焦褐），辅以舒缓薄荷绿、信任天蓝与柔薰衣草点缀；
-        // - 暗色转为温润烘焙可可黏土 + 发光黄油金高光与半透明奶油柔边。
+        // ─── butter：2D 扁平暖纸卡（Flat Warm Paper / Warm Charcoal & Butter Gold）───
+        // 统一 2D 扁平纸卡美学（零柔阴影，杜绝卡片带阴影而其他控件扁平的割裂感）：
+        // - 亮色采用三阶暖纸层次：浅奶油画布 #F6EFE0 → 暖象牙侧栏 #FCF8EE → 纯净暖白纸卡 #FFFDF8，
+        //   搭配克制的 1.5px 暖牛皮纸细边 #CFC0A4 与利落圆角（6/10/14），全控件视觉语言统一；
+        // - 暗色抛弃高彩度泥褐底，改为极低彩度的清澈暖炭黑 #181715 / #1F1D1A / #262420，
+        //   配高明度通透黄油金 #FFD166 与干净珊瑚红 #FF6B6B，彻底消除暗色暖橙/红发脏感。
         {
             auto reference = default_reference_palette();
             reference.neutral = nan_color_scale({
-                .shade_50 = 0xFFFFFF, // 纯白黏土卡片
-                .shade_100 = 0xFCF7EA, // 阳光浅奶油画布（H≈89°，不偏粉）
-                .shade_200 = 0xEDE3CE, // 饼干贴片（secondary）
-                .shade_300 = 0xE5D9C3, // 浅奶油细边
-                .shade_400 = 0xC2B1A0, // 暗色次文本
-                .shade_500 = 0x9C9286, // 中暖石
-                .shade_600 = 0x7A7167, // 暖石
-                .shade_700 = 0x5C554E, // 亮色次文本
-                .shade_800 = 0x413730, // 暗色饼干可可
-                .shade_900 = 0x2A231F, // 暗色可可黏土卡片
-                .shade_950 = 0x1E1916, // 暗色深烘焙可可画布
+                .shade_50 = 0xFFFDF8, // 亮色纯净暖白纸卡
+                .shade_100 = 0xF6EFE0, // 亮色浅奶油纸面画布
+                .shade_200 = 0xDFD2B8, // 亮色牛皮纸次级贴片（secondary）
+                .shade_300 = 0xCFC0A4, // 亮色清晰纸卡细边
+                .shade_400 = 0xADA597, // 暗色次文本
+                .shade_500 = 0x8F877B, // 中暖石
+                .shade_600 = 0x736B60, // 深暖石
+                .shade_700 = 0x5A5146, // 亮色次文本
+                .shade_800 = 0x33302A, // 暗色暖炭次级胶囊
+                .shade_900 = 0x262420, // 暗色暖炭扁平卡片
+                .shade_950 = 0x181715, // 暗色清澈暖炭画布（低彩度不发泥）
             });
             reference.primary = nan_color_scale({
-                .shade_50 = 0xFFF9F0,
-                .shade_100 = 0xFFEDD5,
-                .shade_200 = 0xFED7AA,
-                .shade_300 = 0xF5B959, // 暗色发光黄油金
-                .shade_400 = 0xF59638,
-                .shade_500 = 0xEB771C,
-                .shade_600 = 0xE0640D, // 亮色阳光蜜橙（配深墨字 ≥ 5.2:1，对底色 ≥ 3.2:1）
-                .shade_700 = 0xB84D08,
-                .shade_800 = 0x8C3A06,
-                .shade_900 = 0x5C2504,
-                .shade_950 = 0x1C140E, // 深炭可可 on-primary（亮/暗同源）
+                .shade_50 = 0xFFFBEB,
+                .shade_100 = 0xFEF3C7,
+                .shade_200 = 0xFDE68A,
+                .shade_300 = 0xFFD166, // 暗色清透黄油金（高 L，零发脏）
+                .shade_400 = 0xF5B335,
+                .shade_500 = 0xEA8C1E,
+                .shade_600 = 0xD96B14, // 亮色暖琥珀橙（配深墨字 5.3:1，对卡片 3.4:1）
+                .shade_700 = 0xB45309,
+                .shade_800 = 0x8C3D07,
+                .shade_900 = 0x5C2705,
+                .shade_950 = 0x1B130B, // 深墨前景（亮/暗同源）
             });
             reference.tertiary = nan_color_scale({
                 .shade_50 = 0xFAF5FF,
                 .shade_100 = 0xEDE9FE,
                 .shade_200 = 0xDDD6FE,
-                .shade_300 = 0xB794F4, // 暗色舒缓薰衣草
-                .shade_400 = 0x9F7AEA,
+                .shade_300 = 0xC4B5FD,
+                .shade_400 = 0xA78BFA,
                 .shade_500 = 0x8B5CF6,
-                .shade_600 = 0x7454D9, // 亮色柔薰衣草
+                .shade_600 = 0x7454D9,
                 .shade_700 = 0x5B3EB5,
                 .shade_800 = 0x452D8C,
                 .shade_900 = 0x2F1E63,
@@ -65,89 +64,89 @@ namespace nandina::theme
             });
 
             const auto butter_light = SemanticColorSpec {
-                .background = NanColor::from_hex(0xFCF7EA),
-                .foreground = NanColor::from_hex(0x231F1D),
-                .card = NanColor::from_hex(0xFFFFFF),
-                .card_foreground = NanColor::from_hex(0x231F1D),
-                .popover = NanColor::from_hex(0xFFFFFF),
-                .popover_foreground = NanColor::from_hex(0x231F1D),
-                .primary = NanColor::from_hex(0xE0640D),
-                .primary_foreground = NanColor::from_hex(0x1C140E),
-                .secondary = NanColor::from_hex(0xEDE3CE),
-                .secondary_foreground = NanColor::from_hex(0x2B241E),
-                .muted = NanColor::from_hex(0xF3ECE0),
-                .muted_foreground = NanColor::from_hex(0x5C554E),
-                .accent = NanColor::from_hex(0xFCD694),
-                .accent_foreground = NanColor::from_hex(0x24190E),
-                .destructive = NanColor::from_hex(0xD63B49),
+                .background = NanColor::from_hex(0xF6EFE0),
+                .foreground = NanColor::from_hex(0x221D18),
+                .card = NanColor::from_hex(0xFFFDF8),
+                .card_foreground = NanColor::from_hex(0x221D18),
+                .popover = NanColor::from_hex(0xFFFDF8),
+                .popover_foreground = NanColor::from_hex(0x221D18),
+                .primary = NanColor::from_hex(0xD96B14),
+                .primary_foreground = NanColor::from_hex(0x1B130B),
+                .secondary = NanColor::from_hex(0xDFD2B8),
+                .secondary_foreground = NanColor::from_hex(0x221D18),
+                .muted = NanColor::from_hex(0xEFE6D4),
+                .muted_foreground = NanColor::from_hex(0x5A5146),
+                .accent = NanColor::from_hex(0xF4CC7A),
+                .accent_foreground = NanColor::from_hex(0x22190E),
+                .destructive = NanColor::from_hex(0xC83232),
                 .destructive_foreground = NanColor::from_hex(0xFFFFFF),
-                .border = NanColor::from_hex(0xE5D9C3),
-                .input = NanColor::from_hex(0xDCCCB0),
-                .ring = NanColor::from_hex(0xE0640D),
-                // surface 与 card 统一为清透纯白黏土：让面板在浅黄油画布上柔和浮起。
-                .surface = NanColor::from_hex(0xFFFFFF),
-                .surface_foreground = NanColor::from_hex(0x231F1D),
-                .surface_variant = NanColor::from_hex(0xF3ECE0),
-                .surface_variant_foreground = NanColor::from_hex(0x5C554E),
+                .border = NanColor::from_hex(0xCFC0A4),
+                .input = NanColor::from_hex(0xC0AE8E),
+                .ring = NanColor::from_hex(0xD96B14),
+                // 三阶 2D 扁平纸面：background(#F6EFE0) < surface(#FCF8EE) < card(#FFFDF8)。
+                .surface = NanColor::from_hex(0xFCF8EE),
+                .surface_foreground = NanColor::from_hex(0x221D18),
+                .surface_variant = NanColor::from_hex(0xEFE6D4),
+                .surface_variant_foreground = NanColor::from_hex(0x5A5146),
                 .tertiary = NanColor::from_hex(0x7454D9),
                 .tertiary_foreground = NanColor::from_hex(0xFFFFFF),
-                .success = NanColor::from_hex(0x0E855B),
+                .success = NanColor::from_hex(0x117A54),
                 .success_foreground = NanColor::from_hex(0xFFFFFF),
-                .warning = NanColor::from_hex(0xF0AD24),
-                .warning_foreground = NanColor::from_hex(0x1F1810),
-                .error = NanColor::from_hex(0xD63B49),
+                .warning = NanColor::from_hex(0xE8A317),
+                .warning_foreground = NanColor::from_hex(0x1C150B),
+                .error = NanColor::from_hex(0xC83232),
                 .error_foreground = NanColor::from_hex(0xFFFFFF),
                 .info = NanColor::from_hex(0x2563EB),
                 .info_foreground = NanColor::from_hex(0xFFFFFF),
-                .selection = NanColor::from_hex(0xF59E0B, 0.30F),
+                .selection = NanColor::from_hex(0xE8A317, 0.28F),
             };
 
             const auto butter_dark = SemanticColorSpec {
-                .background = NanColor::from_hex(0x1E1916),
-                .foreground = NanColor::from_hex(0xFAF2E6),
-                .card = NanColor::from_hex(0x2A231F),
-                .card_foreground = NanColor::from_hex(0xFAF2E6),
-                .popover = NanColor::from_hex(0x332B26),
-                .popover_foreground = NanColor::from_hex(0xFAF2E6),
-                .primary = NanColor::from_hex(0xF5B959),
-                .primary_foreground = NanColor::from_hex(0x231911),
-                .secondary = NanColor::from_hex(0x413730),
-                .secondary_foreground = NanColor::from_hex(0xF6EBDC),
-                .muted = NanColor::from_hex(0x241D1A),
-                .muted_foreground = NanColor::from_hex(0xC2B1A0),
-                .accent = NanColor::from_hex(0x56412C),
-                .accent_foreground = NanColor::from_hex(0xFFF5E6),
-                .destructive = NanColor::from_hex(0xE86A74),
-                .destructive_foreground = NanColor::from_hex(0x231315),
-                // 暗色用低透明暖奶油细边：在任意可可表面层级上保持柔润边界，彻底告别亮褐线框。
-                .border = NanColor::from_hex(0xFFF0D9, 0.14F),
-                .input = NanColor::from_hex(0xFFF0D9, 0.20F),
-                .ring = NanColor::from_hex(0xF5B959),
-                .surface = NanColor::from_hex(0x2A231F),
-                .surface_foreground = NanColor::from_hex(0xFAF2E6),
-                .surface_variant = NanColor::from_hex(0x241D1A),
-                .surface_variant_foreground = NanColor::from_hex(0xC2B1A0),
-                .tertiary = NanColor::from_hex(0xB794F4),
+                .background = NanColor::from_hex(0x181715),
+                .foreground = NanColor::from_hex(0xF5F0E6),
+                .card = NanColor::from_hex(0x262420),
+                .card_foreground = NanColor::from_hex(0xF5F0E6),
+                .popover = NanColor::from_hex(0x2E2B26),
+                .popover_foreground = NanColor::from_hex(0xF5F0E6),
+                .primary = NanColor::from_hex(0xFFD166),
+                .primary_foreground = NanColor::from_hex(0x1A1610),
+                .secondary = NanColor::from_hex(0x33302A),
+                .secondary_foreground = NanColor::from_hex(0xF5F0E6),
+                .muted = NanColor::from_hex(0x22201C),
+                .muted_foreground = NanColor::from_hex(0xADA597),
+                .accent = NanColor::from_hex(0x443D30),
+                .accent_foreground = NanColor::from_hex(0xFFF8EB),
+                .destructive = NanColor::from_hex(0xFF6B6B),
+                .destructive_foreground = NanColor::from_hex(0x1F1010),
+                // 清爽半透明暖象牙细边：在任意暖炭底面上统一清晰，不泛浊褐色。
+                .border = NanColor::from_hex(0xF5ECD8, 0.22F),
+                .input = NanColor::from_hex(0xF5ECD8, 0.28F),
+                .ring = NanColor::from_hex(0xFFD166),
+                .surface = NanColor::from_hex(0x1F1D1A),
+                .surface_foreground = NanColor::from_hex(0xF5F0E6),
+                .surface_variant = NanColor::from_hex(0x22201C),
+                .surface_variant_foreground = NanColor::from_hex(0xADA597),
+                .tertiary = NanColor::from_hex(0xC4B5FD),
                 .tertiary_foreground = NanColor::from_hex(0x1E1338),
-                .success = NanColor::from_hex(0x4ADE9A),
-                .success_foreground = NanColor::from_hex(0x11271C),
-                .warning = NanColor::from_hex(0xF5C453),
-                .warning_foreground = NanColor::from_hex(0x261C0E),
-                .error = NanColor::from_hex(0xE86A74),
-                .error_foreground = NanColor::from_hex(0x231315),
-                .info = NanColor::from_hex(0x60A5FA),
-                .info_foreground = NanColor::from_hex(0x0E1F38),
-                .selection = NanColor::from_hex(0xF5B959, 0.30F),
+                .success = NanColor::from_hex(0x4CE0A8),
+                .success_foreground = NanColor::from_hex(0x0D221A),
+                .warning = NanColor::from_hex(0xFFD166),
+                .warning_foreground = NanColor::from_hex(0x1A1610),
+                .error = NanColor::from_hex(0xFF6B6B),
+                .error_foreground = NanColor::from_hex(0x1F1010),
+                .info = NanColor::from_hex(0x73B3FF),
+                .info_foreground = NanColor::from_hex(0x0E1D33),
+                .selection = NanColor::from_hex(0xFFD166, 0.24F),
             };
 
             NanTokens tokens {};
-            // 饱满 squircle 圆角（8/12/20）：卡片温润圆角 20px，按钮饱满友好而不成香肠胶囊。
-            tokens.radius.sm = 8.0F;
-            tokens.radius.md = 12.0F;
-            tokens.radius.lg = 20.0F;
-            // 轻柔细边（1.25/2.25）：既保留黏土描边收口，又不让侧栏 outlined 列表显得像粗方框。
-            tokens.border.thin = 1.25F;
-            tokens.border.medium = 2.25F;
+            // 2D 扁平纸卡圆角（6/10/14）：克制温润而不臃肿。
+            tokens.radius.sm = 6.0F;
+            tokens.radius.md = 10.0F;
+            tokens.radius.lg = 14.0F;
+            // 清晰纸感描边（1.5/2.0）：全控件以统一描边 + 表面明度差建立 2D 层次。
+            tokens.border.thin = 1.5F;
+            tokens.border.medium = 2.0F;
 
             const auto accent_ref = ColorOperand {ToneAccentRef {.on_accent = false}};
             families.push_back(
@@ -164,61 +163,45 @@ namespace nandina::theme
                     .tokens = tokens,
                     .light_palette = butter_light,
                     .dark_palette = butter_dark,
-                    .card_rules =
-                        {
-                            // 含蓄的深可可柔影（低透明 + 紧凑弥散）：亮色下呈细腻暖影不脏边，
-                            // 暗色下比可可背景更深（真正接地阴影，不会在暗底上泛出橙色外发光），
-                            // 嵌套多张卡片时边缘也保持利落不杂乱。
-                            CardRecipeRule {
-                                .shadow_color =
-                                    ThemeColor::literal(NanColor::from_hex(0x1A1008, 0.09F)),
-                                .shadow_offset_y = ThemeScalar::literal(3.0F),
-                                .shadow_spread = ThemeScalar::literal(8.0F),
-                            },
-                        },
+                    // 纯 2D 扁平纸卡：零阴影，与 Surface / Toggle / Button 保持完全一致的平面语言。
+                    .card_rules = {},
                     .button_rules =
                         {
-                            // outlined 按钮采用实心卡片底 + 柔淡半透明描边，作为导航项或次级瓷片均轻盈干净。
+                            // outlined 按钮采用纸卡底 + 统一细边，利落清爽。
                             ButtonRecipeRule {
                                 .selector = {.treatment = ButtonTreatment::outlined},
                                 .container_fill = ThemeColor::token(ColorToken::card),
-                                .container_border = ThemeColor::with_alpha(
-                                    ColorToken::border,
-                                    ThemeScalar::literal(0.82F)
-                                ),
+                                .container_border = ThemeColor::token(ColorToken::border),
                                 .container_border_width =
                                     ThemeScalar::token(ScalarToken::border_thin),
                                 .label_color = ThemeColor::token(ColorToken::foreground),
                             },
-                            // tonal 按钮采用柔粉彩蜜糖底 + 正文深墨/奶油字，兼顾糖果感与极高可读性。
+                            // tonal 按钮采用柔和暖色底 + 高可读正文色，扁平无阴影。
                             ButtonRecipeRule {
                                 .selector = {.treatment = ButtonTreatment::tonal},
                                 .container_fill = ThemeColor::mix(
                                     ColorOperand {ColorToken::card},
                                     accent_ref,
-                                    ThemeScalar::literal(0.22F)
+                                    ThemeScalar::literal(0.18F)
                                 ),
                                 .container_border =
-                                    ThemeColor::with_alpha(accent_ref, ThemeScalar::literal(0.24F)),
+                                    ThemeColor::with_alpha(accent_ref, ThemeScalar::literal(0.32F)),
                                 .container_border_width = ThemeScalar::literal(1.0F),
                                 .label_color = ThemeColor::token(ColorToken::foreground),
                             },
                         },
                     .badge_rules =
                         {
-                            // 徽章加一圈轻柔贴片边，确保落入蜜桃高亮选中行时仍像可爱黏土贴纸一样分明。
+                            // 徽章带利落细边，在亮暗两种纸卡层次上都清晰分明。
                             BadgeRecipeRule {
-                                .container_border = ThemeColor::with_alpha(
-                                    ColorToken::border,
-                                    ThemeScalar::literal(0.80F)
-                                ),
+                                .container_border = ThemeColor::token(ColorToken::border),
                                 .container_border_width = ThemeScalar::literal(1.0F),
                             },
                         },
                     .dialog_rules = {
-                        // 暖可可遮罩 + 柔和卡片描边，让 Dialog / Sheet 与黄油黏土氛围统一。
+                        // 暖炭遮罩 + 清晰扁平纸卡边框。
                         DialogRecipeRule {
-                            .scrim = ThemeColor::literal(NanColor::from_hex(0x1C140E, 0.42F)),
+                            .scrim = ThemeColor::literal(NanColor::from_hex(0x141210, 0.44F)),
                             .panel_fill = ThemeColor::token(ColorToken::popover),
                             .panel_border = ThemeColor::token(ColorToken::border),
                             .panel_border_width = ThemeScalar::token(ScalarToken::border_thin),

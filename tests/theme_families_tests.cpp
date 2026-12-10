@@ -20,19 +20,20 @@ TEST_CASE("default theme families include butter fluent and material", "[theme][
     REQUIRE(families[2].name == "material");
 }
 
-TEST_CASE("butter family compiles to a warm cream clay design system", "[theme][families]") {
+TEST_CASE("butter family compiles to a 2D flat warm paper design system", "[theme][families]") {
     const auto families = theme::default_theme_families();
     const auto design = theme::build_family_design_system(families[0]);
 
-    // 黏土卡片风格 tokens：饱满 squircle 圆角 8/12/20、轻柔细边 1.25/2.25。
-    REQUIRE(design.tokens.radius.sm == Catch::Approx(8.0F));
-    REQUIRE(design.tokens.radius.md == Catch::Approx(12.0F));
-    REQUIRE(design.tokens.radius.lg == Catch::Approx(20.0F));
-    REQUIRE(design.tokens.border.thin == Catch::Approx(1.25F));
-    REQUIRE(design.tokens.border.medium == Catch::Approx(2.25F));
+    // 2D 扁平纸卡风格 tokens：克制圆角 6/10/14、清晰描边 1.5/2.0。
+    REQUIRE(design.tokens.radius.sm == Catch::Approx(6.0F));
+    REQUIRE(design.tokens.radius.md == Catch::Approx(10.0F));
+    REQUIRE(design.tokens.radius.lg == Catch::Approx(14.0F));
+    REQUIRE(design.tokens.border.thin == Catch::Approx(1.5F));
+    REQUIRE(design.tokens.border.medium == Catch::Approx(2.0F));
 
-    // 黏土物理层次：亮色下纯白卡片轻浮于阳光浅奶油画布之上（card 更亮），暗色下可可卡片抬升。
+    // 三阶扁平纸面层次：亮色下 card > surface > background，暗色下暖炭卡片高于背景。
     REQUIRE(design.light.card.oklch().light > design.light.background.oklch().light + 0.02F);
+    REQUIRE(design.light.surface.oklch().light > design.light.background.oklch().light);
     REQUIRE(design.dark.card.oklch().light > design.dark.background.oklch().light + 0.03F);
     REQUIRE(design.dark.border.alpha() < 1.0F);
 
@@ -40,12 +41,12 @@ TEST_CASE("butter family compiles to a warm cream clay design system", "[theme][
     REQUIRE(design.dark.background.oklch().light < design.light.background.oklch().light);
     REQUIRE(design.dark.foreground.oklch().light > design.light.foreground.oklch().light);
 
-    // 品牌高光：亮色阳光蜜橙 + 深墨字、暗色发光黄油金 + 深可可字（亮/暗均保持高可读深墨前景）。
+    // 品牌高光：亮色暖琥珀橙 + 深墨字、暗色清透黄油金 + 深炭字（亮/暗均保持高可读深墨前景）。
     REQUIRE(design.dark.primary.oklch().light > design.light.primary.oklch().light);
     REQUIRE(design.light.primary_foreground.oklch().light < design.light.primary.oklch().light);
     REQUIRE(design.dark.primary_foreground.oklch().light < design.dark.primary.oklch().light);
 
-    // 黏土组件配方：outlined 按钮带实心卡片底，tonal 用柔粉彩底配正文色，Badge 带贴片边，Dialog 用暖遮罩。
+    // 2D 扁平组件配方：outlined 按钮带纸卡底 + 统一细边，tonal 用柔和暖底配正文色，Badge 带细边，Dialog 用暖炭遮罩。
     const auto outlined = theme::resolve_button(
         design,
         theme::ColorAppearance::light,
@@ -55,7 +56,7 @@ TEST_CASE("butter family compiles to a warm cream clay design system", "[theme][
         theme::ButtonVisualState::normal
     );
     REQUIRE(outlined.container.fill == design.light.card);
-    REQUIRE(outlined.container.border_width == Catch::Approx(1.25F));
+    REQUIRE(outlined.container.border_width == Catch::Approx(1.5F));
 
     const auto tonal = theme::resolve_button(
         design,
@@ -150,21 +151,23 @@ TEST_CASE("material family compiles to a rounded purple design system", "[theme]
 }
 
 TEST_CASE(
-    "fluent and material stay flat while butter keeps its soft card shadow",
+    "all built-in theme families stay 2D flat without card drop shadows",
     "[theme][families][card]"
 ) {
     const auto families = theme::default_theme_families();
+    const auto butter = theme::build_family_design_system(families[0]);
     const auto fluent = theme::build_family_design_system(families[1]);
     const auto material = theme::build_family_design_system(families[2]);
+    const auto default_system = theme::default_design_system();
 
-    REQUIRE(
-        theme::resolve_card(fluent, theme::ColorAppearance::light).shadow.spread
-        == Catch::Approx(0.0F)
-    );
-    REQUIRE(
-        theme::resolve_card(material, theme::ColorAppearance::light).shadow.spread
-        == Catch::Approx(0.0F)
-    );
+    for (const auto* system: {&default_system, &butter, &fluent, &material}) {
+        const auto light_card = theme::resolve_card(*system, theme::ColorAppearance::light);
+        const auto dark_card = theme::resolve_card(*system, theme::ColorAppearance::dark);
+        REQUIRE(light_card.shadow.spread == Catch::Approx(0.0F));
+        REQUIRE(light_card.shadow.color.alpha() == Catch::Approx(0.0F));
+        REQUIRE(dark_card.shadow.spread == Catch::Approx(0.0F));
+        REQUIRE(dark_card.shadow.color.alpha() == Catch::Approx(0.0F));
+    }
 }
 
 TEST_CASE(
@@ -184,25 +187,6 @@ TEST_CASE(
     REQUIRE(themes.appearance() == theme::ColorAppearance::dark);
     REQUIRE(themes.active_family() == "butter"); // 族不变，仅翻转外观
     REQUIRE(themes.design_system().dark.primary.oklch().light > light_primary);
-}
-
-TEST_CASE(
-    "butter family gives cards a soft shadow while default stays flat",
-    "[theme][families][card]"
-) {
-    const auto families = theme::default_theme_families();
-    const auto butter = theme::build_family_design_system(families[0]);
-    const auto default_system = theme::default_design_system();
-
-    const auto butter_card = theme::resolve_card(butter, theme::ColorAppearance::light);
-    const auto flat_card = theme::resolve_card(default_system, theme::ColorAppearance::light);
-
-    REQUIRE(butter_card.shadow.spread == Catch::Approx(8.0F));
-    REQUIRE(butter_card.shadow.offset_y == Catch::Approx(3.0F));
-    REQUIRE(butter_card.shadow.color.alpha() > 0.0F);
-
-    REQUIRE(flat_card.shadow.spread == Catch::Approx(0.0F));
-    REQUIRE(flat_card.shadow.color.alpha() == Catch::Approx(0.0F));
 }
 
 TEST_CASE("legacy named families coexist with full-snapshot families", "[theme][families]") {
