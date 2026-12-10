@@ -47,48 +47,6 @@ anchors_authoring_tests = executable(
 )
 test('anchors-authoring', anchors_authoring_tests, suite: 'unit')
 
-anchors_showcase_tests = executable(
-    'anchors_showcase_tests',
-    files('anchors_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('anchors-showcase', anchors_showcase_tests, suite: 'unit')
-
-label_showcase_tests = executable(
-    'label_showcase_tests',
-    files('label_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('label-showcase', label_showcase_tests, suite: 'unit')
-
-table_showcase_tests = executable(
-    'table_showcase_tests',
-    files('table_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('table-showcase', table_showcase_tests, suite: 'unit')
-
-collapsible_showcase_tests = executable(
-    'collapsible_showcase_tests',
-    files('collapsible_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('collapsible-showcase', collapsible_showcase_tests, suite: 'unit')
-
-surface_showcase_tests = executable(
-    'surface_showcase_tests',
-    files('surface_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('surface-showcase', surface_showcase_tests, suite: 'unit')
-
-image_showcase_tests = executable(
-    'image_showcase_tests',
-    files('image_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('image-showcase', image_showcase_tests, suite: 'unit')
-
 showcase_registry_tests = executable(
     'showcase_registry_tests',
     files('showcase_registry_tests.cpp'),
@@ -166,13 +124,6 @@ key_lifecycle_tests = executable(
     dependencies : [nandina_dep, catch2_with_main_dep],
 )
 test('key-lifecycle', key_lifecycle_tests, suite: 'unit')
-
-input_focus_showcase_tests = executable(
-    'input_focus_showcase_tests',
-    files('input_focus_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('input-focus-showcase', input_focus_showcase_tests, suite: 'unit')
 
 focus_hint_tests = executable(
     'focus_hint_tests',
@@ -445,13 +396,6 @@ router_tests = executable(
     dependencies : [nandina_dep, catch2_with_main_dep],
 )
 test('router', router_tests, suite: 'unit')
-
-sidebar_showcase_tests = executable(
-    'sidebar_showcase_tests',
-    files('sidebar_showcase_tests.cpp'),
-    dependencies : [nandina_dep, showcase_dep, catch2_with_main_dep],
-)
-test('sidebar-showcase', sidebar_showcase_tests, suite: 'unit')
 
 async_tests = executable(
     'async_tests',

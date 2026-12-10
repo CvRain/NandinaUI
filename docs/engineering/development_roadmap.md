@@ -25,11 +25,13 @@
 | **批 2：高频表单/弹层实用性与配方补齐（✅ 已完成 2026-12-07：2A `38a4072`、2B `cda8cb3`、2C `3a1bba4`）** | (1) 补齐 `Select`（placeholder、hover/pressed 视觉态、选项悬停高亮、长列表滚动）；(2) 补齐菜单族（`DropdownMenu`/`ContextMenu`/`Combobox`/`CommandPalette`）长列表滚动与 `ContextMenu` 构建器补全；(3) 补齐 `Checkbox` `indeterminate` 三态与 `Chip` 禁用/交互态；(4) 修复配方字段不一致（`TextField` `read_only` 状态、`Checkbox` `check_color`、`Badge` `min_height`、`ProgressBar` 边框、`Divider` 双线测量等） | 对应组件补齐红先单测与文档更新；已有 Linux 页面 golden 无意外回归（有视觉预期变化时显式审阅重采） |
 | **批 3：1.0 公开契约拍板与冻结（✅ 已完成：3A/3B-1/3C 提交 `708b641`，3B-2 语义收口已提交本批）** | (1) D6 文本/锚点冻结：`TextWrap` + `TextOverflow` 正交拆分（删 `scale`）、`max_lines=0` 默认无限、`wrap+ellipsis` 含 `max_height` 夹取、`.anchors(...)` 改名 `.anchor_to(...)`；(2) 核心 `semantics::Role` 冻结与收口（3B-1 追加 11 个角色并接入菜单/导航/告警/开关/树根；3B-2 补齐 `Tabs` `tab_list`+子 `tab`、`ListView` `list_item` 行包装、`TreeView` `tree_item` 行包装与展开动作，33 个角色全接线）；(3) H1+ 字体解耦（`NanApplication::register_font_family`、公开 opaque `FontContext`、清零公开头实验字体符号）+ `header_surface.toml` 升格（**225 = 178 public + 22 experimental + 25 internal**）+ `check_headers.py` `public ↛ experimental` 与符号泄露门禁 | 破坏性 API 边界定稿；`header_surface.toml` 升格并经 `check_headers.py` 与下游 SDK fixture 验证通过 |
 
-### 阶段 2：重写 `showcase` 与重建视觉回归基线
+### 阶段 2：重写 `showcase` 与重建视觉回归基线（✅ 已完成 2026-12-10）
 
-- 基于冻结后的 1.0 API 重新规划并重写 `showcase/`，将其确立为**框架官方组件视觉验收与回归基准应用**。
-- **S2-B 基础设施（2026-12-08，提交本批）**：`showcase_lib` 静态库统一页面源码（showcase/probe/tests 共用，`-Dshowcase=false` 或 `-Dresource_sqlite=disabled` 仍可链接）；`showcase/pages.toml` 与 `page_registry` 承载 13 个 Stage 2 页面 + 9 个 legacy 并行页面，13 页覆盖 46/46 公开组件；`lab_chrome` 提供 ≤84px 页头、语义 token 页壳和 960px 内容列；13 页确定性骨架已通过 probe。Python manifest gate 与 C++ `showcase-registry` 双层校验页面注册表、元数据、覆盖和挂载；既有 9 页/32 条 golden 保持并行、0 差异。下一批 S2-C 才开始替换具体组件页。
-- 统一重拍并人工审批 Linux（CPU + SDF）与 Windows 页面 golden 基线，确保 CI `visual-golden` 持续守门。
+- 基于冻结后的 1.0 API 全面重写 `showcase/`，确立为**框架官方组件视觉验收与回归基准应用**（现代前端文档 / 组件实验室风格，居中弹性 1040px 阅读列 + `LabShell` 侧栏与实时设计系统控制坞）。
+- **S2-B 基础设施（`a5aefbd`）**：`showcase_lib` 静态库统一页面源码，`showcase/pages.toml` 与 C++ `page_registry` 单一注册表 + `golden_manifest_test.py` 逐项元数据校验。
+- **S2-C 组件族页面（`04e8efb`、`5d5266b`、`9678445`；另独立修复 `Breadcrumb`/`Pagination`/`Tabs`/`Select` 离树文本动态重建缺失管线/字体上下文缺陷 `d2439a9`）**：落地 `actions` / `inputs` / `display` / `feedback` / `data_views` / `navigation` / `overlays` / `dialogs` / `layout` 共 9 个组件专题页。
+- **S2-D 系统与基础页面（`1b4786f`）**：落地 `overview` / `foundations` / `interaction` / `theme_motion` 最后 4 页并删除临时骨架，完整覆盖 **46/46** 公开组件。
+- **S2-E 切换、清理与基线重批（2026-12-10，提交本批）**：默认入口切至 13 页 + `LabShell`，删除旧 9 页 / 旧 `Sidebar` / 8 个旧 showcase 测试（`DisplayPage` 纹理缓存复用与 `LabShell` 外部主题同步迁入 `showcase_registry_tests`），`NANDINA_PROBE_INTERACTION` 迁至 `overview ↔ actions`；清除旧 32 条历史 golden，人工审阅并批准 **26 条 Linux Light 基线**（13 页 × CPU/SDF，双采 `deterministic=True`、0 像素差异）；Windows 基线保持 0 条待阶段 4 真机重拍。
 
 ### 阶段 3：人类友好文档与外部生态完善
 

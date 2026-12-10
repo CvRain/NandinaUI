@@ -26,17 +26,6 @@ namespace nandina::showcase
         layout,
         interaction,
         theme_motion,
-
-        // Legacy Stage 1 pages (parallel until S2-E cutover)
-        legacy_home,
-        legacy_anchors,
-        legacy_label,
-        legacy_typography,
-        legacy_image,
-        legacy_input_focus,
-        legacy_table,
-        legacy_collapsible,
-        legacy_surface,
     };
 
     struct PageDescriptor {
@@ -56,21 +45,15 @@ namespace nandina::showcase
         bool (*start_fn)(app::NanRouter&) = nullptr;
     };
 
-    /// 全部页面（13 个 Stage 2 页面 + 9 个 legacy 并行页面）。
+    /// 全部注册的 Stage 2 13 个官方组件实验室页面。
     [[nodiscard]] auto all_pages() noexcept -> std::span<const PageDescriptor>;
-    /// 仅 Stage 2 的 13 个目标页面。
+    /// 与 `all_pages()` 等价的语义别名（Stage 2 13 页，46/46 组件覆盖）。
     [[nodiscard]] auto v2_pages() noexcept -> std::span<const PageDescriptor>;
-    /// 仅 Stage 1 的 9 个 legacy 页面（S2-E 切换后移除）。
-    [[nodiscard]] auto legacy_pages() noexcept -> std::span<const PageDescriptor>;
 
     [[nodiscard]] auto find_page_by_id(PageId id) noexcept -> const PageDescriptor*;
     [[nodiscard]] auto find_page_by_key(std::string_view key) noexcept -> const PageDescriptor*;
     [[nodiscard]] auto find_page_by_page_key(app::PageKey key) noexcept -> const PageDescriptor*;
 
-    /// 构建 Stage 2 13 页路由表。
+    /// 构建 Stage 2 13 页路由表（MainWindow、page_probe 与 tests 共用）。
     [[nodiscard]] auto build_v2_routes() -> app::Routes;
-    /// 构建旧版 Showcase 主窗口路由表（S2-B..S2-D 过渡期使用）。
-    [[nodiscard]] auto build_legacy_showcase_routes() -> app::Routes;
-    /// 构建旧版 page_probe 历史基线路由表（保持旧 18 Linux / 14 Windows golden 0 差异）。
-    [[nodiscard]] auto build_legacy_probe_routes(bool interaction_mode = false) -> app::Routes;
 } // namespace nandina::showcase

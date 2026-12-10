@@ -1,6 +1,6 @@
 # 视觉回归：golden、容差与更新流程
 
-> **状态：双平台各 14 条 approved 基线已交付（7 页 × CPU/SDF；2026-11-13 B2a/B2b 后；平台隔离）。**
+> **状态：Stage 2 13 页官方组件实验室已切换完成，Linux 26 条 approved 基线已交付（13 页 × CPU/SDF，2026-12-10 S2-E；平台隔离；Windows 0 条待 Stage 4 真机重拍）。**
 > 设备/页面 golden 的候选图、
 > manifest、比较器与审批工具在 [路径契约](render_device_path_contract.md#12-页面-golden-候选层2026-10-19) §12；
 > 谁能改 golden"。第一批落地对象是 D7（已归档于 git 历史） 的
@@ -22,9 +22,10 @@
 
 1. 创建一个隐藏的 1200×800 窗口（可见窗口会被合成器缩放，像素不可复现）；
 2. 起真实的 `NanApplication` → `NanRouter` → 场景树 → 字体管线 → `IRenderDevice`；
-3. 按 `NANDINA_PROBE_PAGE` 加载 showcase 的页面之一（当前注册 `home`/`anchors`/`label`/
-   `typography`/`image`/`input_focus`/`table`/`collapsible`/`surface` 共 9 条路由，并接入
-   `TextureCache` + `showcase/assets` 快照 `MemoryBackend` 解析 `res://` 图片）；
+3. 按 `NANDINA_PROBE_PAGE` 加载 Stage 2 showcase 的 13 个官方实验室页面之一（`overview`/
+   `foundations`/`actions`/`inputs`/`display`/`feedback`/`data_views`/`navigation`/`overlays`/
+   `dialogs`/`layout`/`interaction`/`theme_motion`，由 `showcase/pages.toml` 与 `page_registry`
+   单一注册表驱动，并按需接入 `TextureCache` + `showcase/assets` 快照 `MemoryBackend` 解析 `res://` 图片）；
 4. 跑固定 30 帧（dt = 1/60），在 `SDL_RenderPresent` **之前**读回像素（present 之后读到过空帧）；
 5. 按需把像素写成 BMP（`NANDINA_PROBE_CAPTURE`），或输出逐图元 trace、交互注入、性能采样。
 
@@ -66,10 +67,10 @@ compare_backend_golden.py  重新渲染 → 逐像素比较；approved 超阈值
 
 - **CI 只跑得动 CPU 路径**：`visual-golden` workflow 用 `SDL_VIDEODRIVER=dummy` +
   `NANDINA_PROBE_RENDERER=sdl2d`（软件渲染，不需要窗口/GPU/swapchain）采集 Linux 的
-  home/anchors/label/typography/table/collapsible/surface 共 7 条 CPU 页面基线，先断言两次
+  全部 13 条 Stage 2 CPU 页面基线，先断言两次
   采集逐字节一致，再与 approved 基线比较（§7）；该 job 自 2026-11-14 起阻断合并。SDF/GPU
   像素比较仍需要真实桌面/GPU，是本地或发布机的手动命令；CI 另跑与显示器无关的
-  `golden-manifest` 清单校验（文件、哈希、状态、approved 必须有审阅元数据）。
+  `golden-manifest` 清单校验（文件、哈希、状态、approved 必须有审阅元数据，且与 `showcase/pages.toml` / `page_registry.cpp` 逐项一致）。
 - **它不能跨平台复用**：字体栅格化、AA、DPI、像素格式都不同，Linux 基线不能当 Windows 预期；
   `platform` 是清单键的一部分，跨平台差异只记录、不参与门禁。
 - **它不会自动变绿或自动更新**：`capture` 默认拒绝覆盖 approved 条目（要 `--force`）；
@@ -87,13 +88,13 @@ compare_backend_golden.py  重新渲染 → 逐像素比较；approved 超阈值
 # 采集候选（先构建 buildDir-probe；approved 默认拒绝被覆盖）
 # Linux CPU 基线须走 --modes cpu --renderer sdl2d（与 CI visual-golden 的软件渲染路径一致，
 # 尤其含缩放纹理的 image 页不可用 GPU+SDF off 冒充软件路径）；SDF 基线走 --modes sdf --renderer gpu
-python3 tools/capture_backend_golden.py --pages home,label,anchors --modes cpu --renderer sdl2d
-python3 tools/capture_backend_golden.py --pages home,label,anchors --modes sdf --renderer gpu
+python3 tools/capture_backend_golden.py --modes cpu --renderer sdl2d
+python3 tools/capture_backend_golden.py --modes sdf --renderer gpu
 
 # 与 approved 基线比较（CPU 比较同样传 --renderer sdl2d；首轮与自己的候选比应为 0 差异）
-python3 tools/compare_backend_golden.py --page label --backend cpu --renderer sdl2d \
+python3 tools/compare_backend_golden.py --page overview --backend cpu --renderer sdl2d \
   --diff /tmp/diff-cpu.png --json /tmp/stats-cpu.json
-python3 tools/compare_backend_golden.py --page label --backend sdf --renderer gpu \
+python3 tools/compare_backend_golden.py --page overview --backend sdf --renderer gpu \
   --diff /tmp/diff.png --json /tmp/stats.json
 
 # 人工审阅候选后批准（--revoke 可撤销）

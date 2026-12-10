@@ -10,13 +10,6 @@
 #include "main_window.hpp"
 
 int main(const int argc, char* argv[]) {
-    bool use_v2 = false;
-    if (const char* v2_env = std::getenv("NANDINA_SHOWCASE_V2");
-        v2_env != nullptr && *v2_env != '\0' && std::string_view(v2_env) != "0")
-    {
-        use_v2 = true;
-    }
-
     std::string initial_page;
     if (const char* page_env = std::getenv("NANDINA_SHOWCASE_PAGE");
         page_env != nullptr && *page_env != '\0')
@@ -26,10 +19,7 @@ int main(const int argc, char* argv[]) {
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg {argv[i]};
-        if (arg == "--v2") {
-            use_v2 = true;
-        }
-        else if (arg == "--page" && i + 1 < argc) {
+        if (arg == "--page" && i + 1 < argc) {
             initial_page = argv[++i];
         }
         else if (arg.starts_with("--page=")) {
@@ -38,7 +28,7 @@ int main(const int argc, char* argv[]) {
     }
 
     const auto window_info = nandina::app::WindowConfig {
-        .title = use_v2 ? "NandinaUI 组件实验室 (Stage 2 Preview)" : "NandinaUI 组件展示",
+        .title = "NandinaUI 组件实验室",
         .width = 1200,
         .height = 800,
     };
@@ -79,7 +69,6 @@ int main(const int argc, char* argv[]) {
     nandina::showcase::MainWindow main_window {
         application,
         window_info,
-        use_v2,
         std::move(initial_page),
     };
 
