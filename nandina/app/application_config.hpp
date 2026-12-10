@@ -7,6 +7,16 @@
 
 namespace nandina::app
 {
+    /// 启动默认字体策略。
+    enum class DefaultFontPolicy {
+        /// 沿用历史内嵌 `families/default-ui` 与目录扫描 CJK 回退（确定性，不读取桌面字体设置；
+        /// 适用于单元测试、无头探针与页面 golden 基线）。
+        legacy_builtin,
+        /// 发现并事务性注册系统/桌面默认 UI 与等宽字体及受控回退链，内嵌字体保留在链尾兜底
+        /// （`NanApplicationConfig::for_process()` 的默认值）。
+        system,
+    };
+
     struct NanApplicationConfig {
         std::string application_id;
         std::filesystem::path executable_path;
@@ -15,6 +25,9 @@ namespace nandina::app
         /// 需要自动开包时显式设为 "resources.db"，或使用 NanApplication::mount_resource_backend()
         /// 注入自定义后端。空值不是"回退到默认 resources.db"。
         std::string resource_package;
+        /// 默认字体解析策略：聚合构造默认 `legacy_builtin`（保持测试确定性）；
+        /// `for_process()` 默认 `system`。
+        DefaultFontPolicy default_font_policy = DefaultFontPolicy::legacy_builtin;
 
         [[nodiscard]] static auto for_process(std::string application_id) -> NanApplicationConfig;
     };

@@ -48,6 +48,7 @@ weight/slant）：
 
 - 只支持“变粗/倾斜”，不支持把更重的 face 变细；请求 800 而只有 700 face 时不会增强。
 - 合成质量不等同真实 Medium/Bold/Italic face；CJK 字形同样适用，但笔画细节取决于字体轮廓。
+- 2026-12-10 起 Linux `system` 字体策略会优先注册桌面/Fontconfig 提供的真实 Regular/Medium/Bold/Italic face，合成只作为缺 face 的兜底；`legacy_builtin`（golden/测试默认）仍走内联合成路径。
 - 倾斜固定约 12°；没有“真实 italic 存在时不用合成”之外的字体特性协商（如 variable font 的
   weight 轴仍走真实 face 解析）。
 - 非轮廓字形（bitmap/color）无法斜切；加粗对 bitmap 面的行为由 FreeType 决定，未单独验收。

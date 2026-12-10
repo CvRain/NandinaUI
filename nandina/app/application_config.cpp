@@ -14,7 +14,10 @@
 namespace nandina::app
 {
     auto NanApplicationConfig::for_process(std::string application_id) -> NanApplicationConfig {
-        NanApplicationConfig result {.application_id = std::move(application_id)};
+        NanApplicationConfig result {
+            .application_id = std::move(application_id),
+            .default_font_policy = DefaultFontPolicy::system,
+        };
 #if defined(_WIN32)
         // 宽字符路径：避免非 ASCII 用户名时的 ANSI 转换丢失。
         std::wstring path(32768, L'\0');

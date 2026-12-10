@@ -301,9 +301,11 @@ int main() {
         }
 
         // ---- 最小宿主：应用服务 + 设备 + 字体上下文 + 路由 ----
-        auto application = nandina::app::NanApplication(
-            nandina::app::NanApplicationConfig::for_process("com.nandina.probe.sdl_page")
-        );
+        auto probe_app_config =
+            nandina::app::NanApplicationConfig::for_process("com.nandina.probe.sdl_page");
+        // Golden/CI 探针固定使用历史内嵌字体 + 目录 CJK 回退，禁止随宿主桌面字体设置波动。
+        probe_app_config.default_font_policy = nandina::app::DefaultFontPolicy::legacy_builtin;
+        auto application = nandina::app::NanApplication(std::move(probe_app_config));
 
         // 逐图元 trace：`NANDINA_PROBE_TRACE=<path>` 时把调用序列录下来，与 raylib 侧的录制
         // （bench 的 `NANDINA_BENCH_TRACE`）逐行对比 —— 像素相同不代表图元相同。

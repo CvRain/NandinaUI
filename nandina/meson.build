@@ -149,6 +149,12 @@ module_text = files(
     'text/glyph_run_renderer.hpp',
     'text/glyph_run_renderer.cpp',
 )
+if host_machine.system() == 'linux'
+    module_text += files(
+        'text/detail/fontconfig_api.hpp',
+        'text/detail/fontconfig_api.cpp',
+    )
+endif
 
 module_widget = files(
     'widget/visual_property.hpp',
@@ -356,6 +362,8 @@ module_app += files(
 )
 if host_machine.system() == 'linux'
     module_app += files(
+        'app/detail/desktop_font_preferences.hpp',
+        'app/detail/desktop_font_preferences.cpp',
         'app/detail/linux_clipboard.hpp',
         'app/detail/linux_clipboard.cpp',
         'app/detail/linux_system_preferences.hpp',
@@ -387,6 +395,12 @@ endif
 
 # 创建静态库
 nandina_dependencies = [spdlog_dep, freetype_dep, harfbuzz_dep, fribidi_dep, utf8proc_dep, resource_runtime_dep, tomlplusplus_dep, nlohmann_json_dep, stb_dep]
+if host_machine.system() == 'linux'
+    dl_dep = meson.get_compiler('cpp').find_library('dl', required: false)
+    if dl_dep.found()
+        nandina_dependencies += dl_dep
+    endif
+endif
 nandina_cpp_args = []
 if box2d_dep.found()
     nandina_dependencies += box2d_dep

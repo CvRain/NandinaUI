@@ -85,9 +85,10 @@ TEST_CASE("request_close from on_frame shuts the window down cleanly", "[app][wi
     #ifdef NANDINA_OPTIONAL_WINDOW_TESTS
     try {
     #endif
-        app::NanApplication application(
-            app::NanApplicationConfig::for_process("com.nandina.lifecycle_test")
-        );
+        auto lifecycle_config =
+            app::NanApplicationConfig::for_process("com.nandina.lifecycle_test");
+        lifecycle_config.default_font_policy = app::DefaultFontPolicy::legacy_builtin;
+        app::NanApplication application(std::move(lifecycle_config));
         theme::register_default_theme_families(application.theme_manager());
 
         ClosingWindow window {
@@ -333,9 +334,10 @@ TEST_CASE(
         #ifdef NANDINA_OPTIONAL_WINDOW_TESTS
     try {
         #endif
-        app::NanApplication application(
-            app::NanApplicationConfig::for_process("com.nandina.resize_target_test")
-        );
+        auto resize_config =
+            app::NanApplicationConfig::for_process("com.nandina.resize_target_test");
+        resize_config.default_font_policy = app::DefaultFontPolicy::legacy_builtin;
+        app::NanApplication application(std::move(resize_config));
         const auto bg_color = foundation::NanColor::from(
             foundation::NanHexRgb {.red = 20, .green = 30, .blue = 40, .alpha = 255}
         );
