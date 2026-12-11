@@ -544,3 +544,95 @@ tracked benchmark。真实窗口的缩放顺滑度同样只有人工观察，见
 - Linux GNOME Wayland + Vulkan 已实机验证；Windows（Vulkan GPU 路径；`SdlPlatformWindow` 当前未接入原生 D3D12 `SDL_GPUDevice`，无 Vulkan 时回退 `SDL_CreateRenderer`）与独立 Xorg 会话下的窗口边缘拖拽手感和 `MAILBOX` 切换仍待实机人工复验。
 - `libdecor < 0.3.0` 客户端标题栏自身的 Cairo 缓冲分配与 SDL 上游 `RemoveSupersededWindowEvents` 合并队列中已被超越的历史尺寸事件属于窗口系统/SDL 正常最新尺寸折叠语义；主线程单帧耗时降入毫秒级后不再产生肉眼可见的起步卡顿跳变。
 - 折行宽度区间证书仅对 `TextWrap::wrap` + `TextOverflow::clip`、纯 LTR 常规分析段（`simple_ltr`）且不含软连字符 `U+00AD` 的结果签发；含复杂 BiDi/RTL 混排、软连字符或 `wrap + ellipsis` 高度/行数截断的段落保持默认 `[0, 0)` 不签发区间，按原路径精确重算。
+- KDE Plasma 6.8.4（KWin 6.8.4）实机复验见 [§16](#16-kde-plasmakwin交互缩放停顿定位客户端装饰--libdecor-gtk2026-12-10)：同一份 `showcase` 在 KWin 上复发的拖拽停顿不是 §15/§14 的回归，而是**该会话服务端装饰不可用被强制回退到客户端装饰**后，libdecor GTK 插件在主线程同步重绘装饰、被 KWin 交互缩放期间按指针步频下发且等待 ack 的 configure 队列拖住；修复 KWin 装饰配置（Server-side 路径）后无停顿。
+
+## 16. KDE Plasma（KWin）交互缩放停顿定位：客户端装饰 + libdecor GTK（2026-12-10）
+
+### 16.1 现象
+
+在 KDE Plasma 6.8.4 Wayland（KWin 6.8.4、单 DP-2 2560×1440@75Hz、scale=1、RADV Vulkan）实机拖拽窗口边缘：
+窗口内容先停顿一小段（实测主线程 250–340 ms 无帧），随后一次性跳到鼠标终点；快速拖拽时中间尺寸几乎不可见。
+同一棵树此前在 GNOME Wayland（2026-11-26 §15 修复后）平滑，因此容易被误判为 §15 修复在 KWin 上回归。
+本批默认字体功能与该停顿无关：`showcase` 启动日志正常发现
+`ui='Google Sans Flex'（5 faces, 6 fallbacks, cjk=true, source=kreadconfig6）`、`mono='JetBrainsMono Nerd Font'`，
+字体路径不参与下述停顿栈。
+
+### 16.2 定位过程与证据
+
+临时插桩（呈现/帧阶段计时、`SDL_PumpEvents` 内部分段计时、`Wayland_DEBUG=1`；均已回滚，未提交）：
+
+- 快速拖拽（uinput 虚拟鼠标 120 步、约 2.5 ms 一步、约 0.6 s）期间应用只收到 2 次 resize 事件；
+  单帧 `poll_input` 中 `SDL_PumpEvents` → `libdecor_dispatch` 连续阻塞 225–303 ms，帧间隔 254–334 ms。
+- gdb 信号采样栈：`decoration_frame_configure`（`subprojects/SDL3/src/video/wayland/SDL_waylandwindow.c`）
+  → `libdecor_frame_commit` → `libdecor-gtk.so` → Cairo/pixman。
+- `WAYLAND_DEBUG=1`：KWin 对 `zxdg_toplevel_decoration_v1.set_mode(2)`（SERVER_SIDE）回 `configure(1)`（CLIENT_SIDE）；
+  SDL 随即销毁原 xdg-toplevel 并改走 libdecor（创建装饰 subsurface + shm buffer）。
+  KWin 自身日志同时反复出现 `Could not find decoration svg for ""` / `Failed to initialize decoration theme "Breeze"`。
+- 根因链：
+  1. 该会话 `~/.config/kwinrc` 的 `[org.kde.kdecoration2] library=org.kde.kwin.aurorae.v2` 指向 Aurorae 装饰，
+     但系统没有安装 `/usr/share/aurorae/themes`（Aurorae 主题资源缺失）。KWin 装饰插件工厂本身存在，但每个窗口的
+     `DecorationBridge::createDecoration()` 因 `init()` 失败返回空（`src/decorations/decorationbridge.cpp:249-278`，
+     告警在 269），随后 `XdgToplevelWindow::configureDecoration()` 把该窗口强制降级为 Client
+     （`src/xdgshellwindow.cpp:1460-1494`，日志在 1482），`configureXdgDecoration()` 向客户端发 CLIENT_SIDE
+     （同文件 1510-1523）；即“主题初始化失败”路径，而不是 `DecorationBridge::hasPlugin()==false` 路径。
+  2. SDL 3.4.18 收到 CLIENT_SIDE 后销毁直接 xdg-toplevel 并回退 libdecor
+     （`SDL_waylandwindow.c` 的 decoration 回调 1123-1152、切换 `shell_surface_type=LIBDECOR` 在 1148）。
+  3. KWin 交互缩放**没有 configure 节流**：`scheduleConfigure()` 只用一个 0 ms 单发 QTimer 合并同一主循环迭代内的
+     多次 motion（`src/xdgshellwindow.cpp:49,60-67,84-89`），实测同一拖拽的 WAYLAND_DEBUG 捕获为
+     **124 条 `xdg_toplevel.configure` / 约 340 ms（2.6–3.6 ms 一条）**，与 KWin scripting 监测到的 120 步
+     geometry step（2–3 ms 一步）一一对应。未 ack 的 configure 会排在 `m_configureEvents` 队列里
+     （93、101-128），KWin 只在队列为空/没有 in-flight configure 时才推进可见 `moveResizeGeometry`
+     （660-661），因此**晚 ack 的客户端会让 KWin 的窗口框与旧 buffer 停在上一尺寸，等 ack 弹出整段队列时再跳变**。
+  4. 客户端侧两条路径的差别在于 ack 节奏与处理成本：
+     - 直接 xdg 路径（服务端装饰可用时）：SDL 把 ack 推迟到 wl_surface 帧回调（`SDL_waylandwindow.c:747-775`），
+       每次 pump 只处理最新尺寸，客户端自测尺寸应用节拍约 28–43 ms；主循环始终按 75 Hz 出帧，不阻塞。
+     - libdecor 路径：系统 libdecor 为 0.2.5，SDL 对 libdecor 的 RESIZING 感知与 ack 节流由
+       `SDL_LIBDECOR_CHECK_VERSION(0,3,0)` **编译期**门控（`SDL_waylandwindow.c:1234-1235,1426-1470`），0.2.5 下
+       `wind->resizing` 恒为 false，于是**每个 configure 都在主线程同步执行 `ConfigureWindowGeometry()` +
+       `libdecor_frame_commit()`（1453-1463）**，GTK 插件用 Cairo/pixman 整块重绘装饰。KWin 按指针步频持续下发
+       configure，libdecor 在一次 `SDL_PumpEvents` 内消费积压的 configure/装饰提交，主线程被占住 200–300 ms；
+       ack 推迟又让 KWin 继续压着窗口框，于是表现为“冻结后直接跳到终点”。
+  5. “只看到 2 次 resize 事件”还有 SDL 事件合并的放大：新的 `SDL_EVENT_WINDOW_RESIZED`/`PIXEL_SIZE_CHANGED`
+     入队时会移除同类型旧事件（`subprojects/SDL3/src/events/SDL_windowevents.c:59-68,247-254`），
+     一次 pump 排空上百条 configure 时最终只留下最后尺寸。
+  6. 与 `wp_fifo_manager_v1` 无关：它只标记 SurfaceState 的提交/呈现时序（`src/wayland/fifo_v1.cpp:61-77`、
+     `src/wayland/transaction.cpp:47-58`），不参与 configure 下发；框架的呈现路径（`present()`、
+     `SDL_WaitAndAcquireGPUSwapchainTexture`）也不处置 Wayland 事件，停顿完全发生在 `poll_input` 内。
+     一个连带影响是：中间 RESIZED 被合并/迟到，§15 的 120 ms `MAILBOX` 缩放窗口在本次拖拽中从未触发，
+     所以既有呈现设计无法掩盖该停顿。
+
+### 16.3 对照实验（同一构建、同一拖拽脚本：120 步 / 2.5 ms）
+
+| 装饰路径 | 单次 `SDL_PumpEvents` 峰值阻塞 | 帧间隔 > 30 ms | 拖拽期间实际尺寸步数 |
+| --- | --- | --- | --- |
+| 客户端装饰 + libdecor GTK（故障现场） | 225 / 303 ms | 254 / 334 ms | 2（直接跳到终点） |
+| 客户端装饰 + libdecor Cairo（`SDL_ENABLE_GTK=0`） | 49.5 ms | 最大 64 ms（仍有 30–44 ms 抖动） | 9 |
+| 服务端装饰（修复 KWin 装饰后） | 无 > 10 ms | 无 | 10（约 28–43 ms 一步，受客户端 ack/帧回调节拍限制，KWin 本身无节流） |
+
+### 16.4 修复与边界
+
+- 桌面侧（本次实机修复）：把 KWin 装饰从不可用的 `org.kde.kwin.aurorae.v2` 切回 `org.kde.breeze`
+  （`~/.config/kwinrc` 的 `[org.kde.kdecoration2] library=org.kde.breeze`），`org.kde.KWin.reconfigure` 后
+  KWin 回 SERVER_SIDE，SDL 不再加载 libdecor；同样快速拖拽无停顿。
+- 若运行环境必须使用客户端装饰（GNOME，或 KWin 因装饰配置/窗口规则强制 CSD）：在 `SDL_Init` 之前设置
+  SDL hint `SDL_ENABLE_GTK=0` 可让 SDL 在非主线程初始化 libdecor 并回退 Cairo 插件
+  （`SDL_waylandvideo.c:1444-1465`；GTK 插件构造要求 GTK 主线程）。实测把停顿上限从 300 ms 量级降到约 50 ms，
+  但仍不如服务端装饰平滑，且会把 CSD 外观从 GTK 原生样式换成 libdecor Cairo 的简单装饰、进程内失去 GTK 集成；
+  是否做成框架级 opt-in 留待后续批次评估，本批不改代码。
+- **不要**把“升级运行时 libdecor”当作修复：0.3.0 的 RESIZING 能力与 SDL 的节流代码都是**编译期**门控，
+  只升级运行库不改变本构建行为；按 ≥0.3.0 头文件重编 SDL 会启用 SDL 的“只 ack 最新 configure”路径，
+  代价是中间尺寸被跳过（回到“跳跃式缩放”），并非完整收益。
+- 自动检测“是否被迫进入客户端装饰”在 SDL 公共 API 上不可行（无 decoration 模式查询，libdecor 加载后也无法热切换），
+  因此框架侧只适合文档化 + 可选 hint，不做自动切换。
+- 该问题是**桌面装饰配置问题触发的表现差异**，不属于 §15/§14 修复回归：GNOME/Mutter 与 KWin 的 configure
+  下发/ack 行为不同，同一 libdecor CSD 路径在 GNOME 未暴露；KWin 只有在服务端装饰可用时才会回 SERVER_SIDE。
+- 证据边界：仅 KDE Plasma 6.8.4 + KWin 6.8.4 + Wayland + RADV、单一 75 Hz 显示器实机；其它 KWin 版本、
+  独立 Xorg、多显示器/分数缩放未复验。验收以“KWin 回 SERVER_SIDE + 拖拽期间无 >30 ms 帧间隔”为准。
+
+### 16.5 上游参考
+
+- SDL commit `370e9407b5`（"wayland: If GTK is disabled, try to avoid libdecor's GTK plugin"）：即本批
+  `SDL_ENABLE_GTK=0` A/B 所依赖的非主线程 libdecor 初始化路径（vendor 的 3.4.18 已包含）。
+- libdecor MR !131（暴露 `XDG_TOPLEVEL_STATE_RESIZING`，0.3.0 API）是客户端侧正确的修复方向；本机 0.2.5 没有该 API。
+- libdecor 0.2.4 的“每次 commit 全量重载装饰”回归已由 `73fc377e` 修复且包含在 0.2.5 中，不再作为本问题的解释；
+  残余成本是 libdecor-gtk 每次 commit 的装饰重绘 + GTK 迭代本身。
