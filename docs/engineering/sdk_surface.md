@@ -18,6 +18,25 @@
 
 ## 2. 三档分类
 
+2026-12-10 输入框光标外观与空值插入符（本批，待审查）：
+- public `widget/primitives/editable_text.hpp` 增量 `widget::CaretShape { bar, outline, block }`、
+  `widget::CaretStyle { shape, blink, blink_interval }`、`EditableText::set_caret_style()` /
+  `caret_style()` / `advance_caret_blink()`（返回 `bool` 表示可见性是否翻转）/ `caret_blink_visible()` /
+  `set_reduced_motion()` / `draw_caret_at()`，以及 `TextCaretGeometry::width`（插入点右侧一个字素单元的
+  宽度，供空心/实心方块使用）；覆写 `on_theme_changed()` / `on_theme_motion_changed()` /
+  `on_theme_context_removed()` 响应减少动效。
+  不新增头文件，header surface 保持 **227 = 178 public + 22 experimental + 27 internal**。
+- public `widget/text_field.hpp` / `widget/text_area.hpp` 增量 `set_caret_style()` / `caret_style()`、
+  `set_caret_shape()` / `caret_shape()`、`set_caret_blink()` / `caret_blink()`、
+  `set_caret_blink_interval()` / `caret_blink_interval()`，并覆写 `on_process(dt)` /
+  `on_theme_motion_changed()` / `on_theme_context_removed()` 驱动闪烁相位并尊重 `reduced_motion`。
+- `widget/authoring.hpp`（NodeBuilder）增量 `.caret_style(...)` / `.caret_shape(...)` /
+  `.caret_blink(...)` / `.caret_blink_interval(...)` 简写（按目标 setter 能力约束）。
+- 行为契约：空值聚焦时即使显示 placeholder 也在内容起点绘制插入符（未聚焦不绘制）；`CaretShape::bar`
+  竖线中心右移半个线宽占 `[x, x + thickness]`，配合内容裁剪左缘向下取整，确保空值、首字前（offset 0）与
+  多行行首在整数和小数坐标下均不被裁剪；`TextField` 的 `outline`/`block` 行尾按实际宽度滚动，
+  `TextArea` 软换行行尾把内容裁剪右缘扩到光标实际宽度；默认仍为 `CaretShape::bar` + 不闪烁，既有页面 golden 不变。
+
 2026-12-10 Linux 系统默认 UI 字体发现（提交本批）：
 - public `app/application_config.hpp` 增量 `DefaultFontPolicy { legacy_builtin, system }` 与
   `NanApplicationConfig::default_font_policy`；聚合构造默认 `legacy_builtin`（确定性、零系统查询），

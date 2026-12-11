@@ -229,8 +229,21 @@ namespace nandina::widget
             system_ = manager.design_system_shared();
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
         }
+        (void)edit_.set_reduced_motion(manager.reduced_motion());
         apply_theme();
         mark_layout_dirty();
+    }
+
+    void TextField::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (edit_.set_reduced_motion(manager.reduced_motion())) {
+            mark_paint_dirty();
+        }
+    }
+
+    void TextField::on_theme_context_removed() {
+        if (edit_.set_reduced_motion(false)) {
+            mark_paint_dirty();
+        }
     }
 
     void TextField::set_font(theme::FontRequest request) {
@@ -290,6 +303,54 @@ namespace nandina::widget
         edit_.set_text_input_purpose(purpose);
     }
 
+    void TextField::set_caret_style(const CaretStyle style) {
+        edit_.set_caret_style(style);
+        mark_paint_dirty();
+    }
+
+    auto TextField::caret_style() const -> CaretStyle {
+        return edit_.caret_style();
+    }
+
+    void TextField::set_caret_shape(const CaretShape shape) {
+        auto style = edit_.caret_style();
+        style.shape = shape;
+        edit_.set_caret_style(style);
+        mark_paint_dirty();
+    }
+
+    auto TextField::caret_shape() const -> CaretShape {
+        return edit_.caret_style().shape;
+    }
+
+    void TextField::set_caret_blink(const bool enabled) {
+        auto style = edit_.caret_style();
+        style.blink = enabled;
+        edit_.set_caret_style(style);
+        mark_paint_dirty();
+    }
+
+    auto TextField::caret_blink() const -> bool {
+        return edit_.caret_style().blink;
+    }
+
+    void TextField::set_caret_blink_interval(const float seconds) {
+        auto style = edit_.caret_style();
+        style.blink_interval = seconds;
+        edit_.set_caret_style(style);
+        mark_paint_dirty();
+    }
+
+    auto TextField::caret_blink_interval() const -> float {
+        return edit_.caret_style().blink_interval;
+    }
+
+    void TextField::on_process(const float dt) {
+        if (edit_.advance_caret_blink(dt)) {
+            mark_paint_dirty();
+        }
+    }
+
     auto TextField::focus_hint_requirement() const -> scene::FocusHintRequirement {
         return scene::FocusHintRequirement::always_required;
     }
@@ -315,6 +376,7 @@ namespace nandina::widget
         if (event.type() == scene::EventType::focus_enter) {
             focused_ = !disabled_;
             apply_theme();
+            mark_paint_dirty();
             mark_semantics_dirty();
             return edit_.handle_input(event, clipboard);
         }
@@ -323,6 +385,7 @@ namespace nandina::widget
             dragging_ = false;
             edit_.clear_composition();
             apply_theme();
+            mark_paint_dirty();
             mark_semantics_dirty();
             return edit_.handle_input(event, clipboard);
         }
@@ -335,6 +398,7 @@ namespace nandina::widget
                 place_caret(mouse.screen_pos(), mouse.modifiers().shift);
                 dragging_ = true;
                 get_tree()->set_pointer_capture(this);
+                mark_paint_dirty();
                 event.accept();
                 return true;
             }
@@ -347,6 +411,7 @@ namespace nandina::widget
         }
         if (event.type() == scene::EventType::mouse_move && dragging_) {
             place_caret(static_cast<scene::MouseMoveEvent&>(event).screen_pos(), true);
+            mark_paint_dirty();
             event.accept();
             return true;
         }
@@ -360,7 +425,11 @@ namespace nandina::widget
                 return true;
             }
         }
-        return edit_.handle_input(event, clipboard);
+        const bool handled = edit_.handle_input(event, clipboard);
+        if (handled) {
+            mark_paint_dirty();
+        }
+        return handled;
     }
 
     void TextField::on_draw(render::DrawContext& ctx) {
@@ -386,15 +455,27 @@ namespace nandina::widget
         const float padding = ctx.logical_to_screen(padding_x_);
         // 让最后一个字形在 content box 右缘得以完整显示：在内容框宽度基础上放出一个
         // 字形悬垂余量（advance 之外的墨迹 1~2px），否则近满时末字形的右侧墨迹被裁。
+        // 裁剪左缘向下取整到像素边界：当控件处于小数坐标（如居中对齐或分数缩放）时，
+        // `SDL_SetRenderClipRect` 的四舍五入不会把 offset 0 处的光标左缘裁掉。
         const float overhang =
             ctx.logical_to_screen(text::glyph_overhang_allowance(edit_.style().font_size));
-        const auto viewport = foundation::NanRect::from_xywh(
-            world.get_left() + padding,
+        const float content_left = world.get_left() + padding;
+        const float content_width = std::max(0.0F, world.get_width() - padding * 2.0F + overhang);
+        const float clip_left = std::floor(content_left);
+        const float clip_right = std::max(clip_left, content_left + content_width);
+        const auto viewport = foundation::NanRect::from_ltrb(
+            clip_left,
             world.get_top(),
-            std::max(0.0F, world.get_width() - padding * 2.0F + overhang),
-            world.get_height()
+            clip_right,
+            world.get_bottom()
         );
         auto clip = ctx.clip().push(viewport);
+        const auto edit_origin = line_origin(
+            world,
+            edit_.text_node().layout_result(),
+            content_left - ctx.logical_to_screen(scroll_x_),
+            ctx.logical_to_screen(1.0F)
+        );
         if (edit_.value().empty() && !edit_.composition().has_value()
             && !placeholder_.text().empty())
         {
@@ -403,21 +484,16 @@ namespace nandina::widget
                 line_origin(
                     world,
                     placeholder_.layout_result(),
-                    viewport.get_left(),
+                    content_left,
                     ctx.logical_to_screen(1.0F)
                 )
             );
+            // 空值聚焦时在 placeholder 之上补画插入符，给出“已点中”的可见反馈；
+            // 只画光标、不重复走文本 renderer（保持既有 pipeline 绘制次数契约）。
+            edit_.draw_caret_at(ctx, edit_origin);
             return;
         }
-        edit_.draw_at(
-            ctx,
-            line_origin(
-                world,
-                edit_.text_node().layout_result(),
-                viewport.get_left() - ctx.logical_to_screen(scroll_x_),
-                ctx.logical_to_screen(1.0F)
-            )
-        );
+        edit_.draw_at(ctx, edit_origin);
     }
 
     auto TextField::on_measure(foundation::NanLayoutConstraints constraints)
@@ -542,16 +618,21 @@ namespace nandina::widget
             scroll_x_ = 0.0F;
             return;
         }
-        // Scroll follows the same visual caret as paint, including preedit and masking.
+        // Scroll follows the same visual caret as paint, including preedit, masking,
+        // and wide caret shapes (outline/block).
         const auto caret = edit_.caret_geometry();
+        const float visual_caret_width = edit_.caret_style().shape == CaretShape::bar
+            ? caret_width
+            : std::max(caret_width, caret.width);
         if (caret.x < scroll_x_) {
             scroll_x_ = caret.x;
         }
-        if (caret.x > scroll_x_ + viewport_width - caret_width) {
-            scroll_x_ = caret.x - viewport_width + caret_width;
+        if (caret.x + visual_caret_width > scroll_x_ + viewport_width) {
+            scroll_x_ = caret.x + visual_caret_width - viewport_width;
         }
-        const float max_scroll =
-            std::max(0.0F, layout.lines.front().size.get_width() - viewport_width);
+        const float content_extent =
+            std::max(layout.lines.front().size.get_width(), caret.x + visual_caret_width);
+        const float max_scroll = std::max(0.0F, content_extent - viewport_width);
         scroll_x_ = std::clamp(scroll_x_, 0.0F, max_scroll);
     }
 

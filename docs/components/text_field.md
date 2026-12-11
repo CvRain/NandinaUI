@@ -33,6 +33,42 @@
 | `theme::TextFieldVisualState` | `normal`（默认）/ `focused` / `disabled` / `invalid` / `hovered` | 可组合位掩码（`hovered` 切 `accent`/`ring`；`focused` 启焦点环 `2.0F`；`invalid` 切 `error` 边框与焦点环；`disabled` 乘 `0.45F` alpha） |
 | `scene::TextInputPurpose` | `text`（默认）/ `password` / `email` / `number` | 会话启动时的输入法提示；`password` 按字素掩码显示为 `•`（`U+2022`） |
 
+## 输入光标
+
+默认外观保持历史行为：1 逻辑像素竖线、不闪烁。新增两层配置：
+
+- **形状**（`widget::CaretShape`）：`bar` 竖线（默认）、`outline` 空心方框、`block` 实心方框。
+  `outline` / `block` 的方块宽度取插入点后一个字素单元（来自文本布局的下一视觉停靠点），
+  行尾/空输入框退化为半个字号；`block` 按终端式光标覆盖该单元（字形被实心块覆盖）。
+- **闪烁**（`CaretStyle::blink` / `blink_interval`）：默认关闭；开启后按“单相位秒数”在显示/隐藏间
+  翻转（默认 `0.53 s`），由 `TextField::on_process(dt)` 驱动。聚焦、鼠标/键盘移动光标、编辑或提交文本都会
+  把相位重置为“立即可见”，避免点击或移动后先看到隐藏相位；系统启用 `reduced_motion` 时自动冻结在可见态且
+  不触发周期重绘。
+
+空值行为：**聚焦后即使仍在显示 placeholder，也会在内容起点绘制插入符**（`outline`/`block` 同样生效），
+未聚焦时保持不绘制。这样在主题关闭焦点环或焦点环较弱时，仍能判断是否点中了输入框。
+
+绘制细节：内容裁剪左缘向下取整到整数像素，`bar` 的中心线右移半个线宽，因此空值、offset 0 与软换行行首
+在整数/小数坐标下都不会被裁剪；`outline`/`block` 在行尾会按当前光标形状的实际宽度滚动（`update_scroll`），
+避免右缘被内容框裁掉。
+
+```cpp
+auto field = ui.make<widget::TextField>("", "请输入名称")
+                 .caret_shape(widget::CaretShape::outline)
+                 .caret_blink(true)
+                 .caret_blink_interval(0.4F)
+                 .build();
+// 等价实例 API：
+field->set_caret_style(widget::CaretStyle {
+    .shape = widget::CaretShape::block,
+    .blink = true,
+    .blink_interval = 0.53F,
+});
+```
+
+`CaretShape` / `CaretStyle` 定义在公开头 `nandina/widget/primitives/editable_text.hpp`（`namespace nandina::widget`），
+也可通过 `editable_text()` 直接配置内部 `primitives::EditableText`。
+
 ## 公开 API
 
 头文件：`nandina/widget/text_field.hpp`（`namespace nandina::widget`，继承 `scene::NanControl`）。
@@ -40,7 +76,7 @@
 | 成员 | 说明 |
 | --- | --- |
 | `TextField::create(value = {}, placeholder = {}, theme = default_theme())` | 工厂入口 |
-| `ui.make<TextField>(value, placeholder)` | 声明式入口（`ComponentTraits<TextField>` 需显式传 `value` 与 `placeholder`）；支持 `.placeholder(std::string)`、`.read_only(bool)`、`.invalid(bool)`、`.on_change(...)`、`.on_submit(...)`、`.disabled(bool)` 及 `.font*` |
+| `ui.make<TextField>(value, placeholder)` | 声明式入口（`ComponentTraits<TextField>` 需显式传 `value` 与 `placeholder`）；支持 `.placeholder(std::string)`、`.read_only(bool)`、`.invalid(bool)`、`.caret_style(...)`、`.caret_shape(...)`、`.caret_blink(...)`、`.caret_blink_interval(...)`、`.on_change(...)`、`.on_submit(...)`、`.disabled(bool)` 及 `.font*` |
 | `ui.make<TextField>(Signal<std::string>& value, placeholder)` | 双向绑定声明式入口（同步 `set_value` 与 `value_changed`） |
 | `set_value(std::string)` / `value()` | 静默设置（清空撤销栈与组合态，不触发 `on_change` / `value_changed`）或查询原始文本 |
 | `set_placeholder(std::string)` / `placeholder()` | 设置或查询单行省略占位文本（亦作无障碍 `label`） |
@@ -49,6 +85,10 @@
 | `set_invalid(bool)` / `invalid()` | 校验错误态（默认 `false`） |
 | `hovered()` | 查询悬停态（禁用时恒为 `false`） |
 | `set_input_purpose(scene::TextInputPurpose)` | 声明平台输入法用途提示（`password` 启用掩码显示） |
+| `set_caret_style(CaretStyle)` / `caret_style()` | 光标形状 + 闪烁配置（`CaretStyle { shape, blink, blink_interval }`；默认竖线、不闪烁） |
+| `set_caret_shape(CaretShape)` / `caret_shape()` | 光标形状：`bar`（竖线，默认）/ `outline`（空心方框）/ `block`（实心方框） |
+| `set_caret_blink(bool)` / `caret_blink()` | 开启/关闭闪烁（默认关闭，保持历史静态光标） |
+| `set_caret_blink_interval(float)` / `caret_blink_interval()` | 单个相位（显示或隐藏）持续秒数，默认 `0.53`；非有限值或 `<= 0` 回退默认，过小正值（`< 0.02`）收敛到 `0.02` |
 | `set_on_change(std::function<void(std::string_view)>)` / `value_changed()` | 文本变更回调与 `const reactive::Event<std::string_view>&` |
 | `set_on_submit(std::function<void(std::string_view)>)` | 按下 `Enter` 时触发 |
 | `editable_text()` / `placeholder_text()` | 访问内部 `primitives::EditableText` 与 `primitives::Text` |

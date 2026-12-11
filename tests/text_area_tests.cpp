@@ -42,9 +42,13 @@ namespace
         int outline_count = 0;
         int rounded_count = 0;
 
+        std::vector<foundation::NanRect> clip_rects;
+
         void begin_frame() override {}
         void end_frame() override {}
-        void set_clip(const foundation::NanRect&) override {}
+        void set_clip(const foundation::NanRect& rect) override {
+            clip_rects.push_back(rect);
+        }
         void clear_clip() override {}
         void draw_rect(const foundation::NanRect& rect, const foundation::NanColor&) override {
             rects.push_back(rect);
@@ -109,6 +113,122 @@ TEST_CASE("text area default measure follows the visible row count", "[text-area
         five_rows.get_height()
         == Catch::Approx(style.metrics.line_height * 5.0F + style.metrics.padding_y * 2.0F)
     );
+}
+
+TEST_CASE("focused empty text area draws caret over its placeholder", "[text-area][caret]") {
+    auto area = widget::TextArea::create();
+    area->set_placeholder("Notes");
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    tree.set_focus(area.get());
+
+    RecordingDevice dev;
+    tree.draw(dev);
+    REQUIRE(area->value().empty());
+    REQUIRE(dev.line_count == 1);
+    bool placeholder_drawn = false;
+    for (const auto& call: dev.texts) {
+        placeholder_drawn = placeholder_drawn || call.text == "Notes";
+    }
+    REQUIRE(placeholder_drawn);
+
+    area->set_caret_shape(widget::CaretShape::block);
+    RecordingDevice block_dev;
+    tree.draw(block_dev);
+    REQUIRE(block_dev.rects.size() == 1);
+    REQUIRE(block_dev.rects.front().get_width() > 0.0F);
+}
+
+TEST_CASE("text area forwards caret style configuration", "[text-area][caret]") {
+    auto area = widget::TextArea::create();
+    area->set_caret_shape(widget::CaretShape::outline);
+    area->set_caret_blink(true);
+    area->set_caret_blink_interval(0.25F);
+    REQUIRE(area->caret_shape() == widget::CaretShape::outline);
+    REQUIRE(area->caret_blink());
+    REQUIRE(area->caret_blink_interval() == Catch::Approx(0.25F));
+    REQUIRE(area->editable_text().caret_style().shape == widget::CaretShape::outline);
+}
+
+TEST_CASE(
+    "text area blink marks shell paint dirty and freezes under reduced motion",
+    "[text-area][caret][blink][motion]"
+) {
+    theme_test::Manager manager;
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(manager);
+
+    auto area = widget::TextArea::create("line1\nline2");
+    area->set_caret_blink(true);
+    area->set_caret_blink_interval(0.5F);
+    tree.set_root(area);
+    tree.set_focus(area.get());
+
+    const auto draw_lines = [&tree] {
+        RecordingDevice dev;
+        tree.draw(dev);
+        return dev.line_count;
+    };
+    REQUIRE(draw_lines() == 1);
+    area->clear_dirty(scene::DirtyFlags::paint);
+
+    tree.process(0.51F);
+    CHECK(area->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 0);
+    area->clear_dirty(scene::DirtyFlags::paint);
+
+    manager.set_motion_preference(theme::MotionPreference::reduced);
+    CHECK(area->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 1);
+    area->clear_dirty(scene::DirtyFlags::paint);
+
+    tree.process(0.6F);
+    CHECK_FALSE(area->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 1);
+}
+
+TEST_CASE(
+    "text area content clip leaves room for wide caret at wrapped line end",
+    "[text-area][caret][clip]"
+) {
+    std::string text;
+    for (int i = 0; i < 40; ++i) {
+        text += "中"; // 无空格长串：换行会把首行填到接近内容宽度
+    }
+    auto area = widget::TextArea::create(text);
+    area->set_caret_shape(widget::CaretShape::block);
+
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    REQUIRE(tree.layout_root(foundation::NanSize(95.0F, 120.0F)) >= 1);
+
+    const auto& lines = area->editable_text().text_node().layout_result().lines;
+    REQUIRE(lines.size() >= 2);
+    const auto first_line_length = lines.front().text_length;
+    const auto line_count = lines.size();
+    area->editable_text().set_caret(first_line_length, text::TextAffinity::upstream);
+    tree.set_focus(area.get());
+
+    RecordingDevice dev;
+    tree.draw(dev);
+
+    const auto style = area->resolved_style();
+    const auto geometry = area->editable_text().caret_geometry();
+    const float content_width = area->width() - style.metrics.padding_x * 2.0F;
+    const float caret_right = style.metrics.padding_x + geometry.x + geometry.width;
+    REQUIRE_FALSE(dev.clip_rects.empty());
+    const auto& clip = dev.clip_rects.back();
+    INFO(
+        "area_w=" << area->width() << " content_width=" << content_width
+                  << " caret_x=" << geometry.x << " caret_w=" << geometry.width
+                  << " caret_right=" << caret_right << " first_line_len=" << first_line_length
+                  << " lines=" << line_count << " value_bytes=" << area->value().size()
+                  << " caret=" << area->editable_text().caret() << " clip=" << clip.get_left()
+                  << "," << clip.get_right()
+    );
+    // 前提：行尾宽光标确实越过内容右缘（否则用例无意义）。
+    REQUIRE(geometry.x + geometry.width > content_width);
+    CHECK(clip.get_right() >= caret_right - 0.01F);
 }
 
 TEST_CASE("text area typing inserts and notifies change and value_changed", "[text-area][input]") {

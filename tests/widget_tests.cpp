@@ -71,6 +71,7 @@ namespace
         std::vector<RectCall> rects;
         std::vector<TextCall> texts;
         std::vector<LineCall> lines;
+        std::vector<foundation::NanRect> outline_rects;
         std::vector<foundation::NanRect> clips;
 
         void begin_frame() override {}
@@ -84,9 +85,13 @@ namespace
         void draw_rect(const foundation::NanRect& r, const foundation::NanColor& c) override {
             rects.push_back({r, c.alpha()});
         }
-        void
-        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        void draw_rect_outline(
+            const foundation::NanRect& rect,
+            float,
+            const foundation::NanColor&
+        ) override {
             ++outline_count;
+            outline_rects.push_back(rect);
         }
         void
         draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
@@ -1810,8 +1815,227 @@ TEST_CASE("EditableText draws caret from layout geometry", "[widget][editable-te
     tree.draw(dev);
 
     REQUIRE(dev.lines.size() == 1);
-    REQUIRE(dev.lines.front().start.get_x() == Catch::Approx(5.0F));
-    REQUIRE(dev.lines.front().end.get_x() == Catch::Approx(5.0F));
+    // 1px 竖线中心线右移 0.5px，使描边完整落在 `[5.0, 6.0]` 内。
+    REQUIRE(dev.lines.front().start.get_x() == Catch::Approx(5.5F));
+    REQUIRE(dev.lines.front().end.get_x() == Catch::Approx(5.5F));
+}
+
+TEST_CASE(
+    "EditableText caret shapes draw bar, outline, and block",
+    "[widget][editable-text][caret]"
+) {
+    const auto draw_shape = [](widget::CaretShape shape) {
+        FixedTextLayoutBackend backend;
+        auto edit = std::make_shared<widget::primitives::EditableText>("abc");
+        edit->set_text_pipeline({.backend = &backend});
+        edit->set_caret_style(widget::CaretStyle {.shape = shape});
+        edit->set_caret(0);
+        RecordingDevice dev;
+        scene::NanSceneTree tree;
+        tree.set_root(edit);
+        tree.set_focus(edit.get());
+        tree.draw(dev);
+        return dev;
+    };
+
+    const auto bar = draw_shape(widget::CaretShape::bar);
+    REQUIRE(bar.line_count == 1);
+    REQUIRE(bar.outline_rects.empty());
+    REQUIRE(bar.rects.empty());
+    // offset 0 处 1px 竖线中心在 0.5（覆盖 [0.0, 1.0]），不越出内容左边界。
+    REQUIRE(bar.lines.front().start.get_x() == Catch::Approx(0.5F));
+
+    const auto outline = draw_shape(widget::CaretShape::outline);
+    REQUIRE(outline.line_count == 0);
+    REQUIRE(outline.outline_rects.size() == 1);
+    REQUIRE(outline.outline_rects.front().get_left() == Catch::Approx(0.0F));
+    REQUIRE(outline.outline_rects.front().get_top() == Catch::Approx(0.0F));
+    REQUIRE(outline.outline_rects.front().get_width() == Catch::Approx(5.0F));
+    REQUIRE(outline.outline_rects.front().get_height() > 0.0F);
+
+    const auto block = draw_shape(widget::CaretShape::block);
+    REQUIRE(block.line_count == 0);
+    REQUIRE(block.rects.size() == 1);
+    REQUIRE(block.rects.front().rect.get_left() == Catch::Approx(0.0F));
+    REQUIRE(block.rects.front().rect.get_width() == Catch::Approx(5.0F));
+    REQUIRE(block.rects.front().rect.get_height() > 0.0F);
+}
+
+TEST_CASE(
+    "EditableText empty caret geometry and blinking",
+    "[widget][editable-text][caret][blink]"
+) {
+    auto edit = std::make_shared<widget::primitives::EditableText>("");
+    const auto geometry = edit->caret_geometry();
+    REQUIRE(geometry.height > 0.0F);
+    REQUIRE(geometry.width > 0.0F);
+
+    edit->set_caret_style(
+        widget::CaretStyle {.shape = widget::CaretShape::bar, .blink = true, .blink_interval = 0.5F}
+    );
+    scene::NanSceneTree tree;
+    tree.set_root(edit);
+    tree.set_focus(edit.get());
+
+    const auto draw = [&tree] {
+        RecordingDevice dev;
+        tree.draw(dev);
+        return dev.line_count;
+    };
+    REQUIRE(draw() == 1); // 聚焦后立即可见
+    tree.process(0.25F);
+    REQUIRE(draw() == 1); // 未到相位边界
+    tree.process(0.26F);
+    REQUIRE(draw() == 0); // 进入隐藏相位
+    REQUIRE_FALSE(edit->caret_blink_visible());
+    tree.process(0.5F);
+    REQUIRE(draw() == 1); // 回到显示相位
+
+    // 编辑/移动光标会重置相位为立即可见。
+    tree.process(0.5F);
+    REQUIRE(draw() == 0);
+    edit->set_caret(0);
+    REQUIRE(draw() == 1);
+
+    // 方向键 / Home / End 移动光标同样立即重置闪烁相位为可见。
+    edit->set_value("abc");
+    edit->set_caret(3);
+    tree.process(0.5F);
+    REQUIRE(draw() == 0);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::left, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(edit->caret() == 2);
+    REQUIRE(edit->caret_blink_visible());
+    REQUIRE(draw() == 1);
+
+    tree.process(0.5F);
+    REQUIRE(draw() == 0);
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::home, scene::KeyEvent::Action::press)
+    );
+    REQUIRE(edit->caret() == 0);
+    REQUIRE(edit->caret_blink_visible());
+    REQUIRE(draw() == 1);
+}
+
+TEST_CASE(
+    "TextField blink marks shell paint dirty and freezes under reduced motion",
+    "[widget][text-field][caret][blink][motion]"
+) {
+    theme_test::Manager manager;
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(manager);
+
+    auto field = std::make_shared<widget::TextField>("", "Name");
+    field->set_caret_blink(true);
+    field->set_caret_blink_interval(0.5F);
+    tree.set_root(field);
+    tree.set_focus(field.get());
+
+    const auto draw_lines = [&tree] {
+        RecordingDevice dev;
+        tree.draw(dev);
+        return dev.line_count;
+    };
+    REQUIRE(draw_lines() == 1);
+    field->clear_dirty(scene::DirtyFlags::paint);
+
+    // 未跨相位边界不标脏。
+    tree.process(0.25F);
+    CHECK_FALSE(field->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 1);
+
+    // 跨过相位边界后外壳自身收到 paint-dirty，且光标切到隐藏相位。
+    tree.process(0.26F);
+    CHECK(field->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 0);
+    field->clear_dirty(scene::DirtyFlags::paint);
+
+    // 开启系统 reduced_motion：立即恢复常亮并冻结后续周期重绘。
+    manager.set_motion_preference(theme::MotionPreference::reduced);
+    CHECK(field->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 1);
+    field->clear_dirty(scene::DirtyFlags::paint);
+
+    tree.process(0.6F);
+    CHECK_FALSE(field->is_dirty(scene::DirtyFlags::paint));
+    REQUIRE(draw_lines() == 1);
+
+    // 卸载主题上下文时恢复默认 reduced_motion=false，闪烁重新生效。
+    tree.clear_theme_manager();
+    tree.process(0.51F);
+    REQUIRE(draw_lines() == 0);
+}
+
+TEST_CASE(
+    "TextField scrolls wide outline and block carets into the viewport at line end",
+    "[widget][text-field][caret][scroll]"
+) {
+    FixedTextLayoutBackend backend;
+    auto field = std::make_shared<widget::TextField>("0123456789abcdefghij", "");
+    field->set_text_pipeline({.backend = &backend});
+    field->set_override({.metrics_padding_x = theme::ThemeScalar::literal(6.0F)});
+    field->set_caret_shape(widget::CaretShape::block);
+    field->layout_to(foundation::NanRect::from_xywh(0.0F, 0.0F, 80.0F, 36.0F));
+    field->editable_text().set_caret(field->value().size());
+
+    scene::NanSceneTree tree;
+    tree.set_root(field);
+    tree.set_focus(field.get());
+
+    RecordingDevice dev;
+    tree.draw(dev);
+    REQUIRE(dev.rects.size() == 1);
+    const auto& caret_rect = dev.rects.front().rect;
+    CHECK(caret_rect.get_left() >= 6.0F - 0.01F);
+    CHECK(caret_rect.get_right() <= 80.0F - 6.0F + 0.01F);
+}
+
+TEST_CASE(
+    "TextField draws caret for an empty focused value with placeholder",
+    "[widget][text-field][caret]"
+) {
+    RecordingDevice dev;
+    scene::NanSceneTree tree;
+    auto field = std::make_shared<widget::TextField>("", "Name");
+    tree.set_root(field);
+    tree.set_focus(field.get());
+
+    tree.draw(dev);
+    REQUIRE(field->value().empty());
+    REQUIRE(dev.line_count == 1); // 空输入框聚焦也画插入符
+    bool placeholder_drawn = false;
+    for (const auto& call: dev.texts) {
+        placeholder_drawn = placeholder_drawn || call.text == "Name";
+    }
+    REQUIRE(placeholder_drawn);
+
+    field->set_caret_shape(widget::CaretShape::block);
+    RecordingDevice block_dev;
+    tree.draw(block_dev);
+    REQUIRE(block_dev.rects.size() == 1);
+    REQUIRE(block_dev.rects.front().rect.get_width() > 0.0F);
+}
+
+TEST_CASE("TextField forwards caret style configuration", "[widget][text-field][caret]") {
+    auto field = std::make_shared<widget::TextField>("", "Name");
+    field->set_caret_shape(widget::CaretShape::outline);
+    field->set_caret_blink(true);
+    field->set_caret_blink_interval(0.2F);
+    REQUIRE(field->caret_shape() == widget::CaretShape::outline);
+    REQUIRE(field->caret_blink());
+    REQUIRE(field->caret_blink_interval() == Catch::Approx(0.2F));
+    REQUIRE(field->editable_text().caret_style().shape == widget::CaretShape::outline);
+
+    field->set_caret_style(widget::CaretStyle {.shape = widget::CaretShape::bar});
+    REQUIRE_FALSE(field->caret_blink());
+    REQUIRE(field->caret_shape() == widget::CaretShape::bar);
+
+    field->set_caret_blink_interval(-1.0F);
+    REQUIRE(field->caret_blink_interval() == Catch::Approx(0.53F)); // 非法值回退默认
+    field->set_caret_blink_interval(0.001F);
+    REQUIRE(field->caret_blink_interval() == Catch::Approx(0.02F)); // 病态小间隔收敛到下限
 }
 
 TEST_CASE(
@@ -2129,6 +2353,7 @@ TEST_CASE("TextField draws placeholder through semantic shell", "[widget][text-f
     REQUIRE(field->placeholder() == "Name");
     REQUIRE(dev.rounded_count == 1);
     REQUIRE(dev.outline_count == 1);
+    REQUIRE(dev.line_count == 0); // 未聚焦时不画插入符
     REQUIRE(dev.texts.size() == 1);
     REQUIRE(dev.texts.front().text == "Name");
 }
@@ -2544,7 +2769,8 @@ TEST_CASE(
     REQUIRE(device.rects.front().get_width() == Catch::Approx(10.0F));
     REQUIRE(device.rects.front().get_height() == Catch::Approx(36.0F));
     REQUIRE(device.lines.size() == 1);
-    REQUIRE(device.lines.front().start.get_x() == Catch::Approx(10.0F));
+    // 2x 缩放下 2px 竖线占 [10.0, 12.0]，中心线为 11.0（不越过左边界）。
+    REQUIRE(device.lines.front().start.get_x() == Catch::Approx(11.0F));
     REQUIRE(device.lines.front().end.get_y() == Catch::Approx(36.0F));
     REQUIRE(device.lines.front().thickness == Catch::Approx(2.0F));
 }

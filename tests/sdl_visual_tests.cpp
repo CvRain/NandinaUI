@@ -24,6 +24,8 @@
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/button.hpp>
 #include <nandina/widget/dialog.hpp>
+#include <nandina/widget/text_area.hpp>
+#include <nandina/widget/text_field.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -637,4 +639,161 @@ TEST_CASE(
     REQUIRE(SDL_GetRenderScale(&renderer, &scale_x, &scale_y));
     CHECK(scale_x == Catch::Approx(1.75F).margin(0.001F));
     CHECK(scale_y == Catch::Approx(1.75F).margin(0.001F));
+}
+
+TEST_CASE(
+    "TextField renders visible caret pixels at offset 0 for empty and populated values",
+    "[visual][text-field][caret][sdl]"
+) {
+    // 像素级回归：旧实现对 CaretShape::bar 直接把内容左缘 x 传给居中描边的 draw_line，
+    // 在 viewport clip 裁剪与光栅化 top-left 规则下，空输入框或光标移至第一个字前
+    // （offset 0）会产出 0 像素。这里直接用软件渲染器读回像素，覆盖整数与小数坐标。
+    const auto render_field = [](std::string value,
+                                 std::string placeholder,
+                                 const float left_x,
+                                 const widget::CaretShape shape,
+                                 const bool focused) {
+        auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 100.0F));
+        auto field = widget::TextField::create(std::move(value), std::move(placeholder));
+        field->set_override({.metrics_padding_x = theme::ThemeScalar::literal(12.0F)});
+        field->set_caret_shape(shape);
+        field->set_position(foundation::NanPoint(left_x, 20.0F));
+        field->set_size(foundation::NanSize(180.0F, 40.0F));
+        root->add_child(field);
+
+        scene::NanSceneTree tree;
+        tree.set_root(root);
+        (void)tree.layout_root(foundation::NanSize(240.0F, 100.0F));
+        field->layout_to(foundation::NanRect::from_xywh(left_x, 20.0F, 180.0F, 40.0F));
+        if (focused) {
+            tree.set_focus(field.get());
+            field->editable_text().set_caret(0);
+        }
+
+        SoftwareCanvas canvas {240, 100};
+        render::SdlRenderDevice device {canvas.renderer()};
+        device.begin_frame();
+        device.clear(color_from_hex(kBackground));
+        tree.draw(device);
+        device.end_frame();
+
+        // 统计内容起点 2px 宽、输入框垂直中带内的差异像素数（与同场景未聚焦态对比）。
+        const int col_start = static_cast<int>(std::floor(left_x + 12.0F));
+        std::vector<Rgba> strip;
+        strip.reserve(32);
+        for (int y = 32; y < 48; ++y) {
+            for (int x = col_start; x < col_start + 2; ++x) {
+                strip.push_back(canvas.pixel(x, y));
+            }
+        }
+        return strip;
+    };
+
+    const auto count_changed = [](const std::vector<Rgba>& a, const std::vector<Rgba>& b) {
+        REQUIRE(a.size() == b.size());
+        int changed = 0;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (channels_differ(a[i], b[i])) {
+                ++changed;
+            }
+        }
+        return changed;
+    };
+
+    // 1. 空输入框 + placeholder（整数坐标与 .5 小数坐标）：bar / outline / block 均可见。
+    for (const float left_x: {20.0F, 20.5F}) {
+        const auto unfocused = render_field("", "Name", left_x, widget::CaretShape::bar, false);
+        for (const auto shape:
+             {widget::CaretShape::bar, widget::CaretShape::outline, widget::CaretShape::block})
+        {
+            const auto focused = render_field("", "Name", left_x, shape, true);
+            INFO("empty TextField left_x=" << left_x << " shape=" << static_cast<int>(shape));
+            CHECK(count_changed(focused, unfocused) >= 8);
+        }
+    }
+
+    // 2. 非空输入框将光标定位到第一个字前（offset 0，整数与 .5 小数坐标）：bar 必须可见。
+    // 注：SDL 调试字体中 'N' 的左竖笔与光标首列重叠部分像素，故分别验证 'N'（上下伸出段）
+    // 与首列无墨迹的 " abc"（整条竖线）。
+    for (const float left_x: {20.0F, 20.5F}) {
+        const auto unfocused_n =
+            render_field("NandinaUI", "Name", left_x, widget::CaretShape::bar, false);
+        const auto focused_n =
+            render_field("NandinaUI", "Name", left_x, widget::CaretShape::bar, true);
+        INFO("populated TextField('NandinaUI') offset 0 left_x=" << left_x);
+        CHECK(count_changed(focused_n, unfocused_n) >= 4);
+
+        const auto unfocused_sp =
+            render_field(" abc", "Name", left_x, widget::CaretShape::bar, false);
+        const auto focused_sp = render_field(" abc", "Name", left_x, widget::CaretShape::bar, true);
+        INFO("populated TextField(' abc') offset 0 left_x=" << left_x);
+        CHECK(count_changed(focused_sp, unfocused_sp) >= 12);
+    }
+}
+
+TEST_CASE(
+    "TextArea renders visible caret pixels at column 0 on first and second lines",
+    "[visual][text-area][caret][sdl]"
+) {
+    const auto render_area = [](const float left_x,
+                                const std::size_t caret_offset,
+                                const bool focused) {
+        auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 140.0F));
+        auto area = widget::TextArea::create("Alpha\nBeta");
+        area->set_override(
+            {.metrics_padding_x = theme::ThemeScalar::literal(10.0F),
+             .metrics_padding_y = theme::ThemeScalar::literal(8.0F)}
+        );
+        root->add_child(area);
+
+        scene::NanSceneTree tree;
+        tree.set_root(root);
+        (void)tree.layout_root(foundation::NanSize(240.0F, 140.0F));
+        area->layout_to(foundation::NanRect::from_xywh(left_x, 16.0F, 180.0F, 96.0F));
+        if (focused) {
+            tree.set_focus(area.get());
+            area->editable_text().set_caret(caret_offset);
+        }
+
+        SoftwareCanvas canvas {240, 140};
+        render::SdlRenderDevice device {canvas.renderer()};
+        device.begin_frame();
+        device.clear(color_from_hex(kBackground));
+        tree.draw(device);
+        device.end_frame();
+
+        const auto geom = area->editable_text().caret_geometry();
+        const int col_start = static_cast<int>(std::floor(left_x + 10.0F));
+        const int y_start = static_cast<int>(std::floor(16.0F + 8.0F + geom.top)) + 2;
+        const int y_end =
+            std::min(139, static_cast<int>(std::ceil(16.0F + 8.0F + geom.top + geom.height)) - 2);
+        std::vector<Rgba> strip;
+        for (int y = y_start; y < y_end; ++y) {
+            for (int x = col_start; x < col_start + 2; ++x) {
+                strip.push_back(canvas.pixel(x, y));
+            }
+        }
+        return strip;
+    };
+
+    const auto count_changed = [](const std::vector<Rgba>& a, const std::vector<Rgba>& b) {
+        REQUIRE(a.size() == b.size());
+        int changed = 0;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (channels_differ(a[i], b[i])) {
+                ++changed;
+            }
+        }
+        return changed;
+    };
+
+    for (const float left_x: {20.0F, 20.5F}) {
+        // 第 1 行行首（offset 0）与第 2 行行首（offset 6，紧跟 '\n'）。
+        for (const std::size_t offset: {std::size_t {0}, std::size_t {6}}) {
+            const auto unfocused = render_area(left_x, offset, false);
+            const auto focused = render_area(left_x, offset, true);
+            INFO("TextArea left_x=" << left_x << " offset=" << offset);
+            CHECK(count_changed(focused, unfocused) >= 6);
+        }
+    }
 }
