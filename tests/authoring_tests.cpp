@@ -1471,6 +1471,30 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "authoring caret shorthands configure TextField and TextArea",
+    "[authoring][text-field][caret]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+
+    auto field = ui.make<widget::TextField>("", "Name")
+                     .caret_shape(widget::CaretShape::outline)
+                     .caret_blink(true)
+                     .caret_blink_interval(0.2F)
+                     .build();
+    CHECK(field->caret_shape() == widget::CaretShape::outline);
+    CHECK(field->caret_blink());
+    CHECK(field->caret_blink_interval() == Catch::Approx(0.2F));
+
+    auto area = ui.make<widget::TextArea>("", "Notes")
+                    .caret_style(widget::CaretStyle {.shape = widget::CaretShape::block})
+                    .build();
+    CHECK(area->caret_shape() == widget::CaretShape::block);
+}
+
+TEST_CASE(
     "authoring text_wrap and text_overflow shorthands work on Label and Button",
     "[authoring][text][wrap]"
 ) {

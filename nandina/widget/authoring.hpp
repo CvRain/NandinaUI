@@ -21,6 +21,7 @@
 #include "grid.hpp"
 #include "image.hpp"
 #include "layout.hpp"
+#include "primitives/editable_text.hpp"
 #include "resizable.hpp"
 #include "scroll_view.hpp"
 #include "surface.hpp"
@@ -694,6 +695,35 @@ namespace nandina::widget::authoring
             requires requires(Node& node) { node.set_invalid(value); }
         {
             node_->set_invalid(value);
+            return *this;
+        }
+
+        /// 输入光标外观（形状/闪烁）：`TextField` / `TextArea` 上的简写。
+        auto caret_style(CaretStyle style) -> NodeBuilder&
+            requires requires(Node& node) { node.set_caret_style(style); }
+        {
+            node_->set_caret_style(style);
+            return *this;
+        }
+
+        auto caret_shape(CaretShape shape) -> NodeBuilder&
+            requires requires(Node& node) { node.set_caret_shape(shape); }
+        {
+            node_->set_caret_shape(shape);
+            return *this;
+        }
+
+        auto caret_blink(bool value) -> NodeBuilder&
+            requires requires(Node& node) { node.set_caret_blink(value); }
+        {
+            node_->set_caret_blink(value);
+            return *this;
+        }
+
+        auto caret_blink_interval(float seconds) -> NodeBuilder&
+            requires requires(Node& node) { node.set_caret_blink_interval(seconds); }
+        {
+            node_->set_caret_blink_interval(seconds);
             return *this;
         }
 

@@ -9,6 +9,7 @@
 #include "../../foundation/utf8.hpp"
 #include "../../render/draw_context.hpp"
 #include "../../scene/input_event.hpp"
+#include "../../theme/theme_manager.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -140,6 +141,7 @@ namespace nandina::widget::primitives
         caret_ = clamp_grapheme_boundary(value_, offset);
         caret_affinity_ = affinity;
         clear_selection();
+        reset_caret_blink_phase();
     }
 
     auto EditableText::caret() const -> std::size_t {
@@ -156,6 +158,7 @@ namespace nandina::widget::primitives
         selection_ = selection;
         caret_ = selection.focus;
         caret_affinity_ = selection.focus_affinity;
+        reset_caret_blink_phase();
     }
 
     auto EditableText::selection() const -> TextSelection {
@@ -175,6 +178,7 @@ namespace nandina::widget::primitives
         };
         caret_ = selection_.focus;
         caret_affinity_ = selection_.focus_affinity;
+        reset_caret_blink_phase();
     }
 
     void EditableText::clear_selection() {
@@ -319,6 +323,18 @@ namespace nandina::widget::primitives
         mark_layout_dirty();
     }
 
+    void EditableText::on_theme_changed(const theme::ThemeManager& manager) {
+        (void)set_reduced_motion(manager.reduced_motion());
+    }
+
+    void EditableText::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        (void)set_reduced_motion(manager.reduced_motion());
+    }
+
+    void EditableText::on_theme_context_removed() {
+        (void)set_reduced_motion(false);
+    }
+
     void EditableText::draw_at(render::DrawContext& ctx, foundation::NanPoint position) {
         const auto& layout = text_.layout_result();
         if (has_selection()) {
@@ -352,7 +368,7 @@ namespace nandina::widget::primitives
         }
         text_.draw_at(ctx, position);
 
-        if (!focused_ || layout.lines.empty()) {
+        if (!focused_) {
             return;
         }
 
@@ -379,18 +395,137 @@ namespace nandina::widget::primitives
             }
         }
 
+        draw_caret(ctx, position);
+    }
+
+    void
+    EditableText::draw_caret_at(render::DrawContext& ctx, const foundation::NanPoint position) {
+        if (focused_) {
+            draw_caret(ctx, position);
+        }
+    }
+
+    void EditableText::draw_caret(render::DrawContext& ctx, const foundation::NanPoint position) {
+        if (!caret_blink_visible()) {
+            return;
+        }
         const auto geometry = caret_geometry();
+        if (geometry.height <= 0.0F) {
+            return;
+        }
         const auto color = text_.color().with_alpha(text_.color().alpha() * ctx.opacity());
+        const float thickness = std::max(ctx.logical_to_screen(caret_width), 1.0F);
         const float x = position.get_x() + ctx.logical_to_screen(geometry.x);
-        ctx.device().draw_line(
-            foundation::NanPoint(x, position.get_y() + ctx.logical_to_screen(geometry.top)),
-            foundation::NanPoint(
-                x,
-                position.get_y() + ctx.logical_to_screen(geometry.top + geometry.height)
-            ),
-            ctx.logical_to_screen(caret_width),
-            color
-        );
+        const float top = position.get_y() + ctx.logical_to_screen(geometry.top);
+        switch (caret_style_.shape) {
+            case CaretShape::bar: {
+                // `draw_line` 按中心线向两侧各扩半个线宽；把中心线右移半个线宽，
+                // 让竖线完整落在 `[x, x + thickness]` 内（与 `outline`/`block` 以及
+                // `TextField`/`TextArea` 的内容裁剪左缘对齐，避免 offset 0 或空值时
+                // 左半被裁剪、右半在 top-left 规则下零像素覆盖）。
+                const float center_x = x + thickness * 0.5F;
+                ctx.device().draw_line(
+                    foundation::NanPoint(center_x, top),
+                    foundation::NanPoint(
+                        center_x,
+                        position.get_y() + ctx.logical_to_screen(geometry.top + geometry.height)
+                    ),
+                    thickness,
+                    color
+                );
+                break;
+            }
+            case CaretShape::outline: {
+                const auto rect = foundation::NanRect::from_xywh(
+                    x,
+                    top,
+                    std::max(ctx.logical_to_screen(geometry.width), thickness),
+                    ctx.logical_to_screen(geometry.height)
+                );
+                ctx.device().draw_rect_outline(rect, thickness, color);
+                break;
+            }
+            case CaretShape::block: {
+                const auto rect = foundation::NanRect::from_xywh(
+                    x,
+                    top,
+                    std::max(ctx.logical_to_screen(geometry.width), thickness),
+                    ctx.logical_to_screen(geometry.height)
+                );
+                ctx.device().draw_rect(rect, color);
+                break;
+            }
+        }
+    }
+
+    void EditableText::set_caret_style(CaretStyle style) {
+        caret_style_ = normalized_caret_style(style);
+        reset_caret_blink_phase();
+        mark_paint_dirty();
+    }
+
+    auto EditableText::caret_style() const -> CaretStyle {
+        return caret_style_;
+    }
+
+    auto EditableText::normalized_caret_style(CaretStyle style) noexcept -> CaretStyle {
+        if (!std::isfinite(style.blink_interval) || style.blink_interval <= 0.0F) {
+            style.blink_interval = CaretStyle {}.blink_interval;
+        }
+        else {
+            // 病态小间隔会让相位计数溢出整型且视觉上无意义，收敛到 20 ms 下限。
+            style.blink_interval = std::max(style.blink_interval, 0.02F);
+        }
+        return style;
+    }
+
+    void EditableText::reset_caret_blink_phase() {
+        caret_blink_elapsed_ = 0.0F;
+        caret_blink_visible_ = true;
+    }
+
+    auto EditableText::advance_caret_blink(const float dt) -> bool {
+        if (!caret_style_.blink || reduced_motion_ || !focused_ || !std::isfinite(dt) || dt <= 0.0F)
+        {
+            return false;
+        }
+        caret_blink_elapsed_ += dt;
+        const auto phases =
+            static_cast<std::uint64_t>(caret_blink_elapsed_ / caret_style_.blink_interval);
+        if (phases == 0) {
+            return false;
+        }
+        caret_blink_elapsed_ -= static_cast<float>(phases) * caret_style_.blink_interval;
+        if ((phases % 2U) != 0U) {
+            caret_blink_visible_ = !caret_blink_visible_;
+            mark_paint_dirty();
+            return true;
+        }
+        return false;
+    }
+
+    auto EditableText::caret_blink_visible() const noexcept -> bool {
+        return !caret_style_.blink || reduced_motion_ || caret_blink_visible_;
+    }
+
+    auto EditableText::set_reduced_motion(const bool reduced_motion) -> bool {
+        if (reduced_motion_ == reduced_motion) {
+            return false;
+        }
+        const bool was_visible = caret_blink_visible();
+        reduced_motion_ = reduced_motion;
+        if (reduced_motion_) {
+            reset_caret_blink_phase();
+        }
+        if (caret_blink_visible() != was_visible) {
+            mark_paint_dirty();
+            return true;
+        }
+        return false;
+    }
+
+    void EditableText::on_process(const float dt) {
+        (void)advance_caret_blink(dt);
     }
 
     auto EditableText::is_focusable() const -> bool {
@@ -484,9 +619,11 @@ namespace nandina::widget::primitives
         switch (event.type()) {
             case scene::EventType::focus_enter:
                 focused_ = true;
+                reset_caret_blink_phase();
                 return false;
             case scene::EventType::focus_leave:
                 focused_ = false;
+                reset_caret_blink_phase();
                 return false;
             case scene::EventType::text_input: {
                 if (read_only_) {
@@ -788,11 +925,26 @@ namespace nandina::widget::primitives
         for (std::size_t index = 0; index < located.line_index; ++index) {
             top += layout.lines[index].size.get_height();
         }
+        const auto& line = layout.lines[located.line_index];
+        // 插入点右侧一个字素单元的宽度：取同行中位于 `located.stop.x` 右侧最近的视觉
+        // 停靠点差值（兼容 LTR/RTL/BiDi，不把整行宽当作单格宽）；行尾或空行退化为
+        // 半个字号兜底，使空输入框也能画出可见的空心/实心方块。
+        float cell_width = 0.0F;
+        for (const auto& stop: line.caret_stops) {
+            const float delta = stop.x - located.stop.x;
+            if (delta > 0.01F && (cell_width <= 0.0F || delta < cell_width)) {
+                cell_width = delta;
+            }
+        }
+        if (cell_width <= 0.0F) {
+            cell_width = std::max(1.0F, layout.font_size * 0.5F);
+        }
         return {
             .line_index = located.line_index,
             .x = located.stop.x,
             .top = top,
-            .height = layout.lines[located.line_index].size.get_height(),
+            .height = line.size.get_height(),
+            .width = cell_width,
         };
     }
 
@@ -910,6 +1062,8 @@ namespace nandina::widget::primitives
         selection_.focus_affinity = stop.affinity;
         caret_ = resolved;
         caret_affinity_ = stop.affinity;
+        reset_caret_blink_phase();
+        mark_paint_dirty();
     }
 
     void EditableText::sync_text() {
@@ -918,6 +1072,7 @@ namespace nandina::widget::primitives
         mark_layout_dirty();
         (void)text_.measure_layout(last_layout_constraints());
         set_size(text_.size());
+        reset_caret_blink_phase();
     }
 
     auto EditableText::masked() const noexcept -> bool {

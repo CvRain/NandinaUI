@@ -10,11 +10,39 @@
 #include "../../scene/text_input_service.hpp"
 #include "text.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace nandina::widget
+{
+    /// 文本输入光标形状。
+    enum class CaretShape : std::uint8_t {
+        /// 1 逻辑像素竖线（默认；与引入形状设置前的行为一致）。
+        bar,
+        /// 空心方框：围绕插入点的一个字素单元的描边矩形。
+        outline,
+        /// 实心方框：覆盖插入点后一个字素单元的实心矩形（终端式光标）。
+        block,
+    };
+
+    /// 文本输入光标外观：形状与闪烁节奏。
+    ///
+    /// 默认值保持历史行为：竖线且不闪烁。闪烁是逐相位推进的
+    /// （`blink_interval` 为“显示”或“隐藏”单个相位的持续秒数），
+    /// 由 `TextField` / `TextArea` 在 `on_process(dt)` 中驱动；
+    /// 直接使用 `primitives::EditableText` 并挂进场景树时同样生效。
+    struct CaretStyle {
+        CaretShape shape = CaretShape::bar;
+        bool blink = false;
+        /// 单个相位（显示或隐藏）的持续秒数；非有限值或 `<= 0` 回退为 `0.53`，
+        /// 过小正值（`< 0.02`）收敛到 `0.02` 以免相位计数溢出。
+        float blink_interval = 0.53F;
+    };
+} // namespace nandina::widget
 
 namespace nandina::widget::primitives
 {
@@ -42,6 +70,9 @@ namespace nandina::widget::primitives
         float x = 0.0F; // 行内 x（相对布局原点）
         float top = 0.0F; // 行顶 y（相对布局原点）
         float height = 0.0F; // 所在行高
+        /// 插入点后一个字素单元的宽度；供 `CaretShape::outline` / `CaretShape::block`
+        /// 画描边/实心方块使用（`bar` 只用 `x`）。
+        float width = 1.0F;
     };
 
     class EditableText: public scene::NanControl, public scene::ITextInputTarget {
@@ -62,6 +93,20 @@ namespace nandina::widget::primitives
         set_caret(std::size_t offset, text::TextAffinity affinity = text::TextAffinity::downstream);
         [[nodiscard]] auto caret() const -> std::size_t;
         [[nodiscard]] auto caret_affinity() const -> text::TextAffinity;
+
+        /// 光标形状与闪烁配置（默认 `CaretShape::bar`、不闪烁）。
+        void set_caret_style(CaretStyle style);
+        [[nodiscard]] auto caret_style() const -> CaretStyle;
+        /// 推进闪烁相位：`dt` 为秒，累计到一个 `blink_interval` 相位后翻转可见性。
+        /// `TextField` / `TextArea` 在 `on_process(dt)` 中每帧调用；`EditableText`
+        /// 自身作为场景树节点时由自身 `on_process(dt)` 转发（两条路径互斥）。
+        /// 返回本次调用是否实际改变了闪烁可见性（供外壳把脏标记传到自身）。
+        auto advance_caret_blink(float dt) -> bool;
+        /// 当前闪烁相位是否处于可见状态（未开启闪烁或启用减少动效时恒为 `true`）。
+        [[nodiscard]] auto caret_blink_visible() const noexcept -> bool;
+        /// 同步宿主主题的 `reduced_motion` 偏好：开启时冻结闪烁并保持光标常亮；
+        /// 返回此次切换是否改变了当前光标可见性。
+        auto set_reduced_motion(bool reduced_motion) -> bool;
 
         void set_selection(TextSelection selection);
         [[nodiscard]] auto selection() const -> TextSelection;
@@ -107,8 +152,14 @@ namespace nandina::widget::primitives
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
         void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
+        void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
 
         void draw_at(render::DrawContext& ctx, foundation::NanPoint position);
+        /// 只绘制插入符（按当前形状/闪烁/聚焦状态），不绘制文本与选区。
+        /// 供 TextField / TextArea 在 placeholder 之上补画空值插入符，避免重复走文本 renderer。
+        void draw_caret_at(render::DrawContext& ctx, foundation::NanPoint position);
 
         [[nodiscard]] auto is_focusable() const -> bool override;
 
@@ -137,6 +188,7 @@ namespace nandina::widget::primitives
         auto handle_input(scene::InputEvent& event, scene::IClipboard* clipboard) -> bool;
         auto on_input(scene::InputEvent& event) -> bool override;
         auto on_draw(render::DrawContext& ctx) -> void override;
+        void on_process(float dt) override;
 
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
@@ -181,6 +233,12 @@ namespace nandina::widget::primitives
         void update_selection_focus(text::TextCaretStop stop, bool extend);
         void sync_text();
         void emit_change();
+        /// 交互（移动/编辑/聚焦）后把闪烁相位重置为“立即可见”，避免点击后光标先隐藏。
+        void reset_caret_blink_phase();
+        /// 把公开的 `CaretStyle` 收敛为可用值（非法 interval 回退默认）。
+        [[nodiscard]] static auto normalized_caret_style(CaretStyle style) noexcept -> CaretStyle;
+        /// 按当前 `CaretStyle` 绘制插入符；`position` 是布局原点（屏幕坐标）。
+        void draw_caret(render::DrawContext& ctx, foundation::NanPoint position);
 
         std::string value_;
         std::size_t caret_ = 0;
@@ -194,6 +252,10 @@ namespace nandina::widget::primitives
             foundation::NanHexRgb {.red = 80, .green = 130, .blue = 220, .alpha = 96}
         );
         std::optional<TextComposition> composition_;
+        CaretStyle caret_style_ {};
+        bool caret_blink_visible_ = true;
+        float caret_blink_elapsed_ = 0.0F;
+        bool reduced_motion_ = false;
         /// Visual string used for layout/drawing. It equals `value_` unless a composition is
         /// active or the purpose masks the password; the maps keep caret/selection in value
         /// offsets while the text pipeline operates on the visual offsets.

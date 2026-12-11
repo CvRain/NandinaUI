@@ -53,6 +53,18 @@
 | `scroll_offset() -> foundation::NanPoint` | <!-- TODO --> |
 | `ui.make<TextArea>(std::string value, std::string placeholder)` | <!-- TODO --> |
 | `ui.make<TextArea>(reactive::Signal<std::string>&, std::string placeholder)` | <!-- TODO --> |
+| `set_caret_style(CaretStyle)` / `caret_style()` | 光标形状 + 闪烁配置（默认竖线、不闪烁；与 `TextField` 共用 `widget::CaretStyle`） |
+| `set_caret_shape(CaretShape)` / `caret_shape()` | `bar`（竖线，默认）/ `outline`（空心方框）/ `block`（实心方框） |
+| `set_caret_blink(bool)` / `caret_blink()` | 开启/关闭闪烁（默认关闭） |
+| `set_caret_blink_interval(float)` / `caret_blink_interval()` | 单个闪烁相位秒数，默认 `0.53` |
+
+## 输入光标
+
+空值聚焦时即使显示 placeholder 也会在内容起点绘制插入符；光标形状/闪烁与 `TextField` 共用
+`widget::CaretShape` / `widget::CaretStyle`（`bar` 竖线默认、`outline` 空心方框、`block` 实心方框；
+闪烁默认关闭，单相位默认 `0.53 s`，由 `TextArea::on_process(dt)` 驱动）。系统启用 `reduced_motion`
+时闪烁自动冻结为常亮且不产生周期重绘。软换行行尾没有水平滚动可用，`outline`/`block` 会把内容裁剪右缘
+按光标实际宽度扩展，避免右半被裁掉。详见 [TextField 的输入光标一节](text_field.md#输入光标)。
 
 ## 槽位与组合
 

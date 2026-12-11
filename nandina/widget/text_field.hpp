@@ -72,6 +72,8 @@ namespace nandina::widget
         void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
         void set_font(theme::FontRequest request);
         void set_font_family(resource::ResourceKey family);
         void set_font_weight(int weight);
@@ -84,10 +86,24 @@ namespace nandina::widget
         /// Forward the editing purpose (text/password/email/number) to the session request.
         void set_input_purpose(scene::TextInputPurpose purpose);
 
+        /// 输入光标外观（形状/闪烁）：委托给内部 `primitives::EditableText`。
+        /// 默认 `CaretShape::bar` + 不闪烁，保持历史静态竖线行为。
+        void set_caret_style(CaretStyle style);
+        [[nodiscard]] auto caret_style() const -> CaretStyle;
+        void set_caret_shape(CaretShape shape);
+        [[nodiscard]] auto caret_shape() const -> CaretShape;
+        void set_caret_blink(bool enabled);
+        [[nodiscard]] auto caret_blink() const -> bool;
+        /// 单个闪烁相位（显示或隐藏）的持续秒数；`<= 0` 回退默认 `0.53`。
+        void set_caret_blink_interval(float seconds);
+        [[nodiscard]] auto caret_blink_interval() const -> float;
+
         /// Editable targets keep a visible hint even for pointer focus (D1 phase 1).
         [[nodiscard]] auto focus_hint_requirement() const -> scene::FocusHintRequirement override;
         auto on_input(scene::InputEvent& event) -> bool override;
         auto on_draw(render::DrawContext& ctx) -> void override;
+        /// 光标闪烁相位推进（`primitives::EditableText` 是 detached 成员，不参与场景树 process）。
+        void on_process(float dt) override;
 
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
