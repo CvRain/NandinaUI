@@ -11,7 +11,6 @@ import argparse
 import datetime
 import hashlib
 import json
-import os
 import pathlib
 import subprocess
 import sys
@@ -20,6 +19,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+import compare_backend_golden  # noqa: E402
 import golden_image  # noqa: E402
 
 DEFAULT_PROBE = ROOT / "buildDir-probe/probe/cross_platform/desktop/nandina_sdl_page_probe"
@@ -114,20 +114,9 @@ def main() -> int:
                 continue
             with tempfile.TemporaryDirectory(prefix="nandina-golden-") as directory:
                 bmp = pathlib.Path(directory) / "capture.bmp"
-                environment = {
-                    **os.environ,
-                    "NANDINA_PROBE_PAGE": page,
-                    "NANDINA_PROBE_FRAMES": str(options.frames),
-                    "NANDINA_PROBE_CAPTURE": str(bmp),
-                }
-                if backend == "cpu":
-                    environment["NANDINA_SDL_SDF"] = "off"
-                else:
-                    environment.pop("NANDINA_SDL_SDF", None)
-                if options.renderer == "sdl2d":
-                    environment["NANDINA_PROBE_RENDERER"] = "sdl2d"
-                else:
-                    environment.pop("NANDINA_PROBE_RENDERER", None)
+                environment = compare_backend_golden.probe_environment(
+                    page, backend, options.frames, bmp, options.renderer
+                )
                 result = subprocess.run(
                     [str(options.probe)], capture_output=True, text=True, timeout=300, env=environment
                 )

@@ -6,6 +6,7 @@
 #include "glyph_run_renderer.hpp"
 #include "text_layout_backend.hpp"
 
+#include <cstdint>
 #include <list>
 #include <map>
 #include <mutex>
@@ -91,6 +92,7 @@ namespace nandina::text
             const std::shared_ptr<FontPipeline>& pipeline,
             FontPipelineOptions options
         );
+        void clear_locked();
         void trim();
         void prune_expired();
         [[nodiscard]] static auto
@@ -101,6 +103,7 @@ namespace nandina::text
         const FontFamilyRegistry* families_;
         FontPipelineCacheLimits limits_;
         mutable std::mutex mutex_;
+        std::uint64_t family_revision_ = 0;
         std::map<Key, std::weak_ptr<FontPipeline>> cache_;
         std::list<RetainedPipeline> retained_;
         std::size_t retained_bytes_ = 0;

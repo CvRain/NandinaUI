@@ -33,7 +33,10 @@
 （无 swapchain 的 SSH 会话只能走这条）。它默认**不构建**，需要
 `meson setup buildDir-probe -Dsdl_page_probe=true`。人工视觉验收可以设
 `NANDINA_PROBE_WIDTH/HEIGHT` 渲染更高的隐藏视口（例如 1200×1400）查看首屏以下内容；
-golden 采集一律保持默认 1200×800，不随该环境变量变化。
+候选采集、基线比较和 CI 共用 `probe_environment()`。该入口移除手动宽高覆盖并设置
+`NANDINA_PROBE_GOLDEN=1`，此时隐藏窗口使用固定的 1200×800 像素。直接运行探针仍请求
+高像素密度窗口，在 2× Wayland 桌面上，手动指定 700×550 时可读回 1400×1100 的画面。
+比较前保留原始像素和尺寸检查，不对截图做缩放。
 
 ### 0.2 `golden`：被批准过的页面截图
 

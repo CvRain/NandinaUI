@@ -94,6 +94,12 @@ namespace nandina::text
             .options = options,
         };
         std::lock_guard lock(mutex_);
+        // A formerly missing family may now resolve to a different primary or fallback chain.
+        const auto revision = families_->revision();
+        if (family_revision_ != revision) {
+            clear_locked();
+            family_revision_ = revision;
+        }
         prune_expired();
         if (const auto found = cache_.find(key); found != cache_.end()) {
             if (auto cached = found->second.lock()) {
@@ -122,8 +128,13 @@ namespace nandina::text
             );
         }
     }
+
     void FontPipelineCache::clear() {
         std::lock_guard lock(mutex_);
+        clear_locked();
+    }
+
+    void FontPipelineCache::clear_locked() {
         cache_.clear();
         retained_.clear();
         retained_bytes_ = 0;

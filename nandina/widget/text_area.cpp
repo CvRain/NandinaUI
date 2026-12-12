@@ -37,6 +37,8 @@ namespace nandina::widget
             mark_semantics_dirty();
         });
         edit_.set_on_change([this](std::string_view value) {
+            wheel_caret_.reset();
+            mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             if (on_change_) {
                 on_change_(value);
             }
@@ -51,6 +53,7 @@ namespace nandina::widget
     }
 
     void TextArea::set_value(std::string value) {
+        wheel_caret_.reset();
         edit_.set_value(std::move(value));
         mark_layout_dirty();
         mark_semantics_dirty();
@@ -344,6 +347,8 @@ namespace nandina::widget
             );
             // 与 ScrollView 同款：到边界不消费，让父级滚动容器接手。
             if (scroll_y_ != before) {
+                const auto caret = edit_.caret_geometry();
+                wheel_caret_.emplace(caret.x, caret.top);
                 mark_paint_dirty();
                 event.accept();
                 return true;
@@ -609,6 +614,12 @@ namespace nandina::widget
             scroll_y_ = 0.0F;
             return;
         }
+        // 滚轮允许把光标滚出视口。重绘或输入法查询位置时保留偏移，移动光标后恢复跟随。
+        if (wheel_caret_ == foundation::NanPoint(geometry.x, geometry.top)) {
+            scroll_y_ = std::min(scroll_y_, maximum_scroll_y());
+            return;
+        }
+        wheel_caret_.reset();
         // 垂直轴版的 TextField::update_scroll：先把插入符拉进视口，再夹到内容范围。
         if (geometry.top < scroll_y_) {
             scroll_y_ = geometry.top;

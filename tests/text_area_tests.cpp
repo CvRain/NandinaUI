@@ -17,6 +17,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <memory>
 #include <string>
@@ -37,6 +38,7 @@ namespace
 
         std::vector<TextCall> texts;
         std::vector<foundation::NanPoint> line_starts;
+        std::vector<foundation::NanPoint> line_ends;
         std::vector<foundation::NanRect> rects;
         int line_count = 0;
         int outline_count = 0;
@@ -69,12 +71,13 @@ namespace
         ) override {}
         void draw_line(
             const foundation::NanPoint& start,
-            const foundation::NanPoint&,
+            const foundation::NanPoint& end,
             float,
             const foundation::NanColor&
         ) override {
             ++line_count;
             line_starts.push_back(start);
+            line_ends.push_back(end);
         }
         void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
         }
@@ -137,6 +140,57 @@ TEST_CASE("focused empty text area draws caret over its placeholder", "[text-are
     tree.draw(block_dev);
     REQUIRE(block_dev.rects.size() == 1);
     REQUIRE(block_dev.rects.front().get_width() > 0.0F);
+}
+
+TEST_CASE(
+    "text area underlines only the preedit on each wrapped line",
+    "[text-area][composition]"
+) {
+    const std::string glyph = "中";
+    std::string value;
+    for (int i = 0; i < 40; ++i) {
+        value += glyph;
+    }
+    auto area = widget::TextArea::create(value);
+    area->set_caret_shape(widget::CaretShape::block);
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    tree.set_focus(area.get());
+    const foundation::NanSize size(95.0F, 120.0F);
+    (void)tree.layout_root(size);
+    auto& edit = area->editable_text();
+    const auto& lines = edit.text_node().layout_result().lines;
+    REQUIRE(lines.size() >= 3);
+    const auto first_end = lines[0].text_length;
+    REQUIRE(first_end > glyph.size());
+    edit.set_caret(glyph.size());
+
+    // End exactly at a soft wrap, or one glyph into the third line.
+    const auto rows = GENERATE(1U, 3U);
+    const auto end = rows == 1 ? first_end : lines[2].text_offset + glyph.size();
+    edit.set_composition({.text = value.substr(glyph.size(), end - glyph.size())});
+    (void)tree.layout_root(size);
+    RecordingDevice dev;
+    tree.draw(dev);
+    REQUIRE(dev.line_starts.size() == rows);
+    const auto& wrapped = edit.text_node().layout_result().lines;
+    const auto padding = area->resolved_style().metrics.padding_x;
+    CHECK(dev.line_starts.front().get_x() > padding);
+    CHECK(dev.line_ends.front().get_x() == Catch::Approx(padding + wrapped[0].size.get_width()));
+    for (std::size_t row = 1; row < rows; ++row) {
+        CHECK(dev.line_starts[row].get_x() == Catch::Approx(padding));
+        CHECK(dev.line_starts[row].get_y() > dev.line_starts[row - 1].get_y());
+        CHECK(dev.line_ends[row].get_x() > padding);
+    }
+    if (rows == 3) {
+        CHECK(dev.line_ends[1].get_x() == Catch::Approx(padding + wrapped[1].size.get_width()));
+        CHECK(dev.line_ends[2].get_x() < padding + wrapped[2].size.get_width());
+    }
+    edit.clear_composition();
+    RecordingDevice cleared;
+    tree.draw(cleared);
+    CHECK(cleared.line_starts.empty());
+    CHECK(area->value() == value);
 }
 
 TEST_CASE("text area forwards caret style configuration", "[text-area][caret]") {
@@ -507,6 +561,12 @@ TEST_CASE("text area wheel scrolls within the overflow range", "[text-area][scro
     tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -1.0F)));
     REQUIRE(area->scroll_offset().get_y() > 0.0F);
 
+    // Painting must preserve the wheel offset even without focus.
+    const auto wheel_offset = area->scroll_offset().get_y();
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(area->scroll_offset().get_y() == Catch::Approx(wheel_offset));
+
     // 多滚几格夹到内容末端。
     for (int index = 0; index < 8; ++index) {
         tree.dispatch_mouse_wheel(
@@ -517,6 +577,45 @@ TEST_CASE("text area wheel scrolls within the overflow range", "[text-area][scro
 
     tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, 1.0F)));
     REQUIRE(area->scroll_offset().get_y() < maximum);
+}
+
+TEST_CASE(
+    "text area follows the caret again after manual scrolling",
+    "[text-area][scroll][wheel]"
+) {
+    auto area = widget::TextArea::create("one\ntwo\nthree\nfour\nfive\nsix");
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    tree.set_focus(area.get());
+    const foundation::NanSize viewport(160, 65);
+    (void)tree.layout_root(viewport);
+    const auto end = area->scroll_offset().get_y();
+    REQUIRE(end > 0);
+    tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(foundation::NanPoint(20, 10), foundation::NanPoint(0, 1))
+    );
+    const auto manual = area->scroll_offset().get_y();
+    REQUIRE(manual < end);
+
+    (void)area->text_input_caret_rect();
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(area->scroll_offset().get_y() == Catch::Approx(manual));
+
+    SECTION("an edit brings the end back into view") {
+        tree.dispatch_text_input(scene::TextInputEvent("!"));
+        tree.draw(device);
+        CHECK(area->scroll_offset().get_y() == Catch::Approx(end));
+    }
+    SECTION("moving the caret to the start restores the first line") {
+        area->editable_text().set_caret(0);
+        (void)area->text_input_caret_rect();
+        CHECK(area->scroll_offset().get_y() == 0);
+    }
+    SECTION("a larger viewport clamps the manual offset") {
+        (void)tree.layout_root(foundation::NanSize(160, 400));
+        CHECK(area->scroll_offset().get_y() == 0);
+    }
 }
 
 TEST_CASE("text area disabled drops focus and ignores input", "[text-area][state][disabled]") {

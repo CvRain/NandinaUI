@@ -220,6 +220,7 @@ namespace nandina::scene
     /// protocol decides which editing target receives it.
     struct TextEditingEvent {
         std::string text;
+        /// Half-open selection in Unicode code points within the preedit text.
         std::size_t selection_start = 0;
         std::size_t selection_end = 0;
     };

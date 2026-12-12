@@ -5,6 +5,7 @@
 #include "style_document.hpp"
 
 #include "../foundation/named_color.hpp"
+#include "detail/style_import.hpp"
 
 #include <toml++/toml.hpp>
 
@@ -833,8 +834,16 @@ namespace nandina::theme
     } // namespace
 
     auto StyleDocument::apply(ThemeManager& manager) const -> std::expected<void, std::string> {
+        return detail::StyleImport::apply(*this, manager);
+    }
+
+    auto detail::StyleImport::apply(
+        const StyleDocument& document,
+        ThemeManager& manager,
+        const std::function<std::expected<void, std::string>()>& register_fonts
+    ) -> std::expected<void, std::string> {
         manager.require_idle();
-        if (!style) {
+        if (!document.style) {
             return std::unexpected("styles document has null style rules");
         }
         // Compile file aliases before touching the live manager. IDs stay stable across
@@ -892,7 +901,7 @@ namespace nandina::theme
             }
             return {};
         };
-        for (const auto& [name, value]: themes) {
+        for (const auto& [name, value]: document.themes) {
             const auto system = design_system_from_theme(value);
             for (auto appearance: {ColorAppearance::light, ColorAppearance::dark}) {
                 auto id = scheme_key(name, appearance);
@@ -917,7 +926,7 @@ namespace nandina::theme
             [&](std::string_view name,
                 ColorAppearance appearance) -> std::expected<ThemeScheme, std::string> {
             ThemeSchemeId id;
-            if (themes.contains(std::string(name))) {
+            if (document.themes.contains(name)) {
                 auto parsed = scheme_key(name, appearance);
                 if (!parsed) {
                     return std::unexpected(parsed.error());
@@ -943,7 +952,7 @@ namespace nandina::theme
             }
             return *scheme;
         };
-        for (const auto& [name, pair]: theme_families) {
+        for (const auto& [name, pair]: document.theme_families) {
             auto id = family_key(name);
             if (!id) {
                 return std::unexpected(id.error());
@@ -976,9 +985,10 @@ namespace nandina::theme
             }
         }
         ThemeSelection selected;
+        const auto& active_family = document.active_family;
         if (!active_family.empty()) {
-            const auto family = theme_families.find(active_family);
-            if (family == theme_families.end()) {
+            const auto family = document.theme_families.find(active_family);
+            if (family == document.theme_families.end()) {
                 return std::unexpected(
                     "styles document selects an unknown theme family: " + active_family
                 );
@@ -989,9 +999,10 @@ namespace nandina::theme
             if (!light || !dark) {
                 return std::unexpected(!light ? light.error() : dark.error());
             }
-            selected = AppearanceThemeSelection {*light, *dark, preference};
+            selected = AppearanceThemeSelection {*light, *dark, document.preference};
         }
         else {
+            const auto& active_theme = document.active_theme;
             auto scheme = resolve(active_theme, ColorAppearance::light);
             if (!scheme) {
                 return std::unexpected("styles document selects an unknown theme: " + active_theme);
@@ -1004,27 +1015,32 @@ namespace nandina::theme
         {
             return std::unexpected(describe(result.error()));
         }
-        if (!upserted_ids.empty()) {
-            std::vector<ContrastDiagnostic> shadow_diagnostics;
-            for (const auto& id: upserted_ids) {
-                const auto* entry = staged.find(id);
-                if (entry == nullptr || !entry->content) {
-                    continue;
-                }
-                auto check =
-                    manager.evaluate_scheme_contrast(*entry->content, entry->appearance, entry->id);
-                if (!check) {
-                    return std::unexpected(describe(check.error()));
-                }
-                shadow_diagnostics.insert(
-                    shadow_diagnostics.end(),
-                    std::make_move_iterator(check->begin()),
-                    std::make_move_iterator(check->end())
-                );
+        std::vector<ContrastDiagnostic> shadow_diagnostics;
+        for (const auto& id: upserted_ids) {
+            const auto* entry = staged.find(id);
+            if (entry == nullptr || !entry->content) {
+                continue;
             }
+            auto check =
+                manager.evaluate_scheme_contrast(*entry->content, entry->appearance, entry->id);
+            if (!check) {
+                return std::unexpected(describe(check.error()));
+            }
+            shadow_diagnostics.insert(
+                shadow_diagnostics.end(),
+                std::make_move_iterator(check->begin()),
+                std::make_move_iterator(check->end())
+            );
+        }
+        if (register_fonts) {
+            if (auto result = register_fonts(); !result) {
+                return result;
+            }
+        }
+        if (!upserted_ids.empty()) {
             manager.shadow_contrast_diagnostics_ = std::move(shadow_diagnostics);
         }
-        manager.commit_catalog(std::move(staged), false, std::nullopt, style);
+        manager.commit_catalog(std::move(staged), false, std::nullopt, document.style);
         return {};
     }
 
