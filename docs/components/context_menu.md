@@ -88,6 +88,7 @@
 - `role`：`semantics::Role::generic`
 - `value`：`is_open() ? "expanded" : "collapsed"`
 - `state`：`expanded = is_open()`（沿用 `Popover`/`DropdownMenu` 的结构化展开态；内部浮层条目语义由 `DropdownMenu` 提供）
+- 条目沿用 `DropdownMenu` 的 `collection`。每个面板从 1 开始计算 `pos_in_set`，`set_size` 包含本层禁用项，跳过分隔线和标题，`level` 为 0。
 
 <!-- TODO: 补充上下文菜单无障碍使用说明。 -->
 

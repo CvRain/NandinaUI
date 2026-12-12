@@ -82,6 +82,7 @@
 - `role`：`semantics::Role::tab_list`（根容器）与逐项子 `semantics::Role::tab` 节点
 - 根容器：`label` 为当前 `selected_label()`，`value` 为 `std::to_string(selected_index())`，`state` 暴露 `focusable = !disabled && !labels.empty()` / `focused` / `disabled`，`actions` 为 `focus | increment | decrement | set_value`（空列表或禁用时为 `none`）
 - 子标签节点：每个标签对应一个非指针拦截的 `Role::tab` 子节点，带独立边界矩形、`label = labels[i]`、`state.{selected, focused, disabled}` 与 `Action::activate`（激活时以 owner-release 安全方式调用 `select(i)`）
+- 子标签的 `collection.pos_in_set` 为标签下标加 1，`collection.set_size` 为 `label_count()`，`level` 为 0。替换标签列表时同步更新。
 
 <!-- TODO: 补充无障碍实践说明。 -->
 

@@ -63,7 +63,7 @@
 | 成员 | 说明 |
 | --- | --- |
 | `RadioGroup::create()` | 创建共享单选协调器（无独立 `ComponentTraits`） |
-| `register_radio(RadioButton*)` / `unregister_radio(RadioButton*)` | 成员注册/注销（由 `RadioButton` 构造/析构/`set_group` 自动维护，注册序即视觉序） |
+| `register_radio(RadioButton*)` / `unregister_radio(RadioButton*)` | 由构造、析构及 `set_group` 自动维护注册顺序。只接受 `radio->group()` 指向本组的注册请求，独立或跨组注册无效。切换归属请调用 `set_group` |
 | `select(RadioButton*)` / `selected()` / `selected_index()` | 互斥选中已注册且非禁用的成员（`nullptr`、未注册或 `disabled()` 为 no-op）、查询当前选中指针或索引（无选中返回 `-1`） |
 | `move_focus(RadioButton* from, int direction)` | 组内方向键漫游（`-1` 上一项 / `+1` 下一项，按实时 `!disabled()` 过滤已注册成员循环移动焦点并同步选中；无可用成员返回 `false`） |
 | `handle_key(RadioButton* from, const scene::KeyEvent&)` | 组内键盘导航入口（方向键 / Home / End / PageUp / PageDown），由 `RadioButton::on_input` 转发；非导航键返回 `false` |
@@ -96,6 +96,7 @@
 ## 无障碍语义
 
 - `role`：`semantics::Role::radio`
+- 组内成员按注册顺序从 1 开始报告 `collection.pos_in_set`，`collection.set_size` 为注册成员总数（含禁用项），`level` 为 0。加入或退出组时同步更新组内其他成员，独立单选项的三个字段均为 0。
 - `label`：当前 `label()`
 - `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`
 - `actions`：`disabled() ? Action::none : (Action::activate | Action::focus)`；已覆写 `on_semantics_action()` 支持 `Action::activate`

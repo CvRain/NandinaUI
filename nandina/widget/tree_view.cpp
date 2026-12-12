@@ -57,7 +57,8 @@ namespace nandina::widget
             const std::size_t model_row,
             const RowId id,
             const std::size_t display_row,
-            const ItemState state
+            const ItemState state,
+            const semantics::CollectionInfo collection
         ) -> ItemHost::ItemRequest {
             const bool view_focused =
                 view.get_tree() != nullptr && view.get_tree()->focused_node() == &view;
@@ -73,6 +74,7 @@ namespace nandina::widget
                 .expanded = state.has_children ? std::optional<bool>(state.expanded) : std::nullopt,
                 .focused = view_focused && state.current,
                 .actions = actions,
+                .collection = collection,
                 .on_action = [weak_view = std::move(weak_view),
                               id](const semantics::ActionRequest& request) -> bool {
                     const auto owner = weak_view.lock();
@@ -655,7 +657,8 @@ namespace nandina::widget
                 visible.model_row,
                 visible.row,
                 display,
-                item_state_for(visible.row, visible.depth)
+                item_state_for(visible.row, visible.depth),
+                visible.collection
             ));
         }
         if (!requests.empty()) {
@@ -684,8 +687,13 @@ namespace nandina::widget
         }
         std::unordered_set<RowId> visited;
         visited.reserve(node_rows_.size());
-        const auto append =
-            [this, &visited](auto&& self, const RowId row, const std::size_t depth) -> void {
+        const auto append = [this, &visited](
+                                auto&& self,
+                                const RowId row,
+                                const std::size_t depth,
+                                const std::size_t sibling_index,
+                                const std::size_t sibling_count
+                            ) -> void {
             // 模型契约要求无环；visited 防御错误模型导致的无限递归。
             if (!visited.insert(row).second) {
                 return;
@@ -696,21 +704,34 @@ namespace nandina::widget
             }
             visible_index_.emplace(row, visible_rows_.size());
             visible_rows_.push_back(
-                VisibleRow {.row = row, .model_row = found->second, .depth = depth}
+                VisibleRow {
+                    .row = row,
+                    .model_row = found->second,
+                    .depth = depth,
+                    .collection = semantics::CollectionInfo::from_index(
+                        sibling_index,
+                        sibling_count,
+                        depth + 1
+                    ),
+                }
             );
             if (!expanded_.contains(row)) {
                 return;
             }
             const std::size_t count = model_->child_count(row);
             for (std::size_t index = 0; index < count; ++index) {
-                self(self, model_->child(row, index), depth + 1);
+                self(self, model_->child(row, index), depth + 1, index, count);
             }
         };
+        std::vector<RowId> roots;
         for (std::size_t row = 0; row < model_->row_count(); ++row) {
             const RowId id = model_->row_id(row);
             if (!model_->parent(id).has_value()) {
-                append(append, id, 0);
+                roots.push_back(id);
             }
+        }
+        for (std::size_t index = 0; index < roots.size(); ++index) {
+            append(append, roots[index], 0, index, roots.size());
         }
     }
 
@@ -819,7 +840,8 @@ namespace nandina::widget
                 visible.model_row,
                 visible.row,
                 display,
-                item_state_for(visible.row, visible.depth)
+                item_state_for(visible.row, visible.depth),
+                visible.collection
             ));
         }
         if (!requests.empty()) {
@@ -1075,7 +1097,8 @@ namespace nandina::widget
                 visible.model_row,
                 visible.row,
                 display,
-                item_state_for(visible.row, visible.depth)
+                item_state_for(visible.row, visible.depth),
+                visible.collection
             ));
         }
         host_->set_items(requests);

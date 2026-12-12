@@ -37,6 +37,7 @@ namespace nandina::widget
             std::optional<bool> expanded;
             bool focused = false;
             semantics::Action actions = semantics::Action::none;
+            semantics::CollectionInfo collection;
             std::function<bool(const semantics::ActionRequest&)> on_action;
         };
 
