@@ -327,10 +327,10 @@ text_size_px(scale, size)
   `(canonical_path, face_index)` 去重，fallback 链上限 6 个 face，并显式检查常见 CJK
   码位覆盖，不足时补旧目录 CJK，链尾始终保留内嵌 `families/default-ui`。
 - **策略与确定性**：`NanApplicationConfig::default_font_policy` 为 public
-  `DefaultFontPolicy::{legacy_builtin, system}`。聚合默认 `legacy_builtin`；
-  `NanApplicationConfig::for_process()` 默认 `system`；`NanApplication()` 无参构造保持
-  `legacy_builtin`。`showcase` 使用 system；`page_probe`、`sdf_device_test`、
-  window lifecycle 测试显式 `legacy_builtin`，因此既有 26 条 Linux 页面 golden 与
+  `DefaultFontPolicy::{legacy_builtin, system}`。自 2026-12-12 起，`NanApplication{}` 无参构造、
+  `NanApplicationConfig` 聚合构造与 `NanApplicationConfig::for_process()` 均默认 `system`，
+  让最小应用开箱即用系统桌面字体；确定性单元测试、`page_probe`、`sdf_device_test` 与
+  `window_lifecycle` 测试显式指定 `legacy_builtin`，确保既有 26 条 Linux 页面 golden 与
   宿主桌面字体完全隔离。
 - **边界**：本批只决定 family 与受控 fallback；桌面字号 `11` 不改变 typography token，
   GNOME 的 `Medium` 只作为 face/weight 元数据，不全局改写默认 body weight。Windows

@@ -249,7 +249,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
     const bool scaled = GENERATE(false, true);
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 600;
     config.height = 400;
@@ -312,7 +314,9 @@ TEST_CASE(
 
 TEST_CASE("window forwards typed key lifecycle to the focused editor", "[app][input][keys]") {
     using namespace nandina;
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 320;
     config.height = 200;
@@ -364,7 +368,9 @@ TEST_CASE("window forwards typed key lifecycle to the focused editor", "[app][in
 
 TEST_CASE("window routes IME composition through the text session", "[app][input][text-session]") {
     using namespace nandina;
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 320;
     config.height = 200;
@@ -424,7 +430,9 @@ TEST_CASE("window routes IME composition through the text session", "[app][input
 
 TEST_CASE("window focus events gate the scene focus hint", "[app][input][focus]") {
     using namespace nandina;
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 320;
     config.height = 200;
@@ -473,7 +481,9 @@ TEST_CASE(
     "[app][input][order]"
 ) {
     using namespace nandina;
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -537,7 +547,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
     const bool scaled = GENERATE(false, true);
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 600;
     config.height = 400;
@@ -625,7 +637,9 @@ TEST_CASE(
         }
     };
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -693,7 +707,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -731,7 +747,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -781,7 +799,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -828,7 +848,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;
@@ -878,7 +900,9 @@ TEST_CASE(
 ) {
     using namespace nandina;
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::WindowConfig config;
     config.width = 400;
     config.height = 240;

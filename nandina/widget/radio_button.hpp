@@ -22,13 +22,13 @@ namespace nandina::widget
     class RadioButton: public primitives::Pressable {
     public:
         explicit RadioButton(
-            std::string label,
+            std::string label = {},
             std::shared_ptr<RadioGroup> group = nullptr,
             theme::NanTheme theme = theme::default_theme()
         );
 
         [[nodiscard]] static auto create(
-            std::string label,
+            std::string label = {},
             std::shared_ptr<RadioGroup> group = nullptr,
             theme::NanTheme theme = theme::default_theme()
         ) -> std::shared_ptr<RadioButton>;

@@ -266,7 +266,9 @@ TEST_CASE(
 }
 
 TEST_CASE("application bridges OS text scale into the theme manager", "[app][system-text-scale]") {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     REQUIRE(application.effective_text_scale() == Catch::Approx(1.0F));
     REQUIRE(application.system_preferences_source() == nullptr);
 
@@ -332,7 +334,9 @@ TEST_CASE(
     "application bridges OS appearance and reduced motion into ThemeManager",
     "[app][system-preferences]"
 ) {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     auto& themes = application.theme_manager();
     REQUIRE(themes.appearance() == theme::ColorAppearance::light);
     REQUIRE_FALSE(themes.reduced_motion());
@@ -439,7 +443,11 @@ TEST_CASE(
     "[app][system-preferences][lifecycle]"
 ) {
     SECTION("detaching during theme notification does not terminate and clears source pointer") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         auto& themes = application.theme_manager();
 
         FakeSource source;
@@ -493,7 +501,11 @@ TEST_CASE(
     SECTION(
         "throwing theme observer during detach does not terminate and still resets text scale"
     ) {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         auto& themes = application.theme_manager();
 
         FakeSource source;
@@ -530,7 +542,11 @@ TEST_CASE(
     "[app][system-preferences][window]"
 ) {
     SECTION("auto-attached platform source is detached on close") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         app::NanWindow window(application, {});
         auto platform =
             std::make_unique<FakePreferencesPlatformWindow>(app::SystemPreferencesSnapshot {
@@ -557,7 +573,11 @@ TEST_CASE(
     }
 
     SECTION("app-injected source wins over platform source and survives window close") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         FakeSource app_source;
         app_source.value = 1.5F;
         app_source.appearance = theme::ColorAppearance::light;
@@ -583,7 +603,11 @@ TEST_CASE(
     }
 
     SECTION("failed open detaches auto-attached platform source before destroying platform") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         app::NanWindow window(application, {});
         window.set_platform_window(
             std::make_unique<FakePreferencesPlatformWindow>(
@@ -605,7 +629,11 @@ TEST_CASE(
     }
 
     SECTION("destructor detaches platform source even if platform is no longer ready") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         {
             app::NanWindow window(application, {});
             auto platform =
@@ -627,7 +655,11 @@ TEST_CASE(
     }
 
     SECTION("multiple windows keep first window source until first closes without dangling") {
-        app::NanApplication application;
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
         app::NanWindow first(application, {});
         auto first_platform =
             std::make_unique<FakePreferencesPlatformWindow>(app::SystemPreferencesSnapshot {
@@ -1008,7 +1040,9 @@ TEST_CASE(
     // Immediate poll right after snapshot is throttled and must return nullopt.
     REQUIRE_FALSE(source.poll_changes().has_value());
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     application.attach_system_preferences(&source);
     (void)application.sync_system_preferences();
     REQUIRE(
@@ -1073,7 +1107,9 @@ TEST_CASE(
     app::detail::WindowsSystemTextScaleSource source;
     const auto snapshot = source.snapshot();
 
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     application.attach_system_preferences(&source);
     REQUIRE(application.sync_system_preferences());
     const float expected = snapshot.text_scale.value_or(1.0F);

@@ -17,10 +17,10 @@ namespace nandina::widget
 {
     class Badge: public scene::NanControl {
     public:
-        explicit Badge(std::string text, theme::NanTheme theme = theme::default_theme());
+        explicit Badge(std::string text = {}, theme::NanTheme theme = theme::default_theme());
 
         [[nodiscard]] static auto
-        create(std::string text, theme::NanTheme theme = theme::default_theme())
+        create(std::string text = {}, theme::NanTheme theme = theme::default_theme())
             -> std::shared_ptr<Badge>;
 
         void set_text(std::string text);

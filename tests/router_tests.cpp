@@ -543,7 +543,9 @@ TEST_CASE("focus reaches a page whose swap was deferred", "[app][router][focus]"
 }
 
 TEST_CASE("window shell keeps the router outlet stable", "[app][router][shell]") {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::NanWindow window {application, {}};
     auto& router = window.use_routes(
         app::Routes {
@@ -579,7 +581,9 @@ TEST_CASE("window shell keeps the router outlet stable", "[app][router][shell]")
 }
 
 TEST_CASE("window routes page build failures to its on_error hook", "[app][router][error][shell]") {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     int builds = 0;
     bool fail = false;
     const RouteProbeParams params {.builds = &builds, .fail = &fail};
@@ -611,7 +615,9 @@ TEST_CASE("window routes page build failures to its on_error hook", "[app][route
 }
 
 TEST_CASE("navigation moves keyboard focus into the new page", "[app][router][focus]") {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::NanWindow window {application, {}};
     auto& router = window.use_routes(
         app::Routes {
@@ -639,7 +645,9 @@ TEST_CASE("navigation moves keyboard focus into the new page", "[app][router][fo
 }
 
 TEST_CASE("navigating away closes the overlays a page presented", "[app][router][overlay]") {
-    app::NanApplication application;
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::NanWindow window {application, {}};
     auto& router = window.use_routes(
         app::Routes {
@@ -2648,7 +2656,17 @@ TEST_CASE(
     "NanWindow::use_routes validates and rejects invalid route tables",
     "[app][router][shell]"
 ) {
-    app::NanApplication application;
+    constexpr auto has_zero_arg_use_router = []<typename WindowT>() {
+        return requires(WindowT& window) { (void)window.use_router(); };
+    };
+    static_assert(!has_zero_arg_use_router.template operator()<app::NanWindow>());
+    static_assert(requires(app::NanWindow& window, app::Routes routes) {
+        { window.use_routes(std::move(routes)) } -> std::same_as<app::NanRouter&>;
+    });
+
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
     app::NanWindow window {application, {}};
 
     REQUIRE_THROWS_AS((void)window.use_routes(app::Routes {}), std::invalid_argument);

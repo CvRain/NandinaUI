@@ -36,6 +36,8 @@ namespace nandina::widget
         [[nodiscard]] static auto create(LayoutAxis axis = LayoutAxis::horizontal)
             -> std::shared_ptr<Flex>;
 
+        /// 命令式添加布局子控件并返回容器自身（便于链式调用并立即触发布局刷新）。
+        /// 底层 `NanNode::add_child()` 仍保留用于通用场景树挂载（返回被挂载的子节点）。
         auto add(std::shared_ptr<scene::NanControl> child) -> Flex&;
         auto set_axis(LayoutAxis axis) -> Flex&;
         auto set_gap(float gap) -> Flex&;
@@ -71,6 +73,8 @@ namespace nandina::widget
         [[nodiscard]] static auto create(LayoutAxis axis = LayoutAxis::horizontal)
             -> std::shared_ptr<Wrap>;
 
+        /// 命令式添加布局子控件并返回容器自身（便于链式调用并立即触发布局刷新）。
+        /// 底层 `NanNode::add_child()` 仍保留用于通用场景树挂载（返回被挂载的子节点）。
         auto add(std::shared_ptr<scene::NanControl> child) -> Wrap&;
         auto
         add(std::shared_ptr<scene::NanControl> child,
@@ -117,6 +121,8 @@ namespace nandina::widget
     public:
         [[nodiscard]] static auto create() -> std::shared_ptr<Column>;
 
+        /// 命令式添加布局子控件并返回容器自身（便于链式调用并立即触发布局刷新）。
+        /// 底层 `NanNode::add_child()` 仍保留用于通用场景树挂载（返回被挂载的子节点）。
         auto add(std::shared_ptr<scene::NanControl> child) -> Column&;
         auto set_gap(float gap) -> Column&;
         auto set_main_alignment(LayoutAlignment alignment) -> Column&;
@@ -146,6 +152,8 @@ namespace nandina::widget
     public:
         [[nodiscard]] static auto create() -> std::shared_ptr<Row>;
 
+        /// 命令式添加布局子控件并返回容器自身（便于链式调用并立即触发布局刷新）。
+        /// 底层 `NanNode::add_child()` 仍保留用于通用场景树挂载（返回被挂载的子节点）。
         auto add(std::shared_ptr<scene::NanControl> child) -> Row&;
         auto set_gap(float gap) -> Row&;
         auto set_main_alignment(LayoutAlignment alignment) -> Row&;
@@ -175,6 +183,8 @@ namespace nandina::widget
     public:
         [[nodiscard]] static auto create() -> std::shared_ptr<Stack>;
 
+        /// 命令式添加布局子控件并返回容器自身（便于链式调用并立即触发布局刷新）。
+        /// 底层 `NanNode::add_child()` 仍保留用于通用场景树挂载（返回被挂载的子节点）。
         auto add(std::shared_ptr<scene::NanControl> child) -> Stack&;
         [[nodiscard]] auto
         child_axis_assignment(const scene::NanControl& child, bool horizontal) const

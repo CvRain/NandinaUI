@@ -88,9 +88,6 @@ namespace nandina::app
         /// 挂载页面根组件 (成为 SceneTree 的 root)。
         void set_content(std::shared_ptr<scene::NanNode2D> root);
 
-        /// 创建一个 Router，并把它的 Outlet 暂时挂为窗口内容（低层单页入口使用）。
-        [[nodiscard]] auto use_router() -> NanRouter&;
-
         /// 安装并校验窗口路由表，返回对应 `NanRouter` 引用。
         [[nodiscard]] auto use_routes(Routes routes) -> NanRouter&;
 
@@ -184,6 +181,7 @@ namespace nandina::app
     private:
         struct FontRuntime;
 
+        [[nodiscard]] auto create_router() -> NanRouter&;
         void poll_and_dispatch_input();
         void update_viewport_mapping(foundation::NanSize screen_size);
 

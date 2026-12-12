@@ -909,25 +909,29 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "DefaultFontPolicy keeps legacy_builtin deterministic and enables system for for_process",
+    "DefaultFontPolicy defaults to system and keeps explicit legacy_builtin deterministic",
     "[app][system-fonts][policy]"
 ) {
-    // Default constructor stays deterministic (legacy_builtin).
+    // Aggregate config and for_process both default to system policy.
     {
-        app::NanApplication app_default;
-        auto& families = app::detail::ApplicationFontAccess::font_families(app_default);
-        REQUIRE_FALSE(
-            families.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
-        );
-    }
-
-    // for_process defaults to system policy.
-    {
+        const app::NanApplicationConfig cfg_default {};
+        REQUIRE(cfg_default.default_font_policy == app::DefaultFontPolicy::system);
         const auto cfg = app::NanApplicationConfig::for_process("com.nandina.font_policy_test");
         REQUIRE(cfg.default_font_policy == app::DefaultFontPolicy::system);
     }
 
-    // Explicit legacy_builtin never installs families/system-ui.
+    // Explicit legacy_builtin never installs families/system-ui (both aggregate and for_process).
+    {
+        app::NanApplication app_builtin(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
+        auto& families = app::detail::ApplicationFontAccess::font_families(app_builtin);
+        REQUIRE_FALSE(
+            families.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+        );
+    }
     {
         auto cfg = app::NanApplicationConfig::for_process("com.nandina.font_policy_builtin");
         cfg.default_font_policy = app::DefaultFontPolicy::legacy_builtin;
@@ -949,6 +953,20 @@ TEST_CASE(
     const auto sans_match = fc->match(text::detail::FontconfigMatchQuery {.family = "sans-serif"});
     if (!sans_match) {
         SKIP("Fontconfig is available but no installed scalable font was found");
+    }
+
+    // Default-constructed NanApplication{} uses system policy out of the box.
+    {
+        app::NanApplication app_default;
+        auto& families = app::detail::ApplicationFontAccess::font_families(app_default);
+        auto& loader = app::detail::ApplicationFontAccess::font_loader(app_default);
+        REQUIRE(
+            families.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+        );
+        const auto resolved = families.resolve({}, loader);
+        REQUIRE(resolved.has_value());
+        REQUIRE(resolved->faces.size() >= 2);
+        REQUIRE(resolved->specs.back().resource.value() == resource::builtin_default_font_key);
     }
 
     auto cfg = app::NanApplicationConfig::for_process("com.nandina.font_policy_system");

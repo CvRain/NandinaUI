@@ -21,10 +21,10 @@ namespace nandina::widget
 
     class Button: public primitives::Pressable {
     public:
-        explicit Button(std::string text, theme::NanTheme theme = theme::default_theme());
+        explicit Button(std::string text = {}, theme::NanTheme theme = theme::default_theme());
 
         [[nodiscard]] static auto
-        create(std::string text, theme::NanTheme theme = theme::default_theme())
+        create(std::string text = {}, theme::NanTheme theme = theme::default_theme())
             -> std::shared_ptr<Button>;
 
         void set_text(std::string text);
