@@ -26,6 +26,14 @@
 - public `app/nan_window.hpp`：移除公开的无参 `NanWindow::use_router()`（收口为私有 `create_router()`，内部 `NanApplication::run_page()` 改为走 `use_routes()`），窗口公开挂载面清晰收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`。
 - public `widget/layout.hpp`：在 `Column`/`Row`/`Flex`/`Wrap`/`Stack` 补充 `.add()`（类型化、链式返回容器自身）与底层 `NanNode::add_child()`（通用场景树原语、返回子节点，同样触发布局脏标记）的分工说明与布局一致性回归测试。
 
+2026-12-12 `Slider` 值格式化与滚轮调值（非破坏性，头文件维持 228 = 178 public / 22 experimental / 28 internal）
+
+- public `widget/slider.hpp` 新增 `set_value_formatter(std::function<std::string(float)>)`、`set_value_suffix(std::string)`。
+  默认保留 6 位有效数字的通用格式和空后缀。值标签、`value_label_text()` 与语义值共享文本，语义写入仍接收原始数字。
+  格式化器和变更回调保留各自的捕获状态，重入时以最后一次文本更新为准。
+- `set_wheel_enabled(bool)` / `wheel_enabled()` 默认关闭。启用后累积分数刻度，按步长索引调值，一次事件最多通知一次。禁用或沿滚动方向无法再调时向父级冒泡。
+- public `widget/authoring.hpp` 增加 `.show_value_label(bool)`、`.value_formatter(...)`、`.value_suffix(...)`、`.wheel_enabled(bool)`。
+
 2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的
