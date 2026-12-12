@@ -88,11 +88,11 @@ namespace nandina::app
         /// 挂载页面根组件 (成为 SceneTree 的 root)。
         void set_content(std::shared_ptr<scene::NanNode2D> root);
 
-        /// 创建一个 Router，并把它的 Outlet 暂时挂为窗口内容。
+        /// 创建一个 Router，并把它的 Outlet 暂时挂为窗口内容（低层单页入口使用）。
         [[nodiscard]] auto use_router() -> NanRouter&;
 
-        /// Create and configure the single-current-route router.
-        [[nodiscard]] auto use_router(Routes routes) -> NanRouter&;
+        /// 安装并校验窗口路由表，返回对应 `NanRouter` 引用。
+        [[nodiscard]] auto use_routes(Routes routes) -> NanRouter&;
 
         /// Mount a persistent shell around the configured router outlet.
         /// The shell is built once and remains mounted while pages navigate.

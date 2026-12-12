@@ -206,10 +206,10 @@ namespace nandina::app
         log::error("NanWindow: page error: {}", message);
     }
 
-    auto NanWindow::use_router(Routes routes) -> NanRouter& {
+    auto NanWindow::use_routes(Routes routes) -> NanRouter& {
         auto& router = use_router();
         if (const auto configured = router.configure(std::move(routes)); !configured) {
-            throw std::invalid_argument("NanWindow::use_router: " + describe(configured.error()));
+            throw std::invalid_argument("NanWindow::use_routes: " + describe(configured.error()));
         }
         return router;
     }
