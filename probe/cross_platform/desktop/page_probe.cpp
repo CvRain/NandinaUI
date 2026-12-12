@@ -257,12 +257,14 @@ int main() {
         check_sdl(SDL_Init(SDL_INIT_VIDEO), "SDL_Init");
         // 隐藏窗口：可见窗口会被合成器平铺成屏幕相关尺寸（实测 1269x1383），
         // 那样页面像素与性能采样都不可复现。探针只读回渲染结果，不需要显示。
-        // `NANDINA_PROBE_WIDTH/HEIGHT` 仅供人工视觉验收拉高视口；golden 始终用 1200x800。
+        // Wayland 在 2× 桌面上会把高密度窗口的像素宽高加倍。基线按固定像素布局，
+        // 手动探测仍沿用桌面密度和 NANDINA_PROBE_WIDTH/HEIGHT。
+        const bool golden = SDL_getenv("NANDINA_PROBE_GOLDEN") != nullptr;
         window = SDL_CreateWindow(
             "Nandina SDL page probe",
             probe_window_dimension("NANDINA_PROBE_WIDTH", 1200),
             probe_window_dimension("NANDINA_PROBE_HEIGHT", 800),
-            SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY
+            SDL_WINDOW_HIDDEN | (golden ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY)
         );
         if (window == nullptr) {
             throw std::runtime_error(std::string("SDL_CreateWindow: ") + SDL_GetError());

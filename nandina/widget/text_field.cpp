@@ -37,6 +37,7 @@ namespace nandina::widget
             mark_semantics_dirty();
         });
         edit_.set_on_change([this](std::string_view value) {
+            mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             if (on_change_) {
                 on_change_(value);
             }

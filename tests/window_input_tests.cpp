@@ -13,6 +13,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -400,7 +401,14 @@ TEST_CASE("window routes IME composition through the text session", "[app][input
     editing.edit.start = 1;
     editing.edit.length = 1;
     push(editing);
+    window.tick();
 
+    REQUIRE(edit->composition().has_value());
+    CHECK(edit->composition()->selection_start == std::string_view("に").size());
+    CHECK(edit->composition()->selection_end == preedit.size());
+    CHECK(edit->value().empty());
+
+    push(editing);
     SDL_Event committed {};
     committed.type = SDL_EVENT_TEXT_INPUT;
     committed.text.windowID = window_id;

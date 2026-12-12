@@ -339,6 +339,13 @@ P3.3b1 已补（2026-11-02）：
 
 - 预编辑 inline 绘制：`EditableText` 用一份视觉文本（value + composition）驱动布局与绘制，
   组合文本有下划线，组合期间占位符不再遮住 preedit；提交/取消后视觉文本恢复为 value。
+- SDL 编辑事件和文本会话的选区使用 Unicode 码点下标，区间左闭右开。
+  `EditableText::text_input_set_composition()` 将两个端点转换为 UTF-8 字节偏移后交给
+  `TextComposition`。例如“你好”中的第二个字对应码点区间 [1, 2)，字节区间 [3, 6)。
+  排版和密码掩码继续使用字节偏移。预编辑下划线逐行绘制，恰好落在软换行处的结束端点归前一行。
+- `TextField` 与 `TextArea` 在用户编辑提交后刷新绘制和无障碍值。预编辑期间保留已提交值，
+  密码用途仅发布对应的掩码。一次编辑的回调和订阅者读取同一份提交文本，视图仅在回调期间有效。
+  若回调格式化输入或启动下一段预编辑，原提交返回时保留回调写入的状态。
 - 视觉映射：caret、选区、指针命中和 caret 几何都经 value↔visual 映射；密码用途按 grapheme
   折叠为 `U+2022` 子弹字符，原始 value 与剪贴板/提交路径不变。
 - 回归：`widget` 覆盖 inline composition 提交、密码掩码显示、`TextField` 掩码绘制与
@@ -349,6 +356,8 @@ P3.3b1 已补（2026-11-02）：
 - `ITextInputTarget::text_input_caret_area()` 返回编辑目标局部逻辑矩形；焦点节点通过
   `NanNode::text_input_caret_rect()` 将其映射到节点局部坐标。默认两者坐标相同；组合控件
   `TextField`/`TextArea` 覆写此入口，计入内边距、单行垂直居中与编辑区滚动。
+  `TextArea` 接受滚轮滚动后，重绘和输入区域查询保留手动位置。光标移动或用户编辑后
+  恢复跟随光标，内容或视口变化时将滚动量限制在有效范围内。
   编辑目标继续复用 `EditableText`，不另造 widget 专用平台通道。
 - `NanSceneTree::update_text_input_area(world_to_window, window)` 在最终布局后、绘制前调用：
   先刷新目标滚动，再将局部 caret 的四角经焦点节点 global transform 和宿主 viewport 映射，

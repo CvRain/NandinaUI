@@ -525,8 +525,15 @@ def is_disabled(build_options: dict[str, str], feature: str) -> bool:
 
 
 def syntax_check(
-    source: pathlib.Path, headers: list[str], flags: list[str], jobs: int
+    source: pathlib.Path, headers: list[str], build_dir: pathlib.Path, jobs: int
 ) -> list[str]:
+    flags = compile_flags(build_dir)
+    # Meson keeps launchers and fixed arguments in the host compiler's command vector.
+    # A standalone compilation database may not have Meson introspection metadata.
+    info = build_dir / "meson-info" / "intro-compilers.json"
+    compiler = ["c++"]
+    if info.is_file():
+        compiler = json.loads(info.read_text(encoding="utf-8"))["host"]["cpp"]["exelist"]
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="nandina-header-surface-") as directory:
         work = pathlib.Path(directory)
@@ -541,7 +548,8 @@ def syntax_check(
         def run(item: tuple[str, pathlib.Path]) -> tuple[str, str | None]:
             relative, unit = item
             result = subprocess.run(
-                ["c++", "-fsyntax-only", *flags, str(unit)],
+                [*compiler, "-fsyntax-only", *flags, str(unit)],
+                cwd=build_dir,
                 check=False,
                 capture_output=True,
                 text=True,
@@ -650,8 +658,8 @@ def main() -> int:
         if options.build_dir is None:
             problems.append("--build-dir is required for the standalone-include check")
         else:
-            flags = compile_flags(options.build_dir.resolve())
-            build_options = read_build_options(options.build_dir.resolve())
+            build_dir = options.build_dir.resolve()
+            build_options = read_build_options(build_dir)
             standalone: list[str] = []
             for relative in discovered:
                 entry = headers.get(relative, {})
@@ -662,7 +670,7 @@ def main() -> int:
                     print(f"skip (feature {feature} is disabled): {relative}")
                     continue
                 standalone.append(relative)
-            failures = syntax_check(source, standalone, flags, max(1, options.jobs))
+            failures = syntax_check(source, standalone, build_dir, max(1, options.jobs))
             for failure in failures:
                 problems.append(f"header is not independently includable:\n{failure}")
 

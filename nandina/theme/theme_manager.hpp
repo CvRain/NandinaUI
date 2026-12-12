@@ -26,6 +26,11 @@
 
 namespace nandina::theme
 {
+    namespace detail
+    {
+        struct StyleImport;
+    }
+
     /** Latest platform preference snapshot supplied by the application host. */
     struct SystemPreferences {
         ColorAppearance appearance = ColorAppearance::light;
@@ -174,7 +179,7 @@ namespace nandina::theme
         void require_idle() const;
 
     private:
-        friend struct StyleDocument;
+        friend struct detail::StyleImport;
         struct ObserverState;
         [[nodiscard]] auto evaluate_scheme_contrast(
             const ThemeSchemeContent& content,

@@ -340,6 +340,20 @@ text_size_px(scale, size)
   tools 8/8、release_check 8/8；Linux 13 页 CPU/SDF golden 各 13/13、0 差异；
   当前 GNOME 实测选中 `Google Sans Flex`、CJK 覆盖、mono `JetBrainsMono Nerd Font`。
 
+### 9.1 声明字体的资源与回退顺序
+
+内置字体族键为 `families/default-ui`，对应的资源键为 `fonts/default`。TOML 的
+`faces[].resource` 引用资源键，C++ 可直接取 `resource::builtin_default_font_key`。
+检查声明是否生效时，核对首个解析结果的资源和声明字重。系统 CJK 回退也能提供可用字形，
+仅判断结果非空会掩盖资源键错误。
+
+`FontFamilyRegistry::resolve()` 按请求族、默认族、默认回退族的顺序遍历各自的回退链。
+共享族保留首次深度优先访问的位置。例如 UI 依次回退到 Latin 和 CJK，两者又都回退到
+Symbols，解析顺序为 UI、Latin、Symbols、CJK。沿当前路径回到祖先时返回 `invalid_fallback`。
+
+字体族、别名或回退链更新后，`FontPipelineCache` 在下一次请求时丢弃旧缓存并重新解析。
+注册失败不影响缓存。调用方已持有的管线仍可使用，现有控件重新请求时才会取得新管线。
+
 ## 10. 后续（未实施）
 
 - **Step 2b 已收口（2026-11-12）**：默认组件配方消费 role 的尺寸与 leading/weight/slant，

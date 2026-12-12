@@ -35,6 +35,10 @@
 
 - **Linux 系统默认字体发现（2026-12-10，跨阶段字体基础批）**：`app/detail/desktop_font_preferences` 分层读取 GNOME/GTK、KDE 与纯 WM 偏好；`text/detail/fontconfig_api` 用 `dlopen` 接入 Fontconfig（零新增构建/链接依赖）解析族名、权重/斜体、`FC_FILE`/`FC_INDEX`、可变字体实例与受控 fallback；`font_family` 新增事务性 `apply_system_font_plan()`；公开 `DefaultFontPolicy` 默认 `legacy_builtin`、`for_process()` 默认 `system`，`page_probe` 与确定性测试显式 `legacy_builtin`，既有 26 条 Linux golden 保持 0 差异。详见 [SDK 表面](sdk_surface.md) 与 [排版尺度](typography_scale.md) 的系统字体章节。
 
+**2026-12-12 文本与输入修复（待审查）**：校正声明字体的资源键，允许共享回退族，
+调整主题发布与字体注册顺序。补齐跨行预编辑下划线和多字节字符的输入区域回归。
+阶段 4 的独立 Xorg、Windows 与候选窗实机验收仍单独跟踪。
+
 ### 阶段 3：人类友好文档与外部生态完善
 
 - 由维护者手工编写（AI 协作润色）`docs/references/`、`docs/guide/` 与 `docs/components/` 剩余 `🟡` 提纲的正文。

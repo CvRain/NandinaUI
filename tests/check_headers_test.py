@@ -110,6 +110,24 @@ class CompileFlagsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             headers.compile_flags(self.build / "absent")
 
+    def test_standalone_check_uses_the_host_cpp_command_from_meson(self):
+        self.write([])
+        info = self.build / "meson-info"
+        info.mkdir()
+        compiler = [sys.executable, "compiler wrapper.py", "--target=host"]
+        (info / "intro-compilers.json").write_text(
+            json.dumps({"host": {"cpp": {"exelist": compiler}}}), encoding="utf-8"
+        )
+        (self.build / "compiler wrapper.py").write_text(
+            "import json, pathlib, sys\n"
+            "pathlib.Path('args.json').write_text(json.dumps(sys.argv[1:]))\n",
+            encoding="utf-8",
+        )
+        failures = headers.syntax_check(self.root, ["widget.hpp"], self.build, jobs=1)
+        self.assertEqual(failures, [])
+        args = json.loads((self.build / "args.json").read_text(encoding="utf-8"))
+        self.assertEqual(args[:-1], ["--target=host", "-fsyntax-only", "-std=c++26"])
+
 
 class ModuleDependencyAndThirdPartyTests(unittest.TestCase):
     def setUp(self):
