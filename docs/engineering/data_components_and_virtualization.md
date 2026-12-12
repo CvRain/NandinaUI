@@ -685,15 +685,15 @@ public:
 
 `apply()` 语义（定稿）：
 
-- **批 2A 构造约束**：`SelectionBehavior::rows/columns` 在构造函数立即抛 `std::invalid_argument`，
-  避免构造成功却执行单元格语义；整行/整列随 DataTable 导航在后续批次交付。
+- 构造接受 `SelectionMode::{single, multiple}` 和 `SelectionBehavior::{cells, rows, columns}`，
+  非法枚举值抛 `std::invalid_argument`。行为决定选择单位，current 和 anchor 始终是单元格。
 - 身份存在性由 **DataTable 程序化入口**负责校验；`apply()` 只处理已验证身份。
 - `extent` 为空 → 视为 `{target}`；**非空 extent 不含 target → `std::invalid_argument`**（调用违约）。
 - extent 在存储前**去重并保留首次出现顺序**；`selected()` 保持该顺序。
 - `replace`：清空 → 选中 extent；current=target；anchor=target。
-- `toggle`：target 已选则移除，否则加入；current=target；anchor=target（Ctrl 单击）。
+- `toggle`：target 已选则移除整个单位，否则按 extent 顺序补入目标单位中未选的格子；current=target；anchor=target（Ctrl 单击）。
 - `extend`：选中集合替换为 extent（含两端）；current=target；**anchor 保持不变**（无 anchor 时取 target）。
-- `SelectionMode::single`：忽略 extent，只保留 target；单选的 toggle 对已选 target 做取消选中
+- `SelectionMode::single`：只保留 extent 中与 target 同单位的格子，anchor 跟随 target；单选的 toggle 对已选 target 做取消选中
   （selected 清空，current 与 anchor 仍落在 target）。
 - `clear_selection()` 清空 selected + anchor，保留 current；需要清除键盘游标时显式调
   `set_current(std::nullopt)`，避免“取消选中”意外丢失导航位置。
@@ -714,7 +714,16 @@ public:
   （强异常保证）。
 - `set_current()` 只服务键盘/程序化导航；`retain()` 只遍历已存储的选中/current/anchor，
   不要求视图物化或构造整张表的 `CellId` universe。两者都按实际变化幂等发事件。
-- 行为：首批只实现 `cells`（单元格 → 行 → 列按后续批次）；跨排序/过滤按身份稳定；隐藏列不在 universe。
+- `DataTable` 构造、`create` 和 `ui.make<DataTable>` 的末参默认为 `SelectionBehavior::cells`。
+  `rows` 按可见列顺序展开整行，单行开销 O(可见列数)；`columns` 按显示行顺序展开整列，
+  单列开销 O(显示行数)，包含视口外的行。Shift 范围按显示行优先展开，覆盖另一轴的全部可选格。
+- 程序化空 extent、单选或 toggle 只展开目标单位；多选 replace/extend 按输入中单位首次出现顺序
+  逐个补全。`selection_behavior()` 返回当前行为，`selected_rows()` 和 `selected_columns()`
+  按 `selected()` 首次出现顺序返回去重身份。
+- 结构变更裁掉失效身份，再为仍有格子存活的单位补齐新格，一次提交；纯排序保持原序，不发选择事件。
+  回归覆盖见 `data-view-protocol`、`data-table-3b` 和 `data-public-api`。
+- 结构变更期间选择事件的订阅者若抛异常，DataTable 仍先完成导航形状、可见窗口与表头同步，
+  再把异常抛回触发方（如 `notify_reset()` 的调用者）；选择已提交，视图不与之失步，后续交互照常刷新。
 - **DataTable 程序化入口**：默认构造为 `SelectionMode::multiple`（内部构造可传 mode）；对外只暴露
   const 选择投影，写入口为 `apply_selection()`/`set_current_cell()`/`clear_selection()`。前者在调用
   `TableSelectionModel::apply()` 前校验 target 与完整 extent 的行身份及可见列；未知身份返回 false，

@@ -41,14 +41,16 @@ namespace nandina::widget
         explicit DataTable(
             const widget::BuildContext& ui,
             std::vector<DataTableColumn> columns = {},
-            SelectionMode selection_mode = SelectionMode::multiple
+            SelectionMode selection_mode = SelectionMode::multiple,
+            SelectionBehavior selection_behavior = SelectionBehavior::cells
         );
         ~DataTable() override;
 
         [[nodiscard]] static auto create(
             const widget::BuildContext& ui,
             std::vector<DataTableColumn> columns = {},
-            SelectionMode selection_mode = SelectionMode::multiple
+            SelectionMode selection_mode = SelectionMode::multiple,
+            SelectionBehavior selection_behavior = SelectionBehavior::cells
         ) -> std::shared_ptr<DataTable>;
 
         // ─── 模型 / 列 ──────────────────────────────────────────────────
@@ -78,6 +80,9 @@ namespace nandina::widget
 
         // ─── 选择 / 导航 ─────────────────────────────────────────────────
         [[nodiscard]] auto selection() const noexcept -> const TableSelectionModel&;
+        [[nodiscard]] auto selection_behavior() const noexcept -> SelectionBehavior;
+        [[nodiscard]] auto selected_rows() const -> std::vector<RowId>;
+        [[nodiscard]] auto selected_columns() const -> std::vector<ColumnId>;
         [[nodiscard]] auto selection_changed() const noexcept -> const reactive::Event<>&;
         void set_on_selection_changed(std::function<void()> callback);
         [[nodiscard]] auto navigation() const noexcept -> const GridNavigation&;
@@ -182,7 +187,13 @@ namespace nandina::widget
         cell_at_display(std::size_t display_row, std::size_t visible_column) const
             -> std::optional<CellId>;
         [[nodiscard]] auto display_index_of(const CellId& cell) const -> std::optional<ModelIndex>;
-        /// 以显示序展开 anchor→target 的矩形 extent（cells 行为）。
+        [[nodiscard]] auto unit_extent(const CellId& target) const -> std::vector<CellId>;
+        [[nodiscard]] auto expand_programmatic_extent(
+            SelectionOp op,
+            const CellId& target,
+            std::span<const CellId> extent
+        ) const -> std::vector<CellId>;
+        /// 以显示序展开 anchor→target 的矩形、整行或整列。
         [[nodiscard]] auto extent_between(const CellId& anchor, const CellId& target) const
             -> std::vector<CellId>;
         /// body 局部坐标 → 单元格身份；表头/窗口外/列外返回 nullopt。

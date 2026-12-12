@@ -99,9 +99,15 @@ namespace nandina::widget
         [[nodiscard]] static auto make(
             const BuildContext& ui,
             std::vector<DataTableColumn> columns = {},
-            const SelectionMode selection_mode = SelectionMode::multiple
+            const SelectionMode selection_mode = SelectionMode::multiple,
+            const SelectionBehavior selection_behavior = SelectionBehavior::cells
         ) -> authoring::NodeBuilder<DataTable> {
-            return authoring::make<DataTable>(ui, std::move(columns), selection_mode);
+            return authoring::make<DataTable>(
+                ui,
+                std::move(columns),
+                selection_mode,
+                selection_behavior
+            );
         }
     };
 

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -119,13 +120,15 @@ namespace
         Fixture& fixture,
         TestModel& model,
         const std::size_t rows = 100,
-        const widget::SelectionMode mode = widget::SelectionMode::multiple
+        const widget::SelectionMode mode = widget::SelectionMode::multiple,
+        const widget::SelectionBehavior behavior = widget::SelectionBehavior::cells
     ) -> std::shared_ptr<widget::DataTable> {
         model.reset(make_names(rows), 1);
         auto table = widget::DataTable::create(
             fixture.ui,
             {name_column(widget::SortStrategy::local), kind_column()},
-            mode
+            mode,
+            behavior
         );
         table->set_model(std::shared_ptr<widget::IRowModel>(&model, [](widget::IRowModel*) {}));
         return table;
@@ -574,4 +577,185 @@ TEST_CASE(
     );
     CHECK(table->selection().selected().empty());
     CHECK_FALSE(table->selection().current().has_value());
+}
+
+TEST_CASE(
+    "DataTable selects whole units from pointer and keyboard",
+    "[data-table][3b][selection-behavior]"
+) {
+    using namespace widget;
+    using Key = foundation::LogicalKey;
+    for (const auto behavior: {SelectionBehavior::rows, SelectionBehavior::columns}) {
+        Fixture fixture;
+        TestModel model;
+        const bool rows = behavior == SelectionBehavior::rows;
+        const auto first = cell(1, "name");
+        const auto next = rows ? cell(2, "name") : cell(1, "kind");
+        const auto direction = rows ? Key::down : Key::right;
+        const std::vector unit = rows ? std::vector {first, cell(1, "kind")}
+                                      : std::vector {first, cell(2, "name"), cell(3, "name")};
+        const std::vector range {first, cell(1, "kind"), cell(2, "name"), cell(2, "kind")};
+        auto expected = range;
+        if (!rows) {
+            expected.push_back(cell(3, "name"));
+            expected.push_back(cell(3, "kind"));
+        }
+        {
+            auto table = make_table(fixture, model, 3, SelectionMode::multiple, behavior);
+            auto tree = mount(fixture, table);
+            click_cell(*tree, table, unit.back());
+            CHECK(table->selection().selected() == unit);
+            for (const auto& id: unit) {
+                auto* label = static_cast<Label*>(table->cell_node(id));
+                REQUIRE(label != nullptr);
+                CHECK(label->color_token() == theme::ColorToken::accent_foreground);
+            }
+            click_cell(*tree, table, first, {.ctrl = true});
+            CHECK(table->selection().selected().empty());
+            click_cell(*tree, table, first, {.ctrl = true});
+            CHECK(table->selection().selected() == unit);
+            click_cell(*tree, table, next, {.shift = true});
+            CHECK(table->selection().selected() == expected);
+            click_cell(*tree, table, first);
+            press_key(*tree, direction, {.shift = true});
+            CHECK(table->selection().selected() == expected);
+        }
+        {
+            auto table = make_table(fixture, model, 3, SelectionMode::single, behavior);
+            auto tree = mount(fixture, table);
+            tree->set_focus(table.get());
+            press_key(*tree, direction);
+            CHECK(table->selection().selected() == unit);
+            press_key(*tree, direction);
+            CHECK(table->selection().is_selected(next));
+            CHECK_FALSE(table->selection().is_selected(first));
+            CHECK(table->selection().selected().size() == unit.size());
+        }
+    }
+}
+
+TEST_CASE("DataTable retains units in identity order", "[data-table][3b][selection-behavior]") {
+    using namespace widget;
+    for (const auto behavior: {SelectionBehavior::rows, SelectionBehavior::columns}) {
+        Fixture fixture;
+        TestModel model;
+        auto table = make_table(fixture, model, 2, SelectionMode::multiple, behavior);
+        const auto target = cell(2, "kind");
+        REQUIRE(table->apply_selection(SelectionOp::replace, target));
+        CHECK(table->selection().selected().size() == 2);
+        const std::vector extent {target, cell(1, "name"), target};
+        REQUIRE(table->apply_selection(SelectionOp::replace, target, extent));
+        CHECK(table->selection().selected().size() == 4);
+        const bool rows = behavior == SelectionBehavior::rows;
+        CHECK(
+            table->selected_rows() == std::vector {RowId {rows ? 2U : 1U}, RowId {rows ? 1U : 2U}}
+        );
+        CHECK(
+            table->selected_columns()
+            == std::vector {column_id(rows ? "name" : "kind"), column_id(rows ? "kind" : "name")}
+        );
+        const auto before = table->selection().selected();
+        int changes = 0;
+        table->set_on_selection_changed([&changes] { ++changes; });
+        CHECK_FALSE(table->apply_selection(SelectionOp::replace, cell(99, "name")));
+        REQUIRE(table->set_sort(
+            SortSpec {.column = column_id("name"), .direction = SortDirection::descending}
+        ));
+        CHECK(table->selection().selected() == before);
+        CHECK(changes == 0);
+        if (rows) {
+            auto extra = kind_column();
+            extra.id = column_id("extra");
+            table->set_columns({name_column(SortStrategy::local), kind_column(), extra});
+            CHECK(changes == 1);
+            CHECK(table->selection().is_selected(cell(1, "extra")));
+            extra.visible = false;
+            table->set_columns({name_column(SortStrategy::local), kind_column(), extra});
+            CHECK(changes == 2);
+            CHECK(table->selection().selected() == before);
+        }
+        else {
+            model.reset(make_names(3), 1);
+            CHECK(changes == 1);
+            CHECK(table->selection().is_selected(cell(3, "kind")));
+        }
+        auto hidden = kind_column();
+        hidden.visible = false;
+        table->set_columns({name_column(SortStrategy::local), hidden});
+        CHECK(table->selected_columns() == std::vector {column_id("name")});
+        CHECK_FALSE(table->selection().current().has_value());
+        CHECK_FALSE(table->selection().anchor().has_value());
+        const auto retained = table->selection().selected();
+        CHECK_FALSE(table->apply_selection(SelectionOp::replace, cell(1, "name"), extent));
+        CHECK(table->selection().selected() == retained);
+        table->set_on_selection_changed([&table] { table.reset(); });
+        REQUIRE(table->apply_selection(SelectionOp::toggle, cell(1, "name")));
+        CHECK_FALSE(table);
+    }
+}
+
+TEST_CASE(
+    "DataTable single mode shift click selects only the target unit",
+    "[data-table][3b][selection-behavior]"
+) {
+    using namespace widget;
+    for (const auto behavior: {SelectionBehavior::rows, SelectionBehavior::columns}) {
+        Fixture fixture;
+        TestModel model;
+        const bool rows = behavior == SelectionBehavior::rows;
+        auto table = make_table(fixture, model, 3, SelectionMode::single, behavior);
+        auto tree = mount(fixture, table);
+        const auto first = cell(1, "name");
+        const auto target = rows ? cell(3, "name") : cell(1, "kind");
+        const std::vector expected = rows ? std::vector {target, cell(3, "kind")}
+                                          : std::vector {target, cell(2, "kind"), cell(3, "kind")};
+        click_cell(*tree, table, first);
+        click_cell(*tree, table, target, {.shift = true});
+        CHECK(table->selection().selected() == expected);
+        CHECK_FALSE(table->selection().is_selected(first));
+        CHECK(table->selection().current() == target);
+    }
+}
+
+TEST_CASE(
+    "DataTable finishes derived sync when a selection subscriber throws",
+    "[data-table][3b][selection-behavior][exception]"
+) {
+    using namespace widget;
+    for (const auto behavior:
+         {SelectionBehavior::cells, SelectionBehavior::rows, SelectionBehavior::columns})
+    {
+        Fixture fixture;
+        TestModel model;
+        auto table = make_table(fixture, model, 3, SelectionMode::multiple, behavior);
+        auto tree = mount(fixture, table);
+        click_cell(*tree, table, cell(2, "name"));
+        REQUIRE(table->selection().is_selected(cell(2, "name")));
+        REQUIRE(table->navigation().current().has_value());
+
+        bool armed = true;
+        table->set_on_selection_changed([&armed] {
+            if (armed) {
+                throw std::runtime_error("subscriber failure");
+            }
+        });
+        // The reset drops every selected identity; the subscriber throws from inside the
+        // selection commit, but navigation, the realized window and the header must still
+        // reflect the new model before the failure reaches the caller.
+        CHECK_THROWS_AS(model.reset(make_names(4), 10), std::runtime_error);
+        CHECK(table->selection().selected().empty());
+        CHECK_FALSE(table->selection().current().has_value());
+        CHECK_FALSE(table->navigation().current().has_value());
+        CHECK(table->cell_node(cell(10, "name")) != nullptr);
+        CHECK(table->cell_node(cell(2, "name")) == nullptr);
+
+        // The selection-update guard is released: later interaction refreshes cell states.
+        armed = false;
+        const auto next = cell(11, "kind");
+        click_cell(*tree, table, next);
+        CHECK(table->selection().is_selected(next));
+        auto* label = static_cast<Label*>(table->cell_node(next));
+        REQUIRE(label != nullptr);
+        CHECK(label->color_token() == theme::ColorToken::accent_foreground);
+    }
 }

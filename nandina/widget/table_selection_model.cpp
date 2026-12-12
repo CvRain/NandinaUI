@@ -13,11 +13,51 @@ namespace nandina::widget
     ):
         mode_(mode),
         behavior_(behavior) {
-        if (behavior_ != SelectionBehavior::cells) {
-            throw std::invalid_argument(
-                "TableSelectionModel supports only SelectionBehavior::cells in batch 2A"
-            );
+        if (mode != SelectionMode::single && mode != SelectionMode::multiple) {
+            throw std::invalid_argument("Invalid table selection mode");
         }
+        if (behavior != SelectionBehavior::cells && behavior != SelectionBehavior::rows
+            && behavior != SelectionBehavior::columns)
+        {
+            throw std::invalid_argument("Invalid table selection behavior");
+        }
+    }
+
+    auto TableSelectionModel::same_unit(const CellId& lhs, const CellId& rhs) const -> bool {
+        if (behavior_ == SelectionBehavior::rows) {
+            return lhs.row == rhs.row;
+        }
+        if (behavior_ == SelectionBehavior::columns) {
+            return lhs.column == rhs.column;
+        }
+        return lhs == rhs;
+    }
+
+    auto TableSelectionModel::extract_unit(
+        const CellId& target,
+        const std::span<const CellId> normalized
+    ) const -> std::vector<CellId> {
+        if (behavior_ == SelectionBehavior::cells) {
+            return {target};
+        }
+        std::vector<CellId> unit;
+        for (const auto& cell: normalized) {
+            if (same_unit(cell, target)) {
+                unit.push_back(cell);
+            }
+        }
+        return unit;
+    }
+
+    void TableSelectionModel::replace_state(
+        std::vector<CellId> next_selected,
+        std::optional<CellId> next_current,
+        std::optional<CellId> next_anchor
+    ) {
+        if (!next_selected.empty()) {
+            next_selected = normalize_extent(next_selected.front(), next_selected);
+        }
+        commit(std::move(next_selected), std::move(next_current), std::move(next_anchor));
     }
 
     auto TableSelectionModel::behavior() const noexcept -> SelectionBehavior {
@@ -150,41 +190,33 @@ namespace nandina::widget
             throw std::invalid_argument("TableSelectionModel extent must contain the target cell");
         }
 
+        auto normalized = normalize_extent(target, extent);
         std::vector<CellId> next_selected;
-        std::optional<CellId> next_anchor;
+        std::optional<CellId> next_anchor = target;
         if (mode_ == SelectionMode::single) {
-            // 单选：忽略 extent，只保留 target；toggle 对已选 target 做取消选中。
-            // anchor 始终是 shift 起点（可指向未选中单元），取消选中时同样落到 target。
-            if (op == SelectionOp::toggle && is_selected(target)) {
-                next_selected = {};
+            if (op != SelectionOp::toggle || !is_selected(target)) {
+                next_selected = extract_unit(target, normalized);
+            }
+        }
+        else if (op == SelectionOp::toggle) {
+            next_selected = selected_;
+            if (is_selected(target)) {
+                std::erase_if(next_selected, [&](const CellId& cell) {
+                    return same_unit(cell, target);
+                });
             }
             else {
-                next_selected = {target};
+                for (const auto& cell: extract_unit(target, normalized)) {
+                    if (!is_selected(cell)) {
+                        next_selected.push_back(cell);
+                    }
+                }
             }
-            next_anchor = target;
         }
         else {
-            switch (op) {
-                case SelectionOp::replace:
-                    next_selected = normalize_extent(target, extent);
-                    next_anchor = target;
-                    break;
-                case SelectionOp::toggle:
-                    next_selected = selected_;
-                    if (is_selected(target)) {
-                        std::erase(next_selected, target);
-                    }
-                    else {
-                        next_selected.push_back(target);
-                    }
-                    next_anchor = target;
-                    break;
-                case SelectionOp::extend:
-                    next_selected = normalize_extent(target, extent);
-                    next_anchor = anchor_.has_value() ? anchor_ : std::optional<CellId>(target);
-                    break;
-                default:
-                    throw std::invalid_argument("TableSelectionModel apply operation is invalid");
+            next_selected = std::move(normalized);
+            if (op == SelectionOp::extend) {
+                next_anchor = anchor_.value_or(target);
             }
         }
         // current 始终跟随操作目标（键盘/程序化入口），与 anchor 的"shift 起点"职责分离。
