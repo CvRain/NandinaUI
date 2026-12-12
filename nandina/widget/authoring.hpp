@@ -28,6 +28,7 @@
 #include "visual_property.hpp"
 
 #include <concepts>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -513,6 +514,40 @@ namespace nandina::widget::authoring
             requires requires(Node& node) { node.set_step(step); }
         {
             node_->set_step(step);
+            return *this;
+        }
+
+        auto show_value_label(bool show) -> NodeBuilder&
+            requires requires(Node& node) { node.set_show_value_label(show); }
+        {
+            node_->set_show_value_label(show);
+            return *this;
+        }
+
+        auto value_formatter(std::function<std::string(float)> formatter) -> NodeBuilder&
+            requires requires(Node& node) { node.set_value_formatter(std::move(formatter)); }
+        {
+            if (formatter && callback_lifetime_) {
+                formatter = [lifetime = *callback_lifetime_,
+                             fn = std::move(formatter)](float value) {
+                    return lifetime.expired() ? std::format("{:.6g}", value) : fn(value);
+                };
+            }
+            node_->set_value_formatter(std::move(formatter));
+            return *this;
+        }
+
+        auto value_suffix(std::string suffix) -> NodeBuilder&
+            requires requires(Node& node) { node.set_value_suffix(std::move(suffix)); }
+        {
+            node_->set_value_suffix(std::move(suffix));
+            return *this;
+        }
+
+        auto wheel_enabled(bool on) -> NodeBuilder&
+            requires requires(Node& node) { node.set_wheel_enabled(on); }
+        {
+            node_->set_wheel_enabled(on);
             return *this;
         }
 
