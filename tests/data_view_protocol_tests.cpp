@@ -198,16 +198,46 @@ TEST_CASE(
     CHECK(model.selected().empty());
 
     CHECK_THROWS_AS(
-        widget::TableSelectionModel(widget::SelectionMode::single, widget::SelectionBehavior::rows),
+        widget::TableSelectionModel(static_cast<widget::SelectionMode>(99)),
         std::invalid_argument
     );
     CHECK_THROWS_AS(
         widget::TableSelectionModel(
             widget::SelectionMode::multiple,
-            widget::SelectionBehavior::columns
+            static_cast<widget::SelectionBehavior>(99)
         ),
         std::invalid_argument
     );
+}
+
+TEST_CASE("table selection operates on complete units", "[data-view][protocol][selection]") {
+    using namespace widget;
+    const auto target = cell(1, "a");
+    const auto other = cell(2, "b");
+    for (const auto behavior: {SelectionBehavior::rows, SelectionBehavior::columns}) {
+        const auto peer = behavior == SelectionBehavior::rows ? cell(1, "b") : cell(2, "a");
+        const std::vector extent {other, peer, target, peer};
+        TableSelectionModel single(SelectionMode::single, behavior);
+        for (const auto op: {SelectionOp::replace, SelectionOp::extend}) {
+            single.apply(op, target, extent);
+            CHECK(single.selected() == std::vector {peer, target});
+            single.apply(SelectionOp::toggle, peer, extent);
+            CHECK(single.selected().empty());
+        }
+        TableSelectionModel multiple(SelectionMode::multiple, behavior);
+        multiple.apply(SelectionOp::replace, other, {});
+        multiple.apply(SelectionOp::toggle, target, extent);
+        CHECK(multiple.selected() == std::vector {other, peer, target});
+        multiple.apply(SelectionOp::toggle, peer, extent);
+        CHECK(multiple.selected() == std::vector {other});
+        int changes = 0;
+        auto sub = multiple.changed().subscribe([&changes] { ++changes; });
+        multiple.apply(SelectionOp::extend, target, extent);
+        multiple.apply(SelectionOp::extend, target, extent);
+        CHECK(multiple.anchor() == peer);
+        CHECK(multiple.selected() == std::vector {other, peer, target});
+        CHECK(changes == 1);
+    }
 }
 
 TEST_CASE("table selection replace normalizes extent", "[data-view][protocol][selection]") {

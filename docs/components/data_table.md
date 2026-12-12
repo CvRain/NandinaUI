@@ -108,6 +108,9 @@ protected:
   `notify_reset()`；也可用 `set_on_sort_requested()` 安装便捷回调。
 - `sort_changed()` / `set_on_sort_changed()`：排序状态变化（`local` / `external` / 清除 /
   `set_columns` 移除已排序列）提交后触发，订阅方读取 `sort_spec()`。
+- 构造、`create()` 和 `ui.make<DataTable>()` 可在 `SelectionMode` 后传入 `SelectionBehavior`。
+  默认 `cells` 选择单元格，`rows` 选择整行可见列，`columns` 选择整列显示行。
+  `selection_behavior()` 返回当前行为，`selected_rows()` / `selected_columns()` 按选中格首次出现顺序返回去重身份。
 - `selection()` 是按 `CellId` 的身份选择；`selection_changed()` / `set_on_selection_changed()`
   直接转发选择变更事件；`current`/`anchor` 不是第二个选择事实。
 - `apply_selection()`、`set_current_cell()` 只接受当前模型中存在的可见单元格身份；未知身份返回

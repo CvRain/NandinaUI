@@ -220,6 +220,23 @@ TEST_CASE("authors can define typed item and header delegates", "[data][public-a
     column.header_delegate = std::make_shared<PublicHeaderDelegate>();
 
     std::vector<widget::DataTableColumn> columns {std::move(column)};
+    auto rows = fixture.ui
+                    .make<widget::DataTable>(
+                        columns,
+                        widget::SelectionMode::single,
+                        widget::SelectionBehavior::rows
+                    )
+                    .build();
+    CHECK(rows->selection_behavior() == widget::SelectionBehavior::rows);
+    CHECK(rows->selected_rows().empty());
+    auto by_column = widget::DataTable::create(
+        fixture.ui,
+        columns,
+        widget::SelectionMode::multiple,
+        widget::SelectionBehavior::columns
+    );
+    CHECK(by_column->selection_behavior() == widget::SelectionBehavior::columns);
+    CHECK(by_column->selected_columns().empty());
     auto table =
         fixture.ui.make<widget::DataTable>(std::move(columns), widget::SelectionMode::multiple)
             .build();
