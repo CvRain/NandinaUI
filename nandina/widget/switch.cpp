@@ -6,6 +6,7 @@
 
 #include "internal/text_style_bridge.hpp"
 
+#include "../foundation/motion/behavior.hpp"
 #include "../render/draw_context.hpp"
 #include "../theme/theme_manager.hpp"
 #include "primitives/box_painter.hpp"
@@ -17,12 +18,10 @@
 
 namespace nandina::widget
 {
-    namespace
-    {} // namespace
-
     Switch::Switch(std::string label, const bool checked, theme::NanTheme theme):
         text_(std::move(label)),
-        checked_(checked) {
+        checked_(checked),
+        thumb_position_(*this, checked ? 1.0F : 0.0F, scene::DirtyFlags::paint) {
         system_ = theme::design_system_shared_from_theme(theme);
         theme_view_ = theme;
         apply_metrics();
@@ -48,6 +47,13 @@ namespace nandina::widget
         if (checked_ == checked) {
             return;
         }
+        const float target = checked ? 1.0F : 0.0F;
+        // 进出树回调仍能访问树。同帧反向也可能已经在目标位置。
+        const bool animate = is_tree_ready() && *thumb_position_.value() != target;
+        const float duration =
+            animate ? resolved_style(visual_state(), checked).thumb_transition_duration : 0.0F;
+        thumb_position_.set_behavior(motion::Behavior<float> {duration});
+        thumb_position_.set(target);
         checked_ = checked;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
@@ -60,9 +66,11 @@ namespace nandina::widget
         if (disabled()) {
             return;
         }
-        set_checked(!checked_);
-        if (on_change_) {
-            on_change_(checked_);
+        const auto self = weak_from_this().lock();
+        const bool next = !checked_;
+        set_checked(next);
+        if (auto callback = on_change_) {
+            callback(next);
         }
         checked_changed_.emit(checked_);
     }
@@ -109,12 +117,12 @@ namespace nandina::widget
     }
 
     auto Switch::resolved_style() const -> theme::ResolvedSwitchStyle {
-        return resolved_style(visual_state());
+        return resolved_style(visual_state(), checked_);
     }
 
-    auto Switch::resolved_style(const theme::SwitchVisualState state) const
+    auto Switch::resolved_style(const theme::SwitchVisualState state, const bool checked) const
         -> theme::ResolvedSwitchStyle {
-        auto style = theme::resolve_switch(*system_, appearance_, checked_, state);
+        auto style = theme::resolve_switch(*system_, appearance_, checked, state);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -159,8 +167,32 @@ namespace nandina::widget
     }
 
     void Switch::on_draw(render::DrawContext& context) {
-        const auto style = resolved_style();
+        auto style = resolved_style();
         const auto world = render::world_bounds_from_local(context.world_transform(), local_rect());
+        const auto thumb_edge = [&](const theme::ResolvedSwitchMetrics& metrics, bool checked) {
+            const float size = context.logical_to_screen(metrics.thumb_size);
+            const float inset = (context.logical_to_screen(metrics.track_height) - size) * 0.5F;
+            return checked
+                ? world.get_left() + context.logical_to_screen(metrics.track_width) - inset - size
+                : world.get_left() + inset;
+        };
+        float thumb_left = thumb_edge(style.metrics, checked_);
+        const float position = *thumb_position_.value();
+        if (position != *thumb_position_.target()) {
+            // checked 规则可以改变行程。两端分别计算左缘，反向时只改变目标。
+            const auto other = resolved_style(visual_state(), !checked_);
+            const auto& off = checked_ ? other : style;
+            const auto& on = checked_ ? style : other;
+            thumb_left =
+                std::lerp(thumb_edge(off.metrics, false), thumb_edge(on.metrics, true), position);
+            style.track.fill = off.track.fill.mix(on.track.fill, position);
+            style.metrics.track_width =
+                std::lerp(off.metrics.track_width, on.metrics.track_width, position);
+            style.metrics.track_height =
+                std::lerp(off.metrics.track_height, on.metrics.track_height, position);
+            style.metrics.thumb_size =
+                std::lerp(off.metrics.thumb_size, on.metrics.thumb_size, position);
+        }
         const float opacity = context.opacity();
         const float track_width = context.logical_to_screen(style.metrics.track_width);
         const float track_height = context.logical_to_screen(style.metrics.track_height);
@@ -173,8 +205,6 @@ namespace nandina::widget
 
         // 拇指：贴轨道内壁，未勾选靠左、勾选靠右。
         const float padding = (track_height - thumb_size) * 0.5F;
-        const float thumb_left =
-            checked_ ? track.get_right() - padding - thumb_size : track.get_left() + padding;
         const auto thumb =
             foundation::NanRect::from_xywh(thumb_left, track_top + padding, thumb_size, thumb_size);
         primitives::BoxPainter::paint(context, thumb, style.thumb, opacity);
@@ -190,7 +220,7 @@ namespace nandina::widget
         if (focused() && !disabled() && primitives::focus_hint_visible(*this)) {
             // 焦点环按 focused 状态独立解析：hovered / pressed / dragging 只决定控件的
             // 指针反馈，不能把键盘焦点提示吃掉。
-            const auto focused_style = resolved_style(theme::SwitchVisualState::focused);
+            const auto focused_style = resolved_style(theme::SwitchVisualState::focused, checked_);
             primitives::FocusRingPainter::paint(
                 context,
                 track,

@@ -6,6 +6,7 @@
 #define NANDINA_EXPERIMENT_WIDGET_SWITCH_HPP
 
 #include "../reactive/event.hpp"
+#include "../scene/property_endpoint.hpp"
 #include "../theme/design_system.hpp"
 #include "primitives/pressable.hpp"
 #include "primitives/text.hpp"
@@ -34,6 +35,7 @@ namespace nandina::widget
 
         void set_label(std::string label);
         [[nodiscard]] auto label() const -> std::string_view;
+        /// 静默更新逻辑状态。树内滑块从当前显示位置过渡，初值与离树写入直接到位。
         void set_checked(bool checked);
         [[nodiscard]] auto checked() const -> bool;
         void toggle();
@@ -70,7 +72,7 @@ namespace nandina::widget
     private:
         /// Resolve an explicit interaction state; the focus ring must not depend on the
         /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
-        [[nodiscard]] auto resolved_style(theme::SwitchVisualState state) const
+        [[nodiscard]] auto resolved_style(theme::SwitchVisualState state, bool checked) const
             -> theme::ResolvedSwitchStyle;
         void apply_metrics();
         void apply_text_style();
@@ -86,6 +88,7 @@ namespace nandina::widget
         /// set_theme(NanTheme) 整份覆盖后不再跟随系统切换。
         bool system_explicit_ = false;
         bool checked_ = false;
+        scene::PropertyEndpoint<float> thumb_position_;
         std::function<void(bool)> on_change_;
         reactive::Event<bool> checked_changed_;
     };

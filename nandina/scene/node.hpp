@@ -377,6 +377,10 @@ namespace nandina::scene
         virtual auto on_semantics_action(const semantics::ActionRequest& request) -> bool;
 
     protected:
+        /// True after this node and all its ancestors have returned from on_ready(),
+        /// until exit begins anywhere on that path.
+        [[nodiscard]] auto is_tree_ready() const noexcept -> bool;
+
         /// Internal: set the owning scene tree (called by NanSceneTree).
         void _set_tree(NanSceneTree* tree);
 
@@ -434,10 +438,10 @@ namespace nandina::scene
         semantics::Composition semantics_composition_ = semantics::Composition::automatic;
         std::optional<semantics::Properties> semantics_override_;
 
-        /// True once on_ready() has fired for the current tree membership.
-        /// Guards against double-ready when children are added during on_enter_tree().
-        /// Reset on exit_tree so a removed + re-added node readies again.
-        bool ready_notified_ = false;
+        /// Distinguish an in-progress callback from a completed mount without
+        /// notifying children added during on_enter_tree() twice.
+        enum class ReadyState : unsigned char { pending, notifying, ready };
+        ReadyState ready_state_ = ReadyState::pending;
 
         /// True when the last reparent() call had to be queued (tree traversal phase).
         bool reparent_deferred_ = false;

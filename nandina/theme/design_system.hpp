@@ -259,6 +259,9 @@ namespace nandina::theme
         TypeStyle label;
         FocusRingStyle focus;
         SwitchMetrics metrics;
+        /// 滑块和轨道填色共用短动效（秒），短行程内提供即时反馈。
+        ThemeScalar thumb_transition_duration =
+            ThemeScalar::token(ScalarToken::motion_short_duration);
     };
 
     /** Badge 配方：pill 容器 + 文本 + 度量（纯展示，无状态无交互）。 */
@@ -282,11 +285,14 @@ namespace nandina::theme
         CardMetrics metrics;
     };
 
-    /** ProgressBar 配方：轨道 + 填充 + 度量（确定性进度条，无交互）。 */
+    /** ProgressBar 配方：轨道 + 填充 + 度量（确定性与不定长进度共用）。 */
     using ProgressBarRecipe = struct ProgressBarRecipe {
         BoxStyle track;
         BoxStyle fill;
         ControlMetrics metrics;
+        /// 轨道占比和完整往返周期（秒）。循环指示比一次交互反馈更慢，独立于短动效 token。
+        ThemeScalar indeterminate_segment_fraction = ThemeScalar::literal(0.3F);
+        ThemeScalar indeterminate_period = ThemeScalar::literal(1.6F);
     };
 
     /**
@@ -800,6 +806,7 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_track_height;
         std::optional<ThemeScalar> metrics_thumb_size;
         std::optional<ThemeScalar> metrics_gap;
+        std::optional<ThemeScalar> thumb_transition_duration;
     };
 
     /** Badge 规则：无选择器（纯展示），覆盖容器 / 文本 / 度量字段。 */
@@ -844,6 +851,8 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_height;
         std::optional<ThemeScalar> metrics_min_height;
         std::optional<ThemeScalar> metrics_preferred_width;
+        std::optional<ThemeScalar> indeterminate_segment_fraction;
+        std::optional<ThemeScalar> indeterminate_period;
     };
 
     /** Spinner 规则：支持 disabled 选择器，覆盖指示环颜色 / 组件专属度量字段。 */
@@ -1326,6 +1335,7 @@ namespace nandina::theme
         ResolvedTypeStyle label;
         ResolvedFocusRing focus;
         ResolvedSwitchMetrics metrics;
+        float thumb_transition_duration = 0.0F;
     };
 
     using ResolvedBadgeStyle = struct ResolvedBadgeStyle {
@@ -1350,6 +1360,8 @@ namespace nandina::theme
         ResolvedBoxStyle track;
         ResolvedBoxStyle fill;
         ResolvedControlMetrics metrics;
+        float indeterminate_segment_fraction = 0.0F;
+        float indeterminate_period = 0.0F;
     };
 
     using ResolvedSpinnerMetrics = struct ResolvedSpinnerMetrics {

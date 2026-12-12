@@ -44,8 +44,8 @@
 | `ui.make<Switch>(label, checked = false)` | 声明式入口；支持 `.checked(bool)`、`.disabled(bool)`、`.on_change(...)` 及 `Pressable` 事件 builder |
 | `ui.make<Switch>(Signal<bool>& checked, label)` | 双向绑定声明式入口（同步 `set_checked` 与 `checked_changed`） |
 | `set_label(std::string)` / `label()` | 设置或查询右侧单行标签文本 |
-| `set_checked(bool)` / `checked()` | 静默设置（不触发事件）或查询开关状态（默认 `false`） |
-| `toggle()` | 非禁用时翻转 `checked()` 并触发 `on_change` 与 `checked_changed` |
+| `set_checked(bool)` / `checked()` | 静默设置或查询逻辑状态（默认 `false`）。挂载完成后更改会过渡。构建、进出树回调、离树设置与重新挂载直接显示终态 |
+| `toggle()` | 非禁用时立即翻转 `checked()` 并同步触发 `on_change` 与 `checked_changed` |
 | `set_disabled(bool)` / `disabled()` | 继承自 `Pressable`（禁用时清除悬停/按下/焦点） |
 | `set_on_change(std::function<void(bool)>)` / `checked_changed()` | 状态变化回调与 `const reactive::Event<bool>&` |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(SwitchRecipeRule)` / `visual_state()` / `resolved_style()` | 主题、实例覆盖与解析样式 |
@@ -61,7 +61,9 @@
 - 响应式事件：`checked_changed()`（`const reactive::Event<bool>&`）。
 - 双向绑定：`ui.make<widget::Switch>(checked_signal, label)`。
 
-<!-- TODO: 补充双向绑定示例。 -->
+用户激活时先更新 `checked()`，再调用 `on_change`。`checked_changed` 同步发送回调返回时的实际值，因此回调内用 `set_checked` 撤销切换时，双向绑定也会保留撤销后的值。程序写入与动画结束均不单独发出变更事件。
+
+每次挂载时，开关自身与全部祖先的 `on_ready()` 返回后才启用过渡。父节点可以在 `on_ready()` 内设置子开关的初值。离树回调中的写入直接到位，换树时沿用该值。
 
 ## 键盘与指针行为
 
@@ -76,7 +78,7 @@
 
 - `role`：`semantics::Role::switch_control`
 - `label`：当前 `label()`
-- `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`
+- `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`（立即反映目标值）
 - `actions`：`disabled() ? Action::none : (Action::activate | Action::focus)`；已覆写 `on_semantics_action()` 支持 `Action::activate`
 
 <!-- TODO: 补充无障碍实践说明。 -->
@@ -92,11 +94,16 @@
 | `label` | `foreground`、`TypographyRole::label`（14 px） | 单行标签 |
 | `focus` | `ring` / 默认 `0.0F`（`focused` 规则设为 `2.0F`） | 围绕轨道的焦点环 |
 | `metrics` | `track_width = 36.0F`、`track_height = 20.0F`、`thumb_size = 16.0F`、`gap = 8.0F`、`min_height = 32.0F` | 轨道、滑块与间距尺寸 |
+| `thumb_transition_duration` | `motion_short_duration`（`0.12F` 秒） | 目标状态的过渡时长，使用有限非负秒数，`0` 立即到位 |
+
+默认滑块行程为 16 px，120 ms 的短动效让这段位移可见并保持操作反馈紧凑。滑块左缘、滑块尺寸、轨道宽高和填色共用 `ease_in_out` 进度。两端几何与填色按当前主题和交互态分别解析。即使开、关两态的轨道宽度不同，中途反向也从当前显示位置重新计时。开启减弱动效会立即完成在途过渡，后续切换直接到位。
 
 实例级覆盖示例：
 
 ```cpp
-// TODO: set_override(...)
+control->set_override({
+    .thumb_transition_duration = theme::ThemeScalar::literal(0.2F),
+});
 ```
 
 ## 常见坑
@@ -113,5 +120,5 @@
 
 ## 已知空白
 
-- 滑块位置按 `checked()` 直接切换，暂无滑动过渡动画。
+- 标签样式、标签间距、滑块填色与焦点环样式随状态直接更新。
 - 标签仅支持单行截断（`TextOverflow::clip`、`max_lines = 1`）。
