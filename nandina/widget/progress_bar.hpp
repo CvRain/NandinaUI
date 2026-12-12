@@ -1,5 +1,5 @@
 //
-// widget/progress_bar - determinate progress bar (pure display, no interaction).
+// widget/progress_bar - determinate or indeterminate progress bar (pure display, no interaction).
 //
 
 #ifndef NANDINA_EXPERIMENT_WIDGET_PROGRESS_BAR_HPP
@@ -32,6 +32,10 @@ namespace nandina::widget
         void set_value(float value);
         [[nodiscard]] auto value() const -> float;
 
+        /// 不定长时仅显示循环段，value() 保留最近写入的进度，语义值为空。
+        void set_indeterminate(bool on);
+        [[nodiscard]] auto indeterminate() const -> bool;
+
         void set_disabled(bool disabled);
         [[nodiscard]] auto disabled() const -> bool;
 
@@ -45,6 +49,9 @@ namespace nandina::widget
         [[nodiscard]] auto resolved_style() const -> theme::ResolvedProgressBarStyle;
 
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
+        void on_process(float dt) override;
         auto on_draw(render::DrawContext& context) -> void override;
 
     protected:
@@ -55,6 +62,9 @@ namespace nandina::widget
     private:
         std::string label_;
         float value_ = 0.0F;
+        bool indeterminate_ = false;
+        bool reduced_motion_ = false;
+        double phase_ = 0.0; // 一次完整往返归一化到 [0, 1)
         bool disabled_ = false;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。
         std::shared_ptr<const theme::DesignSystem> system_;

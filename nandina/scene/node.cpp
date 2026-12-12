@@ -497,6 +497,15 @@ namespace nandina::scene
         return false;
     }
 
+    auto NanNode::is_tree_ready() const noexcept -> bool {
+        for (auto* node = this; node != nullptr; node = node->parent()) {
+            if (node->ready_state_ != ReadyState::ready) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     void NanNode::_set_tree(NanSceneTree* tree) {
         tree_ = tree;
     }
@@ -545,13 +554,18 @@ namespace nandina::scene
         }
         // Idempotent: a node added during on_enter_tree() is readied immediately by
         // add_child; the later top-level ready sweep must not fire on_ready twice.
-        if (!ready_notified_) {
-            ready_notified_ = true;
+        if (ready_state_ == ReadyState::pending) {
+            ready_state_ = ReadyState::notifying;
             on_ready();
+            // A callback can detach the node synchronously.
+            if (ready_state_ == ReadyState::notifying) {
+                ready_state_ = ReadyState::ready;
+            }
         }
     }
 
     void NanNode::_propagate_exit_tree() {
+        ready_state_ = ReadyState::pending;
         if (tree_ != nullptr) {
             tree_->animation_host().cancel_owner(*this);
         }
@@ -561,7 +575,6 @@ namespace nandina::scene
             child->_propagate_exit_tree();
         }
         tree_ = nullptr;
-        ready_notified_ = false; // Allow re-entry (remove + re-add) to fire ready again.
     }
 
     void NanNode::_propagate_process(const float dt) {
