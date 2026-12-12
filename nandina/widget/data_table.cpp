@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
@@ -33,6 +35,18 @@ namespace nandina::widget
 {
     namespace
     {
+        template<typename Id>
+        auto distinct_ids(std::span<const CellId> cells, Id CellId::* member) -> std::vector<Id> {
+            std::unordered_set<Id> seen;
+            std::vector<Id> result;
+            for (const auto& cell: cells) {
+                if (seen.insert(cell.*member).second) {
+                    result.push_back(cell.*member);
+                }
+            }
+            return result;
+        }
+
         /// 框架拥有的表头语义 wrapper（role=column_header + aria-sort）。视觉子节点由
         /// IHeaderDelegate 创建/更新；delegate 只替换视觉，不接管焦点/排序/语义。
         class HeaderCellHost final: public scene::NanControl {
@@ -455,10 +469,11 @@ namespace nandina::widget
     DataTable::DataTable(
         const widget::BuildContext& ui,
         std::vector<DataTableColumn> columns,
-        const SelectionMode selection_mode
+        const SelectionMode selection_mode,
+        const SelectionBehavior selection_behavior
     ):
         ui_(ui),
-        selection_(selection_mode, SelectionBehavior::cells) {
+        selection_(selection_mode, selection_behavior) {
         set_overflow(scene::ControlOverflow::clip);
         validate_columns(columns, nullptr);
         auto delegates = build_default_delegates(columns);
@@ -491,9 +506,15 @@ namespace nandina::widget
     auto DataTable::create(
         const widget::BuildContext& ui,
         std::vector<DataTableColumn> columns,
-        const SelectionMode selection_mode
+        const SelectionMode selection_mode,
+        const SelectionBehavior selection_behavior
     ) -> std::shared_ptr<DataTable> {
-        return std::make_shared<DataTable>(ui, std::move(columns), selection_mode);
+        return std::make_shared<DataTable>(
+            ui,
+            std::move(columns),
+            selection_mode,
+            selection_behavior
+        );
     }
 
     // ─── 列 / 模型校验 ──────────────────────────────────────────────────────
@@ -898,6 +919,18 @@ namespace nandina::widget
         return selection_;
     }
 
+    auto DataTable::selection_behavior() const noexcept -> SelectionBehavior {
+        return selection_.behavior();
+    }
+
+    auto DataTable::selected_rows() const -> std::vector<RowId> {
+        return distinct_ids(selection_.selected(), &CellId::row);
+    }
+
+    auto DataTable::selected_columns() const -> std::vector<ColumnId> {
+        return distinct_ids(selection_.selected(), &CellId::column);
+    }
+
     auto DataTable::selection_changed() const noexcept -> const reactive::Event<>& {
         return selection_.changed();
     }
@@ -938,7 +971,12 @@ namespace nandina::widget
         {
             return false;
         }
-        selection_.apply(op, std::move(target), extent);
+        if (selection_behavior() == SelectionBehavior::cells) {
+            selection_.apply(op, std::move(target), extent);
+        }
+        else {
+            selection_.apply(op, target, expand_programmatic_extent(op, target, extent));
+        }
         return true;
     }
 
@@ -1114,9 +1152,38 @@ namespace nandina::widget
         for (const auto index: visible_columns_) {
             visible.insert(columns_[index].id);
         }
-        selection_.retain([&rows, &visible](const CellId& cell) {
+        const auto keep = [&rows, &visible](const CellId& cell) {
             return rows.contains(cell.row) && visible.contains(cell.column);
-        });
+        };
+        if (selection_behavior() == SelectionBehavior::cells) {
+            selection_.retain(keep);
+            return;
+        }
+        // 先保留原序，再补全存活的选择单位，避免排序改变选择顺序。
+        std::vector<CellId> retained;
+        for (const auto& cell: selection_.selected()) {
+            if (keep(cell)) {
+                retained.push_back(cell);
+            }
+        }
+        if (!retained.empty()) {
+            const auto expanded =
+                expand_programmatic_extent(SelectionOp::replace, retained.front(), retained);
+            for (const auto& cell: expanded) {
+                if (!selection_.is_selected(cell)) {
+                    retained.push_back(cell);
+                }
+            }
+        }
+        auto current = selection_.current();
+        auto anchor = selection_.anchor();
+        if (current && !keep(*current)) {
+            current.reset();
+        }
+        if (anchor && !keep(*anchor)) {
+            anchor.reset();
+        }
+        selection_.replace_state(std::move(retained), std::move(current), std::move(anchor));
     }
 
     void DataTable::sync_navigation() {
@@ -1324,9 +1391,26 @@ namespace nandina::widget
             }
         }
         visible_columns_ = visible_column_indices();
-        updating_selection_ = true;
-        retain_selection();
-        updating_selection_ = false;
+        // retain_selection() may notify subscribers synchronously. A throwing subscriber must not
+        // skip the navigation/window/header sync below, otherwise the rendered cells stay out of
+        // step with the committed selection and display order. Finish the derived state first,
+        // then report the subscriber failure to the caller.
+        std::exception_ptr selection_failure;
+        {
+            struct SelectionUpdate {
+                bool& flag;
+                bool previous;
+                ~SelectionUpdate() {
+                    flag = previous;
+                }
+            } update {updating_selection_, std::exchange(updating_selection_, true)};
+            try {
+                retain_selection();
+            }
+            catch (...) {
+                selection_failure = std::current_exception();
+            }
+        }
         sync_navigation();
         refresh_window();
         if (header_) {
@@ -1339,6 +1423,9 @@ namespace nandina::widget
             header_->set_sort(sort_);
         }
         mark_layout_dirty();
+        if (selection_failure) {
+            std::rethrow_exception(selection_failure);
+        }
     }
 
     void DataTable::rebuild_all() {
@@ -1358,8 +1445,9 @@ namespace nandina::widget
             scroll_offset_ = 0.0F;
             pending_scroll_row_.reset();
             host_->reset_items();
-            selection_.retain([](const CellId&) { return false; });
-            navigation_.set_shape(0, visible_columns_.size());
+            // sync_derived() drops every selected cell (no model rows survive) under the
+            // selection-update guard and finishes navigation/header sync before rethrowing a
+            // subscriber failure, so no separate unguarded clear is issued here.
             sync_derived();
             return;
         }
@@ -1532,20 +1620,77 @@ namespace nandina::widget
         return std::nullopt;
     }
 
+    auto DataTable::unit_extent(const CellId& target) const -> std::vector<CellId> {
+        if (!model_ || pending_reset_ || selection_behavior() == SelectionBehavior::cells) {
+            return {target};
+        }
+        std::vector<CellId> cells;
+        if (selection_behavior() == SelectionBehavior::rows) {
+            cells.reserve(visible_columns_.size());
+            for (const auto index: visible_columns_) {
+                cells.push_back({.row = target.row, .column = columns_[index].id});
+            }
+        }
+        else {
+            cells.reserve(display_order_.size());
+            for (const auto index: display_order_) {
+                cells.push_back({.row = model_->row_id(index), .column = target.column});
+            }
+        }
+        if (cells.empty()) {
+            cells.push_back(target);
+        }
+        return cells;
+    }
+
+    auto DataTable::expand_programmatic_extent(
+        const SelectionOp op,
+        const CellId& target,
+        const std::span<const CellId> extent
+    ) const -> std::vector<CellId> {
+        if (extent.empty() || op == SelectionOp::toggle
+            || selection_.mode() == SelectionMode::single)
+        {
+            return unit_extent(target);
+        }
+        std::vector<CellId> cells;
+        if (selection_behavior() == SelectionBehavior::rows) {
+            for (const auto& row: distinct_ids(extent, &CellId::row)) {
+                std::ranges::move(
+                    unit_extent({.row = row, .column = target.column}),
+                    std::back_inserter(cells)
+                );
+            }
+        }
+        else {
+            for (const auto& column: distinct_ids(extent, &CellId::column)) {
+                std::ranges::move(
+                    unit_extent({.row = target.row, .column = column}),
+                    std::back_inserter(cells)
+                );
+            }
+        }
+        return cells;
+    }
+
     auto DataTable::extent_between(const CellId& anchor, const CellId& target) const
         -> std::vector<CellId> {
-        if (model_ == nullptr || pending_reset_) {
-            return {target};
+        if (!model_ || pending_reset_ || visible_columns_.empty() || display_order_.empty()) {
+            return unit_extent(target);
         }
         const auto from = display_index_of(anchor);
         const auto to = display_index_of(target);
-        if (!from.has_value() || !to.has_value()) {
-            return {target};
+        if (!from || !to) {
+            return unit_extent(target);
         }
-        const std::size_t row_begin = std::min(from->row, to->row);
-        const std::size_t row_end = std::max(from->row, to->row);
-        const std::size_t column_begin = std::min(from->column, to->column);
-        const std::size_t column_end = std::max(from->column, to->column);
+        const bool columns = selection_behavior() == SelectionBehavior::columns;
+        const bool rows = selection_behavior() == SelectionBehavior::rows;
+        const std::size_t row_begin = columns ? 0 : std::min(from->row, to->row);
+        const std::size_t row_end =
+            columns ? display_order_.size() - 1 : std::max(from->row, to->row);
+        const std::size_t column_begin = rows ? 0 : std::min(from->column, to->column);
+        const std::size_t column_end =
+            rows ? visible_columns_.size() - 1 : std::max(from->column, to->column);
         std::vector<CellId> cells;
         cells.reserve((row_end - row_begin + 1) * (column_end - column_begin + 1));
         for (std::size_t display_row = row_begin; display_row <= row_end; ++display_row) {
@@ -1596,7 +1741,7 @@ namespace nandina::widget
             return;
         }
         if (selection_.mode() == SelectionMode::single) {
-            selection_.apply(SelectionOp::replace, target, {});
+            selection_.apply(SelectionOp::replace, target, unit_extent(target));
             return;
         }
         selection_.set_current(target);
@@ -1627,7 +1772,7 @@ namespace nandina::widget
                 return false;
             }
             navigation_.set_current(ModelIndex {.row = visible_first_, .column = 0});
-            selection_.apply(SelectionOp::replace, *seed, {});
+            selection_.apply(SelectionOp::replace, *seed, unit_extent(*seed));
             scroll_to_row(visible_first_);
             return true;
         }
@@ -1694,10 +1839,10 @@ namespace nandina::widget
                 selection_.apply(SelectionOp::extend, *target, extent_between(anchor, *target));
             }
             else if (mods.ctrl && selection_.mode() != SelectionMode::single) {
-                selection_.apply(SelectionOp::toggle, *target, {});
+                selection_.apply(SelectionOp::toggle, *target, unit_extent(*target));
             }
             else {
-                selection_.apply(SelectionOp::replace, *target, {});
+                selection_.apply(SelectionOp::replace, *target, unit_extent(*target));
             }
             event.accept();
             return true;

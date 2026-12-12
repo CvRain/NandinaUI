@@ -1,8 +1,7 @@
 //
 // widget/table_selection_model — 二维单元格选择模型（experimental）。
 //
-// 身份用 CellId（RowId + ColumnId）；显示序矩形由视图展开成 extent 后传入。首批只实现
-// SelectionBehavior::cells：rows/columns 构造函数立即抛 invalid_argument。选择集合按
+// 身份用 CellId（RowId + ColumnId）；显示序矩形由视图展开成 extent 后传入。选择集合按
 // 「首次出现顺序」保存为有序 vector；私有成员索引保证 is_selected() O(1) 与 extent 去重。
 //
 
@@ -22,7 +21,7 @@
 
 namespace nandina::widget
 {
-    /// 二维选择行为：首批只实现单元格；整行/整列随 DataTable 导航一起交付。
+    /// 二维选择行为：单元格、整行或整列。
     enum class SelectionBehavior : std::uint8_t { cells, rows, columns };
 
     /// 一次选择操作。extent 由视图按显示序展开（矩形/整行/整列）。
@@ -55,7 +54,7 @@ namespace nandina::widget
         virtual void apply(SelectionOp op, CellId target, std::span<const CellId> extent) = 0;
     };
 
-    /// 2A 默认实现：单元格选择、单选/多选、current/anchor、同步 changed 事件。
+    /// 默认实现：按单元格、行或列选择、单选/多选、current/anchor、同步 changed 事件。
     ///
     /// 与 RowModelBase 一样禁止拷贝/移动：reactive::Event 的拷贝会共享订阅状态。
     class TableSelectionModel final: public ITableSelectionModel {
@@ -85,6 +84,17 @@ namespace nandina::widget
         void apply(SelectionOp op, CellId target, std::span<const CellId> extent) override;
 
     private:
+        friend class DataTable;
+        [[nodiscard]] auto same_unit(const CellId& lhs, const CellId& rhs) const -> bool;
+        [[nodiscard]] auto
+        extract_unit(const CellId& target, std::span<const CellId> normalized) const
+            -> std::vector<CellId>;
+        void replace_state(
+            std::vector<CellId> next_selected,
+            std::optional<CellId> next_current,
+            std::optional<CellId> next_anchor
+        );
+
         /// 提交 next 状态；只有选择集合真正变化时才重建 membership 索引并发事件。
         void commit(
             std::vector<CellId> next_selected,
