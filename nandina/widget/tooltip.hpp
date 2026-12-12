@@ -35,6 +35,8 @@ namespace nandina::widget
         enum class Placement {
             top,
             bottom,
+            left,
+            right,
         };
 
         explicit Tooltip(
@@ -56,6 +58,12 @@ namespace nandina::widget
         auto set_trigger(std::shared_ptr<scene::NanControl> trigger) -> Tooltip&;
         void set_placement(Placement placement);
         [[nodiscard]] auto placement() const -> Placement;
+        /// 气泡外宽上限（含水平内边距），0 为不限宽并保持单行。
+        auto set_bubble_max_width(float width) -> Tooltip&;
+        [[nodiscard]] auto bubble_max_width() const -> float;
+        /// 限宽时的行数上限，默认 1，0 为不限行数。
+        void set_max_lines(int lines);
+        [[nodiscard]] auto max_lines() const -> int;
         /// 悬停多久后显示（秒，≥0）。
         void set_delay(float seconds);
         [[nodiscard]] auto delay() const -> float;
@@ -113,6 +121,8 @@ namespace nandina::widget
         primitives::Text text_;
         std::weak_ptr<scene::NanControl> trigger_;
         Placement placement_ = Placement::top;
+        float bubble_max_width_ = 0.0F;
+        int max_lines_ = 1;
         float delay_ = 0.4F;
         float hover_time_ = 0.0F;
         bool hovered_ = false;
