@@ -545,7 +545,7 @@ TEST_CASE("focus reaches a page whose swap was deferred", "[app][router][focus]"
 TEST_CASE("window shell keeps the router outlet stable", "[app][router][shell]") {
     app::NanApplication application;
     app::NanWindow window {application, {}};
-    auto& router = window.use_router(
+    auto& router = window.use_routes(
         app::Routes {
             app::route<PlainPage>({.address = "plain", .title = "Plain"}),
             app::route<SecondPlainPage>({.address = "second", .title = "Second"}),
@@ -585,7 +585,7 @@ TEST_CASE("window routes page build failures to its on_error hook", "[app][route
     const RouteProbeParams params {.builds = &builds, .fail = &fail};
     // 同前：窗口（及其 Router）声明在探针状态之后，保证它先析构。
     ErrorProbeWindow window {application, {}};
-    auto& router = window.use_router(
+    auto& router = window.use_routes(
         app::Routes {
             app::route<PlainPage>({.address = "plain"}),
             app::route<RouteProbePage>({.address = "probe"}),
@@ -613,7 +613,7 @@ TEST_CASE("window routes page build failures to its on_error hook", "[app][route
 TEST_CASE("navigation moves keyboard focus into the new page", "[app][router][focus]") {
     app::NanApplication application;
     app::NanWindow window {application, {}};
-    auto& router = window.use_router(
+    auto& router = window.use_routes(
         app::Routes {
             app::route<PlainPage>({.address = "plain"}),
             app::route<FocusablePage>({.address = "focusable"}),
@@ -641,7 +641,7 @@ TEST_CASE("navigation moves keyboard focus into the new page", "[app][router][fo
 TEST_CASE("navigating away closes the overlays a page presented", "[app][router][overlay]") {
     app::NanApplication application;
     app::NanWindow window {application, {}};
-    auto& router = window.use_router(
+    auto& router = window.use_routes(
         app::Routes {
             app::route<PlainPage>({.address = "plain"}),
             app::route<OverlayHoldingPage>({.address = "overlay"}),
@@ -2589,4 +2589,74 @@ TEST_CASE(
     CHECK(builds == 2);
     REQUIRE(labelled != nullptr);
     CHECK_FALSE(labelled->is_inside_tree());
+}
+
+TEST_CASE(
+    "Routes::add supports incremental typed, entry, sub-table and chained composition",
+    "[app][router][routes]"
+) {
+    app::Routes routes;
+    app::RouteOptions plain_opts {.address = "plain", .title = "Plain", .nav_group = "Main"};
+    // Typed add<PageT> with pre-processed RouteOptions + fluent chaining.
+    routes.add<PlainPage>(std::move(plain_opts))
+        .add<SecondPlainPage>({.title = "Second", .nav_group = "Main"});
+
+    // Lvalue and rvalue RouteEntry overloads compile unambiguously.
+    const app::RouteEntry lvalue_entry =
+        app::route<FocusablePage>({.address = "focus", .title = "Focus", .nav_group = "Tools"});
+    routes.add(lvalue_entry);
+    routes.add(app::route<OverlayHoldingPage>({.address = "overlay", .title = "Overlay"}));
+
+    // Merging a sub-table by const& and by rvalue preserves declaration order.
+    app::Routes sub_const;
+    sub_const.add<RouteProbePage>({.address = "probe", .title = "Probe", .show_in_nav = false});
+    routes.add(sub_const);
+    REQUIRE(sub_const.length() == 1);
+
+    app::Routes sub_move;
+    sub_move.add<TimingProbePage>({.address = "timing", .title = "Timing"});
+    routes.add(std::move(sub_move));
+    REQUIRE(sub_move.empty());
+
+    REQUIRE(routes.length() == 6);
+    REQUIRE(routes.validate().has_value());
+    REQUIRE(routes[0].options.address == "plain");
+    REQUIRE(routes[1].options.address == "Second"); // Empty address falls back to title.
+    REQUIRE(routes[2].options.address == "focus");
+    REQUIRE(routes[3].options.address == "overlay");
+    REQUIRE(routes[4].options.address == "probe");
+    REQUIRE(routes[5].options.address == "timing");
+
+    // Self-merge does not UB on vector reallocation and is caught as duplicate_page by validate().
+    app::Routes self;
+    self.add<PlainPage>({.address = "dup"});
+    self.add(self);
+    REQUIRE(self.length() == 2);
+    const auto invalid = self.validate();
+    REQUIRE_FALSE(invalid.has_value());
+    REQUIRE(invalid.error().kind == app::RoutesErrorKind::duplicate_page);
+
+    // Move self-merge is a safe no-op (clearing the source would drop the only copy).
+    app::Routes move_self;
+    move_self.add<PlainPage>({.address = "move"});
+    move_self.add(std::move(move_self));
+    REQUIRE(move_self.length() == 1);
+    REQUIRE(move_self.validate().has_value());
+}
+
+TEST_CASE(
+    "NanWindow::use_routes validates and rejects invalid route tables",
+    "[app][router][shell]"
+) {
+    app::NanApplication application;
+    app::NanWindow window {application, {}};
+
+    REQUIRE_THROWS_AS((void)window.use_routes(app::Routes {}), std::invalid_argument);
+
+    auto routes = app::Routes {}
+                      .add<PlainPage>({.address = "plain", .title = "Plain"})
+                      .add<SecondPlainPage>({.address = "second", .title = "Second"});
+    auto& router = window.use_routes(std::move(routes));
+    REQUIRE(router.start<PlainPage>());
+    REQUIRE(router.current_address() == "plain");
 }

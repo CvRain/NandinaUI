@@ -23,7 +23,7 @@ namespace nandina::showcase
 
     void MainWindow::on_setup() {
         NanWindow::on_setup();
-        auto& router = use_router(build_v2_routes());
+        auto& router = use_routes(build_v2_routes());
 
         set_shell([](const app::ShellContext& context) -> widget::View {
             const LabShell shell {context};

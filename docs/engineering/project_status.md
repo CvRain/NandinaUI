@@ -4,7 +4,7 @@
 
 ## 当前能力边界
 
-2026-12-12 待审查的文本修复覆盖[字体回退顺序](typography_scale.md)、[主题通知时序](theme_authoring_and_state.md)和[中文预编辑](focus_and_input.md)。SDL 自动测试读回了同一次编辑会话在 100%、125%、150% 缩放下的输入区域。
+2026-12-12 已合入 PR #16（`49698b7`，覆盖[字体回退顺序](typography_scale.md)、[主题通知时序](theme_authoring_and_state.md)与[中文预编辑](focus_and_input.md)，SDL 自动测试读回 100%/125%/150% 缩放输入区域）与 PR #17（`679bced`，`DataTable` 整行/整列选择与选择订阅者异常同步修复），并完成路由 `Routes::add` / `NanWindow::use_routes` 体验收口。
 
 | 方向 | 当前状态 | 下一道边界 |
 | --- | --- | --- |

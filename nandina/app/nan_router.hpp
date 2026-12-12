@@ -80,7 +80,7 @@ namespace nandina::app
     /// `Routes::validate()` 与 `NanRouter::configure()` 的失败原因。
     ///
     /// 单一 `bool` 撑不起可用的错误信息：「重复注册 HomePage」和「路由表是空的」
-    /// 是两种完全不同的写法错误，调用方（`NanWindow::use_router`）需要据此给出
+    /// 是两种完全不同的写法错误，调用方（`NanWindow::use_routes`）需要据此给出
     /// 能定位问题的提示，而不是一句"invalid routes"。
     enum class RoutesErrorKind : std::uint8_t {
         /// 路由表为空。
@@ -276,12 +276,45 @@ namespace nandina::app
             return entries_[index];
         }
 
-        auto push_back(RouteEntry entry) -> void {
+        /// 按页面类型增量添加一条路由（内部等价于 `route<PageT>(options)`），支持链式调用。
+        template<typename PageT>
+            requires std::derived_from<PageT, Page<typename PageT::Params>>
+        auto add(RouteOptions options = {}) -> Routes&;
+
+        /// 增量添加一条已组装好的 `RouteEntry`（同时接受左值与右值，支持链式调用）。
+        auto add(RouteEntry entry) -> Routes& {
             entries_.push_back(std::move(entry));
+            return *this;
         }
 
-        auto push_back(const RouteEntry& entry) -> void {
-            entries_.push_back(entry);
+        /// 按声明顺序追加另一份子路由表（用于模块化拆分路由，支持链式调用）。
+        ///
+        /// 自合并会把本表再追加一份；`validate()` 随后按重复页面类型拒绝。这里先拷贝一份源
+        /// 再插入，避免 `vector::insert` 的「first/last 指向自身」未定义行为。
+        auto add(const Routes& other) -> Routes& {
+            if (this == &other) {
+                const auto self_copy = entries_;
+                entries_.insert(entries_.end(), self_copy.begin(), self_copy.end());
+                return *this;
+            }
+            entries_.insert(entries_.end(), other.entries_.begin(), other.entries_.end());
+            return *this;
+        }
+
+        /// 按声明顺序移动合并另一份子路由表，支持链式调用。
+        ///
+        /// 移动自合并是无操作：若按普通路径逐个 move 再 clear，会把唯一一份条目清空，
+        /// 与 const& 自合并的「复制一份」语义不同，因此显式短路。
+        auto add(Routes&& other) -> Routes& {
+            if (this == &other) {
+                return *this;
+            }
+            entries_.reserve(entries_.size() + other.entries_.size());
+            for (auto& entry: other.entries_) {
+                entries_.push_back(std::move(entry));
+            }
+            other.entries_.clear();
+            return *this;
         }
 
         /// 表内一致性校验：非空、类型键有效、页面类型不重复、非空的显示地址不重复。
@@ -317,6 +350,13 @@ namespace nandina::app
                 }
             }(),
         };
+    }
+
+    template<typename PageT>
+        requires std::derived_from<PageT, Page<typename PageT::Params>>
+    inline auto Routes::add(RouteOptions options) -> Routes& {
+        entries_.push_back(route<PageT>(std::move(options)));
+        return *this;
     }
 
     class NanRouter {
@@ -396,7 +436,7 @@ namespace nandina::app
 
         /// 设置当前路由表并校验。路由表在配置后不可变。
         ///
-        /// 返回失败原因而不是 `bool`：`use_router()` 要把「重复注册了哪个页面」
+        /// 返回失败原因而不是 `bool`：`use_routes()` 要把「重复注册了哪个页面」
         /// 和「路由表为空」区分开才给得出有用的提示。
         [[nodiscard]] auto configure(Routes routes) -> std::expected<void, RoutesError>;
         [[nodiscard]] auto navigation() const -> Navigation;
@@ -416,7 +456,7 @@ namespace nandina::app
         }
 
         /// 在已配置的路由表上启动初始页面。路由表由 `configure()` 或
-        /// `NanWindow::use_router(Routes)` 提供，启动与声明是两步。
+        /// `NanWindow::use_routes(Routes)` 提供，启动与声明是两步。
         template<typename PageT, typename ParamsT>
             requires std::derived_from<PageT, Page<ParamsT>>
             && std::constructible_from<PageT, ParamsT>

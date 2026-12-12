@@ -18,7 +18,18 @@
 
 ## 2. 三档分类
 
-2026-12-12 样式与字体导入（待审查）
+2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的
+  `Routes::add<PageT>(RouteOptions = {})`、`Routes::add(RouteEntry)` 与子表合并 `Routes::add(const Routes& / Routes&&)`（均返回 `Routes&`）；初始化列表构造 `Routes{ route<PageT>(...), ... }` 保持不变。旧 `push_back()` 不保留兼容别名。
+- public `app/nan_window.hpp`：`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`（返回 `NanRouter&`，消除单复数宾语歧义；无参 `NanWindow::use_router()` 保留供低层单页入口使用），旧 `use_router(Routes)` 不保留兼容别名。
+
+2026-12-12 `DataTable` 整行/整列选择与订阅者异常同步修复（PR #17，`679bced`；无新增头文件）：
+
+- public `widget/table_selection_model.hpp`、`widget/data_table.hpp`、`widget/builtin_component_traits.hpp`：
+  `DataTable` 构造/`create()`/`ComponentTraits::make` 在 `SelectionMode` 后支持可选 `SelectionBehavior`（默认仍为 `cells`，新增 `rows`/`columns`），新增 `selection_behavior()`/`selected_rows()`/`selected_columns()` 投影；`sync_derived()` 修复选择订阅者抛异常导致渲染失步。
+
+2026-12-12 样式与字体导入、IME 预编辑与探针修复（PR #16，`49698b7`）：
 
 - `theme/detail/style_import.hpp` 归入 internal。应用层在主题校验通过后注册字体，
   让主题观察者能在回调中解析本次声明。独立调用 `StyleDocument::apply()` 仍只应用主题。
