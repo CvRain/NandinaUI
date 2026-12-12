@@ -10,6 +10,7 @@
 #include "../theme/design_system.hpp"
 #include "primitives/text.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -48,6 +49,10 @@ namespace nandina::widget
         void set_step(float step);
         [[nodiscard]] auto step() const -> float;
 
+        /// 默认关闭，避免在滚动容器内误调值。启用时每刻度调整一个 step。
+        void set_wheel_enabled(bool on);
+        [[nodiscard]] auto wheel_enabled() const -> bool;
+
         void set_disabled(bool disabled);
         [[nodiscard]] auto disabled() const -> bool;
         void set_on_change(std::function<void(float)> callback);
@@ -56,7 +61,11 @@ namespace nandina::widget
         /// 在轨道上方显示当前值文本标签；关闭时不占额外高度（默认关闭）。
         void set_show_value_label(bool show);
         [[nodiscard]] auto show_value_label() const -> bool;
-        /// 值标签当前渲染的数字文本（未开启时仍随 value 更新）。
+        /// 空函数恢复默认数字格式。格式化失败时本次回退，每次安装最多警告一次。
+        void set_value_formatter(std::function<std::string(float)> formatter);
+        /// 原样追加到默认或自定义格式化结果后。
+        void set_value_suffix(std::string suffix);
+        /// 值标签与语义 value 共用的文本（未开启标签时仍随 value 更新）。
         [[nodiscard]] auto value_label_text() const -> std::string_view;
 
         void set_text_pipeline(text::TextPipeline pipeline);
@@ -80,6 +89,7 @@ namespace nandina::widget
         auto on_draw(render::DrawContext& context) -> void override;
 
     protected:
+        void on_exit_tree() override;
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
@@ -90,9 +100,12 @@ namespace nandina::widget
         /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
         [[nodiscard]] auto resolved_style(theme::SliderVisualState state) const
             -> theme::ResolvedSliderStyle;
+        [[nodiscard]] auto step_index(float value) const -> double;
         [[nodiscard]] auto normalized(float value) const -> float;
         [[nodiscard]] auto fraction() const -> float;
-        void set_user_value(float value);
+        auto set_user_value(float value) -> bool;
+        auto adjust_from_wheel(foundation::NanPoint delta) -> bool;
+        void update_value_text();
         void update_from_pointer(foundation::NanPoint screen_position);
         void update_visual_state();
         void apply_value_label_style();
@@ -117,7 +130,13 @@ namespace nandina::widget
         bool dragging_ = false;
         bool focused_ = false;
         bool show_value_label_ = false;
-        std::function<void(float)> on_change_;
+        bool wheel_enabled_ = false;
+        double wheel_remainder_ = 0.0;
+        std::uint64_t text_revision_ = 0;
+        std::shared_ptr<std::function<std::string(float)>> value_formatter_;
+        bool formatter_warned_ = false;
+        std::string value_suffix_;
+        std::shared_ptr<std::function<void(float)>> on_change_;
         reactive::Event<float> value_changed_;
     };
 } // namespace nandina::widget
