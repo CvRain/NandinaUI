@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-12 ProgressBar 不定长模式与 Switch 滑块过渡（非破坏性源码增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `widget/progress_bar.hpp` 新增 `set_indeterminate(bool)` / `indeterminate()`，默认关闭，复用 `NodeBuilder::indeterminate(bool)`。不定长时保留数值、语义值为空，减弱动效时显示居中静态段。
+- public `widget/switch.hpp` 保持原有状态和事件接口。挂载完成后切换时滑块与轨道几何、轨道填色同步过渡，减弱动效与进出树初始化立即到位。程序设置仍静默，`checked_changed` 发送 `on_change` 返回时的实际值。
+- public `scene/node.hpp` 新增受保护查询 `NanNode::is_tree_ready() const noexcept`，自身与全部祖先已完成 `on_ready()` 且尚未开始离树时为真。
+- public `theme/design_system.hpp` 在 ProgressBar 配方、规则与解析样式中增加 `indeterminate_segment_fraction`（默认 0.3）和 `indeterminate_period`（默认 1.6 秒），Switch 对应增加 `thumb_transition_duration`（默认 `motion_short_duration`，0.12 秒）。
+
 2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的

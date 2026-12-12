@@ -202,6 +202,8 @@ namespace nandina::theme
                 .label = resolve(system, appearance, recipe.label),
                 .focus = resolve(system, appearance, recipe.focus),
                 .metrics = resolve(system, appearance, recipe.metrics),
+                .thumb_transition_duration =
+                    resolve_scalar(system, appearance, recipe.thumb_transition_duration),
             };
         }
 
@@ -262,6 +264,10 @@ namespace nandina::theme
                 .track = resolve(system, appearance, recipe.track),
                 .fill = resolve(system, appearance, recipe.fill),
                 .metrics = resolve(system, appearance, recipe.metrics),
+                .indeterminate_segment_fraction =
+                    resolve_scalar(system, appearance, recipe.indeterminate_segment_fraction),
+                .indeterminate_period =
+                    resolve_scalar(system, appearance, recipe.indeterminate_period),
             };
         }
 
@@ -1746,6 +1752,10 @@ namespace nandina::theme
         }
         if (rule.metrics_gap)
             style.metrics.gap = resolve_scalar(system, appearance, *rule.metrics_gap);
+        if (rule.thumb_transition_duration) {
+            style.thumb_transition_duration =
+                resolve_scalar(system, appearance, *rule.thumb_transition_duration);
+        }
     }
 
     void apply_rule(
@@ -1846,6 +1856,14 @@ namespace nandina::theme
         if (rule.metrics_preferred_width) {
             style.metrics.preferred_width =
                 resolve_scalar(system, appearance, *rule.metrics_preferred_width);
+        }
+        if (rule.indeterminate_segment_fraction) {
+            style.indeterminate_segment_fraction =
+                resolve_scalar(system, appearance, *rule.indeterminate_segment_fraction);
+        }
+        if (rule.indeterminate_period) {
+            style.indeterminate_period =
+                resolve_scalar(system, appearance, *rule.indeterminate_period);
         }
     }
 

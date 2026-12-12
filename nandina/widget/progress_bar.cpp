@@ -1,5 +1,5 @@
 //
-// widget/progress_bar - determinate progress bar (pure display, no interaction).
+// widget/progress_bar - determinate or indeterminate progress bar (pure display, no interaction).
 //
 
 #include "progress_bar.hpp"
@@ -51,11 +51,26 @@ namespace nandina::widget
             return;
         }
         value_ = clamped;
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        if (!indeterminate_) {
+            mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        }
     }
 
     auto ProgressBar::value() const -> float {
         return value_;
+    }
+
+    void ProgressBar::set_indeterminate(const bool on) {
+        if (indeterminate_ == on) {
+            return;
+        }
+        indeterminate_ = on;
+        phase_ = 0.0;
+        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+    }
+
+    auto ProgressBar::indeterminate() const -> bool {
+        return indeterminate_;
     }
 
     void ProgressBar::set_disabled(const bool disabled) {
@@ -101,11 +116,51 @@ namespace nandina::widget
 
     void ProgressBar::on_theme_changed(const theme::ThemeManager& manager) {
         appearance_ = manager.appearance();
+        reduced_motion_ = manager.reduced_motion();
         if (!system_explicit_) {
             system_ = manager.design_system_shared();
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
         }
         mark_layout_dirty();
+    }
+
+    void ProgressBar::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (reduced_motion_ != manager.reduced_motion()) {
+            reduced_motion_ = manager.reduced_motion();
+            if (indeterminate_) {
+                mark_dirty(scene::DirtyFlags::paint);
+            }
+        }
+    }
+
+    void ProgressBar::on_theme_context_removed() {
+        if (reduced_motion_ && indeterminate_) {
+            mark_dirty(scene::DirtyFlags::paint);
+        }
+        reduced_motion_ = false;
+    }
+
+    void ProgressBar::on_process(const float dt) {
+        if (!indeterminate_ || disabled_ || reduced_motion_) {
+            return;
+        }
+        if (!is_inside_tree() || !is_visible_in_tree()) {
+            return;
+        }
+        const auto style = resolved_style();
+        const float period = style.indeterminate_period;
+        const float fraction = style.indeterminate_segment_fraction;
+        if (!(fraction > 0.0F && fraction < 1.0F)) {
+            return;
+        }
+        if (!std::isfinite(period) || period <= 0.0F) {
+            return;
+        }
+        if (!std::isfinite(dt) || dt <= 0.0F) {
+            return;
+        }
+        phase_ = std::fmod(phase_ + static_cast<double>(dt) / period, 1.0);
+        mark_dirty(scene::DirtyFlags::paint);
     }
 
     void ProgressBar::on_draw(render::DrawContext& context) {
@@ -116,10 +171,18 @@ namespace nandina::widget
         // border_width 必须真正落到绘制上（默认边框宽为 0，因此默认外观不变）。
         primitives::BoxPainter::paint(context, world, style.track, opacity);
 
-        const float fill_width = std::clamp(value_, 0.0F, 1.0F) * world.get_width();
+        float fill_width = value_ * world.get_width();
+        float left = world.get_left();
+        if (indeterminate_) {
+            fill_width =
+                std::clamp(style.indeterminate_segment_fraction, 0.0F, 1.0F) * world.get_width();
+            const float position =
+                reduced_motion_ ? 0.5F : 1.0F - std::abs(2.0F * static_cast<float>(phase_) - 1.0F);
+            left += position * (world.get_width() - fill_width);
+        }
         if (fill_width > 0.0F) {
             const auto fill_rect = foundation::NanRect::from_xywh(
-                world.get_left(),
+                left,
                 world.get_top(),
                 fill_width,
                 world.get_height()
@@ -142,7 +205,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::progress_bar,
             .label = label_,
-            .value = percent_text(value_),
+            .value = indeterminate_ ? std::string {} : percent_text(value_),
             .state = {.disabled = disabled_},
         };
     }
