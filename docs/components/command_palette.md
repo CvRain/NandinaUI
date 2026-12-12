@@ -106,6 +106,8 @@ palette->open();
 | 组标题 / 分隔线 | `static_text` / `separator` | 不可聚焦 |
 | 查询框 | `text_field` | 由内嵌 `TextField` 提供 |
 
+结果行的 `collection.pos_in_set` 在当前过滤结果中从 1 连续编号，`collection.set_size` 为跨分组的结果总数，包含禁用项和视口外的结果。组标题和分隔线保持全零，所有行的 `level` 为 0。
+
 组件根节点（仅树内回退模式可见）在展开且当前高亮条目可激活（非空且未禁用）时声明语义 `activate`，
 作用于该高亮条目；浮层承载时组件根不可见，语义树以面板 `dialog` 为根，条目激活由结果行各自的
 `activate` action 提供（与指针/键盘共用同一激活路径）。

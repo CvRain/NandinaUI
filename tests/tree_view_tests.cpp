@@ -922,6 +922,68 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "TreeView numbers siblings independently of expanded descendants",
+    "[tree-view][semantics][collection]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    model.nodes.push_back({.id = row_id(6), .name = "C", .parent_index = std::nullopt});
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    const auto check_rows = [&](const std::vector<semantics::CollectionInfo>& expected) {
+        (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+        REQUIRE(tree->update_semantics());
+        const auto* root = tree->semantics_tree().find(harness.view->semantics_id());
+        REQUIRE(root != nullptr);
+        REQUIRE(root->children.size() == expected.size());
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            CAPTURE(i);
+            CHECK(root->children[i].properties.collection == expected[i]);
+        }
+    };
+    check_rows({{1, 1, 3}, {1, 2, 3}, {1, 3, 3}});
+    harness.view->expand_all();
+    check_rows({{1, 1, 3}, {2, 1, 2}, {3, 1, 1}, {2, 2, 2}, {1, 2, 3}, {1, 3, 3}});
+    REQUIRE(harness.view->collapse(row_id(2)));
+    check_rows({{1, 1, 3}, {2, 1, 2}, {2, 2, 2}, {1, 2, 3}, {1, 3, 3}});
+}
+
+TEST_CASE("TreeView keeps sibling metadata on reused rows", "[tree-view][semantics][collection]") {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    harness.view->expand_all();
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE(tree->update_semantics());
+    const auto* root = tree->semantics_tree().find(harness.view->semantics_id());
+    REQUIRE(root != nullptr);
+    REQUIRE(root->children.size() == 5);
+    const auto id = root->children[3].id; // A.2 follows A.1.a in preorder.
+    const semantics::CollectionInfo expected {2, 2, 2};
+    REQUIRE(root->children[3].properties.collection == expected);
+
+    SECTION("data_changed updates the label") {
+        model.nodes[3].name = "renamed";
+        model.change({.first = 3, .last_exclusive = 4});
+        const auto* label = static_cast<widget::Label*>(harness.view->row_node(row_id(4)));
+        REQUIRE(label != nullptr);
+        CHECK(label->text() == "renamed");
+    }
+    SECTION("selection updates the item state") {
+        REQUIRE(harness.view->select(row_id(4)));
+    }
+
+    REQUIRE(tree->update_semantics());
+    const auto* reused = tree->semantics_tree().find(id);
+    REQUIRE(reused != nullptr);
+    CHECK(reused->properties.state.selected == harness.view->selection().contains(row_id(4)));
+    CHECK(reused->properties.collection == expected);
+}
+
+TEST_CASE(
     "TreeView exposes Role::tree root and Role::tree_item rows with expand/collapse/activate actions",
     "[tree-view][semantics]"
 ) {

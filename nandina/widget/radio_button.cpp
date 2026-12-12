@@ -301,6 +301,7 @@ namespace nandina::widget
                 },
             .actions = disabled() ? semantics::Action::none
                                   : semantics::Action::activate | semantics::Action::focus,
+            .collection = collection_,
         };
     }
 

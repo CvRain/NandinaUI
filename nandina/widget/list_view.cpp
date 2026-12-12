@@ -64,6 +64,7 @@ namespace nandina::widget
                 .selected = state.selected,
                 .focused = view_focused && state.current,
                 .actions = semantics::Action::activate,
+                .collection = semantics::CollectionInfo::from_index(row, model.row_count()),
                 .on_action = [weak_view = std::move(weak_view),
                               id](const semantics::ActionRequest& request) -> bool {
                     if (request.action != semantics::Action::activate) {

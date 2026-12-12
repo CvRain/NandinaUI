@@ -866,7 +866,8 @@ TEST_CASE(
     CHECK(host.child_count() == 0);
 }
 
-TEST_CASE("ItemHost recreates a cell when its delegate changes", "[data-table][2b][item-host]") {
+namespace
+{
     class PlainDelegate final: public widget::IItemDelegate {
     public:
         auto create_item(const widget::BuildContext& ui, const widget::ItemBinding&)
@@ -875,7 +876,46 @@ TEST_CASE("ItemHost recreates a cell when its delegate changes", "[data-table][2
         }
         void update_item(scene::NanControl&, const widget::ItemBinding&) override {}
     };
+} // namespace
 
+TEST_CASE(
+    "ItemHost invalidates a reused slot on collection-only changes",
+    "[item-host][semantics][collection]"
+) {
+    Fixture fixture;
+    TestModel model;
+    model.reset({"a"}, 1);
+    auto host = std::make_shared<widget::ItemHost>(fixture.ui);
+    widget::ItemHost::ItemRequest request {
+        .id = cell(1, ""),
+        .model = &model,
+        .row = widget::RowId {.value = 1},
+        .delegate = std::make_shared<PlainDelegate>(),
+        .semantics = widget::ItemHost::ItemSemantics {
+            .role = semantics::Role::list_item,
+            .collection = {0, 1, 1}
+        },
+    };
+    host->set_items({request});
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    REQUIRE(tree.update_semantics());
+    REQUIRE(tree.semantics_tree().roots.size() == 1);
+    const auto id = tree.semantics_tree().roots.front().id;
+    const auto revision = tree.semantics_tree().revision;
+    host->update_items({request});
+    CHECK_FALSE(tree.update_semantics());
+
+    request.semantics->collection.set_size = 2;
+    host->update_items({request});
+    REQUIRE(tree.update_semantics());
+    CHECK(tree.semantics_tree().revision == revision + 1);
+    const auto* slot = tree.semantics_tree().find(id);
+    REQUIRE(slot != nullptr);
+    CHECK(slot->properties.collection.set_size == 2);
+}
+
+TEST_CASE("ItemHost recreates a cell when its delegate changes", "[data-table][2b][item-host]") {
     Fixture fixture;
     TestModel model;
     model.reset({"a"}, 1);

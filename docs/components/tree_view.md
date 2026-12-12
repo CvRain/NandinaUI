@@ -91,7 +91,8 @@
 
 - 根容器：`role = semantics::Role::tree`，`state.{focusable, focused}`，`actions = Action::focus`
 - 行包装节点：每个已物化的可见行由内部 `SemanticSlot` 包装为 `semantics::Role::tree_item`（按显示顺序排列、占整行宽度含折叠指示器区域、不拦截指针命中），暴露 `state.{selected, focused}` 与分支行的 `state.expanded`（叶子行为 `nullopt`）；`actions` 暴露 `Action::activate`（聚焦并选中该行），折叠分支额外暴露 `Action::increment`（展开），已展开分支额外暴露 `Action::decrement`（收起）
-- 未设置 `label`、`level`、`pos_in_set`、`set_size` 集合元数据
+- 行节点的 `collection.level` 为 `depth_for_display(i) + 1`，根行为第 1 层。`collection.pos_in_set` 从 1 开始，`collection.set_size` 包含该行在内的全部同父兄弟。所有根行构成一组。展开子树或滚动视口时，其他兄弟的编号保持不变。层级、位置、总数分别转换，超出 `uint32_t` 范围的字段记为 0（未知）。
+- 行包装节点不设置 `label`。
 
 <!-- TODO: 补充后续语义角色升级说明。 -->
 
@@ -114,4 +115,3 @@
 ## 已知空白
 
 - v1 仅支持统一行高，不支持变高行、懒加载子节点、内置滚动条或 `disabled` 状态。
-- 语义已暴露 `Role::tree` + 逐行 `Role::tree_item` 与分支 `expanded`/展开收起动作，尚未提供 `level` / `pos_in_set` / `set_size` 属性。
