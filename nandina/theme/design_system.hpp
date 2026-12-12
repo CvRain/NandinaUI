@@ -373,6 +373,9 @@ namespace nandina::theme
         TypeStyle description;
         ThemeColor icon;
         AlertMetrics metrics;
+        ThemeColor dismiss_focus_ring_color = ThemeColor::token(ColorToken::ring);
+        int description_max_lines = 4; // 0 表示不限行数
+        AlertDescriptionOverflow description_overflow = AlertDescriptionOverflow::clip;
     };
 
     /** RadioButton 配方：圆形指示器 + 选中点 + 文本 + 焦点环 + 度量。 */
@@ -906,6 +909,9 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_min_height;
         std::optional<ThemeScalar> metrics_box_size;
         std::optional<ThemeScalar> metrics_preferred_width;
+        std::optional<ThemeColor> dismiss_focus_ring_color;
+        std::optional<int> description_max_lines;
+        std::optional<AlertDescriptionOverflow> description_overflow;
     };
 
     /** RadioButton 规则：支持 checked 布尔选择器 + 状态选择器。 */
@@ -1406,6 +1412,9 @@ namespace nandina::theme
         ResolvedTypeStyle description;
         NanColor icon;
         ResolvedAlertMetrics metrics;
+        NanColor dismiss_focus_ring_color;
+        int description_max_lines;
+        AlertDescriptionOverflow description_overflow;
     };
 
     using ResolvedRadioButtonStyle = struct ResolvedRadioButtonStyle {

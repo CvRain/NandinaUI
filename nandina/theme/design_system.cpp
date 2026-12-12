@@ -360,6 +360,10 @@ namespace nandina::theme
                 .description = resolve(system, appearance, recipe.description),
                 .icon = resolve_color(system, appearance, recipe.icon),
                 .metrics = resolve(system, appearance, recipe.metrics),
+                .dismiss_focus_ring_color =
+                    resolve_color(system, appearance, recipe.dismiss_focus_ring_color),
+                .description_max_lines = recipe.description_max_lines,
+                .description_overflow = recipe.description_overflow,
             };
         }
 
@@ -1999,6 +2003,14 @@ namespace nandina::theme
             style.metrics.preferred_width =
                 resolve_scalar(system, appearance, *rule.metrics_preferred_width);
         }
+        if (rule.dismiss_focus_ring_color) {
+            style.dismiss_focus_ring_color =
+                resolve_color(system, appearance, *rule.dismiss_focus_ring_color);
+        }
+        if (rule.description_max_lines)
+            style.description_max_lines = *rule.description_max_lines;
+        if (rule.description_overflow)
+            style.description_overflow = *rule.description_overflow;
     }
 
     void apply_rule(

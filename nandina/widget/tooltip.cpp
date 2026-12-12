@@ -16,21 +16,59 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace nandina::widget
 {
     namespace
     {
+        /// The width limit applies to the whole bubble, independently of the trigger.
+        [[nodiscard]] auto measure_tooltip_bubble(
+            primitives::Text& text,
+            const theme::ResolvedTooltipStyle& style,
+            const float max_width,
+            const foundation::NanLayoutConstraints constraints
+        ) -> foundation::NanSize {
+            const float padding = style.metrics.padding_x * 2.0F;
+            auto budget = foundation::NanLayoutConstraints::loose();
+            if (max_width > 0.0F) {
+                const float available = std::min(max_width, constraints.max_width);
+                if (available <= padding) {
+                    return foundation::NanSize(available, style.metrics.min_height);
+                }
+                budget.max_width = available - padding;
+                budget.max_height = constraints.max_height;
+            }
+            (void)text.measure_layout(budget);
+            const float width = text.measured_text_width() + padding;
+            const float height = max_width > 0.0F
+                ? std::max(style.metrics.min_height, text.measured_text_height())
+                : style.metrics.min_height;
+            return foundation::NanSize(
+                max_width > 0.0F ? std::min(max_width, width) : width,
+                height
+            );
+        }
+
         /// Shared bubble painting for the detached (in-tree) and portal paths so the
         /// two cannot drift apart.
         void paint_tooltip_bubble(
             render::DrawContext& context,
             const foundation::NanRect& world,
             const theme::ResolvedTooltipStyle& style,
-            primitives::Text& text
+            primitives::Text& text,
+            const float max_width
         ) {
             primitives::BoxPainter::paint(context, world, style.container, context.opacity());
+            const float padding = context.logical_to_screen(style.metrics.padding_x);
+            if (max_width > 0.0F && world.get_width() <= 2 * padding) {
+                return;
+            }
+            // Even one grapheme can exceed the available width. Ellipsis does not clip ink.
+            auto clip = max_width > 0.0F
+                ? context.clip().push(world.inset_by(foundation::NanInsets::horizontal(padding)))
+                : render::ClipStack::Guard {nullptr, false};
             const float text_width = context.logical_to_screen(text.measured_text_width());
             const float text_height = context.logical_to_screen(text.measured_text_height());
             text.draw_at(
@@ -51,10 +89,12 @@ namespace nandina::widget
                 std::string text,
                 theme::ResolvedTooltipStyle style,
                 const text::TextPipeline& pipeline,
-                text::TextStyle text_style
+                text::TextStyle text_style,
+                float max_width
             ):
                 text_(std::move(text)),
-                style_(std::move(style)) {
+                style_(std::move(style)),
+                max_width_(max_width) {
                 text_.set_text_pipeline(pipeline);
                 // The resolved label style must travel with the bubble, otherwise it
                 // would render with the default TextStyle instead of the tooltip's
@@ -66,29 +106,24 @@ namespace nandina::widget
                 return false;
             }
 
-            [[nodiscard]] auto measured_bubble_size() -> foundation::NanSize {
-                (void)text_.measure_layout(foundation::NanLayoutConstraints::loose());
-                return foundation::NanSize(
-                    text_.measured_text_width() + style_.metrics.padding_x * 2.0F,
-                    style_.metrics.min_height
-                );
-            }
-
         protected:
             [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
                 -> foundation::NanSize override {
-                return constraints.constrain(measured_bubble_size());
+                return constraints.constrain(
+                    measure_tooltip_bubble(text_, style_, max_width_, constraints)
+                );
             }
 
             void on_draw(render::DrawContext& context) override {
                 const auto world =
                     render::world_bounds_from_local(context.world_transform(), local_rect());
-                paint_tooltip_bubble(context, world, style_, text_);
+                paint_tooltip_bubble(context, world, style_, text_, max_width_);
             }
 
         private:
             primitives::Text text_;
             theme::ResolvedTooltipStyle style_;
+            float max_width_;
         };
 
     } // namespace
@@ -162,6 +197,37 @@ namespace nandina::widget
 
     auto Tooltip::placement() const -> Placement {
         return placement_;
+    }
+
+    auto Tooltip::set_bubble_max_width(const float width) -> Tooltip& {
+        if (!std::isfinite(width) || width < 0.0F) {
+            throw std::invalid_argument("tooltip bubble max width must be finite and non-negative");
+        }
+        if (bubble_max_width_ != width) {
+            bubble_max_width_ = width;
+            refresh_portal();
+            mark_dirty(scene::DirtyFlags::paint);
+        }
+        return *this;
+    }
+
+    auto Tooltip::bubble_max_width() const -> float {
+        return bubble_max_width_;
+    }
+
+    void Tooltip::set_max_lines(const int lines) {
+        if (lines < 0) {
+            throw std::invalid_argument("tooltip max lines must be non-negative");
+        }
+        if (max_lines_ != lines) {
+            max_lines_ = lines;
+            refresh_portal();
+            mark_dirty(scene::DirtyFlags::paint);
+        }
+    }
+
+    auto Tooltip::max_lines() const -> int {
+        return max_lines_;
     }
 
     void Tooltip::set_delay(const float seconds) {
@@ -381,6 +447,12 @@ namespace nandina::widget
         const auto viewport =
             foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), viewport_size);
         const auto options = placement_options();
+        // Match the overlay surface's next layout when wrapping at a viewport edge.
+        auto bubble_constraints = foundation::NanLayoutConstraints::loose();
+        if (bubble_max_width_ > 0.0F) {
+            bubble_constraints.max_width = viewport_size.get_width();
+            bubble_constraints.max_height = viewport_size.get_height();
+        }
 
         auto bubble = portal_bubble_.lock();
         if (bubble == nullptr || portal_handle_ == nullptr || !portal_handle_->mounted()) {
@@ -389,18 +461,16 @@ namespace nandina::widget
                 std::string(text()),
                 resolved_style(),
                 text_.text_pipeline(),
-                apply_text_style()
+                apply_text_style(),
+                bubble_max_width_
             );
-            // Measure against loose constraints so the size is known before the
-            // overlay layer gets a chance to lay the bubble out.
-            const auto bubble_size =
-                created->measure_layout(foundation::NanLayoutConstraints::loose());
+            const auto bubble_size = created->measure_layout(bubble_constraints);
             if (!bubble_size.is_valid()) {
                 return;
             }
             const auto position =
                 internal::position_anchored_overlay(anchor, bubble_size, viewport, options);
-            created->set_position(position.rect.get_top_left());
+            created->layout_to(position.rect);
             portal_bubble_ = created;
             // 与 Select 同理：位于外层浮层内时登记为子层，随外层一起关闭。
             const auto parent_id = host->overlay_containing(*this);
@@ -422,13 +492,13 @@ namespace nandina::widget
         {
             return;
         }
-        const auto bubble_size = bubble->measure_layout(foundation::NanLayoutConstraints::loose());
+        const auto bubble_size = bubble->measure_layout(bubble_constraints);
         if (!bubble_size.is_valid()) {
             return;
         }
         const auto position =
             internal::position_anchored_overlay(anchor, bubble_size, viewport, options);
-        bubble->set_position(position.rect.get_top_left());
+        bubble->layout_to(position.rect);
         portal_anchor_ = anchor;
         portal_viewport_ = viewport_size;
         portal_placement_ = placement_;
@@ -454,11 +524,22 @@ namespace nandina::widget
     }
 
     auto Tooltip::placement_options() const -> internal::AnchoredPositionOptions {
-        return {
-            .placement =
-                placement_ == Placement::top ? OverlayPlacement::top : OverlayPlacement::bottom,
-            .gap = resolved_style().metrics.gap,
-        };
+        internal::AnchoredPositionOptions options {.gap = resolved_style().metrics.gap};
+        switch (placement_) {
+            case Placement::top:
+                options.placement = OverlayPlacement::top;
+                break;
+            case Placement::bottom:
+                options.placement = OverlayPlacement::bottom;
+                break;
+            case Placement::left:
+                options.placement = OverlayPlacement::left;
+                break;
+            case Placement::right:
+                options.placement = OverlayPlacement::right;
+                break;
+        }
+        return options;
     }
 
     void Tooltip::set_overlay_service(scene::OverlayHost* host) noexcept {
@@ -495,19 +576,36 @@ namespace nandina::widget
         }
         const auto style = resolved_style();
         apply_text_style();
-        (void)text_.measure_layout(foundation::NanLayoutConstraints::loose());
-
-        const float bubble_w = text_.measured_text_width() + style.metrics.padding_x * 2.0F;
-        const float bubble_h = style.metrics.min_height;
-        const float bubble_x = (width() - bubble_w) * 0.5F;
-        const float bubble_y = placement_ == Placement::top ? -(style.metrics.gap + bubble_h)
-                                                            : height() + style.metrics.gap;
+        const auto size = measure_tooltip_bubble(
+            text_,
+            style,
+            bubble_max_width_,
+            foundation::NanLayoutConstraints::loose()
+        );
+        const float bubble_w = size.get_width();
+        const float bubble_h = size.get_height();
+        float bubble_x = (width() - bubble_w) * 0.5F;
+        float bubble_y = (height() - bubble_h) * 0.5F;
+        switch (placement_) {
+            case Placement::top:
+                bubble_y = -(style.metrics.gap + bubble_h);
+                break;
+            case Placement::bottom:
+                bubble_y = height() + style.metrics.gap;
+                break;
+            case Placement::left:
+                bubble_x = -(style.metrics.gap + bubble_w);
+                break;
+            case Placement::right:
+                bubble_x = width() + style.metrics.gap;
+                break;
+        }
 
         const auto world = render::world_bounds_from_local(
             context.world_transform(),
             foundation::NanRect::from_xywh(bubble_x, bubble_y, bubble_w, bubble_h)
         );
-        paint_tooltip_bubble(context, world, style, text_);
+        paint_tooltip_bubble(context, world, style, text_, bubble_max_width_);
     }
 
     auto Tooltip::on_measure(const foundation::NanLayoutConstraints constraints)
@@ -525,6 +623,16 @@ namespace nandina::widget
             return;
         }
         trigger->layout_to(local_rect());
+        // The overlay surface receives the new viewport after the content layer.
+        if (visible_ && is_inside_tree()) {
+            auto* tree = get_tree();
+            std::weak_ptr<Tooltip> weak = std::static_pointer_cast<Tooltip>(shared_from_this());
+            tree->post_layout([weak, tree] {
+                if (auto self = weak.lock(); self && self->get_tree() == tree) {
+                    self->sync_portal();
+                }
+            });
+        }
     }
 
     auto Tooltip::semantics_properties() const -> semantics::Properties {
@@ -537,12 +645,15 @@ namespace nandina::widget
     auto Tooltip::apply_text_style() -> text::TextStyle {
         const auto style = resolved_style();
         const auto& context = resolved_style_context();
+        const bool wrap = bubble_max_width_ > 0.0F && max_lines_ != 1;
         text::TextStyle text_style {
             .color = context.text_color_from_context ? context.text_color : style.label.color,
             .font_size = context.font_size_from_context ? context.font_size : style.label.font_size,
             .font = context.font_from_context ? context.font : text_.font(),
-            .overflow = text::TextOverflow::clip,
-            .max_lines = 1,
+            .wrap = wrap ? text::TextWrap::wrap : text::TextWrap::no_wrap,
+            .overflow =
+                bubble_max_width_ > 0.0F ? text::TextOverflow::ellipsis : text::TextOverflow::clip,
+            .max_lines = wrap ? max_lines_ : 1,
         };
         internal::apply_type_metrics(text_style, style.label, context.font_from_context);
         if (!text_.style().approx_equals(text_style)) {

@@ -370,6 +370,13 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto bubble_max_width(float width) -> NodeBuilder&
+            requires requires(Node& node) { node.set_bubble_max_width(width); }
+        {
+            node_->set_bubble_max_width(width);
+            return *this;
+        }
+
         auto max_list_height(float height) -> NodeBuilder&
             requires requires(Node& node) { node.set_max_list_height(height); }
         {
@@ -674,6 +681,13 @@ namespace nandina::widget::authoring
             requires requires(Node& node) { node.set_text(std::move(value)); }
         {
             node_->set_text(std::move(value));
+            return *this;
+        }
+
+        auto dismiss_label(std::string label) -> NodeBuilder&
+            requires requires(Node& node) { node.set_dismiss_label(std::move(label)); }
+        {
+            node_->set_dismiss_label(std::move(label));
             return *this;
         }
 
