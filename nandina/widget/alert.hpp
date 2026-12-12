@@ -60,6 +60,9 @@ namespace nandina::widget
         /// 可关闭：显示关闭按钮（仅此时该按钮可被 Tab 聚焦）并回调；调用方负责真正移除。
         void set_dismissible(bool on);
         [[nodiscard]] auto dismissible() const -> bool;
+        /// 关闭按钮的无障碍标签，默认 "Dismiss"。可在启用关闭按钮前设置。
+        void set_dismiss_label(std::string label);
+        [[nodiscard]] auto dismiss_label() const -> std::string_view;
         void set_on_dismiss(std::function<void()> callback);
 
         /// 高级接口：以完整 NanTheme 覆盖控件主题（不再跟随系统切换）。
@@ -98,7 +101,7 @@ namespace nandina::widget
             float content_height = 0.0F;
             float total_height = 0.0F;
         };
-        [[nodiscard]] auto placement(float available_width) -> Placement;
+        [[nodiscard]] auto placement(float available_width, float available_height) -> Placement;
 
         void apply_text_styles();
         /// 把解析后的图标色 / 焦点环色 / dismiss 边长同步到内部关闭按钮（不改动场景树）。
@@ -110,6 +113,7 @@ namespace nandina::widget
         std::weak_ptr<scene::NanControl> icon_;
         std::weak_ptr<scene::NanControl> action_;
         std::shared_ptr<internal::AlertDismissButton> dismiss_;
+        std::string dismiss_label_ = "Dismiss";
         std::function<void()> on_dismiss_;
         theme::AlertTone tone_ = theme::AlertTone::info;
         bool dismissible_ = false;

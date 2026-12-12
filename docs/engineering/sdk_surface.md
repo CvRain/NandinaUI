@@ -18,6 +18,12 @@
 
 ## 2. 三档分类
 
+2026-12-12 Alert 关闭按钮与描述配方、Tooltip 四向定位与折行（批 E，待审查，头文件仍为 228 = 178 public / 22 experimental / 28 internal）
+
+- public `theme/visual_state.hpp`、`theme/design_system.hpp`、`widget/alert.hpp`、`widget/authoring.hpp` 增量扩展。Alert 配方、规则和解析结果追加 `dismiss_focus_ring_color`、`description_max_lines`、`description_overflow`，默认 ring、4 行、裁剪。组件将 `theme::AlertDescriptionOverflow` 映射为 `text::TextOverflow`，保持模块依赖向下。新增 `set_dismiss_label()` / `dismiss_label()` 与构建器 `.dismiss_label()`，默认 `"Dismiss"`。
+- public `widget/tooltip.hpp` 在 `Tooltip::Placement` 末尾增加 `left` / `right`，保留原类型和旧枚举值。新增 `set_bubble_max_width(float) -> Tooltip&` / `bubble_max_width() const -> float` 与构建器 `.bubble_max_width(float)`，限制含水平内边距的气泡外宽，默认 `0` 不限宽。新增 `set_max_lines(int)` / `max_lines()`，复用 `.max_lines(int)`，默认单行，气泡限宽时 `0` 表示不限行数。
+- **非破坏性增量**。Tooltip 继承的 `NanControl::set_max_width` 与通用构建器 `.max_width(...)` 的 `float`、`scene::PercentLength` 重载均只约束触发区域布局，仍通过 `size_spec().max_width` 读取。气泡上限独立配置。
+
 2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的

@@ -22,10 +22,6 @@ namespace nandina::widget
 {
     namespace
     {
-        /// 描述文本最大行数：非配方字段，仅用于防止超长描述把消息条撑出容器
-        /// （与 EmptyState 保持同一上限）。
-        constexpr int kDescriptionMaxLines = 4;
-
         /// 替换槽位内容：旧内容立即销毁，新内容必须处于游离状态（与 Dialog 命名槽位一致）。
         void install_slot(
             scene::NanControl& host,
@@ -126,6 +122,7 @@ namespace nandina::widget
         dismissible_ = on;
         if (on) {
             dismiss_ = std::make_shared<internal::AlertDismissButton>();
+            dismiss_->set_accessible_label(dismiss_label_);
             // `on_dismiss_` 可能在回调内把 Alert 从树上摘除并释放最后一个外部引用，
             // 先保活 Alert 并拷贝回调，避免在回调执行期间销毁自身。
             dismiss_->set_on_click([this] {
@@ -148,6 +145,20 @@ namespace nandina::widget
 
     auto Alert::dismissible() const -> bool {
         return dismissible_;
+    }
+
+    void Alert::set_dismiss_label(std::string label) {
+        if (dismiss_label_ == label) {
+            return;
+        }
+        dismiss_label_ = std::move(label);
+        if (dismiss_) {
+            dismiss_->set_accessible_label(dismiss_label_);
+        }
+    }
+
+    auto Alert::dismiss_label() const -> std::string_view {
+        return dismiss_label_;
     }
 
     void Alert::set_on_dismiss(std::function<void()> callback) {
@@ -222,7 +233,7 @@ namespace nandina::widget
             && icon_.lock() == nullptr;
     }
 
-    auto Alert::placement(const float available_width) -> Placement {
+    auto Alert::placement(const float available_width, const float available_height) -> Placement {
         Placement result;
         const auto style = resolved_style();
         if (is_empty()) {
@@ -270,13 +281,17 @@ namespace nandina::widget
         float title_height = 0.0F;
         float description_height = 0.0F;
         if (has_text) {
-            const foundation::NanLayoutConstraints text_constraints {.max_width = text_budget};
+            foundation::NanLayoutConstraints text_constraints {.max_width = text_budget};
             if (has_title) {
                 (void)title_text_.measure_layout(text_constraints);
                 title_height = title_text_.height();
                 text_width = std::max(text_width, title_text_.width());
             }
             if (has_description) {
+                if (style.description_overflow == theme::AlertDescriptionOverflow::ellipsis) {
+                    const float used = 2 * padding_y + title_height + (has_title ? gap : 0.0F);
+                    text_constraints.max_height = std::max(0.0F, available_height - used);
+                }
                 (void)description_text_.measure_layout(text_constraints);
                 description_height = description_text_.height();
                 text_width = std::max(text_width, description_text_.width());
@@ -344,14 +359,14 @@ namespace nandina::widget
         }
         const float width = std::isfinite(constraints.max_width) ? constraints.max_width
                                                                  : style.metrics.preferred_width;
-        const auto placed = placement(width);
+        const auto placed = placement(width, constraints.max_height);
         return constraints.constrain(
             foundation::NanSize(width, std::max(style.metrics.min_height, placed.total_height))
         );
     }
 
     void Alert::on_layout() {
-        const auto placed = placement(width());
+        const auto placed = placement(width(), height());
         const auto zero = foundation::NanRect::from_xywh(0.0F, 0.0F, 0.0F, 0.0F);
         if (auto icon = icon_.lock()) {
             icon->layout_to(placed.icon.value_or(zero));
@@ -372,7 +387,7 @@ namespace nandina::widget
         }
         const auto style = resolved_style();
         // placement() 同时会刷新文本样式与换行布局，draw 前必须调用一次。
-        const auto placed = placement(width());
+        const auto placed = placement(width(), height());
         const auto& transform = context.world_transform();
         primitives::BoxPainter::paint(
             context,
@@ -386,11 +401,13 @@ namespace nandina::widget
                 render::world_bounds_from_local(transform, *placed.title).get_top_left()
             );
         }
-        if (placed.description) {
-            description_text_.draw_at(
-                context,
-                render::world_bounds_from_local(transform, *placed.description).get_top_left()
-            );
+        if (placed.description && placed.description->is_valid()) {
+            const auto rect = render::world_bounds_from_local(transform, *placed.description);
+            // 高度不足一行时，折行后端仍保留首行，限制其实际绘制范围。
+            auto clip = description_text_.measured_text_height() > placed.description->get_height()
+                ? context.clip().push(rect)
+                : render::ClipStack::Guard {nullptr, false};
+            description_text_.draw_at(context, rect.get_top_left());
         }
     }
 
@@ -431,8 +448,10 @@ namespace nandina::widget
             description_text_,
             style.description,
             text::TextWrap::wrap,
-            text::TextOverflow::clip,
-            kDescriptionMaxLines
+            style.description_overflow == theme::AlertDescriptionOverflow::ellipsis
+                ? text::TextOverflow::ellipsis
+                : text::TextOverflow::clip,
+            style.description_max_lines
         );
     }
 
@@ -442,14 +461,7 @@ namespace nandina::widget
         }
         const auto style = resolved_style();
         dismiss_->set_glyph_color(style.icon);
-        // 焦点环取语义 ring token；关闭按钮不是配方的造型字段，这里直接解析系统快照。
-        dismiss_->set_focus_ring_color(
-            theme::resolve_color(
-                *system_,
-                appearance_,
-                theme::ThemeColor::token(theme::ColorToken::ring)
-            )
-        );
+        dismiss_->set_focus_ring_color(style.dismiss_focus_ring_color);
         dismiss_->set_affordance_size(style.metrics.box_size);
     }
 

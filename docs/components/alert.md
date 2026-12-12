@@ -47,10 +47,11 @@
 | `static create(theme::NanTheme = theme::default_theme())` | 工厂，返回 `std::shared_ptr<Alert>` |
 | `set_tone(theme::AlertTone)` / `tone()` | 语义色家族，默认 `theme::AlertTone::info` |
 | `set_title(std::string)` / `title()` | 标题；空标题时语义节点不暴露 |
-| `set_description(std::string)` / `description()` | 描述；按可用宽度换行，最多 4 行 |
+| `set_description(std::string)` / `description()` | 描述按可用宽度换行，默认最多 4 行，行数与溢出方式由配方控制 |
 | `set_icon(std::shared_ptr<scene::NanControl>)` / `icon()` | 图标槽位；控件必须尚未挂载 |
 | `set_action(std::shared_ptr<scene::NanControl>)` / `action()` | 操作槽位；控件必须尚未挂载 |
 | `set_dismissible(bool)` / `dismissible()` | 是否显示关闭按钮；默认 `false` |
+| `set_dismiss_label(std::string)` / `dismiss_label() const -> std::string_view` | 关闭按钮的无障碍标签，默认 `"Dismiss"`。可先通过 `.dismiss_label("关闭提示")` 配置，再启用按钮 |
 | `set_on_dismiss(std::function<void()>)` | 关闭回调；只回调，不负责把节点移出场景树 |
 | `set_override(theme::AlertRecipeRule)` | 只覆盖明确指定的配方字段，主题切换后仍跟随新快照重解析 |
 | `set_theme(theme::NanTheme)` / `theme_ref()` | 以完整主题覆盖，此后不再跟随系统切换 |
@@ -84,9 +85,9 @@
 
 | 输入 | 行为 |
 | --- | --- |
-| Tab | Alert 自身不可聚焦；`dismissible` 为真时焦点可落到关闭按钮，否则 Alert 内没有可聚焦节点 |
+| Tab | Alert 自身不可聚焦；`dismissible` 为真时焦点可落到关闭按钮，槽位内的控件按自身规则参与焦点导航 |
 | Enter / Space | 关闭按钮聚焦时激活 `on_dismiss` 回调 |
-| Escape | <!-- TODO --> |
+| Escape | Alert 不处理此键 |
 | 方向键 | 不消费 |
 | 指针 | 关闭按钮接收移动 / 按下 / 抬起，落点在其包围盒内时激活 `on_dismiss`；`icon` / `action` 槽位的输入由放入的控件自行处理 |
 | disabled 时 | 没有 disabled 状态；`dismissible(false)` 时关闭按钮从场景树移除 |
@@ -107,7 +108,9 @@
 
 标题为空时返回 `{}`（`role none`），该节点不会进入语义树。
 
-关闭按钮是独立暴露的子节点：`role = semantics::Role::button`，`label = "Dismiss"`，`actions = semantics::Action::focus | semantics::Action::activate`（已覆写 `on_semantics_action()`），`state.focusable` 为真。
+关闭按钮是独立暴露的子节点：`role = semantics::Role::button`，`label = dismiss_label()`，`actions = semantics::Action::focus | semantics::Action::activate`（已覆写 `on_semantics_action()`），`state.focusable` 为真。
+
+设置标签会立即更新已挂载按钮并标脏语义，下次语义树更新即可读到新值。关闭再启用按钮时保留该标签。描述的视觉截断不改变完整的 `hint`。
 
 ## 主题与覆盖
 
@@ -127,6 +130,9 @@
 | `title.font_size` | `ThemeScalar::token(ScalarToken::typography_role_subtitle)` | 标题字号 |
 | `description.color` | `ThemeColor::token(ColorToken::muted_foreground)` | 描述颜色 |
 | `description.font_size` | `ThemeScalar::token(ScalarToken::typography_role_label)` | 描述字号 |
+| `description_max_lines` | `4` | 描述始终折行，`0` 表示不限行数 |
+| `description_overflow` | `theme::AlertDescriptionOverflow::clip` | 默认按行数上限裁剪。选用 `ellipsis` 时，扣除上下内边距、标题和间距后，按剩余高度和行数上限中更严格的一项在末行省略。剩余高度为零时不绘制描述 |
+| `dismiss_focus_ring_color` | `ThemeColor::token(ColorToken::ring)` | 关闭按钮获得焦点且应显示焦点提示时的环色 |
 | `icon` | 每档 tone：`ThemeColor::token(<tone>)` | 图标与关闭按钮字形颜色 |
 | `metrics.gap` | `ThemeScalar::token(ScalarToken::spacing_sm)` | 列间距，同时用于标题与描述之间 |
 | `metrics.padding_x` | `ThemeScalar::token(ScalarToken::spacing_lg)` | 水平内边距 |
@@ -138,7 +144,11 @@
 实例级覆盖示例：
 
 ```cpp
-// TODO: set_override(...)
+alert->set_override(theme::AlertRecipeRule {
+    .dismiss_focus_ring_color = theme::ThemeColor::token(theme::ColorToken::primary),
+    .description_max_lines = 2,
+    .description_overflow = theme::AlertDescriptionOverflow::ellipsis,
+});
 ```
 
 ## 常见坑
@@ -158,8 +168,6 @@
 <!-- TODO: 如实列出。没有就写"暂无"。包括：未实现的状态、未覆盖的平台、
      尚未接通的无障碍能力等。 -->
 
-- 关闭按钮的焦点环颜色直接取 `ColorToken::ring`，没有进 `AlertRecipe` / `AlertRecipeRule`，因此主题作者能改 `ring` token 但无法只为 Alert 的关闭按钮覆盖环色。
 - 标题用 `foreground` 而不是 tone 的 `*_foreground`：后者是"实色 tone 填充上的文字色"，默认主题里 `info_foreground` / `error_foreground` 接近白色，落在 12% 透明度的浅色填充上不可读。若要按 tone 着色标题，目前只能靠 `set_override()`。
-- 描述最多 4 行且固定 `TextWrap::wrap` + `TextOverflow::clip`，没有配方字段可调；超长描述会被截断。
+- 配方通过 C++ 设计系统和实例覆盖配置，当前样式文档没有 Alert TOML 规则入口。
 - `Escape` 不关闭、也不收起 Alert；关闭只能通过关闭按钮或调用方自己移除节点。
-- 关闭按钮的 accessible label 固定为 `"Dismiss"`，没有公开 setter。
