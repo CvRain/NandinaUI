@@ -55,6 +55,7 @@ namespace nandina::widget::primitives
 
     struct TextComposition {
         std::string text;
+        /// Half-open UTF-8 byte range in text, matching the layout and visual offset maps.
         std::size_t selection_start = 0;
         std::size_t selection_end = 0;
     };

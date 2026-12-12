@@ -141,6 +141,7 @@ namespace nandina::widget
         float line_height_ = 0.0F;
         int rows_ = 3;
         float scroll_y_ = 0.0F;
+        std::optional<foundation::NanPoint> wheel_caret_;
         bool focused_ = false;
         bool dragging_ = false;
         bool read_only_ = false;

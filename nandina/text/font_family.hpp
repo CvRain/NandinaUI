@@ -5,6 +5,7 @@
 #include "../theme/font_request.hpp"
 #include "font_loader.hpp"
 
+#include <cstdint>
 #include <map>
 #include <set>
 #include <shared_mutex>
@@ -86,11 +87,15 @@ namespace nandina::text
         [[nodiscard]] auto has_family(const resource::ResourceKey& family) const -> bool;
 
     private:
+        friend class FontPipelineCache;
+        [[nodiscard]] auto revision() const -> std::uint64_t;
+
         struct Family {
             std::vector<FontFaceSpec> faces;
             std::vector<resource::ResourceKey> fallbacks;
         };
         mutable std::shared_mutex mutex_;
+        std::uint64_t revision_ = 0;
         std::map<resource::ResourceKey, Family> families_;
         std::map<resource::ResourceKey, resource::ResourceKey> aliases_;
         std::optional<resource::ResourceKey> default_family_;

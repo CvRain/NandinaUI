@@ -113,6 +113,7 @@ namespace nandina::scene
             return foundation::NanRect::empty();
         }
 
+        /// The preedit selection is a half-open range of Unicode code points.
         virtual void text_input_set_composition(
             std::string_view text,
             std::size_t selection_start,
@@ -133,6 +134,7 @@ namespace nandina::scene
     struct TextInputPlatformEvent {
         TextInputEventType type = TextInputEventType::composition_updated;
         std::string text;
+        /// Preedit selection in Unicode code points, as reported by the platform.
         std::size_t selection_start = 0;
         std::size_t selection_end = 0;
         TextInputKeyboardVisibility visibility = TextInputKeyboardVisibility::unknown;

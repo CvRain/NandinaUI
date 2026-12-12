@@ -19,6 +19,7 @@
 #include "../text/font_family.hpp"
 #include "../text/font_loader.hpp"
 #include "../text/system_fonts.hpp"
+#include "../theme/detail/style_import.hpp"
 #if defined(__linux__)
     #include "detail/desktop_font_preferences.hpp"
 #endif
@@ -247,16 +248,9 @@ namespace nandina::app
 
     auto NanApplication::apply_styles(const theme::StyleDocument& document)
         -> std::expected<void, std::string> {
-        if (auto applied = document.apply(theme_manager_); !applied) {
-            return applied;
-        }
-        if (auto fonts_applied =
-                text::apply_font_declarations(font_services_->families, document.font_families);
-            !fonts_applied)
-        {
-            return std::unexpected(fonts_applied.error().message);
-        }
-        return {};
+        return theme::detail::StyleImport::apply(document, theme_manager_, [&] {
+            return register_font_families(document.font_families);
+        });
     }
 
     auto NanApplication::load_styles(const std::filesystem::path& path)

@@ -511,6 +511,11 @@ path = "nandina/theme/design_system.hpp"
 level = "public"
 
 [[headers]]
+path = "nandina/theme/detail/style_import.hpp"
+level = "internal"
+reason = "Coordinate font registration with theme publication in the application layer"
+
+[[headers]]
 path = "nandina/theme/font_request.hpp"
 level = "public"
 

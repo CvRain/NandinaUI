@@ -2,6 +2,7 @@
 #include <nandina/app/nan_window.hpp>
 #include <nandina/foundation/geometry.hpp>
 #include <nandina/reactive/scope.hpp>
+#include <nandina/resource/backends/builtin_backend.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/widget/build_context.hpp>
 #include <nandina/widget/controls.hpp>
@@ -245,7 +246,9 @@ namespace
             .family = nandina::resource::ResourceKey("families/sdk-public"),
             .faces = {
                 nandina::theme::FontFaceDeclaration {
-                    .resource = nandina::resource::ResourceKey("fonts/builtin/default-ui"),
+                    .resource = nandina::resource::ResourceKey(
+                        std::string(nandina::resource::builtin_default_font_key)
+                    ),
                     .weight = 400,
                 },
             },

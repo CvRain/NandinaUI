@@ -373,22 +373,28 @@ namespace nandina::widget::primitives
         }
 
         if (composing_) {
-            const auto begin =
-                line_stop_for_visual(composition_visual_begin_, text::TextAffinity::downstream);
-            const auto end =
-                line_stop_for_visual(composition_visual_end_, text::TextAffinity::downstream);
-            if (begin.line_index == end.line_index) {
-                float line_top = 0.0F;
-                for (std::size_t index = 0; index < begin.line_index; ++index) {
-                    line_top += layout.lines[index].size.get_height();
+            const auto color = text_.color().with_alpha(text_.color().alpha() * ctx.opacity());
+            float line_bottom = 0.0F;
+            for (const auto& line: layout.lines) {
+                if (line.text_offset >= composition_visual_end_) {
+                    break;
                 }
-                const float line_bottom =
-                    line_top + layout.lines[begin.line_index].size.get_height();
-                const auto color = text_.color().with_alpha(text_.color().alpha() * ctx.opacity());
+                line_bottom += line.size.get_height();
+                if (line.text_offset + line.text_length <= composition_visual_begin_) {
+                    continue;
+                }
+                // Resolve within each line so a soft-wrap boundary belongs to the preceding
+                // underline's end and the next underline's start.
+                const auto begin = line.caret_for_source(composition_visual_begin_);
+                const auto end =
+                    line.caret_for_source(composition_visual_end_, text::TextAffinity::upstream);
+                if (begin.x == end.x) {
+                    continue;
+                }
                 const float y = position.get_y() + ctx.logical_to_screen(line_bottom - caret_width);
                 ctx.device().draw_line(
-                    foundation::NanPoint(position.get_x() + ctx.logical_to_screen(begin.stop.x), y),
-                    foundation::NanPoint(position.get_x() + ctx.logical_to_screen(end.stop.x), y),
+                    foundation::NanPoint(position.get_x() + ctx.logical_to_screen(begin.x), y),
+                    foundation::NanPoint(position.get_x() + ctx.logical_to_screen(end.x), y),
                     ctx.logical_to_screen(caret_width),
                     color
                 );
@@ -567,19 +573,21 @@ namespace nandina::widget::primitives
         set_composition(
             TextComposition {
                 .text = std::string(text),
-                .selection_start = selection_start,
-                .selection_end = selection_end,
+                .selection_start =
+                    foundation::utf8::byte_offset_for_codepoints(text, selection_start),
+                .selection_end = foundation::utf8::byte_offset_for_codepoints(text, selection_end),
             }
         );
     }
 
     void EditableText::text_input_commit(const std::string_view text) {
-        if (read_only_) {
+        if (read_only_ || text.empty()) {
             clear_composition();
             return;
         }
+        // insert_text clears the old preedit before notifying listeners. A listener may
+        // already have started the next one when it returns.
         insert_text(text);
-        clear_composition();
     }
 
     void EditableText::text_input_cancel_composition() {
@@ -1154,7 +1162,9 @@ namespace nandina::widget::primitives
 
     void EditableText::emit_change() {
         if (on_change_) {
-            on_change_(value_);
+            // A listener can format the field with set_value() before later listeners run.
+            const auto committed = value_;
+            on_change_(committed);
         }
     }
 

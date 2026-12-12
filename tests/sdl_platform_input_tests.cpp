@@ -1,5 +1,7 @@
 #include <nandina/app/detail/sdl_platform_window.hpp>
 #include <nandina/app/detail/sdl_text_input_service.hpp>
+#include <nandina/scene/scene_tree.hpp>
+#include <nandina/widget/text_field.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -496,6 +498,16 @@ TEST_CASE("SDL text editing events preserve composition order and ranges", "[sdl
     CHECK(committed_event->text() == "日本");
 }
 
+TEST_CASE("SDL preedit without a cursor starts at zero", "[sdl][input][text]") {
+    PlatformInputFixture fixture;
+    fixture.editing("中", -1, 0);
+    const auto input = fixture.poll();
+    REQUIRE(input.events.size() == 1);
+    const auto& editing = std::get<scene::TextEditingEvent>(input.events.front());
+    CHECK(editing.selection_start == 0);
+    CHECK(editing.selection_end == 0);
+}
+
 namespace
 {
     class RecordingTextInputSink final: public scene::ITextInputSessionSink {
@@ -597,6 +609,48 @@ TEST_CASE(
         }
     );
     REQUIRE(sink.commits == 1); // no active session: late events dropped
+}
+
+TEST_CASE(
+    "SDL input area follows a scrolled Chinese preedit across scale changes",
+    "[sdl][input][text][area]"
+) {
+    PlatformInputFixture fixture;
+    auto* window = SDL_GetWindowFromID(fixture.window_id);
+    app::detail::SdlTextInputService service(window);
+    scene::NanSceneTree tree;
+    auto field = widget::TextField::create("");
+    field->set_override({.metrics_padding_x = theme::ThemeScalar::literal(7.0F)});
+    field->set_caret_blink(true);
+    field->set_caret_blink_interval(0.5F);
+    tree.set_root(field);
+    tree.set_window_active(true);
+    tree.set_text_input_service(&service);
+    tree.set_focus(field.get());
+    (void)tree.layout_root(foundation::NanSize(90, 40));
+    tree.apply_text_input_event({
+        .type = scene::TextInputEventType::composition_updated,
+        .text = "天地玄黄宇宙洪荒日月盈昃",
+        .selection_start = 12,
+        .selection_end = 12,
+    });
+    const auto check_area = [&](float scale, int left, int width) {
+        service.set_window_scale(scale);
+        REQUIRE(tree.update_text_input_area() == scene::TextInputRequestResult::accepted);
+        SDL_Rect rect {};
+        REQUIRE(SDL_GetTextInputArea(window, &rect, nullptr));
+        CHECK(rect.x == left);
+        CHECK(rect.w == width);
+    };
+    // The caret sits at [82, 83] after scrolling (90 wide, 7 padding).
+    check_area(1.0F, 82, 1);
+    tree.process(0.6F);
+    REQUIRE_FALSE(field->editable_text().caret_blink_visible());
+    check_area(1.25F, 102, 2);
+    check_area(1.5F, 123, 2);
+    tree.apply_text_input_event({.type = scene::TextInputEventType::composition_cancelled});
+    check_area(1.0F, 7, 1);
+    CHECK(field->value().empty());
 }
 
 TEST_CASE(

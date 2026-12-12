@@ -526,3 +526,85 @@ TEST_CASE(
     CHECK(fixture.service.last_area.caret.get_left() == Catch::Approx(27));
     CHECK(fixture.service.last_area.caret.get_top() == Catch::Approx(35));
 }
+
+TEST_CASE(
+    "Committing input refreshes the accessible value without publishing preedit",
+    "[input][text-session][semantics]"
+) {
+    const auto check = [](auto editor) {
+        Fixture fixture;
+        fixture.root->add_child(editor);
+        fixture.tree.set_focus(editor.get());
+        REQUIRE(fixture.tree.update_semantics());
+        const auto published = [&] {
+            const auto* node = fixture.tree.semantics_tree().find(editor->semantics_id());
+            REQUIRE(node != nullptr);
+            return node->properties.value;
+        };
+        fixture.tree.apply_text_input_event(composition_update("中", 1, 1));
+        (void)fixture.tree.update_semantics();
+        CHECK(published().empty());
+        fixture.tree.apply_text_input_event(committed("中"));
+        REQUIRE(editor->value() == "中");
+        CHECK(fixture.tree.update_semantics());
+        CHECK(published() == "中");
+        editor->editable_text().set_text_input_purpose(scene::TextInputPurpose::password);
+        REQUIRE(fixture.tree.update_semantics());
+        fixture.tree.apply_text_input_event(committed("文"));
+        REQUIRE(editor->value() == "中文");
+        CHECK(fixture.tree.update_semantics());
+        CHECK(published() == "••");
+    };
+    SECTION("single line") {
+        check(widget::TextField::create(""));
+    }
+    SECTION("multiple lines") {
+        check(widget::TextArea::create());
+    }
+}
+
+TEST_CASE(
+    "All change listeners receive the same edit when a handler formats the value",
+    "[input][text-session][change]"
+) {
+    const auto check = [](auto editor) {
+        Fixture fixture;
+        fixture.root->add_child(editor);
+        fixture.tree.set_focus(editor.get());
+        std::vector<std::string> edits;
+        editor->set_on_change([&](std::string_view value) {
+            CHECK(value == "a");
+            editor->set_value("A");
+        });
+        auto subscription = editor->value_changed().subscribe([&](std::string_view value) {
+            edits.emplace_back(value);
+        });
+        fixture.tree.apply_text_input_event(committed("a"));
+        CHECK(editor->value() == "A");
+        CHECK(edits == std::vector<std::string> {"a"});
+    };
+    SECTION("single line") {
+        check(widget::TextField::create(""));
+    }
+    SECTION("multiple lines") {
+        check(widget::TextArea::create());
+    }
+}
+
+TEST_CASE(
+    "A commit preserves a new preedit started by the change handler",
+    "[input][text-session][composition]"
+) {
+    Fixture fixture;
+    auto field = widget::TextField::create("");
+    fixture.root->add_child(field);
+    fixture.tree.set_focus(field.get());
+    field->set_on_change([&](std::string_view) {
+        fixture.tree.apply_text_input_event(composition_update("wen", 3, 3));
+    });
+    fixture.tree.apply_text_input_event(composition_update("zhong", 5, 5));
+    fixture.tree.apply_text_input_event(committed("中"));
+    CHECK(field->value() == "中");
+    REQUIRE(field->editable_text().composition().has_value());
+    CHECK(field->editable_text().composition()->text == "wen");
+}

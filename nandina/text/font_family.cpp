@@ -34,6 +34,7 @@ namespace nandina::text
             );
         }
         families_.emplace(std::move(family), Family {.faces = std::move(faces)});
+        ++revision_;
         return {};
     }
 
@@ -71,6 +72,7 @@ namespace nandina::text
         else {
             families_.emplace(std::move(family), Family {.faces = {std::move(spec)}});
         }
+        ++revision_;
         return {};
     }
 
@@ -88,6 +90,7 @@ namespace nandina::text
             );
         }
         aliases_.emplace(std::move(alias), std::move(family));
+        ++revision_;
         return {};
     }
 
@@ -110,6 +113,7 @@ namespace nandina::text
             }
         }
         found->second.fallbacks = std::move(fallbacks);
+        ++revision_;
         return {};
     }
 
@@ -121,6 +125,7 @@ namespace nandina::text
             );
         }
         default_family_ = std::move(family);
+        ++revision_;
         return {};
     }
 
@@ -136,12 +141,16 @@ namespace nandina::text
             }
         }
         default_fallbacks_ = std::move(families);
+        ++revision_;
         return {};
     }
 
     auto FontFamilyRegistry::apply_declarations(
         const std::span<const theme::FontFamilyDeclaration> declarations
     ) -> FontResult<void> {
+        if (declarations.empty()) {
+            return {};
+        }
         std::unique_lock lock(mutex_);
         std::set<resource::ResourceKey> batch_families;
         std::vector<std::vector<FontFaceSpec>> batch_faces;
@@ -210,6 +219,7 @@ namespace nandina::text
                 default_family_ = declaration.family;
             }
         }
+        ++revision_;
         return {};
     }
 
@@ -266,7 +276,13 @@ namespace nandina::text
         }
         default_family_ = std::move(plan.default_family);
         default_fallbacks_ = std::move(plan.default_fallbacks);
+        ++revision_;
         return {};
+    }
+
+    auto FontFamilyRegistry::revision() const -> std::uint64_t {
+        std::shared_lock lock(mutex_);
+        return revision_;
     }
 
     auto FontFamilyRegistry::has_family(const resource::ResourceKey& family) const -> bool {
@@ -306,11 +322,15 @@ namespace nandina::text
             ));
         }
 
+        enum class Visit { active, complete };
+        std::map<resource::ResourceKey, Visit> visits;
         std::vector<resource::ResourceKey> order;
-        std::set<resource::ResourceKey> visited;
         const auto append = [&](const auto& self, const resource::ResourceKey& current) -> bool {
-            if (!visited.insert(current).second) {
-                return false;
+            const auto [position, inserted] = visits.try_emplace(current, Visit::active);
+            if (!inserted) {
+                // Only a back edge into the current path is a cycle. Shared fallbacks keep
+                // their first position in the depth-first order.
+                return position->second == Visit::complete;
             }
             order.push_back(current);
             for (const auto& fallback: families.at(current).fallbacks) {
@@ -318,6 +338,7 @@ namespace nandina::text
                     return false;
                 }
             }
+            position->second = Visit::complete;
             return true;
         };
         if (!append(append, *family)) {
@@ -325,15 +346,13 @@ namespace nandina::text
                 font_error(FontErrorCode::invalid_fallback, "font fallback cycle detected")
             );
         }
-        if (default_family && !visited.contains(*default_family)
-            && !append(append, *default_family))
-        {
+        if (default_family && !append(append, *default_family)) {
             return std::unexpected(
                 font_error(FontErrorCode::invalid_fallback, "font fallback cycle detected")
             );
         }
         for (const auto& fallback: default_fallbacks) {
-            if (!visited.contains(fallback) && !append(append, fallback)) {
+            if (!append(append, fallback)) {
                 return std::unexpected(
                     font_error(FontErrorCode::invalid_fallback, "font fallback cycle detected")
                 );

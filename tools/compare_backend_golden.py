@@ -61,10 +61,13 @@ def probe_environment(
     """
     environment = {
         **os.environ,
+        "NANDINA_PROBE_GOLDEN": "1",
         "NANDINA_PROBE_PAGE": page,
         "NANDINA_PROBE_FRAMES": str(frames),
         "NANDINA_PROBE_CAPTURE": str(capture_path),
     }
+    environment.pop("NANDINA_PROBE_WIDTH", None)
+    environment.pop("NANDINA_PROBE_HEIGHT", None)
     if backend == "cpu":
         environment["NANDINA_SDL_SDF"] = "off"
     else:

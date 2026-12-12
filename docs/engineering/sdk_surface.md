@@ -18,6 +18,12 @@
 
 ## 2. 三档分类
 
+2026-12-12 样式与字体导入（待审查）
+
+- `theme/detail/style_import.hpp` 归入 internal。应用层在主题校验通过后注册字体，
+  让主题观察者能在回调中解析本次声明。独立调用 `StyleDocument::apply()` 仍只应用主题。
+- 公开签名保持原样。头文件分类为 178 public、22 experimental、28 internal。
+
 2026-12-10 输入框光标外观与空值插入符（本批，待审查）：
 - public `widget/primitives/editable_text.hpp` 增量 `widget::CaretShape { bar, outline, block }`、
   `widget::CaretStyle { shape, blink, blink_interval }`、`EditableText::set_caret_style()` /
@@ -758,6 +764,8 @@ tools/check_headers.py --source . --skip-compile          # 无构建目录时�
 
 实现要点：
 
+- **编译器跟随构建配置**：独立头检查在构建目录执行 Meson 记录的 host C++ 编译命令，
+  保留启动器和固定参数。单独提供编译数据库、缺少 Meson 编译器元数据时沿用 `c++`。
 - **编译 flag 不手写第二份**：从 `compile_commands.json` 汇总 `-I`/`-isystem`/`-D`/`-std=`，
   所以 spdlog/SDL3 等 include 路径自动正确。
 - **可选功能用 `requires` 表达**：例如 `physics2d/physics_world2d.hpp` 标 `requires = "physics2d"`，

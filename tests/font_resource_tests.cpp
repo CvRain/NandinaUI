@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
 
 using namespace nandina;
 
@@ -460,6 +461,61 @@ TEST_CASE("FontFamily resolves weight aliases and ordered fallbacks", "[resource
     REQUIRE(backend.font_count() == 2);
 }
 
+TEST_CASE(
+    "Font fallback shares completed branches but rejects back edges",
+    "[resource][font][family]"
+) {
+    resource::ResourceManager resources;
+    auto memory = std::make_shared<resource::MemoryBackend>();
+    (void)resources.mount(memory);
+    text::FontLoader loader(resources);
+    text::FontFamilyRegistry registry;
+    const auto bytes = read_font();
+    const auto add_family = [&](const std::string& name) {
+        const resource::ResourceKey family("families/" + name);
+        const resource::ResourceKey font("fonts/" + name);
+        REQUIRE(
+            memory->insert(resource::ResourceId::random(), font, "font/ttf", bytes).has_value()
+        );
+        REQUIRE(registry.register_family(family, {{.resource = font}}).has_value());
+        return family;
+    };
+    const auto ui = add_family("ui");
+    const auto latin = add_family("latin");
+    const auto cjk = add_family("cjk");
+    const auto symbols = add_family("symbols");
+    REQUIRE(registry.set_fallbacks(latin, {symbols}).has_value());
+    REQUIRE(registry.set_fallbacks(cjk, {symbols}).has_value());
+
+    SECTION("two explicit fallbacks share the same symbols") {
+        REQUIRE(registry.set_fallbacks(ui, {latin, cjk}).has_value());
+    }
+    SECTION("the default family rejoins the explicit chain") {
+        REQUIRE(registry.set_fallbacks(ui, {latin}).has_value());
+        REQUIRE(registry.set_default_family(cjk).has_value());
+    }
+    SECTION("a default fallback rejoins the explicit chain") {
+        REQUIRE(registry.set_fallbacks(ui, {latin}).has_value());
+        REQUIRE(registry.set_default_fallbacks({cjk}).has_value());
+    }
+    SECTION("a back edge reaches an ancestor") {
+        REQUIRE(registry.set_fallbacks(ui, {latin, cjk}).has_value());
+        REQUIRE(registry.set_fallbacks(symbols, {ui}).has_value());
+        const auto result = registry.resolve({.family = ui}, loader);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code == text::FontErrorCode::invalid_fallback);
+        return;
+    }
+
+    const auto result = registry.resolve({.family = ui}, loader);
+    REQUIRE(result.has_value());
+    REQUIRE(result->specs.size() == 4);
+    CHECK(result->specs[0].resource.value() == "fonts/ui");
+    CHECK(result->specs[1].resource.value() == "fonts/latin");
+    CHECK(result->specs[2].resource.value() == "fonts/symbols");
+    CHECK(result->specs[3].resource.value() == "fonts/cjk");
+}
+
 TEST_CASE("FontPipelineCache owns ordered render resources", "[resource][font][pipeline]") {
     resource::ResourceManager resources;
     auto memory = std::make_shared<resource::MemoryBackend>();
@@ -629,6 +685,39 @@ TEST_CASE(
     REQUIRE(text_node->font() == missing_request);
     REQUIRE(text_node->text_pipeline().backend != nullptr);
     REQUIRE(text_node->text_pipeline().renderer != nullptr);
+}
+
+TEST_CASE("A newly installed family replaces a cached fallback", "[resource][font][cache]") {
+    resource::ResourceManager resources;
+    (void)resources.mount(resource::BuiltinBackend::create(), -1000);
+    auto memory = std::make_shared<resource::MemoryBackend>();
+    const resource::ResourceKey font("fonts/article");
+    REQUIRE(
+        memory->insert(resource::ResourceId::random(), font, "font/ttf", read_font()).has_value()
+    );
+    (void)resources.mount(memory);
+    text::FontLoader loader(resources);
+    text::FontFamilyRegistry families;
+    REQUIRE(text::register_builtin_default_font_family(families).has_value());
+    TextureDevice device;
+    text::FontPipelineCache cache(device, loader, families);
+    const resource::ResourceKey family("families/article");
+    const theme::FontRequest request {.family = family};
+    const auto fallback = cache.get(request).value();
+    REQUIRE(fallback->font_count() == 1);
+
+    const theme::FontFamilyDeclaration declarations[] = {
+        {.family = family, .faces = {{.resource = font}}},
+    };
+    REQUIRE(families.apply_declarations(declarations));
+    const auto installed = cache.get(request).value();
+    CHECK(installed->font_count() == 2);
+    CHECK(fallback->font_count() == 1);
+    CHECK_FALSE(families.apply_declarations(declarations));
+    CHECK(cache.get(request).value() == installed);
+
+    REQUIRE(families.set_default_family(family));
+    CHECK(cache.get(request).value()->font_count() == 1);
 }
 
 TEST_CASE(

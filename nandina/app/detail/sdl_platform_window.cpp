@@ -1156,14 +1156,13 @@ namespace nandina::app::detail
                     const auto* text = event.edit.text;
                     const auto start =
                         event.edit.start >= 0 ? static_cast<std::size_t>(event.edit.start) : 0U;
-                    const auto end = event.edit.length >= 0
-                        ? static_cast<std::size_t>(event.edit.start + event.edit.length)
-                        : start;
+                    const auto length =
+                        event.edit.length >= 0 ? static_cast<std::size_t>(event.edit.length) : 0U;
                     out.events.emplace_back(
                         scene::TextEditingEvent {
                             .text = text != nullptr ? std::string(text) : std::string {},
                             .selection_start = start,
-                            .selection_end = end,
+                            .selection_end = start + length,
                         }
                     );
                     break;

@@ -1,12 +1,15 @@
 #include <nandina/app/detail/application_font_access.hpp>
 #include <nandina/app/nan_application.hpp>
 #include <nandina/app/nan_router.hpp>
+#include <nandina/reactive/scope.hpp>
+#include <nandina/resource/backends/builtin_backend.hpp>
 #include <nandina/resource/backends/memory_backend.hpp>
 #include <nandina/resource/build_location.hpp>
 #include <nandina/resource/resource.hpp>
 #include <nandina/scene/control.hpp>
 #include <nandina/text/font_family.hpp>
 #include <nandina/text/font_loader.hpp>
+#include <nandina/theme/theme_presentation.hpp>
 #include <nandina/widget/controls.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -427,11 +431,11 @@ primary = "SteelBlue"
 name = "families/app-custom"
 default = true
 fallbacks = ["families/app-fallback"]
-faces = [{ resource = "fonts/builtin/default-ui", weight = 500, slant = "normal" }]
+faces = [{ resource = "fonts/default", weight = 500, slant = "normal" }]
 
 [[fonts.family]]
 name = "families/app-fallback"
-faces = [{ resource = "fonts/builtin/default-ui", weight = 400 }]
+faces = [{ resource = "fonts/default", weight = 400 }]
 )toml");
     REQUIRE(document.has_value());
 
@@ -449,6 +453,9 @@ faces = [{ resource = "fonts/builtin/default-ui", weight = 400 }]
                                    );
     REQUIRE(resolved_font.has_value());
     CHECK_FALSE(resolved_font->faces.empty());
+    REQUIRE_FALSE(resolved_font->specs.empty());
+    CHECK(resolved_font->specs.front().resource.value() == resource::builtin_default_font_key);
+    CHECK(resolved_font->specs.front().weight == 500);
 
     // Invalid fallback family in declarative font section surfaces an error through apply_styles.
     const auto bad_fonts_doc = theme::parse_style_document(R"toml(
@@ -460,10 +467,57 @@ primary = "SteelBlue"
 [[fonts.family]]
 name = "families/broken-fallback"
 fallbacks = ["families/does-not-exist"]
-faces = [{ resource = "fonts/builtin/default-ui", weight = 400 }]
+faces = [{ resource = "fonts/default", weight = 400 }]
 )toml");
     REQUIRE(bad_fonts_doc.has_value());
     CHECK_FALSE(application.apply_styles(*bad_fonts_doc).has_value());
+}
+
+TEST_CASE(
+    "Style changes publish only after both theme and font declarations succeed",
+    "[app][styles][font]"
+) {
+    app::NanApplication application;
+    auto& manager = application.theme_manager();
+    auto& fonts = app::detail::ApplicationFontAccess::font_families(application);
+    const resource::ResourceKey family("families/article");
+    theme::StyleDocument document;
+    document.themes.emplace("article", theme::default_theme());
+    document.active_theme = "article";
+    document.font_families.push_back({
+        .family = family,
+        .faces = {{.resource = resource::ResourceKey("fonts/default")}},
+    });
+
+    const auto selection = manager.selection();
+    const auto snapshot = manager.design_system_shared();
+    reactive::ReactiveScope scope(application.graph());
+    auto& presentation = scope.own<theme::ThemePresentation>(manager, application.graph());
+    int notifications = 0;
+    auto subscription = presentation.subscribe([&](auto) {
+        ++notifications;
+        CHECK(fonts.has_family(family));
+    });
+
+    SECTION("a missing font fallback leaves the selected theme intact") {
+        document.font_families.front().fallbacks.emplace_back("families/missing");
+        REQUIRE_FALSE(application.apply_styles(document));
+        document.font_families.front().fallbacks.clear();
+    }
+    SECTION("an unknown theme leaves the font available for registration") {
+        document.active_theme = "missing";
+        REQUIRE_FALSE(application.apply_styles(document));
+        document.active_theme = "article";
+    }
+
+    CHECK(manager.selection() == selection);
+    CHECK(manager.design_system_shared() == snapshot);
+    CHECK_FALSE(fonts.has_family(family));
+    CHECK(notifications == 0);
+
+    REQUIRE(application.apply_styles(document));
+    CHECK(notifications == 1);
+    CHECK(manager.selection() != selection);
 }
 
 TEST_CASE(
@@ -472,11 +526,12 @@ TEST_CASE(
 ) {
     app::NanApplication application;
 
+    const resource::ResourceKey font {std::string(resource::builtin_default_font_key)};
     theme::FontFamilyDeclaration fallback_decl {
         .family = resource::ResourceKey("families/public-fallback"),
         .faces = {
             theme::FontFaceDeclaration {
-                .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                .resource = font,
                 .weight = 400,
             },
         },
@@ -486,7 +541,7 @@ TEST_CASE(
         .faces =
             {
                 theme::FontFaceDeclaration {
-                    .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                    .resource = font,
                     .weight = 600,
                 },
             },
@@ -506,12 +561,15 @@ TEST_CASE(
                               );
     REQUIRE(resolved.has_value());
     CHECK_FALSE(resolved->faces.empty());
+    REQUIRE_FALSE(resolved->specs.empty());
+    CHECK(resolved->specs.front().resource.value() == resource::builtin_default_font_key);
+    CHECK(resolved->specs.front().weight == 600);
 
     theme::FontFamilyDeclaration single_decl {
         .family = resource::ResourceKey("families/public-single"),
         .faces = {
             theme::FontFaceDeclaration {
-                .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                .resource = font,
                 .weight = 400,
             },
         },
@@ -523,7 +581,7 @@ TEST_CASE(
         .faces =
             {
                 theme::FontFaceDeclaration {
-                    .resource = resource::ResourceKey("fonts/builtin/default-ui"),
+                    .resource = font,
                     .weight = 400,
                 },
             },
