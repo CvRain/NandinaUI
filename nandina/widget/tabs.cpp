@@ -42,7 +42,7 @@ namespace nandina::widget
                 return {};
             }
             const bool selected = owner_->selected_index_ == static_cast<int>(index_);
-            const bool disabled = owner_->disabled_;
+            const bool disabled = owner_->disabled_ || owner_->tab_disabled(index_);
             return {
                 .role = semantics::Role::tab,
                 .label = owner_->labels_[index_],
@@ -58,15 +58,13 @@ namespace nandina::widget
         }
 
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override {
-            if (owner_ == nullptr || owner_->disabled_
-                || request.action != semantics::Action::activate
+            if (owner_ == nullptr || request.action != semantics::Action::activate
                 || index_ >= owner_->labels_.size())
             {
                 return false;
             }
             const auto owner_guard = owner_->weak_from_this().lock();
-            owner_->select(static_cast<int>(index_));
-            return true;
+            return owner_->update_selection(static_cast<int>(index_), true);
         }
 
     private:
@@ -74,7 +72,9 @@ namespace nandina::widget
         std::size_t index_ = 0;
     };
 
-    Tabs::Tabs(std::vector<std::string> labels, theme::NanTheme theme): labels_(std::move(labels)) {
+    Tabs::Tabs(std::vector<std::string> labels, theme::NanTheme theme):
+        labels_(std::move(labels)),
+        disabled_tabs_(labels_.size()) {
         system_ = theme::design_system_shared_from_theme(theme);
         theme_view_ = theme;
         rebuild_texts();
@@ -98,12 +98,10 @@ namespace nandina::widget
 
     void Tabs::set_labels(std::vector<std::string> labels) {
         labels_ = std::move(labels);
+        disabled_tabs_.assign(labels_.size(), false);
+        focus_.reset_typeahead();
         if (labels_.empty()) {
             selected_index_ = 0;
-            focused_ = false;
-            if (is_inside_tree() && get_tree()->focused_node() == this) {
-                get_tree()->set_focus(nullptr);
-            }
         }
         else if (selected_index_ >= static_cast<int>(labels_.size())) {
             selected_index_ = static_cast<int>(labels_.size()) - 1;
@@ -113,6 +111,7 @@ namespace nandina::widget
         mark_dirty(
             scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
         );
+        clear_focus_if_inactive();
     }
 
     auto Tabs::label_count() const -> std::size_t {
@@ -123,19 +122,22 @@ namespace nandina::widget
         return index < labels_.size() ? labels_[index] : std::string_view {};
     }
 
-    void Tabs::set_selected_index(const int index) {
-        if (labels_.empty()) {
-            selected_index_ = 0;
+    void Tabs::set_tab_disabled(const std::size_t index, const bool disabled) {
+        if (index >= labels_.size() || disabled_tabs_[index] == disabled) {
             return;
         }
-        const int clamped = std::clamp(index, 0, static_cast<int>(labels_.size()) - 1);
-        if (selected_index_ == clamped) {
-            return;
-        }
-        selected_index_ = clamped;
-        apply_text_styles();
+        disabled_tabs_[index] = disabled;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-        mark_tab_semantics_dirty();
+        tab_nodes_[index]->mark_dirty(scene::DirtyFlags::semantics);
+        clear_focus_if_inactive();
+    }
+
+    auto Tabs::tab_disabled(const std::size_t index) const -> bool {
+        return index < disabled_tabs_.size() && disabled_tabs_[index];
+    }
+
+    void Tabs::set_selected_index(const int index) {
+        update_selection(index, false);
     }
 
     auto Tabs::selected_index() const -> int {
@@ -147,37 +149,77 @@ namespace nandina::widget
     }
 
     void Tabs::select(const int index) {
-        if (disabled_) {
-            return;
+        update_selection(index, true);
+    }
+
+    auto Tabs::update_selection(const int index, const bool user_initiated) -> bool {
+        if (labels_.empty()) {
+            return false;
         }
-        const int before = selected_index_;
-        set_selected_index(index);
-        if (before == selected_index_) {
-            return;
+        const int clamped = std::clamp(index, 0, static_cast<int>(labels_.size()) - 1);
+        if (user_initiated && (disabled_ || disabled_tabs_[clamped])) {
+            return false;
         }
-        sync_indicator(true);
+        if (selected_index_ == clamped) {
+            return true;
+        }
+        selected_index_ = clamped;
+        if (apply_text_styles()) {
+            mark_layout_dirty();
+        }
+        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        mark_tab_semantics_dirty();
+        sync_indicator(user_initiated);
+        if (!user_initiated) {
+            return true;
+        }
         const auto self = weak_from_this().lock();
         const int committed = selected_index_;
         if (auto callback = on_change_) {
             callback(committed);
         }
         selection_changed_.emit(committed);
+        return true;
     }
 
     void Tabs::set_disabled(const bool disabled) {
         if (disabled_ == disabled) {
             return;
         }
+        update_interaction_state(disabled, false);
+        clear_focus_if_inactive();
+    }
+
+    void Tabs::update_interaction_state(const bool disabled, const bool focused) {
+        if (disabled_ == disabled && focused_ == focused) {
+            return;
+        }
+        const auto before = resolved_style().metrics;
         disabled_ = disabled;
-        if (disabled_) {
-            hovered_ = false;
-            focused_ = false;
-            if (is_inside_tree() && get_tree()->focused_node() == this) {
-                get_tree()->set_focus(nullptr);
-            }
+        focused_ = focused;
+        const auto after = resolved_style().metrics;
+        const bool type_changed = apply_text_styles();
+        if (type_changed || before.gap != after.gap || before.padding_x != after.padding_x
+            || before.min_height != after.min_height)
+        {
+            mark_layout_dirty();
         }
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
         mark_tab_semantics_dirty();
+    }
+
+    void Tabs::clear_focus_if_inactive() {
+        if (is_focusable()) {
+            return;
+        }
+        hovered_ = false;
+        update_interaction_state(disabled_, false);
+        focus_.reset_typeahead();
+        if (is_inside_tree() && get_tree()->focused_node() == this) {
+            // 失焦回调可重入或释放最后一个外部引用。各 setter 完成更新后才分发。
+            const auto self = weak_from_this().lock();
+            get_tree()->set_focus(nullptr);
+        }
     }
 
     auto Tabs::disabled() const -> bool {
@@ -221,7 +263,17 @@ namespace nandina::widget
     }
 
     auto Tabs::resolved_style() const -> theme::ResolvedTabsStyle {
+        return resolve_style(false);
+    }
+
+    auto Tabs::resolve_style(const bool disabled_tab) const -> theme::ResolvedTabsStyle {
         auto style = theme::resolve_tabs(*system_, appearance_, visual_state());
+        if (disabled_tab) {
+            const float alpha = system_->tokens.opacity.disabled;
+            for (auto* color: {&style.label.color, &style.label_selected.color}) {
+                *color = color->with_alpha(color->alpha() * alpha);
+            }
+        }
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -268,7 +320,7 @@ namespace nandina::widget
     }
 
     auto Tabs::is_focusable() const -> bool {
-        return !disabled_ && !labels_.empty();
+        return !disabled_ && std::ranges::find(disabled_tabs_, false) != disabled_tabs_.end();
     }
 
     void Tabs::on_process(float dt) {
@@ -278,26 +330,23 @@ namespace nandina::widget
 
     auto Tabs::on_input(scene::InputEvent& event) -> bool {
         if (event.type() == scene::EventType::mouse_enter) {
-            hovered_ = !disabled_;
+            hovered_ = is_focusable();
             return false;
         }
         if (event.type() == scene::EventType::mouse_leave) {
             hovered_ = false;
             return false;
         }
-        if (event.type() == scene::EventType::focus_enter) {
-            focused_ = !disabled_;
-            mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-            mark_tab_semantics_dirty();
+        if (event.type() == scene::EventType::focus_enter
+            || event.type() == scene::EventType::focus_leave)
+        {
+            update_interaction_state(
+                disabled_,
+                event.type() == scene::EventType::focus_enter && is_focusable()
+            );
             return false;
         }
-        if (event.type() == scene::EventType::focus_leave) {
-            focused_ = false;
-            mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-            mark_tab_semantics_dirty();
-            return false;
-        }
-        if (disabled_) {
+        if (!is_focusable()) {
             return false;
         }
         if (event.type() == scene::EventType::mouse_button) {
@@ -305,9 +354,8 @@ namespace nandina::widget
             if (mouse.button() != scene::MouseButtonEvent::Button::left || !mouse.is_pressed()) {
                 return false;
             }
-            const int index = hit_index(to_local(mouse.screen_pos()).get_x());
-            if (index >= 0) {
-                select(index);
+            const int index = hit_index(mouse.screen_pos());
+            if (index >= 0 && update_selection(index, true)) {
                 event.accept();
                 return true;
             }
@@ -407,14 +455,14 @@ namespace nandina::widget
         }
 
         // 5. 焦点提示（D1）：容器持有真实焦点、活动项漫游。提示环画在当前活动标签上，
-        // 而不是整个标签条；纯模态切换由 scene 只标本节点 paint，因此这里无需另存状态。
+        // 选中项禁用时回退到整栏。纯模态切换由 scene 只标本节点 paint。
         if (focused_ && !disabled_ && style.focus.width > 0.0F) {
             if (const auto* tree = get_tree();
                 tree != nullptr && tree->focus_hint_context_visible())
             {
                 foundation::NanRect hint = world;
                 float radius = style.container.radius;
-                if (has_selected) {
+                if (has_selected && !disabled_tabs_[selected_index_]) {
                     const std::size_t selected = static_cast<std::size_t>(selected_index_);
                     const float selected_x = context.logical_to_screen(tab_offsets_[selected]);
                     const float selected_width =
@@ -459,7 +507,7 @@ namespace nandina::widget
     }
 
     auto Tabs::semantics_properties() const -> semantics::Properties {
-        const bool interactive = !disabled_ && !labels_.empty();
+        const bool interactive = is_focusable();
         return {
             .role = semantics::Role::tab_list,
             .label = std::string(selected_label()),
@@ -468,7 +516,7 @@ namespace nandina::widget
                 {
                     .focusable = interactive,
                     .focused = focused_,
-                    .disabled = disabled_,
+                    .disabled = disabled_ || (!labels_.empty() && !interactive),
                 },
             .actions = interactive ? (semantics::Action::focus | semantics::Action::increment
                                       | semantics::Action::decrement | semantics::Action::set_value)
@@ -477,15 +525,18 @@ namespace nandina::widget
     }
 
     auto Tabs::on_semantics_action(const semantics::ActionRequest& request) -> bool {
-        if (disabled_ || labels_.empty()) {
+        if (!is_focusable()) {
             return false;
         }
-        if (request.action == semantics::Action::increment) {
-            select(selected_index_ + 1);
-            return true;
-        }
-        if (request.action == semantics::Action::decrement) {
-            select(selected_index_ - 1);
+        if (request.action == semantics::Action::increment
+            || request.action == semantics::Action::decrement)
+        {
+            // 语义步进保留原有边界行为，只有键盘方向键循环。
+            sync_roving(false);
+            const int delta = request.action == semantics::Action::increment ? 1 : -1;
+            if (const auto intent = focus_.step(delta)) {
+                select(intent->index);
+            }
             return true;
         }
         if (request.action != semantics::Action::set_value) {
@@ -498,8 +549,7 @@ namespace nandina::widget
         if (error != std::errc {} || parsed != end) {
             return false;
         }
-        select(requested);
-        return true;
+        return update_selection(requested, true);
     }
 
     void Tabs::rebuild_texts() {
@@ -562,30 +612,37 @@ namespace nandina::widget
 
     void Tabs::layout_tab_semantics_nodes() {
         const float tab_height = std::max(0.0F, height());
-        const std::size_t count =
-            std::min({tab_nodes_.size(), label_texts_.size(), tab_offsets_.size()});
-        for (std::size_t i = 0; i < count; ++i) {
-            const float tab_width = std::max(0.0F, label_texts_[i]->measured_text_width());
-            tab_nodes_[i]->layout_to(
-                foundation::NanRect::from_xywh(tab_offsets_[i], 0.0F, tab_width, tab_height)
-            );
+        float left = 0.0F;
+        for (std::size_t i = 0; i < tab_nodes_.size(); ++i) {
+            const float right = tab_right(i);
+            tab_nodes_[i]->layout_to(foundation::NanRect::from_ltrb(left, 0.0F, right, tab_height));
+            left = right;
         }
     }
 
-    void Tabs::sync_roving() {
+    void Tabs::sync_roving(const bool loop) {
         focus_.set_movement(RovingMovement::selection_only);
         focus_.set_orientation(RovingOrientation::horizontal);
-        const auto& labels = labels_;
-        focus_.sync(labels.size(), {}, [&labels](std::size_t index) -> std::string_view {
-            return labels[index];
-        });
+        focus_.set_loop(loop);
+        focus_.sync(
+            labels_.size(),
+            [this](std::size_t index) { return !disabled_tabs_[index]; },
+            [this](std::size_t index) -> std::string_view { return labels_[index]; }
+        );
         focus_.set_active_index(selected_index_);
     }
 
-    void Tabs::apply_text_styles() {
-        const auto style = resolved_style();
+    auto Tabs::apply_text_styles() -> bool {
+        bool metrics_changed = false;
+        const auto normal = resolved_style();
+        std::optional<theme::ResolvedTabsStyle> disabled;
         const auto& context = resolved_style_context();
         for (std::size_t i = 0; i < label_texts_.size(); ++i) {
+            const bool dim = disabled_tabs_[i] && !disabled_;
+            if (dim && !disabled) {
+                disabled = resolve_style(true);
+            }
+            const auto& style = dim ? *disabled : normal;
             const auto& type =
                 static_cast<int>(i) == selected_index_ ? style.label_selected : style.label;
             text::TextStyle text_style {
@@ -596,10 +653,16 @@ namespace nandina::widget
                 .max_lines = 1,
             };
             internal::apply_type_metrics(text_style, type, context.font_from_context);
-            if (!label_texts_[i]->style().approx_equals(text_style)) {
+            const auto& previous = label_texts_[i]->style();
+            if (!previous.approx_equals(text_style)) {
+                // 比较继承和实例覆盖后的实际度量，纯颜色变化无需重排。
+                metrics_changed |= previous.font_size != text_style.font_size
+                    || previous.font != text_style.font
+                    || previous.line_height != text_style.line_height;
                 label_texts_[i]->set_style(text_style);
             }
         }
+        return metrics_changed;
     }
 
     void Tabs::measure_labels() {
@@ -660,11 +723,27 @@ namespace nandina::widget
         }
     }
 
-    auto Tabs::hit_index(const float local_x) const -> int {
-        for (std::size_t i = 0; i < label_texts_.size(); ++i) {
-            const float left = tab_offsets_[i];
-            const float right = left + label_texts_[i]->measured_text_width();
-            if (local_x >= left && local_x < right) {
+    // 相邻文字之间的中点归右项。末项只含右内边距，不吞掉拉伸后的空白。
+    auto Tabs::tab_right(const std::size_t index) const -> float {
+        const float end = tab_offsets_[index] + label_texts_[index]->measured_text_width();
+        const float right = index + 1 == labels_.size() ? end + tab_offsets_.front()
+                                                        : (end + tab_offsets_[index + 1]) * 0.5F;
+        return std::min(right, width());
+    }
+
+    auto Tabs::hit_index(const foundation::NanPoint screen_pos) const -> int {
+        // 直接取右侧语义节点的起点，避免多层平移或逆变换舍入使边界归属不同。
+        const auto transform = global_transform();
+        const bool aligned = transform.rotation() == 0.0F && transform.scale_x() > 0.0F;
+        const float x = aligned ? screen_pos.get_x() : to_local(screen_pos).get_x();
+        if (x < (aligned ? transform.position().get_x() : 0.0F)) {
+            return -1;
+        }
+        for (std::size_t i = 0; i < tab_nodes_.size(); ++i) {
+            const float right = !aligned    ? tab_right(i)
+                : i + 1 < tab_nodes_.size() ? tab_nodes_[i + 1]->global_position().get_x()
+                                            : tab_nodes_[i]->global_bounds().get_right();
+            if (x < right) {
                 return static_cast<int>(i);
             }
         }

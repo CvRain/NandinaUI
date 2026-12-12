@@ -12,6 +12,7 @@
 #include "primitives/text.hpp"
 #include "roving_focus.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -33,15 +34,20 @@ namespace nandina::widget
         create(std::vector<std::string> labels = {}, theme::NanTheme theme = theme::default_theme())
             -> std::shared_ptr<Tabs>;
 
+        /// 替换标签并清空单项禁用状态。
         void set_labels(std::vector<std::string> labels);
         [[nodiscard]] auto label_count() const -> std::size_t;
         [[nodiscard]] auto label(std::size_t index) const -> std::string_view;
 
-        /// 静默设置选中索引（越界钳制），不触发事件。
+        /// 单项禁用不改变选中值。越界设置忽略，查询返回 false，整栏禁用独立生效。
+        void set_tab_disabled(std::size_t index, bool disabled);
+        [[nodiscard]] auto tab_disabled(std::size_t index) const -> bool;
+
+        /// 静默设置选中索引（越界钳制），允许同步到禁用项。
         void set_selected_index(int index);
         [[nodiscard]] auto selected_index() const -> int;
         [[nodiscard]] auto selected_label() const -> std::string_view;
-        /// 用户激活：选中并触发事件。
+        /// 用户激活拒绝禁用项，仅在选择变化时触发事件。
         void select(int index);
 
         void set_disabled(bool disabled);
@@ -83,13 +89,20 @@ namespace nandina::widget
         void mark_tab_semantics_dirty();
         void layout_tab_semantics_nodes();
         /// 把标签列表同步给漫游设施（成员顺序 = 标签顺序 = typeahead 文本）。
-        void sync_roving();
-        void apply_text_styles();
+        void sync_roving(bool loop = true);
+        void update_interaction_state(bool disabled, bool focused);
+        void clear_focus_if_inactive();
+        [[nodiscard]] auto resolve_style(bool disabled_tab) const -> theme::ResolvedTabsStyle;
+        auto update_selection(int index, bool user_initiated) -> bool;
+        /// 返回标签排版度量是否改变。
+        auto apply_text_styles() -> bool;
         void measure_labels();
         void sync_indicator(bool animate);
-        [[nodiscard]] auto hit_index(float local_x) const -> int;
+        [[nodiscard]] auto tab_right(std::size_t index) const -> float;
+        [[nodiscard]] auto hit_index(foundation::NanPoint screen_pos) const -> int;
 
         std::vector<std::string> labels_;
+        std::vector<bool> disabled_tabs_;
         // 标签条的键盘漫游（selection_only：焦点留在标签条上，方向键改选中）。
         RovingFocus focus_;
         std::vector<std::shared_ptr<primitives::Text>> label_texts_;
