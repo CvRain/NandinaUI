@@ -179,7 +179,7 @@ namespace nandina::widget
 
     template<>
     struct ComponentTraits<Button> {
-        [[nodiscard]] static auto make(const BuildContext& ui, std::string text)
+        [[nodiscard]] static auto make(const BuildContext& ui, std::string text = {})
             -> authoring::NodeBuilder<Button> {
             return authoring::make<Button>(std::move(text), ui.theme());
         }
@@ -199,13 +199,13 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<Checkbox> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::string label, const bool checked = false)
+        make(const BuildContext& ui, std::string label = {}, const bool checked = false)
             -> authoring::NodeBuilder<Checkbox> {
             return authoring::make<Checkbox>(std::move(label), checked, ui.theme());
         }
 
         [[nodiscard]] static auto
-        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string label)
+        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string label = {})
             -> authoring::NodeBuilder<Checkbox> {
             auto result = make(ui, std::move(label), checked.get());
             const auto control = result.build();
@@ -222,13 +222,13 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<Switch> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::string label, const bool checked = false)
+        make(const BuildContext& ui, std::string label = {}, const bool checked = false)
             -> authoring::NodeBuilder<Switch> {
             return authoring::make<Switch>(std::move(label), checked, ui.theme());
         }
 
         [[nodiscard]] static auto
-        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string label)
+        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string label = {})
             -> authoring::NodeBuilder<Switch> {
             auto result = make(ui, std::move(label), checked.get());
             const auto control = result.build();
@@ -246,7 +246,7 @@ namespace nandina::widget
     struct ComponentTraits<Slider> {
         [[nodiscard]] static auto make(
             const BuildContext& ui,
-            std::string label,
+            std::string label = {},
             const float value = 0.0F,
             const float minimum = 0.0F,
             const float maximum = 1.0F,
@@ -265,7 +265,7 @@ namespace nandina::widget
         [[nodiscard]] static auto make(
             const BuildContext& ui,
             reactive::Signal<float>& value,
-            std::string label,
+            std::string label = {},
             const float minimum = 0.0F,
             const float maximum = 1.0F,
             const float step = 0.01F
@@ -285,14 +285,16 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<TextField> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::string value, std::string placeholder)
+        make(const BuildContext& ui, std::string value = {}, std::string placeholder = {})
             -> authoring::NodeBuilder<TextField> {
             return authoring::make<TextField>(std::move(value), std::move(placeholder), ui.theme());
         }
 
-        [[nodiscard]] static auto
-        make(const BuildContext& ui, reactive::Signal<std::string>& value, std::string placeholder)
-            -> authoring::NodeBuilder<TextField> {
+        [[nodiscard]] static auto make(
+            const BuildContext& ui,
+            reactive::Signal<std::string>& value,
+            std::string placeholder = {}
+        ) -> authoring::NodeBuilder<TextField> {
             auto result = make(ui, std::string(value.get()), std::move(placeholder));
             const auto field = result.build();
             ui.bind(field, &TextField::set_value, value);
@@ -308,7 +310,7 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<TextArea> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::string value, std::string placeholder)
+        make(const BuildContext& ui, std::string value = {}, std::string placeholder = {})
             -> authoring::NodeBuilder<TextArea> {
             return authoring::make<TextArea>(std::move(value), ui.theme())
                 .configure([placeholder = std::move(placeholder)](TextArea& area) mutable {
@@ -316,9 +318,11 @@ namespace nandina::widget
                 });
         }
 
-        [[nodiscard]] static auto
-        make(const BuildContext& ui, reactive::Signal<std::string>& value, std::string placeholder)
-            -> authoring::NodeBuilder<TextArea> {
+        [[nodiscard]] static auto make(
+            const BuildContext& ui,
+            reactive::Signal<std::string>& value,
+            std::string placeholder = {}
+        ) -> authoring::NodeBuilder<TextArea> {
             auto result = make(ui, std::string(value.get()), std::move(placeholder));
             const auto area = result.build();
             ui.bind(area, &TextArea::set_value, value);
@@ -333,7 +337,7 @@ namespace nandina::widget
 
     template<>
     struct ComponentTraits<Badge> {
-        [[nodiscard]] static auto make(const BuildContext& ui, std::string text)
+        [[nodiscard]] static auto make(const BuildContext& ui, std::string text = {})
             -> authoring::NodeBuilder<Badge> {
             return authoring::make<Badge>(std::move(text), ui.theme());
         }
@@ -407,8 +411,8 @@ namespace nandina::widget
     struct ComponentTraits<Alert> {
         [[nodiscard]] static auto make(
             const BuildContext& ui,
-            theme::AlertTone tone,
-            std::string title,
+            theme::AlertTone tone = theme::AlertTone::info,
+            std::string title = {},
             std::string description = {}
         ) -> authoring::NodeBuilder<Alert> {
             return authoring::make<Alert>(ui.theme())
@@ -424,7 +428,7 @@ namespace nandina::widget
 
     template<>
     struct ComponentTraits<RadioButton> {
-        [[nodiscard]] static auto make(const BuildContext& ui, std::string label)
+        [[nodiscard]] static auto make(const BuildContext& ui, std::string label = {})
             -> authoring::NodeBuilder<RadioButton> {
             return authoring::make<RadioButton>(std::move(label), nullptr, ui.theme());
         }
@@ -439,7 +443,7 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<Tabs> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::vector<std::string> labels, const int selected = 0)
+        make(const BuildContext& ui, std::vector<std::string> labels = {}, const int selected = 0)
             -> authoring::NodeBuilder<Tabs> {
             return authoring::make<Tabs>(std::move(labels), ui.theme())
                 .configure([selected](Tabs& tabs) { tabs.set_selected_index(selected); });
@@ -464,7 +468,7 @@ namespace nandina::widget
 
     template<>
     struct ComponentTraits<Toggle> {
-        [[nodiscard]] static auto make(const BuildContext& ui, std::string text)
+        [[nodiscard]] static auto make(const BuildContext& ui, std::string text = {})
             -> authoring::NodeBuilder<Toggle> {
             return authoring::make<Toggle>(std::move(text), ui.theme());
         }
@@ -477,7 +481,7 @@ namespace nandina::widget
         }
 
         [[nodiscard]] static auto
-        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string text)
+        make(const BuildContext& ui, reactive::Signal<bool>& checked, std::string text = {})
             -> authoring::NodeBuilder<Toggle> {
             auto result =
                 authoring::make<Toggle>(std::move(text), ui.theme())
@@ -670,7 +674,7 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<Select> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::vector<std::string> options, const int selected = 0)
+        make(const BuildContext& ui, std::vector<std::string> options = {}, const int selected = 0)
             -> authoring::NodeBuilder<Select> {
             return authoring::make<Select>(std::move(options), ui.theme())
                 .configure([&ui, selected](Select& select) {
@@ -707,7 +711,7 @@ namespace nandina::widget
 
     template<>
     struct ComponentTraits<Avatar> {
-        [[nodiscard]] static auto make(const BuildContext& ui, std::string name)
+        [[nodiscard]] static auto make(const BuildContext& ui, std::string name = {})
             -> authoring::NodeBuilder<Avatar> {
             return authoring::make<Avatar>(std::move(name), ui.theme());
         }
@@ -716,7 +720,7 @@ namespace nandina::widget
     template<>
     struct ComponentTraits<Chip> {
         [[nodiscard]] static auto
-        make(const BuildContext& ui, std::string text, const bool removable = false)
+        make(const BuildContext& ui, std::string text = {}, const bool removable = false)
             -> authoring::NodeBuilder<Chip> {
             return authoring::make<Chip>(std::move(text), removable, ui.theme());
         }
@@ -726,14 +730,16 @@ namespace nandina::widget
     struct ComponentTraits<Dialog> {
         [[nodiscard]] static auto make(
             const BuildContext& ui,
-            std::string title,
+            std::string title = {},
             std::shared_ptr<scene::NanControl> content = nullptr
         ) -> authoring::NodeBuilder<Dialog> {
             return authoring::make<Dialog>(ui.theme())
                 .configure([&ui,
                             title = std::move(title),
                             content = std::move(content)](Dialog& dialog) mutable {
-                    dialog.set_title(std::move(title));
+                    if (!title.empty()) {
+                        dialog.set_title(std::move(title));
+                    }
                     if (content) {
                         (void)dialog.set_content(std::move(content));
                     }

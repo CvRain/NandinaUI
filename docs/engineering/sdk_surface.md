@@ -18,11 +18,19 @@
 
 ## 2. 三档分类
 
+2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：
+  为文本承载与表单组件统一补充空文本/空列表默认值，使 `T::create()` 与 `ui.make<T>()`（含 `TextField`/`TextArea`/`Avatar`/`Dialog`/`Alert`/`Tabs`/`Select` 与对应 `Signal` 重载）均支持无参构建；保留 `Collapsible`（非空触发文案）与 `AlertDialog`（非空描述）的无障碍不变量。
+- public `app/application_config.hpp`、`app/nan_application.hpp`：`NanApplicationConfig::default_font_policy` 与 `NanApplication{}` 无参构造默认策略统一为 `DefaultFontPolicy::system`，最小窗口应用开箱即可加载桌面默认字体；确定性单测、`page_probe` 与 golden 基线显式指定 `DefaultFontPolicy::legacy_builtin`。
+- public `app/nan_window.hpp`：移除公开的无参 `NanWindow::use_router()`（收口为私有 `create_router()`，内部 `NanApplication::run_page()` 改为走 `use_routes()`），窗口公开挂载面清晰收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`。
+- public `widget/layout.hpp`：在 `Column`/`Row`/`Flex`/`Wrap`/`Stack` 补充 `.add()`（类型化、链式返回容器自身）与底层 `NanNode::add_child()`（通用场景树原语、返回子节点，同样触发布局脏标记）的分工说明与布局一致性回归测试。
+
 2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的
   `Routes::add<PageT>(RouteOptions = {})`、`Routes::add(RouteEntry)` 与子表合并 `Routes::add(const Routes& / Routes&&)`（均返回 `Routes&`）；初始化列表构造 `Routes{ route<PageT>(...), ... }` 保持不变。旧 `push_back()` 不保留兼容别名。
-- public `app/nan_window.hpp`：`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`（返回 `NanRouter&`，消除单复数宾语歧义；无参 `NanWindow::use_router()` 保留供低层单页入口使用），旧 `use_router(Routes)` 不保留兼容别名。
+- public `app/nan_window.hpp`：`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`（返回 `NanRouter&`，消除单复数宾语歧义），旧 `use_router(Routes)` 不保留兼容别名。
 
 2026-12-12 `DataTable` 整行/整列选择与订阅者异常同步修复（PR #17，`679bced`；无新增头文件）：
 

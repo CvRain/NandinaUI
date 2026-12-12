@@ -36,18 +36,22 @@ namespace nandina::app
             ConfiguredWindow(
                 NanApplication& application,
                 WindowConfig config,
+                Routes routes,
                 std::move_only_function<void(NanRouter&)> setup
             ):
                 NanWindow(application, std::move(config)),
+                routes_(std::move(routes)),
                 setup_(std::move(setup)) {}
 
         protected:
             void on_setup() override {
+                auto& router = use_routes(std::move(routes_));
                 auto setup = std::move(setup_);
-                std::invoke(setup, use_router());
+                std::invoke(setup, router);
             }
 
         private:
+            Routes routes_;
             std::move_only_function<void(NanRouter&)> setup_;
         };
 
@@ -125,7 +129,7 @@ namespace nandina::app
             resource_backends_,
             font_services_->families,
             font_services_->loader,
-            DefaultFontPolicy::legacy_builtin
+            DefaultFontPolicy::system
         );
         log::get("app.application").info("NanApplication: initialized");
     }
@@ -519,11 +523,12 @@ namespace nandina::app
         return 0;
     }
 
-    auto NanApplication::run_configured(WindowConfig config, WindowSetup setup) -> int {
+    auto NanApplication::run_configured(WindowConfig config, Routes routes, WindowSetup setup)
+        -> int {
         if (!setup) {
             throw std::invalid_argument("NanApplication::run_page: setup is empty");
         }
-        ConfiguredWindow window {*this, std::move(config), std::move(setup)};
+        ConfiguredWindow window {*this, std::move(config), std::move(routes), std::move(setup)};
         return run(window);
     }
 

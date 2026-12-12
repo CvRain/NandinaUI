@@ -154,22 +154,17 @@ namespace nandina::app
             requires std::derived_from<PageT, Page<typename PageT::Params>>
             && std::default_initializable<PageT>
         auto run_page(WindowConfig config) -> int {
-            return run_configured(std::move(config), [](NanRouter& router) {
-                const auto configured = router.configure(
-                    Routes {
-                        route<PageT>({.address = "main", .title = "main page"}),
+            return run_configured(
+                std::move(config),
+                Routes {
+                    route<PageT>({.address = "main", .title = "main page"}),
+                },
+                [](NanRouter& router) {
+                    if (!router.template start<PageT>()) {
+                        throw std::runtime_error("NanApplication::run_page: failed to start page");
                     }
-                );
-                if (!configured) {
-                    throw std::logic_error(
-                        "NanApplication::run_page: cannot configure route: "
-                        + describe(configured.error())
-                    );
                 }
-                if (!router.template start<PageT>()) {
-                    throw std::runtime_error("NanApplication::run_page: failed to start page");
-                }
-            });
+            );
         }
 
         /// 带强类型参数启动首页。高级窗口钩子仍通过显式 NanWindow 子类提供。
@@ -179,18 +174,10 @@ namespace nandina::app
         auto run_page(WindowConfig config, typename PageT::Params params) -> int {
             return run_configured(
                 std::move(config),
+                Routes {
+                    route<PageT>({.address = "main", .title = "main page"}),
+                },
                 [params = std::move(params)](NanRouter& router) mutable {
-                    const auto configured = router.configure(
-                        Routes {
-                            route<PageT>({.address = "main", .title = "main page"}),
-                        }
-                    );
-                    if (!configured) {
-                        throw std::logic_error(
-                            "NanApplication::run_page: cannot configure route: "
-                            + describe(configured.error())
-                        );
-                    }
                     if (!router.template start<PageT>(std::move(params))) {
                         throw std::runtime_error("NanApplication::run_page: failed to start page");
                     }
@@ -217,7 +204,7 @@ namespace nandina::app
 
         using WindowSetup = std::move_only_function<void(NanRouter&)>;
 
-        auto run_configured(WindowConfig config, WindowSetup setup) -> int;
+        auto run_configured(WindowConfig config, Routes routes, WindowSetup setup) -> int;
         /// 把当前 OS 快照（外观、减弱动效、文字缩放）统一提交给 ThemeManager。
         auto apply_system_preferences() -> bool;
         /// override > OS > 1.0 的实际应用点：只在有效值/cap 变化时发布 theme revision。

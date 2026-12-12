@@ -167,7 +167,7 @@ namespace nandina::app
         return *overlay_host_;
     }
 
-    auto NanWindow::use_router() -> NanRouter& {
+    auto NanWindow::create_router() -> NanRouter& {
         router_ = std::make_unique<NanRouter>(
             app_.graph(),
             app_.theme_manager(),
@@ -207,7 +207,7 @@ namespace nandina::app
     }
 
     auto NanWindow::use_routes(Routes routes) -> NanRouter& {
-        auto& router = use_router();
+        auto& router = create_router();
         if (const auto configured = router.configure(std::move(routes)); !configured) {
             throw std::invalid_argument("NanWindow::use_routes: " + describe(configured.error()));
         }
@@ -225,7 +225,7 @@ namespace nandina::app
             throw std::logic_error("NanWindow::set_shell: shell is already installed");
         }
 
-        // use_router() initially mounts the outlet as the window content. Detach
+        // create_router() initially mounts the outlet as the window content. Detach
         // that temporary mount before the shell factory places the same stable
         // outlet inside the shell tree.
         overlay_host_->clear_content();

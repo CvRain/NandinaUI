@@ -21,13 +21,13 @@ namespace nandina::widget
     class Chip: public scene::NanControl {
     public:
         explicit Chip(
-            std::string text,
+            std::string text = {},
             bool removable = false,
             theme::NanTheme theme = theme::default_theme()
         );
 
         [[nodiscard]] static auto create(
-            std::string text,
+            std::string text = {},
             bool removable = false,
             theme::NanTheme theme = theme::default_theme()
         ) -> std::shared_ptr<Chip>;

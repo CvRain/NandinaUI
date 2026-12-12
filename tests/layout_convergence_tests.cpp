@@ -490,3 +490,106 @@ TEST_CASE(
     REQUIRE(inner_capped->size().get_height() <= 90.0F + foundation::nan_epsilon);
     REQUIRE(badge_box->size() == foundation::NanSize(80.0F, 40.0F));
 }
+
+TEST_CASE(
+    "layout containers arrange controls attached via add_child identically to add",
+    "[layout][containers][add_child]"
+) {
+    auto make_box = [](float w, float h) {
+        return std::make_shared<scene::NanControl>(foundation::NanSize(w, h));
+    };
+    auto converge = [](scene::NanSceneTree& tree, foundation::NanSize viewport) {
+        int passes = 0;
+        while (passes <= 3 && tree.layout_root(viewport) != 0) {
+            ++passes;
+        }
+        REQUIRE(passes <= 3);
+        REQUIRE(tree.layout_root(viewport) == 0);
+        REQUIRE_FALSE(any_layout_dirty(*tree.root()));
+    };
+
+    SECTION("Column and Row match add() geometry and dirty layout on dynamic add_child()") {
+        auto col_add = widget::Column::create();
+        col_add->set_gap(8.0F).set_cross_alignment(widget::LayoutAlignment::center);
+        auto a1 = make_box(40.0F, 20.0F);
+        auto a2 = make_box(80.0F, 30.0F);
+        col_add->add(a1).add(a2);
+
+        auto col_child = widget::Column::create();
+        col_child->set_gap(8.0F).set_cross_alignment(widget::LayoutAlignment::center);
+        auto b1 = make_box(40.0F, 20.0F);
+        auto b2 = make_box(80.0F, 30.0F);
+        col_child->add_child(b1);
+
+        const foundation::NanSize viewport(200.0F, 200.0F);
+        scene::NanSceneTree tree_add;
+        tree_add.set_root(col_add);
+        converge(tree_add, viewport);
+
+        scene::NanSceneTree tree_child;
+        tree_child.set_root(col_child);
+        converge(tree_child, viewport);
+        CHECK(b1->position().get_y() == Catch::Approx(0.0F));
+
+        // Dynamically attaching via add_child() must dirty layout and trigger relayout.
+        col_child->add_child(b2);
+        REQUIRE(any_layout_dirty(*col_child));
+        REQUIRE(tree_child.layout_root(viewport) >= 1);
+        REQUIRE(tree_child.layout_root(viewport) == 0);
+        CHECK(b1->position() == a1->position());
+        CHECK(b1->size() == a1->size());
+        CHECK(b2->position() == a2->position());
+        CHECK(b2->size() == a2->size());
+
+        auto row = widget::Row::create();
+        row->set_gap(6.0F);
+        auto r1 = make_box(30.0F, 20.0F);
+        auto r2 = make_box(50.0F, 20.0F);
+        row->add_child(r1);
+        scene::NanSceneTree row_tree;
+        row_tree.set_root(row);
+        const foundation::NanSize row_viewport(200.0F, 100.0F);
+        converge(row_tree, row_viewport);
+        row->add_child(r2);
+        REQUIRE(any_layout_dirty(*row));
+        converge(row_tree, row_viewport);
+        CHECK(r1->position() == foundation::NanPoint(0.0F, 0.0F));
+        CHECK(r2->position() == foundation::NanPoint(36.0F, 0.0F));
+    }
+
+    SECTION("Flex, Wrap, and Stack arrange add_child() controls cleanly") {
+        auto flex = widget::Flex::create(widget::LayoutAxis::horizontal);
+        flex->set_gap(4.0F);
+        auto f1 = make_box(20.0F, 10.0F);
+        auto f2 = make_box(30.0F, 10.0F);
+        flex->add_child(f1);
+        flex->add_child(f2);
+        scene::NanSceneTree flex_tree;
+        flex_tree.set_root(flex);
+        converge(flex_tree, foundation::NanSize(100.0F, 50.0F));
+        CHECK(f2->position() == foundation::NanPoint(24.0F, 0.0F));
+
+        auto wrap = widget::Wrap::create(widget::LayoutAxis::horizontal);
+        wrap->set_gap(10.0F).set_run_gap(5.0F);
+        auto w1 = make_box(60.0F, 20.0F);
+        auto w2 = make_box(60.0F, 20.0F);
+        wrap->add_child(w1);
+        wrap->add_child(w2);
+        scene::NanSceneTree wrap_tree;
+        wrap_tree.set_root(wrap);
+        converge(wrap_tree, foundation::NanSize(100.0F, 100.0F));
+        CHECK(w1->position() == foundation::NanPoint(0.0F, 0.0F));
+        CHECK(w2->position() == foundation::NanPoint(0.0F, 25.0F));
+
+        auto stack = widget::Stack::create();
+        auto s1 = make_box(50.0F, 30.0F);
+        auto s2 = make_box(20.0F, 15.0F);
+        stack->add_child(s1);
+        stack->add_child(s2);
+        scene::NanSceneTree stack_tree;
+        stack_tree.set_root(stack);
+        converge(stack_tree, foundation::NanSize(100.0F, 100.0F));
+        CHECK(s1->size() == foundation::NanSize(100.0F, 100.0F));
+        CHECK(s2->size() == foundation::NanSize(100.0F, 100.0F));
+    }
+}

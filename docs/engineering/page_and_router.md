@@ -116,7 +116,7 @@ public:
 
 切换按事务处理：先验证目标并在独立页面作用域中构建新页面；成功后提交新根节点，再使旧页面回调失效、取消旧页面异步任务、关闭它拥有的浮层、解除焦点和响应式订阅，最后拆除旧根节点。Shell 与 Shell 作用域始终保留。若新页面构建失败，保留旧页面及当前路由，清理未提交的新作用域，并将错误交给窗口的错误处理路径；不可留下空白 Outlet 或静默吞掉异常。
 
-失败路径的实现：`NanRouter` 捕获构建期异常，回滚未提交的记账与作用域，然后调用已安装的错误处理器。`NanWindow` 在 `use_routes()` 安装路由表时把处理器接到 `on_error()`（无参 `use_router()` 只创建低层 Router，单页入口使用；默认 `on_error()` 记录 error 日志，覆写可接入自己的错误界面）；不继承窗口的场景与测试用 `NanRouter::set_page_error_handler()` 接管。因此 `navigate()` **不抛异常**：失败返回 `false`，错误另行上报——带 dispatcher 时调用点在 `UiDispatcher::drain()` 的任务里，异常抛出去会穿出主循环并终止进程。
+失败路径的实现：`NanRouter` 捕获构建期异常，回滚未提交的记账与作用域，然后调用已安装的错误处理器。`NanWindow` 在 `use_routes()` 安装路由表时把处理器接到 `on_error()`（公开无参 `use_router()` 已于 2026-12-12 收口移除，窗口公开挂载面收敛为单视图 `set_content()`、路由表 `use_routes(Routes)` 与常驻外壳 `set_shell()`；默认 `on_error()` 记录 error 日志，覆写可接入自己的错误界面）；单页应用推荐直接使用 `app::run<MainPage>(RunConfig{...})` / `application.run_page<MainPage>(WindowConfig{...})`，若需要自定义 `NanWindow` 子类则按需使用 `set_content()`（纯视图树）或 `use_routes(Routes{route<MainPage>(...)})`（需要 `Page` 生命周期/路由能力）。不继承窗口的场景与测试用 `NanRouter::set_page_error_handler()` 接管。因此 `navigate()` **不抛异常**：失败返回 `false`，错误另行上报——带 dispatcher 时调用点在 `UiDispatcher::drain()` 的任务里，异常抛出去会穿出主循环并终止进程。
 
 完成切换后，键盘焦点按新页面的默认焦点规则进入 Outlet；不能恢复到已经销毁的旧页面节点。页面生命周期是“每次进入构建、离开销毁”，旧 `on_activate()` / `on_deactivate()` 的 keep-alive 语义一并移除。
 

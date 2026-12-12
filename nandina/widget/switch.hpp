@@ -21,13 +21,13 @@ namespace nandina::widget
     class Switch: public primitives::Pressable {
     public:
         explicit Switch(
-            std::string label,
+            std::string label = {},
             bool checked = false,
             theme::NanTheme theme = theme::default_theme()
         );
 
         [[nodiscard]] static auto create(
-            std::string label,
+            std::string label = {},
             bool checked = false,
             theme::NanTheme theme = theme::default_theme()
         ) -> std::shared_ptr<Switch>;

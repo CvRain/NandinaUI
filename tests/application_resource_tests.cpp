@@ -96,23 +96,52 @@ namespace
     compile_default_page_runner(app::NanApplication& application, app::WindowConfig config) -> int {
         return application.run_page<DefaultStartupPage>(std::move(config));
     }
+
+    auto deterministic_config() -> app::NanApplicationConfig {
+        return app::NanApplicationConfig {
+            .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
+        };
+    }
 } // namespace
 
 TEST_CASE("NanApplication always installs builtin resource and font services", "[app][resource]") {
-    app::NanApplication application;
-    auto font = application.resources().require(resource::ResourceKey("fonts/default"));
-    REQUIRE(font.has_value());
-    REQUIRE(font->resource->storage() == resource::ResourceStorage::embedded_blob);
-    auto family = app::detail::ApplicationFontAccess::font_families(application)
-                      .resolve({}, app::detail::ApplicationFontAccess::font_loader(application));
-    REQUIRE(family.has_value());
-    // 默认族首位必须是内置拉丁字体；系统 CJK 回退（若存在）追加在后。
-    REQUIRE_FALSE(family->faces.empty());
-    REQUIRE(family->specs.front().resource == resource::ResourceKey("fonts/default"));
+    SECTION("default constructor mounts embedded font resource and keeps embedded fallback") {
+        app::NanApplication application;
+        auto font = application.resources().require(resource::ResourceKey("fonts/default"));
+        REQUIRE(font.has_value());
+        REQUIRE(font->resource->storage() == resource::ResourceStorage::embedded_blob);
+        auto& families = app::detail::ApplicationFontAccess::font_families(application);
+        auto& loader = app::detail::ApplicationFontAccess::font_loader(application);
+        auto builtin_family = families.resolve(
+            theme::FontRequest {.family = resource::ResourceKey("families/default-ui")},
+            loader
+        );
+        REQUIRE(builtin_family.has_value());
+        REQUIRE_FALSE(builtin_family->faces.empty());
+        REQUIRE(builtin_family->specs.front().resource == resource::ResourceKey("fonts/default"));
+
+        auto default_family = families.resolve({}, loader);
+        REQUIRE(default_family.has_value());
+        REQUIRE_FALSE(default_family->faces.empty());
+        const bool has_embedded = std::ranges::any_of(default_family->specs, [](const auto& spec) {
+            return spec.resource == resource::ResourceKey("fonts/default");
+        });
+        REQUIRE(has_embedded);
+    }
+
+    SECTION("legacy_builtin keeps embedded Latin font at front of default family") {
+        app::NanApplication application(deterministic_config());
+        auto family =
+            app::detail::ApplicationFontAccess::font_families(application)
+                .resolve({}, app::detail::ApplicationFontAccess::font_loader(application));
+        REQUIRE(family.has_value());
+        REQUIRE_FALSE(family->faces.empty());
+        REQUIRE(family->specs.front().resource == resource::ResourceKey("fonts/default"));
+    }
 }
 
 TEST_CASE("functional root views receive BuildContext and concrete nodes", "[app][view]") {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     app::NanRouter router {application.graph(), application.theme_manager()};
     bool received_build_context = false;
     std::shared_ptr<widget::Label> label;
@@ -135,7 +164,7 @@ TEST_CASE("functional root views receive BuildContext and concrete nodes", "[app
 }
 
 TEST_CASE("functional root views accept BuildContext-only factories", "[app][view]") {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     app::NanRouter router {application.graph(), application.theme_manager()};
     bool received_build_context = false;
     std::shared_ptr<widget::Button> button;
@@ -156,7 +185,7 @@ TEST_CASE("functional root views accept BuildContext-only factories", "[app][vie
 }
 
 TEST_CASE("recommended pages adapt BuildContext onto the existing router", "[app][page]") {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     app::NanRouter router {application.graph(), application.theme_manager()};
 
     REQUIRE(router.configure(
@@ -172,7 +201,7 @@ TEST_CASE("recommended pages adapt BuildContext onto the existing router", "[app
 }
 
 TEST_CASE("optional font fallback is absent without a project package", "[app][resource][font]") {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     auto registered = text::register_optional_font_fallback(
         app::detail::ApplicationFontAccess::font_families(application),
         application.resources(),
@@ -198,6 +227,7 @@ TEST_CASE("NanApplication rejects malformed discovered packages", "[app][resourc
                 .executable_path = root / "application",
                 .environment = {{"HOME", nonexistent_home().string()}},
                 .resource_package = "resources.db",
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
             }
         ),
         std::runtime_error
@@ -265,6 +295,7 @@ TEST_CASE(
             .executable_path = root / "application",
             .environment = {{"HOME", nonexistent_home().string()}},
             .resource_package = "resources.db",
+            .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
         }
     );
 
@@ -306,6 +337,7 @@ TEST_CASE("automatic package roots retain descending mount priority", "[app][res
                     {"XDG_DATA_HOME", data_home.string()},
                 },
             .resource_package = "resources.db",
+            .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
         }
     );
 
@@ -359,6 +391,7 @@ TEST_CASE(
             .application_id = "org.nandina.default",
             .executable_path = root / "application",
             .environment = {{"HOME", nonexistent_home().string()}},
+            .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
         }
     );
     REQUIRE_FALSE(
@@ -420,7 +453,7 @@ TEST_CASE(
     "NanApplication::apply_styles commits theme selection and declarative font families",
     "[app][styles][font]"
 ) {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     const auto document = theme::parse_style_document(R"toml(
 active_theme = "custom"
 
@@ -477,7 +510,7 @@ TEST_CASE(
     "Style changes publish only after both theme and font declarations succeed",
     "[app][styles][font]"
 ) {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
     auto& manager = application.theme_manager();
     auto& fonts = app::detail::ApplicationFontAccess::font_families(application);
     const resource::ResourceKey family("families/article");
@@ -524,7 +557,7 @@ TEST_CASE(
     "NanApplication registers font families through backend-neutral declarations",
     "[app][resource][font]"
 ) {
-    app::NanApplication application;
+    app::NanApplication application(deterministic_config());
 
     const resource::ResourceKey font {std::string(resource::builtin_default_font_key)};
     theme::FontFamilyDeclaration fallback_decl {

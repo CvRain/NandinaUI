@@ -29,7 +29,7 @@ namespace nandina::widget
 
     class Toggle: public primitives::Pressable {
     public:
-        explicit Toggle(std::string text, theme::NanTheme theme = theme::default_theme());
+        explicit Toggle(std::string text = {}, theme::NanTheme theme = theme::default_theme());
 
         /// 组内成员构造：注册到 `group`，并把方向键 / typeahead 转交给组。
         Toggle(
@@ -41,7 +41,7 @@ namespace nandina::widget
         ~Toggle() override;
 
         [[nodiscard]] static auto
-        create(std::string text, theme::NanTheme theme = theme::default_theme())
+        create(std::string text = {}, theme::NanTheme theme = theme::default_theme())
             -> std::shared_ptr<Toggle>;
 
         [[nodiscard]] static auto create(

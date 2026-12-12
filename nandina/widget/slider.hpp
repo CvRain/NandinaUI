@@ -21,7 +21,7 @@ namespace nandina::widget
     class Slider: public scene::NanControl {
     public:
         explicit Slider(
-            std::string label,
+            std::string label = {},
             float value = 0.0F,
             float minimum = 0.0F,
             float maximum = 1.0F,
@@ -30,7 +30,7 @@ namespace nandina::widget
         );
 
         [[nodiscard]] static auto create(
-            std::string label,
+            std::string label = {},
             float value = 0.0F,
             float minimum = 0.0F,
             float maximum = 1.0F,

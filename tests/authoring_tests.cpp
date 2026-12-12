@@ -1519,3 +1519,75 @@ TEST_CASE(
     CHECK(button->text_wrap() == text::TextWrap::wrap);
     CHECK(button->text_overflow() == text::TextOverflow::clip);
 }
+
+TEST_CASE(
+    "text-bearing and form widgets support zero-arg create and ui.make defaults",
+    "[authoring][defaults]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+
+    // Direct T::create() with default empty text/label.
+    CHECK(widget::Button::create()->text().empty());
+    CHECK(widget::Checkbox::create()->label().empty());
+    CHECK(widget::Switch::create()->label().empty());
+    CHECK(widget::Toggle::create()->text().empty());
+    CHECK(widget::Badge::create()->text().empty());
+    CHECK(widget::Chip::create()->text().empty());
+    CHECK(widget::RadioButton::create()->label().empty());
+    CHECK(widget::Slider::create()->label().empty());
+
+    // Authoring ui.make<T>() with zero extra arguments.
+    auto button = ui.make<widget::Button>().build();
+    CHECK(button->text().empty());
+    button->set_text("Submit");
+    CHECK(button->text() == "Submit");
+
+    CHECK(ui.make<widget::Checkbox>().build()->label().empty());
+    CHECK(ui.make<widget::Switch>().build()->label().empty());
+    CHECK(ui.make<widget::Toggle>().build()->text().empty());
+    CHECK(ui.make<widget::Badge>().build()->text().empty());
+    CHECK(ui.make<widget::Chip>().build()->text().empty());
+    CHECK(ui.make<widget::RadioButton>().build()->label().empty());
+    CHECK(ui.make<widget::Slider>().build()->label().empty());
+    CHECK(ui.make<widget::TextField>().build()->value().empty());
+    CHECK(ui.make<widget::TextArea>().build()->value().empty());
+    CHECK(ui.make<widget::Avatar>().build()->name().empty());
+    CHECK(ui.make<widget::Dialog>().build()->title().empty());
+    auto alert = ui.make<widget::Alert>().build();
+    CHECK(alert->tone() == theme::AlertTone::info);
+    CHECK(alert->title().empty());
+    CHECK(ui.make<widget::Tabs>().build()->label_count() == 0);
+    CHECK(ui.make<widget::Select>().build()->option_count() == 0);
+
+    // Signal-bound overloads with defaulted label/placeholder remain unambiguous.
+    reactive::Signal<bool> flag(graph, true);
+    reactive::Signal<float> level(graph, 0.5F);
+    reactive::Signal<std::string> text(graph, "hello");
+
+    auto bound_checkbox = ui.make<widget::Checkbox>(flag).build();
+    CHECK(bound_checkbox->label().empty());
+    CHECK(bound_checkbox->checked());
+
+    auto bound_switch = ui.make<widget::Switch>(flag).build();
+    CHECK(bound_switch->label().empty());
+    CHECK(bound_switch->checked());
+
+    auto bound_toggle = ui.make<widget::Toggle>(flag).build();
+    CHECK(bound_toggle->text().empty());
+    CHECK(bound_toggle->checked());
+
+    auto bound_slider = ui.make<widget::Slider>(level).build();
+    CHECK(bound_slider->label().empty());
+    CHECK(bound_slider->value() == Catch::Approx(0.5F));
+
+    auto bound_field = ui.make<widget::TextField>(text).build();
+    CHECK(bound_field->value() == "hello");
+    CHECK(bound_field->placeholder().empty());
+
+    auto bound_area = ui.make<widget::TextArea>(text).build();
+    CHECK(bound_area->value() == "hello");
+    CHECK(bound_area->placeholder().empty());
+}

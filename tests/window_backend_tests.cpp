@@ -64,7 +64,9 @@ TEST_CASE("retired and unknown backend names are rejected", "[app][window]") {
 TEST_CASE("automatic backend and null platform reset follow this build", "[app][window]") {
     using namespace nandina::app;
     BackendEnvironment environment;
-    NanApplication application;
+    NanApplication application(
+        NanApplicationConfig {.default_font_policy = DefaultFontPolicy::legacy_builtin}
+    );
     NanWindow window(application, {});
     window.set_platform_window(nullptr);
 #ifdef NANDINA_TEST_HAS_SDL

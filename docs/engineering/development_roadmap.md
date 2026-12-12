@@ -1,6 +1,6 @@
 # 开发路线
 
-> **2026-12-04 更新**：P1–P4 核心能力已基本成型，当前推进主线正式切换为**迈向 1.0 版本的收口路线**（见下方「当前主线」）。
+> **2026-12-04 更新**：P1–P4 核心能力已基本成型，当前推进主线正式切换为**迈向 1.0 版本的收口路线**（见下方「当前主线」）；具体执行项跟踪见 [工程待办清单](todo.md)。
 > 历史阶段表与已完成基线保留在本文后半部分与 [项目进度与下一步](project_status.md) 中供回查；
 > 组件之间的依赖顺序见 [组件开发路线图](component_roadmap.md)；性能与视觉门禁见 [性能预算](performance_budget.md) 与 [视觉回归](visual_regression.md)。
 > 本文不承诺具体日期，也不把"计划"写成"已实现"。
@@ -38,6 +38,7 @@
 **2026-12-12 文本/输入修复与表格选择增强（PR #16 `49698b7`、PR #17 `679bced`）**：校正声明字体的资源键，允许 DAG 共享回退族并增加 `FontFamilyRegistry::revision()` 缓存失效，调整主题校验与字体注册提交顺序（`theme/detail/style_import.hpp` 归入 `internal`，头文件总计 228），补齐跨行预编辑下划线、`TextArea` 手动滚轮保持与 golden 探针 `NANDINA_PROBE_GOLDEN=1`；为 `DataTable` 补齐 `SelectionBehavior::rows`/`columns` 与 `selected_rows()`/`selected_columns()` 投影，并修复选择订阅者抛异常导致派生状态失步。阶段 4 的独立 Xorg、Windows 与候选窗实机验收仍单独跟踪。
 
 - **路由注册体验收口（2026-12-12）**：`Routes` 移除对左值歧义的 `push_back()` 并新增可链式增量接口 `add<PageT>()` / `add(RouteEntry)` / `add(Routes)`，`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`。
+- **1.0 前开发者体验收口（2026-12-12）**：(1) 15 个非非空不变量组件统一补齐无参 `create()` / `ui.make<T>()` 默认空文本/空选项（保留 `Collapsible`/`AlertDialog` 无障碍非空不变量）；(2) `NanApplication{}` 与 `NanApplicationConfig` 默认策略切至 `DefaultFontPolicy::system`，确定性单测与 `page_probe` 显式隔离 `legacy_builtin`；(3) 移除公开无参 `NanWindow::use_router()`，窗口挂载面收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`；(4) 明确布局容器 `.add()` 与 `NanNode::add_child()` 分工并补齐布局一致性回归。
 
 ### 阶段 3：人类友好文档与外部生态完善
 
@@ -53,9 +54,11 @@
 
 ### 明确留给 1.1+ 的增量能力（不阻塞 1.0）
 
-- 动画 L2 语法糖（跨节点编排、`Spring` 进组、`Keyframes` DSL、组件过渡动画）与公开自定义绘制节点；
+- **窗口与交互扩展**：自定义标题栏（Client-Side Decorations / SDL3 hit-test + `TitleBar` 组件，归 `1.1.0`）；
+- **图形绘制与物理特效**：扩展 `IRenderDevice` 多边形/折线能力、公开 `widget::Canvas`（含 `PaintContext` 与自定义命中测试）与基础图形原语；扩展 `physics2d`（冲量/力场/查询/关节）并与 `NodePresentation` 联动实现物理反馈及轻量 2D 小游戏能力；
+- 动画 L2 语法糖（跨节点编排、`Spring` 进组、`Keyframes` DSL、组件过渡动画）；
 - 数据视图 v2（变高行、滚动条、横向滚动、`DataTable` 拖拽列宽/冻结列/内联编辑、`TreeView` 懒加载/拖拽）；
-- 扩展组件与文本增强（Chart/DatePicker/Calendar、多字重真实字体资源、圆角子树裁剪、异步文本整形）；
+- 扩展组件与文本增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪、异步文本整形）；
 - 构建与分发扩展（C++ Modules、CMake package、后端拆库、发行版打包）。
 
 ---
