@@ -64,21 +64,26 @@
   它们是**记录**，不是当前门禁基线；
 - 依赖迁移后的构建时间不在本文范围（属 [依赖策略 §6](dependency_policy.md) 的离线/SDK 交付）。
 
-## 7. 已实施的门禁（2026-10-20）
+## 7. 已实施的门禁（2026-10-20 首版；2026-12-12 切至 Stage 2 v2 基线）
 
 - 检查器：`tools/check_backend_budget.py --report <fresh.json> --baseline <baseline.json> [--enforce]`；
-- 基线：`probe/cross_platform/results/backend-baseline-release-2026-10-20.json`（`buildtype=release`、
-  `enforce_timing=true`、8 个配置）；debug 基线保留为对照，**不允许**启用计时阻断；
+- 当前默认基线：`probe/cross_platform/results/backend-baseline-release-2026-12-12.json`（`buildtype=release`、
+  `enforce_timing=true`、8 个配置，覆盖 Stage 2 v2 页面 `overview` / `actions` / `layout` 的 SDF/CPU 稳态与
+  `overview` 周期换页 `cycle` / 周期弹窗 `dialog`；旧页面 `home`/`label`/`anchors` 的历史基线
+  `backend-baseline-release-2026-10-20.json` 保留作历史对照，debug 基线不允许启用计时阻断）；
 - 采样工具：`tools/backend_performance.py`（可指定 `--probe`、`--interaction none|once|cycle|dialog`）；
 - 确定性门禁：稳态每帧布局 pass 必须为 0；使用 SDF 的页面预热后 miss/帧必须为 0；
   binds/帧 ≤ 基线 × 1.25 + 2；
 - 计时阈值：p50 超过 `max(base×1.10, base+0.20ms)` 警告、`max(base×1.20, base+0.40ms)` 阻断；
-  p95 超过 `max(base×1.25, base+0.75ms)` 阻断。绝对项是给亚毫秒页面的噪声余量，因此 +30% 的
-  回归在 0.45 ms 页面上不会阻断，+100% 会（实测 0.901 ms > 0.851 ms 退出 1）；
-- release 实测（RADV RX 6750 GRE，1200×800）：label SDF 0.451 ms（CPU 0.481，−6.2%）、
-  anchors SDF 0.019 ms（CPU 0.027，−30%）、home 0.109 ms；交互换页 p50 0.465 / p95 4.814 ms，
-  Dialog 开关 0.493 / 0.651 ms。debug 构建的 label SDF 为 2.505 ms（约 5.5×），不能当基线；
-- Windows 参考基线已归档（§9 的 CPU/SDF 各 4 组，`approved=false`、`enforce_timing=false`），
+  p95 超过 `max(base×1.25, base+0.75ms)` 阻断。绝对项是给亚毫秒页面的噪声余量；
+- Stage 2 v2 Linux release 实测（1200×800，300 预热 / 1200 采样 / 5 轮重复）：
+  `overview` SDF p50 0.327 / p95 0.346 ms（CPU 0.383 / 0.403 ms，−14.6%）、
+  `actions` SDF p50 0.138 / p95 0.148 ms（CPU 0.170 / 0.183 ms，−18.8%）、
+  `layout` SDF p50 0.074 / p95 0.082 ms（CPU 0.088 / 0.095 ms，−15.9%）；
+  `overview` 周期换页（`overview ↔ actions`）p50 0.403 / p95 1.448 ms，
+  周期 Dialog 开关 p50 0.395 / p95 0.444 ms；所有稳态配置 layout_passes = 0、misses = 0；
+- 历史旧页面 release 实测（2026-10-20，RADV RX 6750 GRE）：label SDF 0.451 ms、anchors SDF 0.019 ms、
+  home 0.109 ms；Windows 参考基线已归档（§9，旧页面 CPU/SDF 各 4 组，`approved=false`、`enforce_timing=false`），
   只作 Windows 自身参考，不参与跨平台比较或计时门禁。
 
 ## 9. Windows release 参考基线（2026-10-22）

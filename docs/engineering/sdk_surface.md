@@ -145,7 +145,7 @@ header surface 222 = 201 experimental + 21 internal）：
 - `Divider` 双线/双虚线模式的交叉轴测量改为 `3 * thickness`，与两侧 ±thickness 的绘制
   偏移一致（单线仍为 `thickness`）。
 契约与后续滚动 API 计划见 [浮层长列表滚动草案](popup_list_scrolling.md)、
-[开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口当前推进)。
+[开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口-已完成-2026-12-08)。
 
 2026-12-05 v1.0 收口批 1：密码语义掩码、内部类型公开暴露清理与历史别名清理（experimental 行为/签名变更，
 头文件总数 221 = 201 experimental + 20 internal）：
@@ -172,7 +172,7 @@ header surface 222 = 201 experimental + 21 internal）：
   语义角色；旧 `$palette.on_*` / `$palette.outline*` / `$palette.focus_ring` 引用与
   palette 键同样报迁移提示。密码 purpose 在挂载态切换时同时标脏语义与布局/重绘，视觉字形
   与无障碍 `value` 同步刷新。
-契约见 [开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口当前推进)。
+契约见 [开发路线](../engineering/development_roadmap.md#阶段-110-api-冻结前的三批收口-已完成-2026-12-08)。
 
 2026-12-04 主仓移除 `examples/`（构建侧变化，非 SDK API）：原 `examples/notebook/` 与
 Meson `examples` 选项从主仓移除，完整示例与综合应用迁移至独立仓库 `NandinaExample` 重写；

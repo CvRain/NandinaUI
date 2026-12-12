@@ -534,7 +534,7 @@ TEST_CASE("focus reaches a page whose swap was deferred", "[app][router][focus]"
     }
 
     tree.flush_tree_mutations();
-    tree.flush_post_layout_actions();
+    (void)tree.flush_post_layout_actions();
     auto* root = router.outlet()->page();
     REQUIRE(root != nullptr);
     // 焦点交接被推到布局之后，所以延迟换页也拿得到焦点。

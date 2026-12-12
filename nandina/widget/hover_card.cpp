@@ -117,7 +117,9 @@ namespace nandina::widget
                     std::max(0.0F, width() - m.padding_x * 2.0F),
                     std::max(0.0F, height() - m.padding_y * 2.0F)
                 );
-                content_->measure_layout(foundation::NanLayoutConstraints::tight(inner.get_size()));
+                (void)content_->measure_layout(
+                    foundation::NanLayoutConstraints::tight(inner.get_size())
+                );
                 content_->layout_to(inner);
             }
 
@@ -556,7 +558,7 @@ namespace nandina::widget
         }
         const auto position = internal::position_anchored_overlay(anchor, size, viewport, options);
         surface_->set_position(position.rect.get_top_left());
-        surface_->measure_layout(foundation::NanLayoutConstraints::tight(size));
+        (void)surface_->measure_layout(foundation::NanLayoutConstraints::tight(size));
         surface_->layout_to(
             foundation::NanRect::from_origin_size(position.rect.get_top_left(), size)
         );

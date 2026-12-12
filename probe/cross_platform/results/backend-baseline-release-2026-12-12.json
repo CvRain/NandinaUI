@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "approved": true,
+  "enforce_timing": true,
+  "buildtype": "release",
+  "protocol": {
+    "warmup": 300,
+    "samples": 1200,
+    "repeats": 5,
+    "window": "1200x800 hidden"
+  },
+  "note": "Stage 2 v2 组件实验室 Linux Release 构建基线（overview/actions/layout 稳态 + overview cycle/dialog 交互，8 配置）。计时阈值经 --enforce 阻断。",
+  "entries": [
+    {
+      "page": "overview",
+      "mode": "sdf",
+      "interaction": "none",
+      "p50_ms": 0.327247,
+      "p95_ms": 0.345697,
+      "binds_per_frame": 56.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 57.0,
+      "cached": 56.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "overview",
+      "mode": "cpu",
+      "interaction": "none",
+      "p50_ms": 0.383499,
+      "p95_ms": 0.402501,
+      "binds_per_frame": 0.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 0.0,
+      "cached": 0.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "actions",
+      "mode": "sdf",
+      "interaction": "none",
+      "p50_ms": 0.138432,
+      "p95_ms": 0.147777,
+      "binds_per_frame": 39.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 39.0,
+      "cached": 39.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "actions",
+      "mode": "cpu",
+      "interaction": "none",
+      "p50_ms": 0.170163,
+      "p95_ms": 0.182583,
+      "binds_per_frame": 0.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 0.0,
+      "cached": 0.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "layout",
+      "mode": "sdf",
+      "interaction": "none",
+      "p50_ms": 0.074269,
+      "p95_ms": 0.081781,
+      "binds_per_frame": 17.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 18.0,
+      "cached": 17.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "layout",
+      "mode": "cpu",
+      "interaction": "none",
+      "p50_ms": 0.087852,
+      "p95_ms": 0.095284,
+      "binds_per_frame": 0.0,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 0.0,
+      "cached": 0.0,
+      "layout_passes_per_frame": 0.0
+    },
+    {
+      "page": "overview",
+      "mode": "sdf",
+      "interaction": "cycle",
+      "p50_ms": 0.402711,
+      "p95_ms": 1.44848,
+      "binds_per_frame": 56.86610878661088,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 57.85929648241206,
+      "cached": 205.0,
+      "layout_passes_per_frame": 0.06694560669456066
+    },
+    {
+      "page": "overview",
+      "mode": "sdf",
+      "interaction": "dialog",
+      "p50_ms": 0.394854,
+      "p95_ms": 0.443885,
+      "binds_per_frame": 67.19665271966527,
+      "misses_per_frame": 0.0,
+      "hits_per_frame": 67.59798994974874,
+      "cached": 71.0,
+      "layout_passes_per_frame": 0.03347280334728033
+    }
+  ]
+}

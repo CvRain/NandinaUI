@@ -40,33 +40,26 @@ ninja -C buildDir
 .\buildDir\showcase\nandina_showcase.exe
 ```
 
-- 依次切到 home / label / anchors 页面，滚动、hover、按下按钮、打开/关闭 dialog；
+- 依次浏览 `overview` / `actions` / `inputs` / `display` / `data_views` / `dialogs` / `layout` / `theme_motion` 页面，滚动、hover、按下按钮、打开/关闭 dialog 与 sheet、在 `inputs` 页聚焦输入框检查闪烁光标；
 - **期望**：页面结构与 Linux 截图一致（字体栅格化/DPI 不同导致的字宽差异是预期的），
   没有空白页、错位、闪烁、崩溃；
 - **回报**：正常/异常；异常时截图 + 控制台最后 20 行日志。
 
-## 2. 软阴影（butter 主题）
+## 2. 主题族切换（Butter / Fluent / Material 与暗色模式）
 
 ```powershell
 $env:NANDINA_SHOWCASE_THEME = 'butter'
 .\buildDir\showcase\nandina_showcase.exe
 ```
 
-- butter 的卡片配了 `shadow_spread = 10`；label / anchors 页的卡片应能看到**柔和渐变阴影**，
-  边缘没有硬边；
-- 对照：关掉 SDF（CPU 回退）后阴影是硬边圆角：
-
-```powershell
-$env:NANDINA_SDL_SDF = 'off'
-.\buildDir\showcase\nandina_showcase.exe
-```
-
-- **期望**：SDF 打开时阴影边缘呈平滑衰减；`NANDINA_SDL_SDF=off` 时是同尺寸硬边阴影；
-- **回报**：两张截图（SDF 开/关），或直接描述「一边柔一边硬」是否符合。
+- Butter 已在 2026-12-10 调整为 **2D 扁平暖纸风格**（亮/暗两套卡片均无软阴影，`shadow_spread = 0`）；
+  验收 `theme_motion` 与侧栏左下角实时切换 `Default` / `Butter` / `Fluent` / `Material` 及暗色模式：
+- **期望**：明暗切换与主题族切换立即可见，无残留色块或低对比度文本；
+- 若需单独验证 SDF 软阴影退化行为，以第 4 节 `sdf_device_test.exe --require-gpu --expect-format dxil` 为准。
 
 ## 3. 涟漪圆角裁剪
 
-同一 butter 主题窗口，点击按钮/开关：
+在 `actions` 页点击不同圆角/尺寸按钮：
 
 - **期望**：涟漪圆形被**圆角容器轮廓**裁掉，圆角处不应出现溢出的圆角块；
 - 对照 `NANDINA_SDL_SDF=off`：圆角处退化为方角裁剪（这是文档化的能力差异）；
@@ -85,31 +78,31 @@ Remove-Item Env:NANDINA_SDL_SDF -ErrorAction SilentlyContinue
 - **回报**：退出码 + 末尾几行。若报 `Cannot create GPU renderer` / swapchain 错误，说明仍在
   SSH 会话，请在桌面终端重跑。
 
-## 5. Windows SDF 路径页面 golden（P1.2 收尾）
+## 5. Windows 13 页组件实验室 golden（Stage 4 重拍）
 
 ```powershell
 meson configure buildDir -Dsdl_page_probe=true
 meson setup --reconfigure buildDir
 ninja -C buildDir
-python3 tools/capture_backend_golden.py --probe buildDir\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --platform windows --pages home,label,anchors --modes sdf,cpu
+$pages = 'overview,foundations,actions,inputs,display,feedback,data_views,navigation,overlays,dialogs,layout,interaction,theme_motion'
+python3 tools/capture_backend_golden.py --probe buildDir\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --platform windows --pages $pages --modes sdf,cpu
 ```
 
-- **期望**：输出 6 行 `captured ...`，新增 6 张 `candidates\*-windows.png`，manifest 出现
-  首批 6 条 `platform = "windows"` 的 candidate（2026-11-11 中文版重批后每平台 8 条）（CPU 那 3 条会覆盖已有 approved 的三张图，
-  内容应逐字节一致）；
+- **期望**：输出 26 行 `captured ...`，新增 26 张 `candidates\*-windows.png`，manifest 出现
+  26 条 `platform = "windows"` 的 candidate（Stage 2 已清理历史 14 条旧页面基线，当前 Windows 为 0 条）；
 - **回报**：命令输出 + 告诉我「采完了」，我拉取 manifest 与 PNG 做确定性复核、目检并批准；
   如果 sdf 模式报 GPU/swapchain 错误，把错误发我，我把 SDF 路径继续标为待办。
 
-## 6. Windows 性能基线（P1.3，可选）
+## 6. Windows 性能基线（Stage 4，可选）
 
-> 2026-10-22：CPU 路径（SSH，sdl2d）与 SDF 路径（桌面会话，DXIL）均已采集并归档，
-> 见[性能预算](performance_budget.md) §9。下列命令保留为复现步骤。
+> 历史参考基线（2026-10-22 旧页面）归档在 [性能预算](performance_budget.md) §9；
+> Stage 4 若需基于新版 13 页重采 Windows 参考基线，使用下方命令：
 
 ```powershell
 meson setup buildDir-release --buildtype=release -Dsdl_page_probe=true --wrap-mode=nodownload
 meson compile -C buildDir-release
-python3 tools/backend_performance.py --probe buildDir-release\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --pages home,label,anchors --modes sdf,cpu --interaction none --repeats 5 --output probe\cross_platform\results\backend-report-windows-release-none.json
-python3 tools/backend_performance.py --probe buildDir-release\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --pages label --modes sdf --interaction cycle --repeats 5 --output probe\cross_platform\results\backend-report-windows-release-sdf-cycle.json
+python3 tools/backend_performance.py --probe buildDir-release\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --pages overview,actions,layout --modes sdf,cpu --interaction none --repeats 5 --output probe\cross_platform\results\backend-report-windows-release-none.json
+python3 tools/backend_performance.py --probe buildDir-release\probe\cross_platform\desktop\nandina_sdl_page_probe.exe --pages overview --modes sdf --interaction cycle --repeats 5 --output probe\cross_platform\results\backend-report-windows-release-sdf-cycle.json
 ```
 
 - **期望**：两份 JSON 报告 + CSV 目录；报告里的数字只用于 Windows 自身对照，**不跨平台比较**；
