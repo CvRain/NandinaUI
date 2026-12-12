@@ -5,7 +5,7 @@
 #include "slider.hpp"
 
 #include "../foundation/input.hpp"
-
+#include "../foundation/nan_logger.hpp"
 #include "../render/draw_context.hpp"
 #include "../scene/input_event.hpp"
 #include "../scene/scene_tree.hpp"
@@ -16,7 +16,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace nandina::widget
 {
@@ -84,12 +86,11 @@ namespace nandina::widget
 
     void Slider::set_value(const float value) {
         const float next = normalized(value);
-        if (std::abs(value_ - next) <= foundation::nan_epsilon) {
+        if (value_ == next) {
             return;
         }
         value_ = next;
-        value_text_.set_text(numeric_text(value_));
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        update_value_text();
     }
 
     auto Slider::value() const -> float {
@@ -102,8 +103,9 @@ namespace nandina::widget
         }
         minimum_ = minimum;
         maximum_ = maximum;
+        wheel_remainder_ = 0.0;
         value_ = normalized(value_);
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        update_value_text();
     }
 
     auto Slider::minimum() const -> float {
@@ -119,12 +121,29 @@ namespace nandina::widget
             throw std::invalid_argument("Slider step must be finite and positive");
         }
         step_ = step;
+        wheel_remainder_ = 0.0;
         value_ = normalized(value_);
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        update_value_text();
     }
 
     auto Slider::step() const -> float {
         return step_;
+    }
+
+    void Slider::set_wheel_enabled(const bool on) {
+        wheel_enabled_ = on;
+        if (!on) {
+            wheel_remainder_ = 0.0;
+        }
+    }
+
+    auto Slider::wheel_enabled() const -> bool {
+        return wheel_enabled_;
+    }
+
+    void Slider::on_exit_tree() {
+        wheel_remainder_ = 0.0;
+        scene::NanControl::on_exit_tree();
     }
 
     void Slider::set_disabled(const bool disabled) {
@@ -133,6 +152,7 @@ namespace nandina::widget
         }
         disabled_ = disabled;
         if (disabled_) {
+            wheel_remainder_ = 0.0;
             hovered_ = false;
             dragging_ = false;
             focused_ = false;
@@ -151,7 +171,7 @@ namespace nandina::widget
     }
 
     void Slider::set_on_change(std::function<void(float)> callback) {
-        on_change_ = std::move(callback);
+        on_change_ = callback ? std::make_shared<decltype(callback)>(std::move(callback)) : nullptr;
     }
 
     auto Slider::value_changed() const -> const reactive::Event<float>& {
@@ -168,6 +188,59 @@ namespace nandina::widget
 
     auto Slider::show_value_label() const -> bool {
         return show_value_label_;
+    }
+
+    void Slider::set_value_formatter(std::function<std::string(float)> formatter) {
+        value_formatter_ =
+            formatter ? std::make_shared<decltype(formatter)>(std::move(formatter)) : nullptr;
+        formatter_warned_ = false;
+        update_value_text();
+    }
+
+    void Slider::set_value_suffix(std::string suffix) {
+        if (value_suffix_ == suffix) {
+            return;
+        }
+        value_suffix_ = std::move(suffix);
+        update_value_text();
+    }
+
+    void Slider::update_value_text() {
+        const auto revision = ++text_revision_;
+        const auto self = value_formatter_ ? weak_from_this().lock() : nullptr;
+        std::string text;
+        if (const auto formatter = value_formatter_) {
+            try {
+                text = (*formatter)(value_);
+            }
+            catch (...) {
+                if (formatter == value_formatter_ && !formatter_warned_) {
+                    formatter_warned_ = true;
+                    log::get("widget.slider")
+                        .warn("Slider: value formatter threw, using numeric text");
+                }
+                text = numeric_text(value_);
+            }
+            // 回调可能修改值或替换格式化器，内层已经写入了最新文本。
+            if (revision != text_revision_) {
+                return;
+            }
+        }
+        else {
+            text = numeric_text(value_);
+        }
+        text += value_suffix_;
+
+        // 离树的 Text 在 set_text 时同步更新度量，不会替 Slider 向父级传播布局失效。
+        const auto before = value_text_.size();
+        const bool was_empty = value_text_.text().empty();
+        value_text_.set_text(std::move(text));
+        if (show_value_label_
+            && (before != value_text_.size() || was_empty != value_text_.text().empty()))
+        {
+            mark_layout_dirty();
+        }
+        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
     }
 
     auto Slider::value_label_text() const -> std::string_view {
@@ -310,6 +383,7 @@ namespace nandina::widget
                 update_visual_state();
                 return false;
             case scene::EventType::mouse_leave:
+                wheel_remainder_ = 0.0;
                 hovered_ = false;
                 update_visual_state();
                 return false;
@@ -366,7 +440,14 @@ namespace nandina::widget
                 event.accept();
                 return true;
             }
-            case scene::EventType::mouse_wheel:
+            case scene::EventType::mouse_wheel: {
+                const auto& wheel = static_cast<const scene::MouseWheelEvent&>(event);
+                if (!wheel_enabled_ || !adjust_from_wheel(wheel.delta())) {
+                    return false;
+                }
+                event.accept();
+                return true;
+            }
             case scene::EventType::text_input:
             case scene::EventType::focus_enter:
             case scene::EventType::focus_leave:
@@ -384,7 +465,19 @@ namespace nandina::widget
             (void)value_text_.measure_layout(foundation::NanLayoutConstraints::loose());
             const float label_height =
                 context.logical_to_screen(value_text_.measured_text_height());
-            value_text_.draw_at(context, foundation::NanPoint(world.get_left(), world.get_top()));
+            auto clip = context.clip().push(world);
+            value_text_.draw_in(
+                context,
+                foundation::NanRect::from_xywh(
+                    world.get_left(),
+                    world.get_top(),
+                    std::min(
+                        world.get_width(),
+                        context.logical_to_screen(value_text_.measured_text_width())
+                    ),
+                    label_height
+                )
+            );
             track_inset = label_height + context.logical_to_screen(4.0F);
         }
         const float center_y =
@@ -454,13 +547,16 @@ namespace nandina::widget
 
     auto Slider::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
         const auto style = resolved_style();
-        const float width = std::isfinite(constraints.max_width) ? constraints.max_width
-                                                                 : style.metrics.preferred_width;
+        float width = style.metrics.preferred_width;
         float extra_height = 0.0F;
         if (show_value_label_ && !value_text_.text().empty()) {
             apply_value_label_style();
             (void)value_text_.measure_layout(foundation::NanLayoutConstraints::loose());
+            width = std::max(width, value_text_.measured_text_width());
             extra_height = value_text_.measured_text_height() + 4.0F;
+        }
+        if (std::isfinite(constraints.max_width)) {
+            width = constraints.max_width;
         }
         return constraints.constrain(
             foundation::NanSize(width, style.metrics.min_height + extra_height)
@@ -476,7 +572,7 @@ namespace nandina::widget
         return {
             .role = semantics::Role::slider,
             .label = label_,
-            .value = numeric_text(value_),
+            .value = std::string(value_label_text()),
             .hint = numeric_text(minimum_) + " to " + numeric_text(maximum_),
             .state =
                 {
@@ -514,27 +610,72 @@ namespace nandina::widget
         return true;
     }
 
+    auto Slider::step_index(const float value) const -> double {
+        // 保持原有 float 半步舍入规则，跨越极大区间时用 double 计算。
+        const float index = (value - minimum_) / step_;
+        if (std::isfinite(index)) {
+            return std::round(index);
+        }
+        return std::round((static_cast<double>(value) - minimum_) / step_);
+    }
+
     auto Slider::normalized(const float value) const -> float {
         const float finite = std::isfinite(value) ? value : minimum_;
         const float clamped = std::clamp(finite, minimum_, maximum_);
-        const float steps = std::round((clamped - minimum_) / step_);
-        return std::clamp(minimum_ + steps * step_, minimum_, maximum_);
+        const double offset = step_index(clamped) * step_;
+        // 普通区间保留原先乘积的 float 舍入，跨零的大区间允许偏移量超过 float 上限。
+        if (offset > std::numeric_limits<float>::max()) {
+            return static_cast<float>(std::clamp<double>(minimum_ + offset, minimum_, maximum_));
+        }
+        return std::clamp(minimum_ + static_cast<float>(offset), minimum_, maximum_);
     }
 
     auto Slider::fraction() const -> float {
         return (value_ - minimum_) / (maximum_ - minimum_);
     }
 
-    void Slider::set_user_value(const float value) {
+    auto Slider::set_user_value(const float value) -> bool {
+        const auto self = weak_from_this().lock();
         const float before = value_;
         set_value(value);
-        if (std::abs(before - value_) <= foundation::nan_epsilon) {
-            return;
+        const float next = value_;
+        if (before == next) {
+            return false;
         }
-        if (on_change_) {
-            on_change_(value_);
+        if (const auto callback = on_change_) {
+            (*callback)(next);
         }
-        value_changed_.emit(value_);
+        value_changed_.emit(next);
+        return true;
+    }
+
+    auto Slider::adjust_from_wheel(const foundation::NanPoint delta) -> bool {
+        // 斜向滚动只取主轴，避免同一刻度计算两次。
+        const float amount =
+            std::abs(delta.get_x()) > std::abs(delta.get_y()) ? delta.get_x() : delta.get_y();
+        if (amount == 0.0F) {
+            return false;
+        }
+        if (amount * wheel_remainder_ < 0.0F) {
+            wheel_remainder_ = 0.0;
+        }
+        double total = wheel_remainder_ + amount;
+        // delta 来自 float。只在整刻度附近消除输入舍入误差，保留微小的起始余量。
+        const double nearest = std::round(total);
+        if (nearest != 0 && std::abs(total - nearest) <= std::numeric_limits<float>::epsilon()) {
+            total = nearest;
+        }
+        const double ticks = std::trunc(total);
+        // 末步可能被 maximum 截短。先移动步长索引，再夹紧，整批只通知一次。
+        const double offset = ticks == 0 ? std::copysign(1.0, amount) : ticks;
+        const double target = minimum_ + (step_index(value_) + offset) * step_;
+        const float next = static_cast<float>(std::clamp<double>(target, minimum_, maximum_));
+        if (normalized(next) == value_) {
+            wheel_remainder_ = 0.0;
+            return false;
+        }
+        wheel_remainder_ = total - ticks;
+        return ticks == 0 || set_user_value(next);
     }
 
     void Slider::update_from_pointer(const foundation::NanPoint screen_position) {

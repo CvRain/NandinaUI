@@ -13,13 +13,18 @@
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/build_context.hpp>
 #include <nandina/widget/controls.hpp>
+#include <nandina/widget/scroll_view.hpp>
 #include <nandina/widget/slider.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <format>
 #include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace nandina;
@@ -43,8 +48,14 @@ namespace
 
         void begin_frame() override {}
         void end_frame() override {}
-        void set_clip(const foundation::NanRect&) override {}
-        void clear_clip() override {}
+        std::optional<foundation::NanRect> active_clip;
+        std::optional<foundation::NanRect> text_clip;
+        void set_clip(const foundation::NanRect& rect) override {
+            active_clip = rect;
+        }
+        void clear_clip() override {
+            active_clip.reset();
+        }
         void draw_rect(const foundation::NanRect& r, const foundation::NanColor& c) override {
             record(r, c, false, false);
         }
@@ -95,12 +106,16 @@ namespace
                 true
             );
         }
+        std::string drawn_text;
         void draw_text(
-            std::string_view,
+            std::string_view text,
             const foundation::NanPoint&,
             float,
             const foundation::NanColor&
-        ) override {}
+        ) override {
+            text_clip = active_clip;
+            drawn_text += text;
+        }
 
     private:
         void record(
@@ -486,4 +501,405 @@ TEST_CASE(
     tree.draw(hovered_focused);
     // Hover may enlarge the thumb, but it must not drop the focus ring.
     REQUIRE(outline_count(hovered_focused) == 2);
+}
+
+TEST_CASE("slider shares one formatted value across paint and semantics", "[slider][format]") {
+    auto slider = widget::Slider::create("Gain", 1.25F, 0.0F, 10.0F, 0.25F);
+    slider->set_show_value_label(true);
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    const auto id = slider->semantics_id();
+    REQUIRE(tree.update_semantics());
+    slider->set_value_suffix(" dB");
+    int calls = 0;
+    slider->set_value_formatter([&](float value) {
+        ++calls;
+        return std::format("{:.1f}", value);
+    });
+    REQUIRE(tree.update_semantics());
+    REQUIRE(tree.semantics_tree().find(id)->properties.value == "1.2 dB");
+    CHECK_FALSE(tree.perform_semantics_action(
+        id,
+        {.action = semantics::Action::set_value, .value = "2.5 dB"}
+    ));
+    REQUIRE(
+        tree.perform_semantics_action(id, {.action = semantics::Action::set_value, .value = "2.5"})
+    );
+    CHECK(slider->value() == 2.5F);
+    CHECK(slider->value_label_text() == "2.5 dB");
+    REQUIRE(tree.layout_root(foundation::NanSize(240, 60)) >= 1);
+    BoundsRecordingDevice device;
+    tree.draw(device);
+    CHECK(device.drawn_text == "2.5 dB");
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(id);
+    REQUIRE(node);
+    CHECK(node->properties.value == device.drawn_text);
+    CHECK(node->properties.hint == "0 to 10");
+    CHECK(calls == 2);
+}
+
+TEST_CASE("slider preserves default digits and refreshes normalized values", "[slider][format]") {
+    widget::Slider slider("Scale", 1.234567F, 0, 4, 0.000001F);
+    CHECK(slider.value_label_text() == "1.23457");
+    slider.set_value_formatter([](float) { return "custom"; });
+    CHECK(slider.value_label_text() == "custom");
+    slider.set_value_formatter({});
+    CHECK(slider.value_label_text() == "1.23457");
+    slider.set_value_suffix("x");
+    slider.set_step(0.5F);
+    CHECK(slider.value_label_text() == "1x");
+    slider.set_range(2, 4);
+    CHECK(slider.value_label_text() == "2x");
+    slider.set_value_suffix({});
+    CHECK(slider.value_label_text() == "2");
+}
+
+TEST_CASE("slider formatter failures fall back per value", "[slider][format][fallback]") {
+    auto slider = widget::Slider::create("Gain", 2, 0, 10, 1);
+    slider->set_value_suffix(" dB");
+    slider->set_show_value_label(true);
+    slider->set_value_formatter([](float value) {
+        if (value < 4) {
+            throw std::runtime_error("unavailable");
+        }
+        return std::string("high");
+    });
+    CHECK(slider->value_label_text() == "2 dB");
+    slider->set_value(3);
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    REQUIRE(tree.layout_root(foundation::NanSize(240, 60)) >= 1);
+    BoundsRecordingDevice device;
+    tree.draw(device);
+    CHECK(device.drawn_text == "3 dB");
+    REQUIRE(tree.update_semantics());
+    CHECK(tree.semantics_tree().find(slider->semantics_id())->properties.value == "3 dB");
+    slider->set_value(4);
+    CHECK(slider->value_label_text() == "high dB");
+}
+
+TEST_CASE("slider relayout follows visible label metrics", "[slider][format][layout]") {
+    auto slider = widget::Slider::create("Volume", 8, 0, 100, 1);
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    const foundation::NanSize viewport(240, 60);
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    slider->set_value_suffix("%");
+    CHECK_FALSE(slider->layout_dirty());
+    slider->set_show_value_label(true);
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    slider->set_value(9);
+    CHECK_FALSE(slider->layout_dirty());
+    CHECK(tree.layout_root(viewport) == 0);
+    slider->set_value(10);
+    CHECK(slider->layout_dirty());
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    const auto loose = foundation::NanLayoutConstraints::loose();
+    const auto base = slider->measure_layout(loose);
+    slider->set_value_formatter([](float) { return std::string(80, 'W'); });
+    CHECK(slider->layout_dirty());
+    CHECK(slider->measure_layout(loose).get_width() > base.get_width());
+    slider->set_value_suffix({});
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    slider->set_value_formatter([](float) { return ""; });
+    CHECK(slider->layout_dirty());
+    CHECK(slider->measure_layout(loose).get_height() < base.get_height());
+}
+
+TEST_CASE(
+    "slider builder forwards label and wheel options within scope",
+    "[slider][authoring][format]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    int calls = 0;
+    auto slider = ui.make<widget::Slider>("Zoom")
+                      .show_value_label(true)
+                      .value_formatter([&](float) {
+                          ++calls;
+                          return "zoom";
+                      })
+                      .value_suffix("x")
+                      .wheel_enabled(true)
+                      .build();
+    CHECK(slider->show_value_label());
+    CHECK(slider->wheel_enabled());
+    CHECK(slider->value_label_text() == "zoomx");
+    const int before = calls;
+    scope.clear();
+    slider->set_value(0.5F);
+    CHECK(calls == before);
+    CHECK(slider->value_label_text() == "0.5x");
+}
+
+namespace
+{
+    auto wheel(widget::Slider& slider, float y, float x = 0) -> bool {
+        scene::MouseWheelEvent event {foundation::NanPoint(8, 8), foundation::NanPoint(x, y)};
+        const bool handled = slider.on_input(event);
+        CHECK(event.is_accepted() == handled);
+        return handled;
+    }
+} // namespace
+
+TEST_CASE("slider wheel is opt in and bubbles at limits", "[slider][wheel]") {
+    widget::Slider slider("Volume", 4, 0, 10, 2);
+    std::vector<float> changes;
+    std::vector<float> events;
+    slider.set_on_change([&](float value) { changes.push_back(value); });
+    auto subscription =
+        slider.value_changed().subscribe([&](float value) { events.push_back(value); });
+    CHECK_FALSE(slider.wheel_enabled());
+    CHECK_FALSE(wheel(slider, 1));
+    slider.set_wheel_enabled(true);
+    slider.set_disabled(true);
+    CHECK_FALSE(wheel(slider, -1));
+    slider.set_disabled(false);
+    CHECK_FALSE(wheel(slider, 0));
+    REQUIRE(wheel(slider, 1));
+    REQUIRE(wheel(slider, -0.25F, 1));
+    REQUIRE(wheel(slider, -1));
+    REQUIRE(wheel(slider, 0, -1));
+    REQUIRE(wheel(slider, 5));
+    CHECK_FALSE(wheel(slider, 1));
+    CHECK_FALSE(wheel(slider, 0.5F));
+    REQUIRE(wheel(slider, -5));
+    CHECK_FALSE(wheel(slider, 0, -1));
+    CHECK(changes == std::vector<float> {6, 8, 6, 4, 10, 0});
+    CHECK(events == changes);
+}
+
+TEST_CASE(
+    "slider accumulates precise wheel ticks and clears stale fractions",
+    "[slider][wheel][precision]"
+) {
+    widget::Slider slider("Volume", 4, 0, 10, 2);
+    slider.set_wheel_enabled(true);
+    int changes = 0;
+    slider.set_on_change([&](float) { ++changes; });
+    CHECK(wheel(slider, 0.75F));
+    CHECK(slider.value() == 4);
+    CHECK(changes == 0);
+    CHECK(wheel(slider, 0.5F));
+    CHECK(slider.value() == 6);
+    CHECK(wheel(slider, 0.75F));
+    CHECK(slider.value() == 8);
+    CHECK(wheel(slider, 0, -0.5F));
+    CHECK(wheel(slider, 0, -0.5F));
+    CHECK(slider.value() == 6);
+    CHECK(changes == 3);
+    CHECK(wheel(slider, -0.75F));
+    CHECK(wheel(slider, 0.5F));
+    CHECK(wheel(slider, 0.5F));
+    CHECK(slider.value() == 8);
+    CHECK(wheel(slider, 0.5F));
+    slider.set_wheel_enabled(false);
+    slider.set_wheel_enabled(true);
+    CHECK(wheel(slider, 0.5F));
+    slider.set_disabled(true);
+    slider.set_disabled(false);
+    CHECK(wheel(slider, 0.5F));
+    CHECK(slider.value() == 8);
+}
+
+TEST_CASE("slider wheel hands scrolling back to its ScrollView", "[slider][wheel][scroll]") {
+    auto slider = widget::Slider::create("Volume", 1, 0, 2, 1);
+    auto scroll = widget::ScrollView::create();
+    scroll->set_child(slider).set_wheel_step(4);
+    scene::NanSceneTree tree;
+    tree.set_root(scroll);
+    REQUIRE(tree.layout_root(foundation::NanSize(240, 16)) >= 1);
+    const scene::MouseWheelEvent down {foundation::NanPoint(8, 8), foundation::NanPoint(0, -1)};
+    tree.dispatch_mouse_wheel(down);
+    CHECK(scroll->scroll_offset().get_y() == 4);
+    slider->set_wheel_enabled(true);
+    const scene::MouseWheelEvent half_down {
+        foundation::NanPoint(8, 8),
+        foundation::NanPoint(0, -0.5F)
+    };
+    tree.dispatch_mouse_wheel(half_down);
+    CHECK(slider->value() == 1);
+    CHECK(scroll->scroll_offset().get_y() == 4);
+    tree.dispatch_mouse_wheel(half_down);
+    CHECK(slider->value() == 0);
+    CHECK(scroll->scroll_offset().get_y() == 4);
+    tree.dispatch_mouse_wheel(down);
+    CHECK(scroll->scroll_offset().get_y() == 8);
+    slider->set_value(1);
+    slider->set_disabled(true);
+    tree.dispatch_mouse_wheel(down);
+    CHECK(scroll->scroll_offset().get_y() == 12);
+    CHECK(slider->value() == 1);
+}
+
+TEST_CASE("slider wheel survives owner release during change", "[slider][wheel][lifetime]") {
+    auto slider = widget::Slider::create("Volume", 1, 0, 10, 1);
+    slider->set_wheel_enabled(true);
+    std::weak_ptr<widget::Slider> weak = slider;
+    float emitted = 0;
+    auto subscription = slider->value_changed().subscribe([&](float value) { emitted = value; });
+    slider->set_on_change([&](float) {
+        slider->set_on_change({});
+        slider->set_value(5);
+        slider.reset();
+        REQUIRE_FALSE(weak.expired());
+    });
+    CHECK(wheel(*slider, 1));
+    CHECK(weak.expired());
+    CHECK(emitted == 2);
+}
+
+TEST_CASE("slider keeps the latest text after formatter reentry", "[slider][format][reentry]") {
+    auto slider = widget::Slider::create("Gain", 1, 0, 10, 1);
+    slider->set_show_value_label(true);
+    slider->set_wheel_enabled(true);
+    slider->set_value_formatter([&](float value) {
+        if (value == 2) {
+            slider->set_value(7);
+        }
+        return std::format("v{}", value);
+    });
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    REQUIRE(wheel(*slider, 1));
+    CHECK(slider->value() == 7);
+    CHECK(slider->value_label_text() == "v7");
+    REQUIRE(tree.layout_root(foundation::NanSize(240, 60)) >= 1);
+    BoundsRecordingDevice device;
+    tree.draw(device);
+    CHECK(device.drawn_text == "v7");
+    REQUIRE(tree.update_semantics());
+    CHECK(tree.semantics_tree().find(slider->semantics_id())->properties.value == "v7");
+
+    slider->set_value_formatter([&](float) {
+        slider->set_value_formatter({});
+        return "old";
+    });
+    CHECK(slider->value_label_text() == "7");
+    slider->set_value_formatter([&](float) -> std::string {
+        slider->set_value_formatter([](float) { return "new"; });
+        throw std::runtime_error("superseded");
+    });
+    CHECK(slider->value_label_text() == "new");
+}
+
+TEST_CASE("slider callbacks retain mutable captures", "[slider][format][wheel][lifetime]") {
+    widget::Slider slider("Gain", 1, 0, 10, 1);
+    slider.set_wheel_enabled(true);
+    slider.set_value_formatter([first = true](float value) mutable {
+        if (first) {
+            first = false;
+            throw std::runtime_error("first call");
+        }
+        return std::format("v{}", value);
+    });
+    CHECK(slider.value_label_text() == "1");
+    std::vector<int> calls;
+    slider.set_on_change([&calls, count = 0](float) mutable { calls.push_back(++count); });
+    REQUIRE(wheel(slider, 1));
+    CHECK(slider.value_label_text() == "v2");
+    REQUIRE(wheel(slider, 1));
+    CHECK(slider.value_label_text() == "v3");
+    CHECK(calls == std::vector<int> {1, 2});
+}
+
+TEST_CASE("slider wheel counts a clipped last step once", "[slider][wheel][step]") {
+    widget::Slider slider("Scale", 1, 0, 1, 0.4F);
+    slider.set_wheel_enabled(true);
+    std::vector<float> changes;
+    slider.set_on_change([&](float value) { changes.push_back(value); });
+    REQUIRE(slider.value() == 1);
+    REQUIRE(wheel(slider, -2));
+    const float batched = slider.value();
+    CHECK(changes == std::vector<float> {0.4F});
+    slider.set_value(1);
+    REQUIRE(wheel(slider, -1));
+    CHECK(slider.value() == 0.8F);
+    REQUIRE(wheel(slider, -1));
+    CHECK(slider.value() == 0.4F);
+    CHECK(slider.value() == batched);
+    REQUIRE(wheel(slider, 2));
+    CHECK(slider.value() == 1);
+    CHECK_FALSE(wheel(slider, 1));
+}
+
+TEST_CASE("slider honors small representable steps", "[slider][wheel][step]") {
+    constexpr float step = 0.000001F;
+    widget::Slider slider("Scale", 0, 0, 1, step);
+    slider.set_wheel_enabled(true);
+    std::vector<float> changes;
+    std::vector<float> events;
+    slider.set_on_change([&](float value) { changes.push_back(value); });
+    auto subscription =
+        slider.value_changed().subscribe([&](float value) { events.push_back(value); });
+    CHECK(wheel(slider, 1));
+    CHECK(slider.value() == step);
+    CHECK(wheel(slider, 10));
+    CHECK(slider.value() == 11 * step);
+    slider.set_value(0);
+    slider.set_value(step);
+    CHECK(slider.value() == step);
+    CHECK(changes == std::vector<float> {step, 11 * step});
+    CHECK(events == changes);
+}
+
+TEST_CASE("slider sums fractional wheel ticks in both directions", "[slider][wheel][precision]") {
+    for (const int parts: {12, 60, 100, 120}) {
+        CAPTURE(parts);
+        widget::Slider slider("Scale", 0, 0, 2, 1);
+        slider.set_wheel_enabled(true);
+        const float delta = 1.0F / parts;
+        for (int i = 1; i < parts; ++i) {
+            REQUIRE(wheel(slider, delta));
+        }
+        CHECK(slider.value() == 0);
+        REQUIRE(wheel(slider, delta));
+        CHECK(slider.value() == 1);
+        slider.set_value(1);
+        for (int i = 1; i < parts; ++i) {
+            REQUIRE(wheel(slider, -delta));
+        }
+        CHECK(slider.value() == 1);
+        REQUIRE(wheel(slider, -delta));
+        CHECK(slider.value() == 0);
+    }
+}
+
+TEST_CASE("slider clamps large wheel moves before float conversion", "[slider][wheel][range]") {
+    constexpr float maximum = 3e38F;
+    widget::Slider slider("Scale", maximum, 0, maximum, 1e38F);
+    slider.set_wheel_enabled(true);
+    CHECK_FALSE(wheel(slider, 1));
+    CHECK(slider.value() == maximum);
+    slider.set_value(0);
+    CHECK(wheel(slider, 4));
+    CHECK(slider.value() == maximum);
+    CHECK(wheel(slider, -4));
+    CHECK(slider.value() == 0);
+
+    widget::Slider wide("Scale", 0, -maximum, maximum, maximum);
+    wide.set_wheel_enabled(true);
+    CHECK(wheel(wide, 1));
+    CHECK(wide.value() == maximum);
+    CHECK(wheel(wide, -1));
+    CHECK(wide.value() == 0);
+}
+
+TEST_CASE("slider clips long labels to its own bounds", "[slider][format][paint]") {
+    auto slider = widget::Slider::create("Scale");
+    slider->set_show_value_label(true);
+    slider->set_value_formatter([](float) { return std::string(80, 'W'); });
+    scene::NanSceneTree tree;
+    tree.set_root(slider);
+    REQUIRE(tree.layout_root(foundation::NanSize(54, 60)) >= 1);
+    BoundsRecordingDevice device;
+    tree.draw(device);
+    REQUIRE_FALSE(device.drawn_text.empty());
+    REQUIRE(device.text_clip.has_value());
+    CHECK(device.text_clip->get_left() == slider->global_bounds().get_left());
+    CHECK(device.text_clip->get_right() == slider->global_bounds().get_right());
+    CHECK_FALSE(device.active_clip.has_value());
 }
