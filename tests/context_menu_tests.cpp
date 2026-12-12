@@ -294,6 +294,24 @@ TEST_CASE("activating an item fires on_select and closes the tree", "[context-me
     CHECK(close_count == 1);
 }
 
+TEST_CASE(
+    "context menu skips separators and counts disabled items",
+    "[context-menu][semantics][collection]"
+) {
+    ContextHarness harness;
+    harness.open_and_layout();
+    REQUIRE(harness.tree.update_semantics());
+    const auto* surface = harness.tree.focused_node();
+    REQUIRE(surface != nullptr);
+    const auto* menu = harness.tree.semantics_tree().find(surface->semantics_id());
+    REQUIRE(menu != nullptr);
+    REQUIRE(menu->properties.role == semantics::Role::menu);
+    REQUIRE(menu->children.size() == 5);
+    CHECK(menu->children[2].properties.collection == semantics::CollectionInfo {});
+    CHECK(menu->children[3].properties.collection == semantics::CollectionInfo {0, 3, 4});
+    CHECK(menu->children[4].properties.collection == semantics::CollectionInfo {0, 4, 4});
+}
+
 TEST_CASE("context menu reports expanded and collapsed semantics", "[context-menu][semantics]") {
     ContextHarness harness;
     harness.layout();

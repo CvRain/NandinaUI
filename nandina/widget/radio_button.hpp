@@ -6,6 +6,7 @@
 #define NANDINA_EXPERIMENT_WIDGET_RADIO_BUTTON_HPP
 
 #include "../reactive/event.hpp"
+#include "../semantics/semantics.hpp"
 #include "../theme/design_system.hpp"
 #include "primitives/pressable.hpp"
 #include "primitives/text.hpp"
@@ -86,6 +87,8 @@ namespace nandina::widget
         void apply_text_style();
         void emit_if_changed(bool previous);
 
+        friend class RadioGroup;
+        semantics::CollectionInfo collection_;
         primitives::Text text_;
         std::shared_ptr<RadioGroup> group_;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。

@@ -7,6 +7,7 @@
 
 #include "../foundation/geometry.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -113,6 +114,25 @@ namespace nandina::semantics
         std::optional<bool> expanded;
     };
 
+    /// Membership of this node only. Merging descendants keeps the parent's collection.
+    /// Each value outside the uint32_t range is reported as zero (unknown).
+    struct CollectionInfo {
+        /// One-based hierarchical level, or zero for a flat collection.
+        std::uint32_t level = 0;
+        /// One-based position among siblings, or zero when not applicable.
+        std::uint32_t pos_in_set = 0;
+        /// Total number of siblings including this item, or zero when unknown or inapplicable.
+        std::uint32_t set_size = 0;
+
+        /// Convert a zero-based index and count, optionally with a one-based tree level.
+        [[nodiscard]] static auto
+        from_index(std::size_t index, std::size_t count, std::size_t level = 0) noexcept
+            -> CollectionInfo;
+
+        [[nodiscard]] constexpr auto operator==(const CollectionInfo&) const noexcept
+            -> bool = default;
+    };
+
     struct Properties {
         Role role = Role::none;
         std::string label;
@@ -120,6 +140,7 @@ namespace nandina::semantics
         std::string hint;
         State state;
         Action actions = Action::none;
+        CollectionInfo collection;
     };
 
     struct ActionRequest {
