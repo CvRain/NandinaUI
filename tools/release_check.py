@@ -27,7 +27,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
 DEFAULT_BASELINE = (
-    ROOT / "probe/cross_platform/results/backend-baseline-release-2026-10-20.json"
+    ROOT / "probe/cross_platform/results/backend-baseline-release-2026-12-12.json"
 )
 
 
