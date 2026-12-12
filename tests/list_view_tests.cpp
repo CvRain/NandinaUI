@@ -654,6 +654,35 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "ListView reports absolute positions across window and model changes",
+    "[list-view][semantics][collection]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 100);
+    auto tree = mount(harness.list);
+    harness.list->set_scroll_offset(kRowHeight * 50.0F);
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    REQUIRE(tree->update_semantics());
+    const auto* list = tree->semantics_tree().find(harness.list->semantics_id());
+    REQUIRE(list != nullptr);
+    REQUIRE(list->children.size() == kVisibleRows);
+    for (std::size_t i = 0; i < kVisibleRows; ++i) {
+        const auto& info = list->children[i].properties.collection;
+        CHECK(info.level == 0);
+        CHECK(info.pos_in_set == 51 + i);
+        CHECK(info.set_size == 100);
+    }
+
+    const auto first = list->children.front().id;
+    model.reset(make_names(80), 1);
+    REQUIRE(tree->update_semantics());
+    const auto* reused = tree->semantics_tree().find(first);
+    REQUIRE(reused != nullptr);
+    CHECK(reused->properties.collection == semantics::CollectionInfo {0, 51, 80});
+}
+
+TEST_CASE(
     "ListView exposes ordered list_item row semantics and supports row activation",
     "[list-view][semantics]"
 ) {

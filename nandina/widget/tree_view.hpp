@@ -7,7 +7,7 @@
 // indentation gutter and the disclosure triangle. Selection uses SelectionModel<RowId>.
 //
 // First version: uniform row height, own vertical viewport, expand/collapse + selection +
-// indentation, no lazy child loading, no variable-height rows and no tree semantics roles.
+// indentation, no lazy child loading, no variable-height rows.
 //
 // Rules and boundaries: docs/engineering/data_components_and_virtualization.md §10.
 //
@@ -17,6 +17,7 @@
 
 #include "../scene/control.hpp"
 #include "../scene/input_event.hpp"
+#include "../semantics/semantics.hpp"
 #include "build_context.hpp"
 #include "data_identity.hpp"
 #include "item_delegate.hpp"
@@ -132,6 +133,7 @@ namespace nandina::widget
             RowId row;
             std::size_t model_row = 0;
             std::size_t depth = 0;
+            semantics::CollectionInfo collection;
         };
 
         void subscribe_model();

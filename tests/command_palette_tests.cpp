@@ -533,6 +533,34 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "command palette renumbers filtered results across groups",
+    "[command-palette][semantics][collection]"
+) {
+    PaletteHarness harness;
+    harness.open();
+    REQUIRE(harness.tree.update_semantics());
+    REQUIRE(harness.surface() != nullptr);
+    const auto id = harness.surface()->semantics_id();
+    const auto& tree = harness.tree.semantics_tree();
+    const auto* list = tree.find(id);
+    REQUIRE(list != nullptr);
+    REQUIRE(list->children.size() == 6);
+    CHECK(list->children[2].properties.collection == semantics::CollectionInfo {0, 3, 4});
+    CHECK(list->children[3].properties.collection == semantics::CollectionInfo {});
+    CHECK(list->children[4].properties.collection == semantics::CollectionInfo {});
+    CHECK(list->children[5].properties.collection == semantics::CollectionInfo {0, 4, 4});
+
+    harness.palette->set_query("缩放");
+    harness.layout();
+    REQUIRE(harness.tree.update_semantics());
+    list = tree.find(id);
+    REQUIRE(list != nullptr);
+    REQUIRE(list->children.size() == 2);
+    CHECK(list->children[0].properties.collection == semantics::CollectionInfo {});
+    CHECK(list->children[1].properties.collection == semantics::CollectionInfo {0, 1, 1});
+}
+
+TEST_CASE(
     "command palette result rows execute semantics activate action",
     "[command-palette][semantics][action]"
 ) {

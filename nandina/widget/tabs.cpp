@@ -54,6 +54,7 @@ namespace nandina::widget
                         .selected = selected,
                     },
                 .actions = disabled ? semantics::Action::none : semantics::Action::activate,
+                .collection = semantics::CollectionInfo::from_index(index_, owner_->labels_.size()),
             };
         }
 

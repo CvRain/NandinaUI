@@ -12,6 +12,8 @@
 #include <nandina/scene/node2d.hpp>
 #include <nandina/scene/scene_tree.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -982,6 +984,57 @@ TEST_CASE(
     CHECK(branch->style_changes == 1);
     CHECK(leaf->style_changes == 1);
     CHECK(leaf->resolved_style_context().font_size == Catch::Approx(28.0F));
+}
+
+TEST_CASE(
+    "collection numbers outside uint32 range stay unknown",
+    "[scene][semantics][collection]"
+) {
+    using semantics::CollectionInfo;
+    constexpr std::size_t max = std::numeric_limits<std::uint32_t>::max();
+    CHECK(CollectionInfo::from_index(max - 1, max, max) == CollectionInfo {max, max, max});
+
+    if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
+        constexpr auto count = max + 3;
+        CHECK(CollectionInfo::from_index(2, count) == CollectionInfo {0, 3, 0});
+        CHECK(CollectionInfo::from_index(max - 1, count).pos_in_set == max);
+        CHECK(CollectionInfo::from_index(max, count).pos_in_set == 0);
+        CHECK(CollectionInfo::from_index(max + 1, count).pos_in_set == 0);
+        CHECK(CollectionInfo::from_index(1, 2, max + 2) == CollectionInfo {0, 2, 2});
+    }
+}
+
+TEST_CASE("collection metadata belongs to the exposed node", "[scene][semantics][collection]") {
+    const semantics::Properties defaults;
+    CHECK(defaults.collection.level == 0);
+    CHECK(defaults.collection.pos_in_set == 0);
+    CHECK(defaults.collection.set_size == 0);
+
+    const semantics::CollectionInfo info {1, 2, 4};
+    CHECK(info != semantics::CollectionInfo {2, 2, 4});
+    CHECK(info != semantics::CollectionInfo {1, 3, 4});
+    CHECK(info != semantics::CollectionInfo {1, 2, 5});
+
+    auto root = std::make_shared<scene::NanControl>();
+    root->set_semantics_composition(semantics::Composition::merge_descendants);
+    auto child = std::make_shared<scene::NanControl>();
+    child->set_semantics_override(
+        {.role = semantics::Role::tree_item, .label = "Child", .collection = {2, 1, 3}}
+    );
+    root->add_child(child);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.update_semantics());
+    const auto& snapshot = tree.semantics_tree();
+    REQUIRE(snapshot.roots.size() == 1);
+    CHECK(snapshot.roots.front().properties.label == "Child");
+    CHECK(snapshot.roots.front().properties.collection == semantics::CollectionInfo {});
+
+    const auto revision = snapshot.revision;
+    root->set_semantics_override({.collection = info});
+    REQUIRE(tree.update_semantics());
+    CHECK(snapshot.revision == revision + 1);
+    CHECK(snapshot.roots.front().properties.collection == info);
 }
 
 TEST_CASE("semantics snapshots merge and hide composed descendants", "[scene][semantics]") {

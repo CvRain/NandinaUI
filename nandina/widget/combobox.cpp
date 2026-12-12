@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 namespace nandina::widget
@@ -117,8 +118,9 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             }
 
-            void set_row_index(const std::size_t index) noexcept {
+            void set_row(const std::size_t index, const std::size_t count) noexcept {
                 row_index_ = index;
+                set_size_ = count;
             }
 
             [[nodiscard]] auto is_focusable() const -> bool override {
@@ -141,6 +143,7 @@ namespace nandina::widget
                             .disabled = disabled_,
                         },
                     .actions = disabled_ ? semantics::Action::none : semantics::Action::activate,
+                    .collection = semantics::CollectionInfo::from_index(row_index_, set_size_),
                 };
             }
 
@@ -229,6 +232,7 @@ namespace nandina::widget
             }
 
             std::size_t row_index_ = 0;
+            std::size_t set_size_ = 0;
             std::string label_;
             bool disabled_ = false;
             bool hovered_ = false;
@@ -550,7 +554,7 @@ namespace nandina::widget
                 for (std::size_t i = 0; i < items_.size(); ++i) {
                     const auto& item = items_[i];
                     auto node = std::make_shared<ComboboxOptionNode>();
-                    node->set_row_index(i);
+                    node->set_row(i, items_.size());
                     node->sync(item);
                     if (style_ready_) {
                         node->set_style(style_, context_);

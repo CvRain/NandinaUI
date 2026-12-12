@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
 
@@ -164,8 +165,10 @@ namespace nandina::widget
                 return false;
             }
 
-            void set_row_index(const std::size_t index) noexcept {
+            void
+            set_row(const std::size_t index, const semantics::CollectionInfo collection) noexcept {
                 row_index_ = index;
+                collection_ = collection;
             }
 
             void set_list_disabled(const bool disabled) {
@@ -207,6 +210,7 @@ namespace nandina::widget
                         },
                     .actions =
                         effective_disabled ? semantics::Action::none : semantics::Action::activate,
+                    .collection = collection_,
                 };
             }
 
@@ -430,6 +434,7 @@ namespace nandina::widget
             }
 
             std::size_t row_index_ = 0;
+            semantics::CollectionInfo collection_;
             bool list_disabled_ = false;
             MenuItemKind kind_ = MenuItemKind::action;
             std::string label_;
@@ -483,9 +488,15 @@ namespace nandina::widget
                     }
                     add_child(std::move(row));
                 }
+                const auto count =
+                    static_cast<std::size_t>(std::ranges::count_if(rows_, menu_item_is_focusable));
+                std::size_t index = 0;
                 for (std::size_t i = 0; i < rows_.size(); ++i) {
                     if (auto* row = dynamic_row(i); row != nullptr) {
-                        row->set_row_index(i);
+                        const auto collection = menu_item_is_focusable(rows_[i])
+                            ? semantics::CollectionInfo::from_index(index++, count)
+                            : semantics::CollectionInfo {};
+                        row->set_row(i, collection);
                         row->set_list_disabled(disabled_);
                         row->sync(rows_[i]);
                         if (style_ready_) {

@@ -210,6 +210,22 @@ TEST_CASE("tabs arrow keys navigate with wrap-around", "[tabs][keyboard]") {
     REQUIRE(tabs->selected_index() == 2);
 }
 
+TEST_CASE("tabs renumbers the set when labels change", "[tabs][semantics][collection]") {
+    auto tabs = widget::Tabs::create({"One", "Two"});
+    scene::NanSceneTree tree;
+    tree.set_root(tabs);
+    REQUIRE(tree.update_semantics());
+    const auto& roots = tree.semantics_tree().roots;
+    REQUIRE(roots.size() == 1);
+    REQUIRE(roots.front().children.size() == 2);
+    CHECK(roots.front().children[1].properties.collection == semantics::CollectionInfo {0, 2, 2});
+
+    tabs->set_labels({"Only"});
+    REQUIRE(tree.update_semantics());
+    REQUIRE(roots.front().children.size() == 1);
+    CHECK(roots.front().children[0].properties.collection == semantics::CollectionInfo {0, 1, 1});
+}
+
 TEST_CASE("tabs exposes tab_list root and per-tab child semantics", "[tabs][semantics]") {
     auto tabs = widget::Tabs::create({"General", "Appearance"});
     scene::NanSceneTree tree;

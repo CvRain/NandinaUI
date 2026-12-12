@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -91,8 +92,10 @@ namespace nandina::widget
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
             }
 
-            void set_row_index(const std::size_t index) noexcept {
+            void
+            set_row(const std::size_t index, const semantics::CollectionInfo collection) noexcept {
                 row_index_ = index;
+                collection_ = collection;
             }
 
             /// 指针悬停 / 键盘高亮是两条独立的状态位：鼠标进入时两者同时为真（按悬停
@@ -146,6 +149,7 @@ namespace nandina::widget
                             .checked = checked,
                         },
                     .actions = disabled_ ? semantics::Action::none : semantics::Action::activate,
+                    .collection = collection_,
                 };
             }
 
@@ -371,6 +375,7 @@ namespace nandina::widget
             }
 
             std::size_t row_index_ = 0;
+            semantics::CollectionInfo collection_;
             MenuItemKind kind_ = MenuItemKind::action;
             std::string label_;
             std::string shortcut_;
@@ -638,10 +643,16 @@ namespace nandina::widget
                 }
                 item_nodes_.clear();
                 item_nodes_.reserve(items_.size());
+                const auto count =
+                    static_cast<std::size_t>(std::ranges::count_if(items_, menu_item_is_focusable));
+                std::size_t index = 0;
                 for (std::size_t i = 0; i < items_.size(); ++i) {
                     const auto& item = items_[i];
                     auto node = std::make_shared<MenuItemNode>(item.kind);
-                    node->set_row_index(i);
+                    const auto collection = menu_item_is_focusable(item)
+                        ? semantics::CollectionInfo::from_index(index++, count)
+                        : semantics::CollectionInfo {};
+                    node->set_row(i, collection);
                     node->sync(item);
                     if (style_ready_) {
                         node->set_style(style_, context_);

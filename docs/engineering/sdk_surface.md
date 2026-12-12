@@ -18,6 +18,20 @@
 
 ## 2. 三档分类
 
+2026-12-12 无障碍集合元数据（集合 API 为非破坏性增量，直接注册行为收紧，无新增头文件，维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `semantics/semantics.hpp` 新增可按值比较的 `semantics::CollectionInfo`，在
+  `Properties` 末尾追加 `collection`。三个 `std::uint32_t` 字段 `level`、`pos_in_set`、
+  `set_size` 默认均为 0（不适用或未知）。层级和位置从 1 开始。
+  `CollectionInfo::from_index(index, count, level = 0)` 接收从 0 开始的下标、总数和可选的
+  从 1 开始的层级。超出 `uint32_t` 范围的字段单独置 0，其他字段保留。
+  `merge_descendants` 保留当前节点自己的集合信息。源码集成方应重新编译。
+- `ListView` 按完整模型计数，`TreeView` 按同父兄弟计数并报告层级，`Tabs` 按标签顺序，
+  `RadioButton` 按组内注册顺序。菜单按面板独立计数，`Combobox` 和 `CommandPalette`
+  按过滤结果计数。禁用项参与计数，标题和分隔线跳过。语义角色、状态与动作保持原样。
+- `RadioGroup::register_radio()` 只接受 `group()` 指向本组的按钮。原先直接注册独立按钮
+  或跨组注册的调用需改用 `RadioButton::set_group()` 指定所属组。
+
 2026-12-12 路由注册表与窗口路由入口收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `app/nan_router.hpp`：移除对左值存在重载歧义的 `Routes::push_back()`，替换为可链式/增量调用的

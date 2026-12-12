@@ -137,6 +137,8 @@ menu->set_override(theme::DropdownMenuRecipeRule {
 
 容器自身的展开态用结构化 `state.expanded` 表达（不再借 `state.checked`）。菜单表面报告 `menu` 角色并持有焦点。action/submenu 使用 `menu_item`，checkbox 和 radio 使用 `menu_item_checkbox` / `menu_item_radio` 及 checked 状态，分隔线使用 `separator`，分组标题使用 `static_text`。`shortcut` 进入 hint，禁用条目报告 disabled 且不暴露 activate 动作。条目行与菜单表面均覆写 `on_semantics_action()`：行节点的 `activate` 复用与指针/键盘相同的激活路径（动作/勾选/子菜单展开）。
 
+每个菜单表面独立编号。`menu_item`、`menu_item_checkbox` 和 `menu_item_radio` 共用从 1 开始的 `collection.pos_in_set` 和本层条目总数 `collection.set_size`。禁用项参与计数，分隔线和分组标题保持全零。子菜单重新从 1 计数，各层的 `level` 均为 0。
+
 ## 已知空白
 
 - `MenuItem::icon` 已进入共享模型，但 DropdownMenu 暂未渲染图标；

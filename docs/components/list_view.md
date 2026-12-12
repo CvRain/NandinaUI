@@ -83,7 +83,8 @@
 
 - 根容器：`role = semantics::Role::list`，`state.{focusable, focused}`，`actions = Action::focus`
 - 行包装节点：每个已物化的可见行由内部 `SemanticSlot` 包装为 `semantics::Role::list_item`（按显示顺序排列、占整行边界、不拦截指针命中），暴露 `state.{selected, focused}` 与 `Action::activate`（激活后聚焦并选中该行，且对回调释放宿主安全）
-- 未设置 `label`、`value` 与 `pos_in_set`/`set_size` 集合元数据
+- 行节点的 `collection.pos_in_set` 为模型行下标加 1，`collection.set_size` 为 `row_count()`，`collection.level` 为 0。滚动只改变物化窗口，行号和总数按整个模型计算。位置或总数超出 `uint32_t` 范围时，仅超范围的字段记为 0（未知）。
+- 行包装节点不设置 `label` 和 `value`。
 
 <!-- TODO: 补充外部提供可访问名称的建议。 -->
 
@@ -107,4 +108,3 @@
 
 - 仅支持统一行高（`row_height`），不支持变高行或内置滚动条外观。
 - 无 `disabled` 状态，无横向滚动，`ItemState::hovered` 恒为 `false`。
-- 语义已逐行暴露 `Role::list_item`，尚未提供 `pos_in_set` / `set_size` 集合元数据。

@@ -820,6 +820,25 @@ TEST_CASE("combobox works without an overlay host", "[combobox][fallback]") {
     REQUIRE_FALSE(combo->is_open());
 }
 
+TEST_CASE("combobox numbers the current filtered options", "[combobox][semantics][collection]") {
+    ComboboxHarness harness;
+    harness.focus_field();
+    harness.combo->open();
+    harness.layout();
+    REQUIRE(harness.tree.update_semantics());
+    const auto& tree = harness.tree.semantics_tree();
+    const auto* option = find_semantics_role(tree, semantics::Role::list_item, "apricot");
+    REQUIRE(option != nullptr);
+    CHECK(option->properties.collection == semantics::CollectionInfo {0, 4, 4});
+
+    harness.combo->set_text("ap");
+    harness.layout();
+    REQUIRE(harness.tree.update_semantics());
+    option = find_semantics_role(tree, semantics::Role::list_item, "apricot");
+    REQUIRE(option != nullptr);
+    CHECK(option->properties.collection == semantics::CollectionInfo {0, 2, 2});
+}
+
 TEST_CASE("combobox exposes combobox and option semantics", "[combobox][semantics]") {
     ComboboxHarness harness;
     harness.focus_field();

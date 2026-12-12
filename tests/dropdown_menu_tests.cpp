@@ -897,6 +897,35 @@ TEST_CASE("dropdown menu escape closes through the dismiss layer", "[dropdown-me
     REQUIRE(closes == 1);
 }
 
+TEST_CASE(
+    "dropdown menu numbers each surface without structural rows",
+    "[dropdown-menu][semantics][collection]"
+) {
+    MenuHarness harness;
+    (void)harness.open_and_layout();
+    REQUIRE(harness.tree.update_semantics());
+    const auto& tree = harness.tree.semantics_tree();
+    const auto* menu = find_semantics_role(tree, semantics::Role::menu, "menu");
+    REQUIRE(menu != nullptr);
+    const auto& rows = menu->children;
+    REQUIRE(rows.size() == 8);
+    CHECK(rows[0].properties.collection == semantics::CollectionInfo {0, 1, 6});
+    CHECK(rows[1].properties.collection == semantics::CollectionInfo {});
+    CHECK(rows[2].properties.collection == semantics::CollectionInfo {});
+    CHECK(rows[3].properties.collection == semantics::CollectionInfo {0, 2, 6});
+    CHECK(rows[5].properties.collection == semantics::CollectionInfo {0, 4, 6});
+    CHECK(rows[6].properties.collection == semantics::CollectionInfo {0, 5, 6});
+    CHECK(rows[7].properties.collection == semantics::CollectionInfo {0, 6, 6});
+
+    const auto submenu_id = rows[6].id;
+    REQUIRE(harness.tree.perform_semantics_action(submenu_id, {semantics::Action::activate}));
+    harness.layout();
+    REQUIRE(harness.tree.update_semantics());
+    const auto* pin = find_semantics_role(tree, semantics::Role::menu_item_checkbox, "Pin Panel");
+    REQUIRE(pin != nullptr);
+    CHECK(pin->properties.collection == semantics::CollectionInfo {0, 2, 3});
+}
+
 TEST_CASE("dropdown menu exposes menu surface and item semantics", "[dropdown-menu][semantics]") {
     MenuHarness harness;
     (void)harness.open_and_layout();
