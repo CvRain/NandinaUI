@@ -21,6 +21,20 @@ namespace nandina::resource
         [[nodiscard]] auto error(std::string operation, std::string message) -> ResourceError {
             return {ResourceErrorCode::malformed_backend, std::move(operation), std::move(message)};
         }
+        [[nodiscard]] auto record_id(sqlite3_stmt* row) -> std::optional<ResourceId> {
+            ResourceId::Bytes bytes {};
+            const auto* blob = sqlite3_column_blob(row, 0);
+            if (!blob || sqlite3_column_bytes(row, 0) != static_cast<int>(bytes.size())) {
+                return std::nullopt;
+            }
+            std::memcpy(bytes.data(), blob, bytes.size());
+            const ResourceId id(bytes);
+            if (id.is_nil()) {
+                return std::nullopt;
+            }
+            return id;
+        }
+
         [[nodiscard]] auto pragma_int(sqlite3* db, const char* sql) -> std::optional<int> {
             Statement statement;
             if (sqlite3_prepare_v2(db, sql, -1, &statement.value, nullptr) != SQLITE_OK
@@ -46,12 +60,10 @@ namespace nandina::resource
         }
 
         [[nodiscard]] auto materialize(sqlite3_stmt* row) const -> ResourceSnapshotLookup {
-            const auto* raw_id = static_cast<const std::uint8_t*>(sqlite3_column_blob(row, 0));
-            if (!raw_id || sqlite3_column_bytes(row, 0) != 16) {
+            const auto id = record_id(row);
+            if (!id) {
                 return std::unexpected(error("sqlite.lookup", "invalid resource id"));
             }
-            ResourceId::Bytes id {};
-            std::memcpy(id.data(), raw_id, id.size());
             const auto* raw_key = reinterpret_cast<const char*>(sqlite3_column_text(row, 1));
             const auto parsed_key = raw_key ? ResourceKey::parse(raw_key) : std::nullopt;
             if (!parsed_key) {
@@ -151,13 +163,8 @@ namespace nandina::resource
                 generation,
                 kind == ResourceStorage::embedded_blob ? ResourceConsistency::package_snapshot
                                                        : ResourceConsistency::non_snapshot,
-                std::make_shared<const Resource>(
-                    ResourceId(id),
-                    *parsed_key,
-                    media ? media : "",
-                    kind,
-                    std::move(bytes)
-                ),
+                std::make_shared<
+                    const Resource>(*id, *parsed_key, media ? media : "", kind, std::move(bytes)),
             };
         }
 
@@ -198,12 +205,10 @@ namespace nandina::resource
 
         [[nodiscard]] auto stream_from_row(sqlite3_stmt* row) const
             -> ResourceStreamSnapshotLookup {
-            const auto* raw_id = static_cast<const std::uint8_t*>(sqlite3_column_blob(row, 0));
-            if (!raw_id || sqlite3_column_bytes(row, 0) != 16) {
+            const auto id = record_id(row);
+            if (!id) {
                 return std::unexpected(error("sqlite.stream", "invalid resource id"));
             }
-            ResourceId::Bytes id {};
-            std::memcpy(id.data(), raw_id, id.size());
             const auto* raw_key = reinterpret_cast<const char*>(sqlite3_column_text(row, 1));
             const auto key = raw_key ? ResourceKey::parse(raw_key) : std::nullopt;
             if (!key) {
@@ -241,7 +246,7 @@ namespace nandina::resource
                     bytes.assign(blob, blob + count);
                 }
                 auto resource = std::make_shared<const Resource>(
-                    ResourceId(id),
+                    *id,
                     *key,
                     media,
                     ResourceStorage::embedded_blob,
@@ -270,7 +275,7 @@ namespace nandina::resource
             }
             const auto root = options.external_root.value_or(options.database.parent_path());
             auto opened = open_file_resource_stream({
-                .id = ResourceId(id),
+                .id = *id,
                 .key = *key,
                 .media_type = media,
                 .path = root / relative,

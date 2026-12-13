@@ -957,6 +957,16 @@ CI 增设只预热 toml++/Catch2、只安装工具所需系统开发包的资源
   ASan 单元 83/83（+ `window-lifecycle` SKIP，驱动侧 LSan）；no-RTTI 单元 84/84；
   release check 8/8、Windows 构建与 unit 82/82。完整结果见[开发路线](development_roadmap.md) 的 P2.2d 行。
 
+#### 运行时回归修复（2026-12-13）
+
+- 目录清单的重复 ID、重复主键和别名冲突分别返回 `duplicate_id`、`duplicate_key` 和
+  `alias_conflict`，主键与别名的声明顺序不影响分类。SQLite 记录的全零 ID 在资源和流查询时
+  均返回 `malformed_backend`。
+- 资源异步请求按提交时的域解析。若后台解析开始前管理器已转移或替换域，回调收到空纹理。
+  已经解析的结果仍可跨卸载交付。调用方需保证被借用的管理器在后台访问期间存活且不被并发移动。
+- 等待上传期间若同一缓存键已命中，直接交付已有纹理。`non_snapshot` 仍绕过共享索引。
+  每帧上传预算只在调用设备上传时计数，解码失败和缓存命中均不占名额。
+
 ### 8.17 P2.3a 实施记录（2026-10-24）
 
 - **显式 key 映射**：`[[resources]]` 支持相对 `path`，与 `key` 一起声明 key→源文件映射；

@@ -1307,6 +1307,109 @@ TEST_CASE(
     REQUIRE(device.rgba_uploads == 1);
 }
 
+TEST_CASE(
+    "async resource loads honor the request domain and the cache at upload time",
+    "[image][cache][async][resource][regression]"
+) {
+    auto backend = std::make_shared<resource::MemoryBackend>();
+    const resource::ResourceKey key("logo.png");
+    REQUIRE(
+        backend->insert(resource_id("16213243-5465-4768-899a-abbccddeeff1"), key, "image/png", {1})
+    );
+    resource::ResourceManager resources;
+    (void)resources.mount(backend);
+    TextureRecordingDevice device;
+    device.rgba_upload_supported = true;
+    ManualTaskQueue background;
+    ManualTaskQueue ui;
+    render::TextureCache cache(
+        device,
+        {},
+        {
+            .decoder = std::make_shared<RecordingDecoder>(),
+            .submit_background = [&](auto task) { return background.submit(std::move(task)); },
+            .post_ui = [&](auto task) { return ui.submit(std::move(task)); },
+            .max_uploads_per_frame = 1,
+        }
+    );
+    const auto finish = [&] {
+        for (int round = 0; round < 2; ++round) {
+            background.drain();
+            ui.drain();
+        }
+    };
+    SECTION("replacing the domain before resolution cannot redirect the request") {
+        bool completed = false;
+        REQUIRE(cache.load_resource_async(resources, key, {}, [&](auto texture) {
+            completed = true;
+            CHECK_FALSE(texture);
+        }));
+        resource::ResourceManager replacement;
+        (void)replacement.mount(backend);
+        SECTION("the original domain is still live") {
+            std::swap(resources, replacement);
+        }
+        SECTION("the manager has transferred its domain") {
+            replacement = std::move(resources);
+        }
+        SECTION("the original domain has expired") {
+            resources = std::move(replacement);
+        }
+        finish();
+        CHECK(completed);
+        CHECK(device.rgba_uploads == 0);
+    }
+    SECTION("a synchronous hit while waiting for the next frame avoids a duplicate upload") {
+        auto bytes = std::make_shared<std::vector<std::uint8_t>>(1, 2);
+        REQUIRE(cache.load_memory_async("first", bytes, *bytes, "image/png", {}, [](auto) {}));
+        std::shared_ptr<render::CachedTexture> delivered;
+        REQUIRE(cache.load_resource_async(resources, key, {}, [&](auto texture) {
+            delivered = std::move(texture);
+        }));
+        finish();
+        REQUIRE(device.rgba_uploads == 1);
+        REQUIRE_FALSE(delivered);
+
+        const auto resolved = resources.require(key);
+        REQUIRE(resolved);
+        const auto current = cache.load_resolved(*resolved);
+        REQUIRE(current);
+        cache.begin_frame();
+        CHECK(delivered == current);
+        CHECK(device.rgba_uploads == 2);
+    }
+}
+
+TEST_CASE(
+    "a failed decode does not consume an upload slot",
+    "[image][cache][async][budget][regression]"
+) {
+    TextureRecordingDevice device;
+    ManualTaskQueue background;
+    ManualTaskQueue ui;
+    render::TextureCache cache(
+        device,
+        {},
+        {
+            .decoder = std::make_shared<FlakyDecoder>(1),
+            .submit_background = [&](auto task) { return background.submit(std::move(task)); },
+            .post_ui = [&](auto task) { return ui.submit(std::move(task)); },
+            .max_load_attempts = 1,
+            .max_uploads_per_frame = 1,
+        }
+    );
+    auto bytes = std::make_shared<std::vector<std::uint8_t>>(1, 1);
+    REQUIRE(cache.load_memory_async("bad", bytes, *bytes, "image/png", {}, [](auto texture) {
+        CHECK_FALSE(texture);
+    }));
+    REQUIRE(cache.load_memory_async("good", bytes, *bytes, "image/png", {}, [](auto texture) {
+        CHECK(texture);
+    }));
+    background.drain();
+    ui.drain();
+    CHECK(device.rgba_uploads == 1);
+}
+
 TEST_CASE("async uploads respect the per-frame budget", "[image][cache][async][budget]") {
     TextureRecordingDevice device;
     auto decoder = std::make_shared<RecordingDecoder>();

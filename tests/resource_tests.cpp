@@ -1111,6 +1111,40 @@ TEST_CASE(
     REQUIRE(manager.require(resource::ResourceKey("fonts/default"))->resource->size() == 3);
 }
 
+TEST_CASE(
+    "directory manifest conflicts distinguish IDs, keys and aliases",
+    "[resource][regression]"
+) {
+    const resource::DirectoryResource first {
+        .id = id("00112233-4455-4677-8899-aabbccddeeff"),
+        .key = resource::ResourceKey("data/first"),
+        .relative_path = "first.bin",
+        .aliases = {resource::ResourceKey("data/default")},
+    };
+    resource::DirectoryResource second {
+        .id = id("10112233-4455-4677-8899-aabbccddeeff"),
+        .key = resource::ResourceKey("data/second"),
+        .relative_path = "second.bin",
+    };
+    auto expected = resource::ResourceErrorCode::duplicate_key;
+    SECTION("same ID under a different key") {
+        second.id = first.id;
+        expected = resource::ResourceErrorCode::duplicate_id;
+    }
+    SECTION("same key under a different ID") {
+        second.key = first.key;
+    }
+    SECTION("alias and canonical key") {
+        second.key = first.aliases.front();
+        expected = resource::ResourceErrorCode::alias_conflict;
+    }
+    for (const auto& entries: {std::vector {first, second}, std::vector {second, first}}) {
+        const auto result = resource::DirectoryBackend::open({.root = ".", .resources = entries});
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code == expected);
+    }
+}
+
 TEST_CASE("directory backend loads manifest resources into owned handles", "[resource]") {
     TempDirectory temp;
     {
@@ -1264,6 +1298,33 @@ TEST_CASE("SQLite backend resolves blobs aliases and external files", "[resource
     REQUIRE((*blob->resource)->bytes()[0] == 1);
     REQUIRE((*external_stream->stream)->seek(0).has_value());
     REQUIRE((*external_stream->stream)->read(bytes) == 4);
+}
+
+TEST_CASE(
+    "SQLite rejects nil record IDs through the error channel",
+    "[resource][sqlite][regression]"
+) {
+    TempDirectory temp;
+    const auto database = temp.path / "resources.db";
+    create_database(database);
+    sqlite3* db = nullptr;
+    REQUIRE(sqlite3_open(database.string().c_str(), &db) == SQLITE_OK);
+    exec(db, "UPDATE resources SET id=zeroblob(16) WHERE storage=0");
+    REQUIRE(sqlite3_close(db) == SQLITE_OK);
+
+    const auto backend = resource::SQLiteBackend::open({.database = database});
+    REQUIRE(backend);
+    const resource::ResourceKey key("fonts/default");
+    SECTION("resource") {
+        const auto result = (*backend)->find(key);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code == resource::ResourceErrorCode::malformed_backend);
+    }
+    SECTION("stream") {
+        const auto result = (*backend)->open_stream(key);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code == resource::ResourceErrorCode::malformed_backend);
+    }
 }
 
 TEST_CASE("SQLite backend rejects non-Nandina databases", "[resource][sqlite]") {
