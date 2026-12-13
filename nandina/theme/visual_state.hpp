@@ -182,6 +182,12 @@ namespace nandina::theme
         ellipsis,
     };
 
+    /// Dialog / AlertDialog 描述达到行数上限时的显示方式。
+    enum class DialogDescriptionOverflow : std::uint8_t {
+        clip,
+        ellipsis,
+    };
+
     /// 静态徽章的语义色，默认 neutral 沿用 secondary。
     enum class BadgeTone : std::uint8_t {
         neutral,

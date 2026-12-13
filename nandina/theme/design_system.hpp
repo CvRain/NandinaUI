@@ -32,6 +32,7 @@
 #include "theme.hpp"
 #include "visual_state.hpp"
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -637,6 +638,8 @@ namespace nandina::theme
         TypeStyle title; // 标题文本
         TypeStyle description; // 说明文本（AlertDialog 的必需项；普通 Dialog 也可用）
         DialogMetrics metrics;
+        int description_max_lines = 4; // 0 表示不限行数
+        DialogDescriptionOverflow description_overflow = DialogDescriptionOverflow::clip;
     };
 
     /**
@@ -1254,7 +1257,7 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_min_width;
     };
 
-    /** Dialog 规则：无选择器，覆盖遮罩/面板/标题/度量字段。 */
+    /** Dialog 规则：无选择器，覆盖遮罩/面板/标题/描述/度量字段。 */
     using DialogRecipeRule = struct DialogRecipeRule {
         std::optional<ThemeColor> scrim;
         std::optional<ThemeColor> panel_fill;
@@ -1270,6 +1273,8 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_padding_y;
         std::optional<ThemeScalar> metrics_gap;
         std::optional<ThemeScalar> metrics_min_height;
+        std::optional<int> description_max_lines;
+        std::optional<DialogDescriptionOverflow> description_overflow;
     };
 
     // ─── 解析后的配方（控件绘制时消费） ──────────────────────────────────────
@@ -1646,6 +1651,8 @@ namespace nandina::theme
         ResolvedTypeStyle title;
         ResolvedTypeStyle description;
         ResolvedDialogMetrics metrics;
+        int description_max_lines = 4;
+        DialogDescriptionOverflow description_overflow = DialogDescriptionOverflow::clip;
     };
 
     // ─── Typography 角色 ──────────────────────────────────────────────────────
@@ -1991,8 +1998,12 @@ namespace nandina::theme
         const ColorAppearance appearance,
         const DialogMetrics& metrics
     ) -> ResolvedDialogMetrics {
+        constexpr float kDefaultDialogPanelWidth = 360.0F;
+        const float raw_panel_width = resolve_scalar(system, appearance, metrics.panel_width);
         return {
-            .panel_width = resolve_scalar(system, appearance, metrics.panel_width),
+            .panel_width = (std::isfinite(raw_panel_width) && raw_panel_width > 0.0F)
+                ? raw_panel_width
+                : kDefaultDialogPanelWidth,
             .padding_x = resolve_scalar(system, appearance, metrics.padding_x),
             .padding_y = resolve_scalar(system, appearance, metrics.padding_y),
             .gap = resolve_scalar(system, appearance, metrics.gap),

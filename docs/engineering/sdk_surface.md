@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-13 `AlertDialog` 描述行数、溢出策略与面板宽度覆盖（PR #34，源码兼容增量，无新增头文件，维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- `theme/visual_state.hpp`、`theme/design_system.hpp` 扩展共享 `DialogRecipe`、`DialogRecipeRule` 和
+  `ResolvedDialogStyle`。描述默认 4 行、`DialogDescriptionOverflow::clip`，行数 0 表示不限。
+- `widget/alert_dialog.hpp` 与 `widget/authoring.hpp` 新增描述行数、溢出、面板目标宽度和宽度上限的实例设置与 builder 简写。
+  清除实例覆盖后恢复配方值。参见 [AlertDialog 配方与布局](../components/alert_dialog.md#配方与布局)。
+
 2026-12-13 Foundation 边界修复（PR #33，公开签名、默认值和头文件总数不变，非法动效输入的校验收紧）：
 
 - `utf8` 在有效码点内部按所在码点定位，畸形字节各占一个边界。`parse_json` 将数字溢出和原始 NUL 作为解析错误返回，保留转义的 `\u0000`。
