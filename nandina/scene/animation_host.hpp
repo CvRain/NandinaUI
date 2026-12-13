@@ -36,15 +36,15 @@ namespace nandina::scene
             if (owner.get_tree() != tree_) {
                 throw std::invalid_argument("animation owner must belong to the host scene tree");
             }
-            auto weak_owner = owner.weak_from_this();
-            if (weak_owner.expired()) {
+            auto keep_alive = owner.weak_from_this().lock();
+            if (!keep_alive) {
                 throw std::logic_error("animation owner must be managed by shared_ptr");
             }
 
             const T previous = property.value();
             cancel_conflicting(static_cast<const void*>(std::addressof(property)));
             property.set_target(std::move(target));
-            if (reduced_motion()) {
+            if (owner.get_tree() != tree_ || reduced_motion()) {
                 property.finish();
             }
             if (!(previous == property.value())) {
@@ -58,7 +58,7 @@ namespace nandina::scene
             }
 
             upsert(
-                std::move(weak_owner),
+                keep_alive,
                 identity,
                 [&property](const float dt) {
                     const T before = property.value();

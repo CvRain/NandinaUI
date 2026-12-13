@@ -282,6 +282,8 @@ namespace nandina::scene
         [[nodiscard]] auto hit_test(foundation::NanPoint world_point) const -> NanNode2D*;
 
     private:
+        friend class NanNode;
+        void _release_subtree_input(NanNode& node);
         static auto _hit_test_node(NanNode2D* node, foundation::NanPoint world_point, bool* blocked)
             -> NanNode2D*;
         /// LayerStack-aware hit testing: walk layers front-to-back and honour each

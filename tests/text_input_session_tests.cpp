@@ -618,3 +618,15 @@ TEST_CASE(
     REQUIRE(field->editable_text().composition().has_value());
     CHECK(field->editable_text().composition()->text == "wen");
 }
+
+TEST_CASE("detaching the editing target ends its session", "[input][text-session][regression]") {
+    Fixture fixture;
+    fixture.tree.set_focus(fixture.editable.get());
+    fixture.tree.apply_text_input_event(composition_update("abc", 0, 3));
+    fixture.root->remove_and_delete(*fixture.editable);
+    CHECK_FALSE(fixture.tree.text_input_session_active());
+    CHECK(fixture.service.end_count == 1);
+    CHECK(fixture.editable->composition.empty());
+    fixture.service.dispatch(committed("late"));
+    CHECK(fixture.editable->commits.empty());
+}

@@ -440,7 +440,7 @@ namespace nandina::scene
 
         /// Distinguish an in-progress callback from a completed mount without
         /// notifying children added during on_enter_tree() twice.
-        enum class ReadyState : unsigned char { pending, notifying, ready };
+        enum class ReadyState : unsigned char { pending, notifying, ready, exiting };
         ReadyState ready_state_ = ReadyState::pending;
 
         /// True when the last reparent() call had to be queued (tree traversal phase).
