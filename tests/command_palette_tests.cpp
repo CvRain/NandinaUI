@@ -851,3 +851,57 @@ TEST_CASE(
     CHECK(renderer.draws > draws_before_regrow);
     CHECK(regrow_draw.fallback_texts.empty());
 }
+
+TEST_CASE(
+    "command palette replaces open rows during process",
+    "[command-palette][mutation][regression]"
+) {
+    PaletteHarness harness;
+    harness.open();
+    REQUIRE(harness.surface() != nullptr);
+    const auto height = harness.surface()->height();
+    auto* field = harness.tree.focused_node();
+    REQUIRE(field != nullptr);
+    {
+        auto phase = harness.tree.enter_phase(scene::FramePhase::process);
+        harness.palette->set_items({widget::MenuItem {.id = "one", .label = "One"}});
+    }
+    harness.tree.flush_tree_mutations();
+    harness.layout();
+    REQUIRE(harness.surface() != nullptr);
+    CHECK(harness.surface()->child_count() == 1);
+    CHECK(harness.surface()->height() < height);
+    CHECK(harness.palette->active_id() == "one");
+    CHECK(harness.tree.focused_node() == field);
+}
+
+TEST_CASE(
+    "command palette ignores activation during fade out",
+    "[command-palette][keyboard][regression]"
+) {
+    PaletteHarness harness;
+    int selected = 0;
+    harness.palette->set_on_select([&](std::string_view) { ++selected; });
+    harness.open();
+    harness.key(foundation::LogicalKey::enter);
+    REQUIRE_FALSE(harness.palette->is_open());
+    harness.key(foundation::LogicalKey::enter);
+    CHECK(selected == 1);
+}
+
+TEST_CASE(
+    "command palette survives owner release in on_close",
+    "[command-palette][callback][regression]"
+) {
+    auto palette = widget::CommandPalette::create();
+    std::weak_ptr weak = palette;
+    palette->set_on_close([&] {
+        auto observer = weak;
+        palette.reset();
+        CHECK_FALSE(observer.expired());
+    });
+    palette->open();
+    palette->close();
+    palette->on_process(0.5F);
+    CHECK(weak.expired());
+}

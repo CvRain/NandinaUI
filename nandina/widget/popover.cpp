@@ -254,6 +254,7 @@ namespace nandina::widget
         if (open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         if (mount_mode_ == MountMode::unmounted) {
             mount_mode_ = resolve_overlay_host() != nullptr ? MountMode::overlay : MountMode::tree;
         }
@@ -268,8 +269,8 @@ namespace nandina::widget
         }
         // 浮层可能还没建起来（触发控件尚未布局，或注入的服务已失效）。此时 open_ 仍为
         // 真，on_process() 会继续重试；用户设置的状态不会被静默吞掉。
-        if (on_open_) {
-            on_open_();
+        if (auto callback = on_open_) {
+            callback();
         }
         mark_dirty(
             scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
@@ -280,6 +281,7 @@ namespace nandina::widget
         if (!open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         open_ = false;
         close_portal();
         detach_tree_fallback();
@@ -773,8 +775,8 @@ namespace nandina::widget
                     );
                 }
             }
-            if (on_close_) {
-                on_close_();
+            if (auto callback = on_close_) {
+                callback();
             }
         }
         mark_dirty(

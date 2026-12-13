@@ -335,3 +335,20 @@ TEST_CASE("non navigation keys are not consumed", "[widget][roving]") {
     // 释放事件不触发导航。
     REQUIRE(f.focus.handle_key(released(foundation::LogicalKey::down)) == std::nullopt);
 }
+
+TEST_CASE("roving focus has no active index without a target", "[widget][roving][regression]") {
+    widget::RovingFocus focus;
+    focus.sync(kItemCount, [](std::size_t) { return false; });
+    CHECK(focus.active_index() == -1);
+
+    Fixture f;
+    f.focus.set_loop(false);
+    f.focus.set_active_index(-1);
+    CHECK(f.focus.active_index() == -1);
+    CHECK(f.key(foundation::LogicalKey::down) == 0);
+    f.focus.set_active_index(-1);
+    CHECK(f.key(foundation::LogicalKey::up) == kItemCount - 1);
+
+    f.focus.set_active_index(-1);
+    CHECK(f.text("a") == 0);
+}

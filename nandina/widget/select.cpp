@@ -414,10 +414,6 @@ namespace nandina::widget
             return;
         }
         max_list_height_ = height;
-        if (open_ && portal_handle_ == nullptr) {
-            popup_viewport_height_ = tree_popup_height();
-            popup_scroll_->set_metrics(popup_content_height(), popup_viewport_height_);
-        }
         refresh_portal();
         mark_layout_dirty();
     }
@@ -1297,9 +1293,15 @@ namespace nandina::widget
     }
 
     void Select::refresh_portal() {
-        if (open_) {
-            close_portal();
-            sync_portal();
+        if (!open_) {
+            return;
+        }
+        close_portal();
+        sync_portal();
+        if (portal_handle_ == nullptr) {
+            popup_viewport_height_ = tree_popup_height();
+            popup_scroll_->set_metrics(popup_content_height(), popup_viewport_height_);
+            reveal_popup_selected();
         }
     }
 

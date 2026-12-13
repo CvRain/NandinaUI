@@ -44,7 +44,7 @@
 | `Select::create(options = {}, theme = default_theme())` | 工厂入口 |
 | `ui.make<Select>(options, selected = 0)` | 声明式入口（自动注入 `OverlayHost`）；支持 `.on_change(...)`、`.disabled(bool)` |
 | `ui.make<Select>(Signal<int>& selected, options)` | 双向绑定声明式入口（同步 `set_selected_index` 与 `selection_changed`） |
-| `set_options(std::vector<std::string>)` / `option_count()` / `option(std::size_t)` | 设置或查询字符串选项列表；无选中态在替换选项后保持无选中，清空选项强制无选中 |
+| `set_options(std::vector<std::string>)` / `option_count()` / `option(std::size_t)` | 设置或查询字符串选项列表；无选中态在替换选项后保持无选中，清空选项强制无选中。打开时替换选项会同步翻页使用的视口高度 |
 | `set_placeholder(std::string)` / `placeholder()` | 无选中时的占位文本（触发字段显示，并作为无障碍 label） |
 | `set_selected_index(int)` / `selected_index()` / `selected_label()` | 静默设置（`-1` 清空；其他值夹取至合法范围）或查询；构造时若有选项默认选首项以保持兼容 |
 | `has_selection()` / `clear_selection()` | 是否有选中；静默清空选中并回到 placeholder 态（不触发事件） |

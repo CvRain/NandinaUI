@@ -48,7 +48,7 @@ namespace nandina::widget
 
     auto AspectRatio::set_ratio(const float ratio) -> AspectRatio& {
         validate_ratio(ratio);
-        if (std::abs(ratio_ - ratio) <= foundation::nan_epsilon) {
+        if (ratio_ == ratio) {
             return *this;
         }
         ratio_ = ratio;

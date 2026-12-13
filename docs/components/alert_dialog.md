@@ -65,7 +65,7 @@ AlertDialog **没有自己的配方**：它内部组合一个 `Dialog`，把两�
 | `set_cancel_text` / `cancel_text` | 取消文案，默认「取消」；空 = 隐藏该按钮 |
 | `set_confirm_text` / `confirm_text` | 确认文案，默认「确定」；空值被拒绝 |
 | `set_confirm_tone` / `confirm_tone` | 确认按钮语气，默认 `ButtonTone::primary` |
-| `set_on_confirm` / `set_on_cancel` | 两个动作的回调（组件随后自动关闭） |
+| `set_on_confirm` / `set_on_cancel` | 确认或取消后自动关闭，淡出期间忽略再次点击。回调中可以释放最后一个外部引用 |
 | `set_on_close` | 关闭后触发（转发自内部 `Dialog`） |
 | `open` / `close` / `is_open` | 开关；动作按钮会自动关闭 |
 | `dismissible()` | 静态常量，恒为 `false`：这个约束不可配置 |

@@ -715,3 +715,60 @@ TEST_CASE(
     REQUIRE(node->properties.role == semantics::Role::dialog);
     REQUIRE(node->properties.label == "删除这条记录？");
 }
+
+TEST_CASE("Dialog forgets its opener on tree exit", "[dialog][focus][regression]") {
+    OverlayDialogHarness harness;
+    harness.dialog->set_content(widget::Button::create("OK"));
+    auto opener = widget::Button::create("Open");
+    harness.body->add_child(opener);
+    harness.layout();
+    harness.tree.set_focus(opener.get());
+    harness.dialog->open();
+    harness.layout();
+    harness.dialog->close();
+    settle(harness);
+    CHECK(harness.tree.focused_node() == opener.get());
+
+    harness.dialog->open();
+    harness.layout();
+    (void)harness.body->remove_child(*harness.dialog);
+    REQUIRE(harness.host->overlay_count() == 0);
+    harness.tree.set_focus(nullptr);
+    harness.body->add_child(harness.dialog);
+    harness.dialog->open();
+    harness.layout();
+    harness.dialog->close();
+    settle(harness);
+    CHECK(harness.tree.focused_node() == nullptr);
+}
+
+TEST_CASE(
+    "dialog keeps its owner alive until close callback returns",
+    "[dialog][callback][regression]"
+) {
+    auto dialog = widget::Dialog::create();
+    std::weak_ptr weak = dialog;
+    dialog->set_on_close([&] {
+        auto observer = weak;
+        dialog.reset();
+        CHECK_FALSE(observer.expired());
+    });
+    dialog->open();
+    dialog->close();
+    dialog->on_process(0.5F);
+    CHECK(weak.expired());
+}
+
+TEST_CASE("empty in-tree dialog restores its opener", "[dialog][focus][regression]") {
+    DialogHarness harness;
+    auto opener = widget::Button::create("Open");
+    harness.root->add_child(opener);
+    harness.layout();
+    harness.tree.set_focus(opener.get());
+    harness.dialog->open();
+    REQUIRE(harness.tree.focused_node() != opener.get());
+    harness.dialog->close();
+    tick(harness, 0.5F);
+    tick(harness, 0.5F);
+    CHECK(harness.tree.focused_node() == opener.get());
+}

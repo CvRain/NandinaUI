@@ -51,7 +51,7 @@ palette->open();
 | 方法 | 说明 |
 | --- | --- |
 | `create(items, placeholder, theme)` | 构造入口；`ui.make<CommandPalette>(items, placeholder)` 会注入主题与覆盖层服务 |
-| `set_items(vector<MenuItem>)` / `items()` / `item_count()` | 条目模型；打开时替换会**就地**重过滤，不打断输入 |
+| `set_items(vector<MenuItem>)` / `items()` / `item_count()` | 条目模型；打开时替换会**就地**重过滤，不打断输入。遍历场景树时，结果列表在树变更提交时更新 |
 | `filtered_ids()` | 当前结果里可聚焦条目的 id，按列表顺序 |
 | `set_query(string)` / `query()` / `clear_query()` | 查询文本；`set_query` 静默（不触发 `on_query_change`） |
 | `set_placeholder(string)` / `placeholder()` | 占位文本 |
@@ -60,9 +60,9 @@ palette->open();
 | `active_index()` / `active_id()` | 当前高亮；`active_index()` 索引的是**渲染出的结果列表**（含分组标题与分隔线），`active_id()` 是无歧义的那个 |
 | `set_selection_mode(MenuSelectionMode)` / `selection_mode()` | 勾选语义，默认 `none`（纯动作面板） |
 | `checked_ids()` | 已勾选条目 id；事实来源是 `items()` 的 `MenuItem::checked` |
-| `set_on_select(cb)` / `item_selected()` | 用户激活条目；可订阅事件与会话回调同名 |
+| `set_on_select(cb)` / `item_selected()` | 用户激活条目时通知。淡出期间忽略再次激活 |
 | `set_on_query_change(cb)` | 用户输入触发；`set_query` / `clear_query` 不触发 |
-| `set_on_close(cb)` | 关闭时触发（Escape、外部点击、激活后自动关闭都会走） |
+| `set_on_close(cb)` | 淡出结束后触发，可在回调中释放最后一个外部引用 |
 | `set_disabled(bool)` / `disabled()` | 禁用时不可打开，打开状态下会被关掉 |
 | `set_override(CommandPaletteRecipeRule)` / `resolved_style()` | 实例级样式覆盖 |
 

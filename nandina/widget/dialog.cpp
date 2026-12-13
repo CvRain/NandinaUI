@@ -106,7 +106,8 @@ namespace nandina::widget
         // the dialog during mount, so reading it afterwards would only see the inner target.
         if (auto* tree = get_tree(); tree != nullptr) {
             auto* focused = tree->focused_node();
-            if (focused != nullptr && focused != this && !focus_scope_->is_ancestor_of(*focused)) {
+            if (focused != nullptr && focused != this && !dismiss_layer_->is_ancestor_of(*focused))
+            {
                 previous_focus_ = focused->weak_from_this();
             }
         }
@@ -122,7 +123,7 @@ namespace nandina::widget
         // 遮罩关闭时焦点已被清空。这里把焦点重新放回浮层内部，Escape 与 Tab 才可达。
         if (auto* tree = get_tree(); tree != nullptr) {
             auto* focused = tree->focused_node();
-            if (focused == nullptr || !focus_scope_->is_ancestor_of(*focused)) {
+            if (focused == nullptr || !dismiss_layer_->is_ancestor_of(*focused)) {
                 if (focused != nullptr && focused != this) {
                     previous_focus_ = focused->weak_from_this();
                 }
@@ -263,13 +264,14 @@ namespace nandina::widget
             phase_ = DialogPhase::opened;
         }
         else if (phase_ == DialogPhase::closing && !fade.is_animating()) {
+            const auto keep_alive = weak_from_this().lock();
             phase_ = DialogPhase::closed;
             dismiss_layer_->set_visible(false);
             unmount();
             set_visible(false);
             restore_previous_focus();
-            if (on_close_) {
-                on_close_();
+            if (auto callback = on_close_) {
+                callback();
             }
             mark_dirty(
                 scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
@@ -278,6 +280,7 @@ namespace nandina::widget
     }
 
     void Dialog::on_exit_tree() {
+        previous_focus_.reset();
         phase_ = DialogPhase::closed;
         unmount();
         set_visible(false);
@@ -356,17 +359,22 @@ namespace nandina::widget
     void Dialog::restore_previous_focus() {
         auto previous = previous_focus_.lock();
         previous_focus_.reset();
-        if (previous == nullptr) {
+        auto* tree = get_tree();
+        if (tree == nullptr) {
             return;
         }
-        auto* tree = get_tree();
-        auto* target = previous->as_node2d();
-        if (tree != nullptr && target != nullptr) {
+        if (previous) {
             // restore reason itself does not decide the hint; the recent modality does.
             tree->set_focus(
-                target,
+                previous->as_node2d(),
                 scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
             );
+        }
+        // 没有可恢复的打开者时，焦点不能留在已关闭的面板或兜底 FocusScope 内。
+        if (auto* focused = tree->focused_node();
+            focused && dismiss_layer_->is_ancestor_of(*focused))
+        {
+            tree->set_focus(nullptr);
         }
     }
 
