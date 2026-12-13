@@ -28,6 +28,7 @@
 #include "visual_property.hpp"
 
 #include <concepts>
+#include <cstddef>
 #include <format>
 #include <functional>
 #include <memory>
@@ -475,6 +476,13 @@ namespace nandina::widget::authoring
             requires requires(Node& node) { node.set_disabled(value); }
         {
             node_->set_disabled(value);
+            return *this;
+        }
+
+        auto tab_disabled(std::size_t index, bool value) -> NodeBuilder&
+            requires requires(Node& node) { node.set_tab_disabled(index, value); }
+        {
+            node_->set_tab_disabled(index, value);
             return *this;
         }
 

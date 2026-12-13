@@ -26,6 +26,14 @@
 - public `app/nan_window.hpp`：移除公开的无参 `NanWindow::use_router()`（收口为私有 `create_router()`，内部 `NanApplication::run_page()` 改为走 `use_routes()`），窗口公开挂载面清晰收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`。
 - public `widget/layout.hpp`：在 `Column`/`Row`/`Flex`/`Wrap`/`Stack` 补充 `.add()`（类型化、链式返回容器自身）与底层 `NanNode::add_child()`（通用场景树原语、返回子节点，同样触发布局脏标记）的分工说明与布局一致性回归测试。
 
+2026-12-12 Tabs 单标签禁用与整标签命中（PR #22，非破坏性 API 增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `widget/tabs.hpp` 新增 `Tabs::set_tab_disabled(std::size_t, bool)` 与 `tab_disabled(std::size_t) const`，
+  public `widget/authoring.hpp` 新增 `NodeBuilder::tab_disabled(index, bool)`。默认各项可用，`set_labels()` 清空单项禁用。
+- 禁用保留选中值，程序化赋值和绑定可静默同步。用户激活拒绝禁用项，漫游跳过禁用项，全禁用时释放焦点。
+  静默切换会停止旧指示条动画。单项文字与整栏禁用均在实例颜色覆盖前应用 `opacity_disabled`。
+  标签命中区与语义边界覆盖两端内边距并平分相邻间距，跟随聚焦和禁用配方的度量变化，默认测量与绘制位置不变。
+
 2026-12-12 Alert 关闭按钮与描述配方、Tooltip 四向定位与折行（PR #21，非破坏性增量，头文件仍为 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `theme/visual_state.hpp`、`theme/design_system.hpp`、`widget/alert.hpp`、`widget/authoring.hpp` 增量扩展。Alert 配方、规则和解析结果追加 `dismiss_focus_ring_color`、`description_max_lines`、`description_overflow`，默认 ring、4 行、裁剪。组件将 `theme::AlertDescriptionOverflow` 映射为 `text::TextOverflow`，保持模块依赖向下。新增 `set_dismiss_label()` / `dismiss_label()` 与构建器 `.dismiss_label()`，默认 `"Dismiss"`。
