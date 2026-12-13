@@ -15,6 +15,14 @@
 
 namespace nandina::widget
 {
+    namespace
+    {
+        [[nodiscard]] auto layout_child(const ScrollView& view) -> scene::NanControl* {
+            auto* child = view.child();
+            return child && child->parent() == &view && child->visible() ? child : nullptr;
+        }
+    } // namespace
+
     ScrollView::ScrollView(const ScrollAxis axis): axis_(axis) {
         set_overflow(scene::ControlOverflow::clip);
     }
@@ -148,9 +156,10 @@ namespace nandina::widget
 
     auto ScrollView::on_measure(foundation::NanLayoutConstraints constraints)
         -> foundation::NanSize {
-        auto current = child_.lock();
+        auto* current = layout_child(*this);
         if (!current) {
-            return constraints.constrain(foundation::NanSize {});
+            content_size_ = foundation::NanSize {};
+            return constraints.constrain(content_size_);
         }
         auto child_limits = foundation::NanLayoutConstraints::loose();
         if (axis_ == ScrollAxis::vertical) {
@@ -160,7 +169,10 @@ namespace nandina::widget
             // 强制拉宽」两个宽度之间来回跳变：每个布局周期产生两次尺寸写入，每次都把祖先链
             // 标脏，整棵树永不收敛，文本每帧重新整形。
             // 见 docs/engineering/layout_convergence_and_text_measurement.md §2。
-            const auto cross_width = width() > 0.0F ? width() : constraints.max_width;
+            // 仅当旧宽度仍在本次约束内时复用；紧约束（包括零宽）优先。
+            const auto cross_width = width() > 0.0F
+                ? std::clamp(width(), constraints.min_width, constraints.max_width)
+                : constraints.max_width;
             if (std::isfinite(cross_width)) {
                 child_limits.min_width = cross_width;
                 child_limits.max_width = cross_width;
@@ -183,7 +195,7 @@ namespace nandina::widget
     }
 
     auto ScrollView::on_layout() -> void {
-        auto current = child_.lock();
+        auto* current = layout_child(*this);
         if (!current) {
             content_size_ = foundation::NanSize {};
             offset_ = foundation::NanPoint {};
@@ -217,7 +229,7 @@ namespace nandina::widget
     }
 
     void ScrollView::apply_child_position() {
-        if (auto current = child_.lock()) {
+        if (auto* current = layout_child(*this)) {
             current->set_position(foundation::NanPoint(-offset_.get_x(), -offset_.get_y()));
         }
     }

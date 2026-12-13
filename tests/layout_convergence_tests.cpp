@@ -12,6 +12,7 @@
 #include <nandina/reactive/graph.hpp>
 #include <nandina/scene/control.hpp>
 #include <nandina/scene/scene_tree.hpp>
+#include <nandina/widget/grid.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/layout.hpp>
 #include <nandina/widget/primitives/text.hpp>
@@ -592,4 +593,307 @@ TEST_CASE(
         CHECK(s1->size() == foundation::NanSize(100.0F, 100.0F));
         CHECK(s2->size() == foundation::NanSize(100.0F, 100.0F));
     }
+}
+
+TEST_CASE("nonfinite parent maxima preserve natural control size", "[layout][sizing][regression]") {
+    scene::NanControl box(foundation::NanSize(80.0F, 50.0F));
+    box.set_width(scene::percent(50)).set_max_height(40);
+    for (const float bound:
+         {std::numeric_limits<float>::quiet_NaN(),
+          -std::numeric_limits<float>::infinity(),
+          std::numeric_limits<float>::infinity()})
+    {
+        CAPTURE(bound);
+        CHECK(
+            box.measure_layout({.max_width = bound, .max_height = bound})
+            == foundation::NanSize(80, 40)
+        );
+    }
+}
+
+TEST_CASE(
+    "Grid measures equal tracks and only gaps between occupied rows",
+    "[layout][grid][regression]"
+) {
+    auto grid = widget::Grid::create(2);
+    grid->set_gap(8, 6);
+    auto first = std::make_shared<scene::NanControl>();
+    first->set_width(80).set_height(20);
+    grid->add(first);
+    SECTION("all hidden") {
+        first->set_visible(false);
+        CHECK(grid->measure_layout({}) == foundation::NanSize::zero());
+    }
+    SECTION("unequal cells") {
+        auto second = std::make_shared<scene::NanControl>();
+        second->set_width(20).set_height(10);
+        grid->add(second);
+        const auto measured = grid->measure_layout({});
+        CHECK(measured == foundation::NanSize(168, 20));
+        grid->layout_to(
+            foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured)
+        );
+        CHECK(first->width() == 80);
+        CHECK(second->position().get_x() == 88);
+    }
+}
+
+TEST_CASE("Grid respects cell caps and row alignment", "[layout][grid][regression]") {
+    auto grid = widget::Grid::create(2);
+    auto first = std::make_shared<scene::NanControl>();
+    first->set_height(80);
+    auto second = std::make_shared<scene::NanControl>();
+    second->set_max_width(scene::percent(50));
+    grid->add(first).add(second);
+    float expected_y = 0;
+    SECTION("stretch respects the child's maximum height") {
+        grid->set_cross_alignment(widget::LayoutAlignment::stretch);
+        second->set_max_height(60);
+    }
+    SECTION("percent height uses the finite grid constraint once") {
+        grid->set_cross_alignment(widget::LayoutAlignment::end);
+        second->set_height(scene::percent(20));
+        expected_y = 20;
+    }
+    scene::NanSceneTree tree;
+    tree.set_root(grid);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    CHECK(second->width() == 100);
+    CHECK(second->height() == 60);
+    CHECK(second->position().get_x() == 200);
+    CHECK(second->position().get_y() == expected_y);
+    CHECK(tree.layout_root(kViewport) == 0);
+}
+
+TEST_CASE("content height Grid keeps the measured percentage basis", "[layout][grid][regression]") {
+    auto grid = widget::Grid::create(1);
+    auto item = std::make_shared<scene::NanControl>();
+    item->set_height(scene::percent(20));
+    grid->add(item);
+    const auto measured =
+        grid->measure_layout({.min_width = 200, .max_width = 200, .max_height = 300});
+    REQUIRE(measured.get_height() == 60);
+    grid->layout_to(foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured));
+    CHECK(item->height() == 60);
+}
+
+TEST_CASE("vertical flex allocation preserves explicit cross sizes", "[layout][flex][regression]") {
+    auto column = widget::Column::create();
+    column->set_cross_alignment(widget::LayoutAlignment::stretch);
+    auto item = widget::Expanded::create();
+    item->set_width(scene::percent(25));
+    column->add(item);
+    scene::NanSceneTree tree;
+    tree.set_root(column);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    CHECK(item->width() == 100);
+    CHECK(tree.layout_root(kViewport) == 0);
+}
+
+TEST_CASE(
+    "flex measurement includes limits even without a flex factor",
+    "[layout][flex][regression]"
+) {
+    auto row = widget::Row::create();
+    auto item = widget::FlexItem::create({.limits = {.max_width = 60, .min_height = 40}});
+    auto child = std::make_shared<scene::NanControl>();
+    child->set_width(100).set_height(20);
+    item->set_child(child);
+    row->add(item);
+    const auto measured = row->measure_layout({.max_width = 200});
+    CHECK(measured == foundation::NanSize(60, 40));
+    row->layout_to(foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured));
+    CHECK(item->size() == measured);
+}
+
+TEST_CASE(
+    "mixed auto and fixed flex bases distribute free space only once",
+    "[layout][flex][regression]"
+) {
+    auto row = widget::Row::create();
+    auto first = widget::FlexItem::create({.grow = 1});
+    auto content = std::make_shared<scene::NanControl>();
+    content->set_width(100);
+    first->set_child(content);
+    auto second = widget::Expanded::create();
+    row->add(first).add(second);
+    scene::NanSceneTree tree;
+    tree.set_root(row);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    CHECK(first->width() == 250);
+    CHECK(second->width() == 150);
+    CHECK(tree.layout_root(kViewport) == 0);
+}
+
+TEST_CASE("fractional flex shares end at the container edge", "[layout][flex][regression]") {
+    auto row = widget::Row::create();
+    for (int i = 0; i < 1000; ++i) {
+        row->add_child(widget::Expanded::create());
+    }
+    scene::NanSceneTree tree;
+    tree.set_root(row);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    const auto* last = row->get_child(row->child_count() - 1)->as_control();
+    CHECK(
+        last->position().get_x() + last->width()
+        == Catch::Approx(row->width()).epsilon(0).margin(scene::layout_size_epsilon)
+    );
+}
+
+TEST_CASE("Wrap keeps a fractional exact fit in one run", "[layout][wrap][regression]") {
+    auto wrap = widget::Wrap::create();
+    for (int i = 0; i < 10; ++i) {
+        auto item = std::make_shared<scene::NanControl>();
+        item->set_width(25.6F).set_height(20);
+        wrap->add_child(item);
+    }
+    CHECK(wrap->measure_layout({.max_width = 256}).get_height() == 20);
+    CHECK(wrap->measure_layout({.max_width = 255.99F}).get_height() == 40);
+}
+
+TEST_CASE(
+    "ScrollView remeasures content at a changed viewport width",
+    "[layout][scroll][regression]"
+) {
+    auto scroll = widget::ScrollView::create();
+    auto content = std::make_shared<scene::NanControl>();
+    content->set_width(scene::fill).set_aspect_ratio(2);
+    scroll->set_child(content);
+    scene::NanSceneTree tree;
+    tree.set_root(scroll);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    CHECK(scroll->measure_layout({.max_width = 100}) == foundation::NanSize(100, 50));
+    CHECK(
+        scroll->measure_layout({.min_width = 600, .max_width = 600})
+        == foundation::NanSize(600, 300)
+    );
+    CHECK(scroll->measure_layout({.max_width = 0}) == foundation::NanSize::zero());
+}
+
+TEST_CASE(
+    "single-child layouts skip hidden and reparented content",
+    "[layout][child][regression]"
+) {
+    const auto check_slot = [](const auto& slot, float inset) {
+        auto child = std::make_shared<scene::NanControl>();
+        child->set_width(80).set_height(60);
+        child->set_visible(false);
+        slot->set_child(child);
+        CHECK(slot->measure_layout({}) == foundation::NanSize(inset, inset));
+        slot->layout_to(foundation::NanRect::from_xywh(0, 0, 200, 100));
+        CHECK(child->size() == foundation::NanSize::zero());
+
+        child->set_visible(true);
+        auto target = widget::Row::create();
+        target->reparent(child);
+        child->set_position(foundation::NanPoint(9, 9));
+        CHECK(slot->measure_layout({}) == foundation::NanSize(inset, inset));
+        slot->layout_to(foundation::NanRect::from_xywh(0, 0, 200, 100));
+        CHECK(child->position() == foundation::NanPoint(9, 9));
+    };
+    SECTION("Padding") {
+        check_slot(widget::Padding::create(foundation::NanInsets::all(5)), 10);
+    }
+    SECTION("Center") {
+        check_slot(widget::Center::create(), 0);
+    }
+    SECTION("Expanded") {
+        check_slot(widget::Expanded::create(), 0);
+    }
+    SECTION("FlexItem") {
+        check_slot(widget::FlexItem::create(), 0);
+    }
+}
+
+TEST_CASE(
+    "ScrollView drops scroll range when its child disappears",
+    "[layout][scroll][regression]"
+) {
+    auto scroll = widget::ScrollView::create();
+    auto child = std::make_shared<scene::NanControl>();
+    child->set_height(600);
+    scroll->set_child(child);
+    scene::NanSceneTree tree;
+    tree.set_root(scroll);
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    scroll->set_scroll_offset(scroll->maximum_scroll_offset());
+    REQUIRE(scroll->scroll_offset().get_y() == 300);
+    SECTION("hidden") {
+        child->set_visible(false);
+        scroll->mark_layout_dirty();
+    }
+    SECTION("removed but still alive") {
+        (void)scroll->remove_child(*child);
+    }
+    child->set_position(foundation::NanPoint(5, 7));
+    REQUIRE(tree.layout_root(kViewport) == 1);
+    CHECK(scroll->content_size() == foundation::NanSize::zero());
+    CHECK(scroll->scroll_offset() == foundation::NanPoint::zero());
+    scroll->scroll_by(foundation::NanPoint(0, 1));
+    CHECK(child->position() == foundation::NanPoint(5, 7));
+    CHECK(tree.layout_root(kViewport) == 0);
+}
+
+TEST_CASE("Grid reserves row height at the assigned cell width", "[layout][grid][regression]") {
+    auto grid = widget::Grid::create(2);
+    auto item = std::make_shared<scene::NanControl>();
+    item->set_aspect_ratio(2);
+    grid->add(item);
+    foundation::NanLayoutConstraints constraints;
+    float expected_width = 0;
+    SECTION("assigned by the parent") {
+        constraints.min_width = constraints.max_width = 400;
+        expected_width = 200;
+    }
+    SECTION("determined by the widest sibling") {
+        auto other = std::make_shared<scene::NanControl>();
+        other->set_width(80).set_height(10);
+        grid->add(other);
+        expected_width = 80;
+    }
+    const auto measured = grid->measure_layout(constraints);
+    CHECK(measured.get_height() == expected_width / 2);
+    grid->layout_to(foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured));
+    CHECK(item->size() == foundation::NanSize(expected_width, expected_width / 2));
+}
+
+TEST_CASE("Grid honors FlexItem limits within equal tracks", "[layout][grid][regression]") {
+    auto grid = widget::Grid::create(2);
+    auto item = widget::FlexItem::create({.limits = {.max_width = 80, .min_height = 40}});
+    auto other = std::make_shared<scene::NanControl>();
+    other->set_height(20);
+    grid->set_cross_alignment(widget::LayoutAlignment::center).add(item).add(other);
+    const auto measured = grid->measure_layout({.min_width = 400, .max_width = 400});
+    CHECK(measured.get_height() == 40);
+    grid->layout_to(foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured));
+    CHECK(item->size() == foundation::NanSize(80, 40));
+    CHECK(other->position() == foundation::NanPoint(200, 10));
+}
+
+TEST_CASE("nonfinite flex limits leave the item uncapped", "[layout][flex][regression]") {
+    auto row = widget::Row::create();
+    auto item = widget::FlexItem::create(
+        {.basis = 100,
+         .limits = {
+             .max_width = std::numeric_limits<float>::quiet_NaN(),
+             .max_height = -std::numeric_limits<float>::infinity()
+         }}
+    );
+    item->set_height(30);
+    row->add(item);
+    CHECK(row->measure_layout({}) == foundation::NanSize(100, 30));
+}
+
+TEST_CASE("Row positions siblings after applying a percentage cap", "[layout][flex][regression]") {
+    auto row = widget::Row::create();
+    auto child = std::make_shared<scene::NanControl>();
+    child->set_width(250).set_max_width(scene::percent(50));
+    auto next = std::make_shared<scene::NanControl>();
+    next->set_width(50);
+    row->add(child).add(next);
+    const auto measured = row->measure_layout({.max_width = 400});
+    REQUIRE(measured.get_width() == 250);
+    row->layout_to(foundation::NanRect::from_origin_size(foundation::NanPoint::zero(), measured));
+    CHECK(child->width() == 125);
+    CHECK(next->position().get_x() == child->width());
 }
