@@ -178,3 +178,44 @@ x=2880）**。同一 showcase 窗口按下列场景实机验收，应用全程�
 
 这是 P4.5 高 DPI 验收的一个新边界：**任何临时的 renderer scale 修改都必须成对恢复**，
 不能用“重置为 1”代替保存/恢复。
+
+## 7. Windows 混合 DPI（100% ↔ 200%）与 D3D12 实机复验与修复（2026-12-13）
+
+**实机环境**：Windows 11，Intel Arc B390 GPU（驱动 `32.0.101.8356`），MSYS2 UCRT64（GCC 16.2.0、
+Meson 1.12.1、Ninja 1.13.2）；主屏 `\\.\DISPLAY2` `2560×1440 @100%`（`0,0`）+ 副屏
+`\\.\DISPLAY1` `3072×1920 @200%`（位于主屏左侧，负 X 起点 `-3072,0`）。
+
+**实机暴露的问题与修复**：
+
+1. **Windows 窗口 GPU 后端优先 DXIL/D3D12**：`SdlPlatformWindow::create()` 原先硬编码
+   `SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan")`，在 Intel Arc B390 上
+   跨越 `100% → 200% → 100%` 触发 `VK_ERROR_DEVICE_LOST`。改为按平台选择原生后端（Windows
+   优先 `SDL_GPU_SHADERFORMAT_DXIL` / `direct3d12`，失败再回退 SPIR-V；macOS 用 Metal；Linux
+   维持 SPIR-V / Vulkan），并在就绪日志输出 `gpu_driver=%s`。
+2. **跨屏瞬态事件防覆盖与 Win32 非客户区边框重试**：`SdlPlatformWindow` 新增
+   `query_content_scale()` 在消费 `WINDOW_RESIZED` / `WINDOW_PIXEL_SIZE_CHANGED` 前检查当前
+   DPI，避免先于 `DISPLAY_SCALE_CHANGED` 到达的瞬态尺寸写坏 `logical_size_`；同时在
+   `apply_logical_window_size()` 中若 `SDL_GetWindowSize()` 与目标原生尺寸不一致，执行一次
+   `SDL_SetWindowSize()` 重试，消除 Win32 在旧 DPI 边框下每次 `100% ↔ 200%` 往返的 `10×32 px`
+   收缩漂移。
+3. **最大化 / 最小化 / 全屏保护与还原**：`remember_logical_size_from_window()`、
+   `apply_logical_window_size()` 与 `ensure_window_visible()` 跳过最大化/全屏/最小化窗口，并
+   在 `SDL_EVENT_WINDOW_RESTORED` 时刷新内容缩放、按逻辑尺寸恢复并钳入可用区域，避免最大化
+   跨屏后窗口尺寸翻倍或腰斩。
+4. **首帧指针回退与 IME/系统偏好细节**：`poll_input()` 的 `SDL_GetMouseState()` 回退路径除以
+   `content_scale()` 折回逻辑坐标；`SdlTextInputService::update_caret_area()` 缓存上次提交的
+   缩放后 `SDL_Rect`（`begin_session`/`end_session` 重置）避免每帧重复调用 `SDL_SetTextInputArea`；
+   `WindowsSystemTextScaleSource` 通过 `SPI_GETCLIENTAREAANIMATION` 补齐 `reduced_motion`，并在
+   首次 `snapshot()` 初始化基线以避免首次 `poll_changes()` 误报重复变更。
+
+**实机复验与回归结果**：
+
+- `nandina_showcase.exe` 确认走 `renderer=gpu gpu_driver=direct3d12`；6 轮连续 `100% ↔ 200%`
+  往返 12/12 像素精确（`1200×800 ↔ 2400×1600`，零漂移）；200% 下 resize 到 `1800×1200`（逻辑
+  `900×600`）跨屏往返保持像素精确；200% 最大化 → 移至 100% → 还原正确恢复并钳入工作区。
+- 新增/更新回归：`[app][window][high-dpi][gpu]`、`[sdl][input][text][caret][dedup]`、
+  `[app][windows][text-scale]`；`sdf_device_test.exe --require-gpu --expect-format dxil` 通过；
+  Windows 全量套件 136/136 通过（并行负载下 `tool-dependencies-fixture` 超时 120s，单独复跑
+  43.35s 通过）。
+- **仍未覆盖**：解锁桌面下的真实标题栏手动拖动、真实中文 IME 候选窗跨屏跟随、显示器热插拔与
+  系统缩放在线变化、Windows 13 页 golden 重采。

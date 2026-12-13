@@ -19,7 +19,7 @@
 
 namespace nandina::app::detail
 {
-    /// 节流读取 Windows 无障碍文字缩放的来源（UI 线程，Windows-only）。
+    /// 节流读取 Windows 无障碍文字缩放与减弱动效偏好的来源（UI 线程，Windows-only）。
     class WindowsSystemTextScaleSource final: public ISystemPreferencesSource {
     public:
         [[nodiscard]] auto snapshot() const -> SystemPreferencesSnapshot override;
@@ -28,7 +28,8 @@ namespace nandina::app::detail
     private:
         static constexpr auto poll_interval_ = std::chrono::milliseconds(500);
 
-        std::optional<float> last_text_scale_;
+        mutable SystemPreferencesSnapshot last_snapshot_ {};
+        mutable bool has_baseline_ = false;
         std::chrono::steady_clock::time_point next_poll_ {};
         bool has_polled_ = false;
     };

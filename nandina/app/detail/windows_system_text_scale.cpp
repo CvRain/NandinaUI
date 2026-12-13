@@ -3,8 +3,12 @@
 
 #if defined(_WIN32)
 
-    #define WIN32_LEAN_AND_MEAN
-    #define NOMINMAX
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
     #include <windows.h>
 
     #include <chrono>
@@ -43,13 +47,31 @@ namespace nandina::app::detail
             }
             return value;
         }
+
+        /// 读取 Windows 辅助功能「动画效果」（SPI_GETCLIENTAREAANIMATION）：关闭时返回 true。
+        [[nodiscard]] auto read_reduced_motion() -> std::optional<bool> {
+            BOOL animations_enabled = TRUE;
+            if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations_enabled, 0) == 0) {
+                return std::nullopt;
+            }
+            return animations_enabled == FALSE;
+        }
+
+        [[nodiscard]] auto query_windows_preferences() -> SystemPreferencesSnapshot {
+            const auto percent = read_text_scale_percent();
+            return {
+                .text_scale = percent.has_value() ? text_scale_from_percent(*percent)
+                                                  : std::nullopt,
+                .reduced_motion = read_reduced_motion(),
+            };
+        }
     } // namespace
 
     auto WindowsSystemTextScaleSource::snapshot() const -> SystemPreferencesSnapshot {
-        const auto percent = read_text_scale_percent();
-        return {
-            .text_scale = percent.has_value() ? text_scale_from_percent(*percent) : std::nullopt,
-        };
+        const auto current = query_windows_preferences();
+        last_snapshot_ = current;
+        has_baseline_ = true;
+        return current;
     }
 
     auto WindowsSystemTextScaleSource::poll_changes() -> std::optional<SystemPreferencesSnapshot> {
@@ -60,11 +82,16 @@ namespace nandina::app::detail
         has_polled_ = true;
         next_poll_ = now + poll_interval_;
 
-        auto current = snapshot();
-        if (current.text_scale == last_text_scale_) {
+        const auto current = query_windows_preferences();
+        if (!has_baseline_) {
+            last_snapshot_ = current;
+            has_baseline_ = true;
+            return current == SystemPreferencesSnapshot {} ? std::nullopt : std::optional(current);
+        }
+        if (current == last_snapshot_) {
             return std::nullopt;
         }
-        last_text_scale_ = current.text_scale;
+        last_snapshot_ = current;
         return current;
     }
 

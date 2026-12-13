@@ -1083,21 +1083,20 @@ TEST_CASE(
 
 #if defined(_WIN32)
 TEST_CASE("Windows OS text-scale source reads a plausible value", "[app][windows][text-scale]") {
-    // This exercises the real registry read path. The value depends on the machine's
-    // accessibility setting, so assert the documented range instead of an exact factor.
+    // This exercises the real registry + SPI_GETCLIENTAREAANIMATION read path. The values depend
+    // on the machine's accessibility settings, so assert documented bounds and baseline dedup.
     app::detail::WindowsSystemTextScaleSource source;
     const auto snapshot = source.snapshot();
     if (snapshot.text_scale.has_value()) {
         REQUIRE(*snapshot.text_scale >= 1.0F);
         REQUIRE(*snapshot.text_scale <= 2.25F);
     }
-    // The first poll either reports the initial value or (when absent) nothing; both are valid.
-    (void)source.poll_changes();
-    const auto second = source.poll_changes();
-    if (second.has_value() && second->text_scale.has_value()) {
-        REQUIRE(*second->text_scale >= 1.0F);
-        REQUIRE(*second->text_scale <= 2.25F);
-    }
+    // Windows exposes client-area animation preference via SystemParametersInfoW.
+    REQUIRE(snapshot.reduced_motion.has_value());
+    // Immediate poll right after snapshot must not emit a redundant duplicate change.
+    REQUIRE_FALSE(source.poll_changes().has_value());
+    // Throttled second poll within the 500 ms interval also returns nullopt.
+    REQUIRE_FALSE(source.poll_changes().has_value());
 }
 
 TEST_CASE(
@@ -1115,6 +1114,10 @@ TEST_CASE(
     const float expected = snapshot.text_scale.value_or(1.0F);
     REQUIRE(application.effective_text_scale() == Catch::Approx(expected));
     REQUIRE(scaled_tokens(application.theme_manager()).text_scale == Catch::Approx(expected));
+    REQUIRE(
+        application.theme_manager().system_preferences().reduced_motion
+        == snapshot.reduced_motion.value_or(false)
+    );
 
     // Manual-acceptance hook: change the Windows accessibility text size (e.g. 150%), then run
     // with NANDINA_EXPECT_TEXT_SCALE=1.5 to prove the OS -> source -> app -> theme chain.

@@ -14,6 +14,9 @@
 #if defined(NANDINA_HAS_SDL_BACKEND)
 
     #include <SDL3/SDL_keyboard.h>
+    #include <SDL3/SDL_rect.h>
+
+    #include <optional>
 
 namespace nandina::app::detail
 {
@@ -56,6 +59,7 @@ namespace nandina::app::detail
         scene::ITextInputSessionSink* sink_ = nullptr;
         scene::TextInputSession active_session_ {};
         float window_scale_ = 1.0F;
+        std::optional<SDL_Rect> last_sent_rect_;
     };
 } // namespace nandina::app::detail
 
