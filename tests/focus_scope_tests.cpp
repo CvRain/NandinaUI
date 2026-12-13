@@ -78,3 +78,23 @@ TEST_CASE("focus scope falls back to itself without focusable descendants", "[ov
     root->remove_and_delete(*scope);
     REQUIRE(tree.focused_node() == outside.get());
 }
+
+TEST_CASE("a scope cannot restore an invalid target", "[overlay][focus][regression]") {
+    auto root = std::make_shared<scene::NanControl>();
+    auto previous = std::make_shared<FocusableControl>();
+    root->add_child(previous);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    tree.set_focus(previous.get());
+    auto scope = std::make_shared<widget::internal::FocusScope>();
+    root->add_child(scope);
+    REQUIRE(tree.focused_node() == scope.get());
+    SECTION("removed") {
+        root->remove_and_delete(*previous);
+    }
+    SECTION("hidden") {
+        previous->set_visible(false);
+    }
+    root->remove_and_delete(*scope);
+    CHECK(tree.focused_node() == nullptr);
+}

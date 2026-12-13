@@ -189,9 +189,9 @@ namespace nandina::scene
         text_input_target_node_.reset();
         text_input_session_ = {};
         clear_theme_manager();
-        pointer_capture_.reset();
-        _transition_hover(nullptr, has_mouse_pos_ ? last_mouse_pos_ : foundation::NanPoint {});
-        _transition_focus(nullptr);
+        if (root_) {
+            _release_subtree_input(*root_);
+        }
         _flush_deletes();
         if (root_) {
             root_->_propagate_exit_tree();
@@ -267,9 +267,9 @@ namespace nandina::scene
     }
 
     auto NanSceneTree::set_root(std::shared_ptr<NanNode2D> root) -> void {
-        pointer_capture_.reset();
-        _transition_hover(nullptr, has_mouse_pos_ ? last_mouse_pos_ : foundation::NanPoint {});
-        _transition_focus(nullptr);
+        if (root_) {
+            _release_subtree_input(*root_);
+        }
 
         if (root_) {
             root_->_propagate_exit_tree();
@@ -445,6 +445,7 @@ namespace nandina::scene
             set_focus(target);
             return true;
         }
+        auto keep_alive = source->shared_from_this();
         return source->on_semantics_action(request);
     }
 
@@ -1458,7 +1459,7 @@ namespace nandina::scene
             _bubble_input(old_hover, leave_event, common_ancestor);
         }
 
-        if (next_hover) {
+        if (next_hover && hovered_node() == next_hover) {
             MouseEnterEvent enter_event(screen_pos);
             _bubble_input(next_hover, enter_event, common_ancestor);
         }
@@ -1489,7 +1490,7 @@ namespace nandina::scene
             _bubble_input(old_focus, leave_event, common_ancestor);
         }
 
-        if (next_focus) {
+        if (next_focus && focused_node() == next_focus) {
             FocusEnterEvent enter_event;
             _bubble_input(next_focus, enter_event, common_ancestor);
         }
@@ -1530,6 +1531,9 @@ namespace nandina::scene
             return false;
         }
         for (auto* current = node; current != nullptr; current = current->parent()) {
+            if (current->ready_state_ == NanNode::ReadyState::exiting) {
+                return false;
+            }
             if (const auto* layer = current->as_canvas_layer();
                 layer != nullptr && layer->input_mode() == LayerInputMode::disabled)
             {
@@ -1537,6 +1541,22 @@ namespace nandina::scene
             }
         }
         return true;
+    }
+
+    void NanSceneTree::_release_subtree_input(NanNode& node) {
+        // Leave handlers may redirect input outside the subtree, but cannot reclaim it.
+        node.ready_state_ = NanNode::ReadyState::exiting;
+        if (auto* captured = pointer_capture();
+            captured && (captured == &node || node.is_ancestor_of(*captured)))
+        {
+            pointer_capture_.reset();
+        }
+        if (_hovered_is_inside(node)) {
+            _transition_hover(nullptr, last_mouse_pos_);
+        }
+        if (_focused_is_inside(node)) {
+            _transition_focus(nullptr);
+        }
     }
 
     auto NanSceneTree::_flush_deletes() -> void {
@@ -1556,24 +1576,15 @@ namespace nandina::scene
             }
             auto* node = node_shared.get();
 
-            if (!node->is_inside_tree()) {
+            if (node->get_tree() != this) {
                 continue;
-            }
-
-            if (_hovered_is_inside(*node)) {
-                _transition_hover(
-                    nullptr,
-                    has_mouse_pos_ ? last_mouse_pos_ : foundation::NanPoint {}
-                );
-            }
-            if (_focused_is_inside(*node)) {
-                _transition_focus(nullptr);
             }
 
             if (auto* parent = node->parent()) {
                 parent->remove_and_delete(*node);
             }
             else if (node == root_.get()) {
+                _release_subtree_input(*node);
                 root_->_propagate_exit_tree();
                 root_.reset();
             }

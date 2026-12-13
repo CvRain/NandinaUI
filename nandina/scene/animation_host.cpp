@@ -6,6 +6,7 @@
 #include "scene_tree.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace nandina::scene
 {
@@ -16,43 +17,60 @@ namespace nandina::scene
             clear();
             return;
         }
-        auto track = tracks_.begin();
-        while (track != tracks_.end()) {
-            const auto owner = track->owner.lock();
+        if (!std::isfinite(dt) || dt <= 0.0F) {
+            return;
+        }
+        for (std::size_t index = 0; index < tracks_.size();) {
+            const auto owner = tracks_[index].owner.lock();
             auto* node = owner != nullptr ? owner->as_node2d() : nullptr;
             if (node == nullptr || node->get_tree() != tree_) {
+                auto track = std::move(tracks_[index]);
+                tracks_.erase(tracks_.begin() + static_cast<std::ptrdiff_t>(index));
                 if (owner != nullptr) {
-                    track->finish();
+                    track.finish();
                 }
-                track = tracks_.erase(track);
                 continue;
             }
 
-            const auto result = track->tick(dt);
-            if (result.changed) {
-                node->mark_dirty(track->dirty_flags);
-            }
-            if (!result.active) {
-                track = tracks_.erase(track);
+            // A clip can remove its owner and cancel this track during tick.
+            const auto identity = tracks_[index].identity;
+            const auto result = tracks_[index].tick(dt);
+            if (index >= tracks_.size() || tracks_[index].identity != identity) {
                 continue;
             }
-            ++track;
+            if (result.changed) {
+                node->mark_dirty(tracks_[index].dirty_flags);
+            }
+            if (result.active) {
+                ++index;
+            }
+            else {
+                tracks_.erase(tracks_.begin() + static_cast<std::ptrdiff_t>(index));
+            }
         }
     }
 
     void AnimationHost::cancel_owner(const NanNode& owner) {
-        std::erase_if(tracks_, [&owner](const Track& track) {
+        // Detach all matching tracks before finish callbacks can re-enter cancellation.
+        const auto keep_alive = owner.weak_from_this().lock();
+        std::vector<std::function<void()>> pending;
+        std::erase_if(tracks_, [&](const Track& track) {
             const auto current = track.owner.lock();
-            if (current != nullptr && current.get() == &owner) {
-                track.finish();
+            if (current.get() == &owner) {
+                pending.push_back(track.finish);
                 return true;
             }
             return current == nullptr;
         });
+        for (const auto& finish: pending) {
+            finish();
+        }
     }
 
     void AnimationHost::clear() {
-        for (const auto& track: tracks_) {
+        // Detach the batch before finish callbacks can cancel their own owner.
+        auto pending = std::exchange(tracks_, {});
+        for (const auto& track: pending) {
             const auto owner = track.owner.lock();
             auto* node = owner != nullptr ? owner->as_node2d() : nullptr;
             if (node == nullptr) {
@@ -61,7 +79,6 @@ namespace nandina::scene
             track.finish();
             node->mark_dirty(track.dirty_flags);
         }
-        tracks_.clear();
     }
 
     auto AnimationHost::active_count() const noexcept -> std::size_t {
@@ -72,8 +89,8 @@ namespace nandina::scene
         if (owner.get_tree() != tree_) {
             throw std::invalid_argument("animation owner must belong to the host scene tree");
         }
-        auto weak_owner = owner.weak_from_this();
-        if (weak_owner.expired()) {
+        auto keep_alive = owner.weak_from_this().lock();
+        if (!keep_alive) {
             throw std::logic_error("animation owner must be managed by shared_ptr");
         }
         group.validate_owner(owner);
@@ -88,18 +105,23 @@ namespace nandina::scene
         // Start ready clips now so an all-zero-duration parallel group is complete
         // at submission, while delayed/sequential groups retain frame scheduling.
         group.advance(0.0F);
+        if (owner.get_tree() != tree_ || reduced_motion()) {
+            group.finish();
+            return;
+        }
         if (group.finished()) {
             return;
         }
         auto shared = std::make_shared<AnimationGroup>(std::move(group));
         upsert(
-            std::move(weak_owner),
+            keep_alive,
             static_cast<const void*>(shared.get()),
             [shared](const float dt) {
-                shared->advance(dt);
+                const auto active = shared;
+                active->advance(dt);
                 return TickResult {
                     .changed = false,
-                    .active = !shared->finished(),
+                    .active = !active->finished(),
                 };
             },
             [shared] { shared->finish(); },
@@ -145,20 +167,19 @@ namespace nandina::scene
     }
 
     void AnimationHost::cancel_conflicting(const void* identity) noexcept {
-        std::erase_if(tracks_, [identity](const Track& track) {
-            const bool is_property_track = track.identity == identity;
-            const bool is_conflicting_group =
-                std::ranges::find(track.conflicts, identity) != track.conflicts.end();
-            if (!is_property_track && !is_conflicting_group) {
-                return false;
-            }
-            // Retargeting a normal property must preserve its current value. A group,
-            // however, must finish all clips so no sibling clip is left without a host.
-            if (is_conflicting_group) {
-                track.finish();
-            }
-            return true;
+        const auto found = std::ranges::find_if(tracks_, [identity](const Track& track) {
+            return track.identity == identity || std::ranges::contains(track.conflicts, identity);
         });
+        if (found == tracks_.end()) {
+            return;
+        }
+        // Remove the sole scheduler before finish can re-enter owner cancellation.
+        // Ordinary retargeting keeps its current value.
+        auto track = std::move(*found);
+        tracks_.erase(found);
+        if (track.identity != identity) {
+            track.finish();
+        }
     }
 
     auto AnimationHost::reduced_motion() const noexcept -> bool {

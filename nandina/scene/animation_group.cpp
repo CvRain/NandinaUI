@@ -65,6 +65,9 @@ namespace nandina::scene
     }
 
     void AnimationGroup::advance(const float dt) {
+        if (!std::isfinite(dt) || dt < 0.0F) {
+            return;
+        }
         elapsed_ += dt;
         for (auto& clip: clips_) {
             if (!clip.started && clip.ready(elapsed_)) {

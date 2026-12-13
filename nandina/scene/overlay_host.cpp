@@ -56,7 +56,8 @@ namespace nandina::scene
 
     OverlayHandle::OverlayHandle(OverlayHandle&& other) noexcept:
         host_(std::move(other.host_)),
-        id_(std::exchange(other.id_, 0)) {}
+        id_(std::exchange(other.id_, 0)),
+        parent_id_(std::exchange(other.parent_id_, 0)) {}
 
     auto OverlayHandle::operator=(OverlayHandle&& other) noexcept -> OverlayHandle& {
         if (this == &other) {
@@ -65,6 +66,7 @@ namespace nandina::scene
         close();
         host_ = std::move(other.host_);
         id_ = std::exchange(other.id_, 0);
+        parent_id_ = std::exchange(other.parent_id_, 0);
         return *this;
     }
 
@@ -148,7 +150,7 @@ namespace nandina::scene
         if (!overlay) {
             throw std::invalid_argument("OverlayHost::present: overlay is null");
         }
-        if (overlay->parent() != nullptr) {
+        if (overlay->parent() != nullptr || overlay->is_inside_tree()) {
             throw std::logic_error("OverlayHost::present: overlay must be detached");
         }
 
@@ -157,6 +159,7 @@ namespace nandina::scene
             throw std::invalid_argument("OverlayHost::present: parent overlay does not exist");
         }
 
+        overlay->validate_anchor_parent(*overlay_surface_);
         overlay->set_z_index(static_cast<int>(options.level));
         const auto id = next_id_++;
         entries_.push_back(
@@ -262,7 +265,8 @@ namespace nandina::scene
         // 条目保留（只标记原因）：句柄据此查询关闭原因，且 id 永不复用。
         current->close_reason = reason;
         current->control.reset();
-        if (overlay != nullptr && overlay->parent() == overlay_surface_.get()) {
+        // A pending add and its removal must be queued in the same order.
+        if (overlay != nullptr) {
             overlay_surface_->remove_and_delete(*overlay);
         }
         update_input_mode();
@@ -271,16 +275,11 @@ namespace nandina::scene
 
     auto OverlayHost::close_descendants(const std::uint64_t id, const OverlayCloseReason reason)
         -> std::size_t {
-        // 直接子层里可能有已经失效的条目，逐个通过 close() 递归下去。
-        std::vector<std::uint64_t> children;
-        for (const auto& entry: entries_) {
-            if (entry.parent == id && entry.close_reason == OverlayCloseReason::none) {
-                children.push_back(entry.id);
-            }
-        }
+        // Exit callbacks can append children. Entries are never erased, so walk
+        // by index and include new children before detaching their parent.
         std::size_t closed = 0;
-        for (const auto child: children) {
-            if (close(child, reason)) {
+        for (std::size_t i = 0; i < entries_.size(); ++i) {
+            if (entries_[i].parent == id && close(entries_[i].id, reason)) {
                 ++closed;
             }
         }
