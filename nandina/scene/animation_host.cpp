@@ -43,7 +43,7 @@ namespace nandina::scene
     void AnimationHost::cancel_owner(const NanNode& owner) {
         std::erase_if(tracks_, [&owner](const Track& track) {
             const auto current = track.owner.lock();
-            if (current != nullptr && current.get() == &owner) {
+            if (current.get() == &owner || (track.group && track.group->involves(owner))) {
                 track.finish();
                 return true;
             }
@@ -104,7 +104,7 @@ namespace nandina::scene
             },
             [shared] { shared->finish(); },
             DirtyFlags::none,
-            conflicts
+            shared
         );
     }
 
@@ -114,7 +114,7 @@ namespace nandina::scene
         std::function<TickResult(float)> tick,
         std::function<void()> finish,
         const DirtyFlags dirty_flags,
-        std::vector<const void*> conflicts
+        std::shared_ptr<AnimationGroup> group
     ) {
         const auto existing =
             std::ranges::find(tracks_, identity, [](const Track& track) { return track.identity; });
@@ -123,7 +123,7 @@ namespace nandina::scene
             existing->tick = std::move(tick);
             existing->finish = std::move(finish);
             existing->dirty_flags |= dirty_flags;
-            existing->conflicts = std::move(conflicts);
+            existing->group = std::move(group);
             return;
         }
         tracks_.push_back(
@@ -133,7 +133,7 @@ namespace nandina::scene
                 .tick = std::move(tick),
                 .finish = std::move(finish),
                 .dirty_flags = dirty_flags,
-                .conflicts = std::move(conflicts),
+                .group = std::move(group),
             }
         );
     }
@@ -147,8 +147,7 @@ namespace nandina::scene
     void AnimationHost::cancel_conflicting(const void* identity) noexcept {
         std::erase_if(tracks_, [identity](const Track& track) {
             const bool is_property_track = track.identity == identity;
-            const bool is_conflicting_group =
-                std::ranges::find(track.conflicts, identity) != track.conflicts.end();
+            const bool is_conflicting_group = track.group && track.group->targets(identity);
             if (!is_property_track && !is_conflicting_group) {
                 return false;
             }

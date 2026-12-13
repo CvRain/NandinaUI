@@ -6,6 +6,7 @@
 #include <nandina/reactive/graph.hpp>
 #include <nandina/reactive/scope.hpp>
 #include <nandina/render/render_device.hpp>
+#include <nandina/scene/animation_host.hpp>
 #include <nandina/scene/input_event.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
@@ -20,7 +21,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
+#include <stdexcept>
 
 using namespace nandina;
 
@@ -722,4 +725,113 @@ TEST_CASE("popover authoring via ComponentTraits", "[popover][authoring]") {
     REQUIRE(host->overlay_count() == 1);
     popover->close();
     REQUIRE(host->overlay_count() == 0);
+}
+
+TEST_CASE("popover fade keeps the panel mounted until commit and can reverse", "[popover][l2]") {
+    PopoverHarness h;
+    h.layout();
+    auto& host = h.tree.animation_host();
+    int closed = 0;
+    h.popover->set_on_close([&] { ++closed; });
+    CHECK(h.popover->transition_duration() == 0);
+    CHECK_THROWS_AS(h.popover->set_transition_duration(-1), std::invalid_argument);
+    CHECK_THROWS_AS(
+        h.popover->set_transition_duration(std::numeric_limits<float>::infinity()),
+        std::invalid_argument
+    );
+    h.popover->set_transition_duration(1);
+    h.popover->open();
+    auto* layer = overlay_root(*h.host);
+    REQUIRE(layer);
+    CHECK(layer->local_opacity() == 0);
+    CHECK(h.trigger->local_opacity() == 1);
+    h.tree.advance_animations(0.5F);
+    CHECK(layer->local_opacity() == Catch::Approx(0.75F));
+    h.popover->close();
+    REQUIRE_FALSE(h.popover->is_open());
+    REQUIRE(h.host->overlay_count() == 1);
+    CHECK(closed == 0);
+    h.tree.advance_animations(0.5F);
+    const float partial = layer->local_opacity();
+    CHECK(partial > 0);
+    CHECK(partial < 0.75F);
+    h.popover->open();
+    REQUIRE(overlay_root(*h.host) == layer);
+    CHECK(layer->local_opacity() == partial);
+    h.tree.advance_animations(1);
+    CHECK(layer->local_opacity() == 1);
+    CHECK(closed == 0);
+    h.popover->close();
+    h.popover->close();
+    h.tree.advance_animations(1);
+    {
+        auto phase = h.tree.enter_phase(scene::FramePhase::process);
+        h.tree.process(0);
+    }
+    h.tree.flush_tree_mutations();
+    CHECK(h.host->overlay_count() == 0);
+    CHECK(host.active_count() == 0);
+    CHECK(closed == 1);
+}
+
+TEST_CASE("popover fades respect reduced motion and owner exit", "[popover][l2]") {
+    PopoverHarness h;
+    h.layout();
+    int closed = 0;
+    h.popover->set_on_close([&] { ++closed; });
+    h.popover->set_transition_duration(1);
+    SECTION("already reduced") {
+        h.themes.set_system_reduced_motion(true);
+        h.popover->open();
+        REQUIRE(overlay_root(*h.host));
+        CHECK(overlay_root(*h.host)->local_opacity() == 1);
+        h.popover->close();
+        CHECK(closed == 1);
+    }
+    SECTION("switch during dismissal") {
+        h.popover->open();
+        h.tree.advance_animations(1);
+        h.popover->close();
+        REQUIRE(h.tree.animation_host().active_count() == 1);
+        h.themes.set_system_reduced_motion(true);
+        CHECK(closed == 1);
+    }
+    SECTION("leaving while opening or closing") {
+        h.popover->open();
+        SECTION("midway through closing") {
+            h.tree.advance_animations(1);
+            h.popover->close();
+            h.tree.advance_animations(0.5F);
+        }
+        SECTION("opening") {
+            h.tree.advance_animations(0.5F);
+        }
+        REQUIRE(h.tree.animation_host().active_count() == 1);
+        (void)h.body->remove_child(*h.popover);
+        CHECK(closed == 0);
+    }
+    CHECK(h.host->overlay_count() == 0);
+    CHECK(h.tree.animation_host().active_count() == 0);
+}
+
+TEST_CASE("builder transition also works for in-tree popovers", "[popover][l2]") {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto content = widget::Label::create(graph, "Body");
+    auto popover = ui.make<widget::Popover>(widget::Button::create("Open"), content)
+                       .transition_duration(0.5F)
+                       .build();
+    scene::NanSceneTree tree;
+    tree.set_root(popover);
+    popover->open();
+    REQUIRE(tree.animation_host().active_count() == 1);
+    tree.advance_animations(0.5F);
+    popover->close();
+    CHECK(content->is_inside_tree());
+    tree.advance_animations(0.5F);
+    tree.process(0);
+    CHECK_FALSE(content->is_inside_tree());
+    CHECK(tree.animation_host().active_count() == 0);
 }

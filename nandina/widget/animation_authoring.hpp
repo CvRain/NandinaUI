@@ -13,6 +13,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <tuple>
@@ -35,33 +36,73 @@ namespace nandina::widget::authoring
     template<NodeMotionPath Path>
     class NanAnimationStep {
     public:
-        NanAnimationStep(property::value_t<Path> target, motion::TweenSpec spec):
-            target_(
-                scene::visual::validated_target(typename Path::field_type {}, std::move(target))
-            ),
-            spec_(std::move(spec)) {}
+        using Value = property::value_t<Path>;
+        using Field = typename Path::field_type;
 
-        template<typename Node>
-            requires std::derived_from<Node, scene::NanNode2D>
-        [[nodiscard]] auto clip(Node& node) const -> scene::AnimationClip {
-            auto endpoint = property::detail::visual_part(node, typename Path::part_type {})
-                                .property(typename Path::field_type {});
-            return endpoint.clip(target_, spec_.template behavior<property::value_t<Path>>());
+        template<typename Spec>
+            requires(
+                std::same_as<Spec, motion::TweenSpec>
+                || (std::floating_point<Value> && std::same_as<Spec, motion::SpringSpec>)
+            )
+        NanAnimationStep(Value target, Spec spec) {
+            target = scene::visual::validated_target(Field {}, std::move(target));
+            make_clip_ = [target, spec](scene::NodePresentation& part) {
+                if constexpr (std::same_as<Spec, motion::TweenSpec>) {
+                    return part.property(Field {}).clip(target, spec.template behavior<Value>());
+                }
+                else {
+                    return part.property(Field {}).clip(target, spec);
+                }
+            };
+        }
+
+        explicit NanAnimationStep(std::vector<motion::Keyframe<Value>> frames) {
+            for (auto& frame: frames) {
+                if (!std::isfinite(frame.time)) {
+                    throw std::invalid_argument("keyframe time must be finite");
+                }
+                if constexpr (std::same_as<Field, visual::translate_t>) {
+                    if (!std::isfinite(frame.value.get_x()) || !std::isfinite(frame.value.get_y()))
+                    {
+                        throw std::invalid_argument("translation keyframe must be finite");
+                    }
+                }
+                frame.value = scene::visual::validated_target(Field {}, frame.value);
+            }
+            motion::AnimatedProperty<Value> timeline;
+            timeline.set_keyframes(std::move(frames));
+            make_clip_ = [timeline = std::move(timeline)](scene::NodePresentation& part) {
+                return part.property(Field {}).keyframe_clip(timeline);
+            };
+        }
+
+        [[nodiscard]] auto clip(scene::NanNode2D& node) const -> scene::AnimationClip {
+            return make_clip_(node.visual_part(scene::visual::node));
         }
 
     private:
-        property::value_t<Path> target_;
-        motion::TweenSpec spec_;
+        std::function<scene::AnimationClip(scene::NodePresentation&)> make_clip_;
     };
 
-    template<NodeMotionPath Path, typename Value>
+    template<NodeMotionPath Path, typename Value, typename Spec>
         requires std::convertible_to<Value, property::value_t<Path>>
-    [[nodiscard]] auto to(Path, Value&& target, motion::TweenSpec spec)
+        && std::constructible_from<
+                     NanAnimationStep<std::remove_cvref_t<Path>>,
+                     property::value_t<Path>,
+                     Spec>
+    [[nodiscard]] auto to(Path, Value&& target, Spec spec)
         -> NanAnimationStep<std::remove_cvref_t<Path>> {
         return NanAnimationStep<std::remove_cvref_t<Path>>(
             property::value_t<Path>(std::forward<Value>(target)),
             std::move(spec)
         );
+    }
+
+    template<NodeMotionPath Path>
+    [[nodiscard]] auto
+    keyframes(Path, std::vector<motion::Keyframe<property::value_t<Path>>> frames)
+        -> NanAnimationStep<Path> {
+        return NanAnimationStep<Path>(std::move(frames));
     }
 
     enum class NanAnimationMode { parallel, sequential, stagger };
