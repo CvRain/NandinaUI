@@ -11,10 +11,12 @@
 #include "layout.hpp"
 #include "primitives/text.hpp"
 
+#include "../render/draw_context.hpp"
 #include "../scene/scene_tree.hpp"
 #include "../theme/theme_manager.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -22,15 +24,97 @@ namespace nandina::widget
 {
     namespace
     {
-        /// 说明文本最多铺几行（与 Alert 的说明同档：够放下两三句，又不至于把面板撑高）。
-        constexpr int kDescriptionMaxLines = 4;
-
         void require_non_empty(const std::string_view value, const char* what) {
             if (value.empty()) {
                 throw std::invalid_argument(std::string {"AlertDialog: "} + what + " is required");
             }
         }
+
+        void require_positive_finite(const float value, const char* what) {
+            if (!std::isfinite(value) || value <= 0.0F) {
+                throw std::invalid_argument(
+                    std::string {"AlertDialog: "} + what + " must be finite and positive"
+                );
+            }
+        }
+
+        [[nodiscard]] constexpr auto to_dialog_overflow(const text::TextOverflow overflow) noexcept
+            -> theme::DialogDescriptionOverflow {
+            return overflow == text::TextOverflow::ellipsis
+                ? theme::DialogDescriptionOverflow::ellipsis
+                : theme::DialogDescriptionOverflow::clip;
+        }
+
+        [[nodiscard]] constexpr auto
+        to_text_overflow(const theme::DialogDescriptionOverflow overflow) noexcept
+            -> text::TextOverflow {
+            return overflow == theme::DialogDescriptionOverflow::ellipsis
+                ? text::TextOverflow::ellipsis
+                : text::TextOverflow::clip;
+        }
     } // namespace
+
+    // Keep the normal Text pipeline and semantics. DialogPanel measures the title first,
+    // but passes the entire panel height to each slot, including this one.
+    class AlertDialog::DescriptionSlot final: public primitives::Text {
+    public:
+        DescriptionSlot(std::string text, std::shared_ptr<Flex> footer):
+            Text(std::move(text)),
+            footer_(std::move(footer)) {}
+
+        void set_metrics(const theme::ResolvedDialogMetrics& metrics) {
+            padding_y_ = metrics.padding_y;
+            gap_ = metrics.gap;
+        }
+
+        void on_draw(render::DrawContext& context) override {
+            if (width() <= 0.0F || height() <= 0.0F) {
+                return;
+            }
+            // The text backend retains one ellipsized line even for a partial line box.
+            if (overflow() == text::TextOverflow::ellipsis && measured_text_height() > height()) {
+                const auto world =
+                    render::world_bounds_from_local(context.world_transform(), local_rect());
+                auto clip = context.clip().push(world);
+                draw_in(context, world);
+                return;
+            }
+            Text::on_draw(context);
+        }
+
+    protected:
+        [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
+            -> foundation::NanSize override {
+            if (overflow() != text::TextOverflow::ellipsis
+                || !std::isfinite(constraints.max_height))
+            {
+                return Text::on_measure(constraints);
+            }
+            // AlertDialog always installs title, description and action row in that order.
+            const auto* header = parent()->get_child(0)->as_control();
+            const float header_height = header->measured_size().get_height();
+            const float footer_height = footer_->measure_layout(constraints).get_height();
+            const float gaps = header_height > 0.0F ? 2.0F * gap_ : gap_;
+            const float used = 2.0F * padding_y_ + header_height + gaps + footer_height;
+            const float available = std::max(0.0F, constraints.max_height - used);
+            if (available == 0.0F) {
+                return foundation::NanSize::zero();
+            }
+            // Avoid losing an exact-fit line to rounding after subtracting the chrome.
+            constexpr float kHeightTolerance = 1.0e-3F;
+            constraints.max_height = available + kHeightTolerance;
+            const auto measured = Text::on_measure(constraints);
+            return foundation::NanSize(
+                measured.get_width(),
+                std::min(measured_text_height(), available)
+            );
+        }
+
+    private:
+        std::shared_ptr<Flex> footer_;
+        float padding_y_ = 0.0F;
+        float gap_ = 0.0F;
+    };
 
     AlertDialog::AlertDialog(std::string title, std::string description, theme::NanTheme theme):
         title_(std::move(title)),
@@ -44,14 +128,12 @@ namespace nandina::widget
         dialog_->set_alert_semantics(true);
         dialog_->set_title(title_);
 
-        description_text_ = std::make_shared<primitives::Text>(description_);
-        (void)dialog_->set_content(description_text_);
-
         cancel_button_ = Button::create(cancel_text_, theme);
         cancel_button_->set_tone(theme::ButtonTone::neutral);
         cancel_button_->set_on_click([this] {
-            if (on_cancel_) {
-                on_cancel_();
+            const auto self = weak_from_this().lock();
+            if (auto callback = on_cancel_) {
+                callback();
             }
             close();
         });
@@ -59,8 +141,9 @@ namespace nandina::widget
         confirm_button_ = Button::create(confirm_text_, theme);
         confirm_button_->set_tone(confirm_tone_);
         confirm_button_->set_on_click([this] {
-            if (on_confirm_) {
-                on_confirm_();
+            const auto self = weak_from_this().lock();
+            if (auto callback = on_confirm_) {
+                callback();
             }
             close();
         });
@@ -71,6 +154,9 @@ namespace nandina::widget
         actions_->set_cross_alignment(LayoutAlignment::center);
         actions_->add(cancel_button_);
         actions_->add(confirm_button_);
+
+        description_text_ = std::make_shared<DescriptionSlot>(description_, actions_);
+        (void)dialog_->set_content(description_text_);
         (void)dialog_->set_footer(actions_);
 
         add_child(dialog_);
@@ -165,13 +251,107 @@ namespace nandina::widget
         return dialog_->is_open();
     }
 
+    // ─── 描述溢出与面板宽度 ──────────────────────────────────────────────
+
+    void AlertDialog::set_description_max_lines(const int lines) {
+        const int clamped = std::max(0, lines);
+        if (description_max_lines_.has_value() && *description_max_lines_ == clamped) {
+            return;
+        }
+        description_max_lines_ = clamped;
+        sync_dialog_override();
+    }
+
+    void AlertDialog::clear_description_max_lines() {
+        if (!description_max_lines_.has_value()) {
+            return;
+        }
+        description_max_lines_.reset();
+        sync_dialog_override();
+    }
+
+    auto AlertDialog::description_max_lines() const -> int {
+        return resolved_style().description_max_lines;
+    }
+
+    void AlertDialog::set_description_overflow(const text::TextOverflow overflow) {
+        const auto mapped = to_dialog_overflow(overflow);
+        if (description_overflow_.has_value() && *description_overflow_ == mapped) {
+            return;
+        }
+        description_overflow_ = mapped;
+        sync_dialog_override();
+    }
+
+    void AlertDialog::clear_description_overflow() {
+        if (!description_overflow_.has_value()) {
+            return;
+        }
+        description_overflow_.reset();
+        sync_dialog_override();
+    }
+
+    auto AlertDialog::description_overflow() const -> text::TextOverflow {
+        return to_text_overflow(resolved_style().description_overflow);
+    }
+
+    void AlertDialog::set_panel_width(const float width) {
+        require_positive_finite(width, "panel_width");
+        if (panel_width_.has_value() && *panel_width_ == width) {
+            return;
+        }
+        panel_width_ = width;
+        sync_dialog_override();
+        mark_layout_dirty();
+    }
+
+    void AlertDialog::clear_panel_width() {
+        if (!panel_width_.has_value()) {
+            return;
+        }
+        panel_width_.reset();
+        sync_dialog_override();
+        mark_layout_dirty();
+    }
+
+    auto AlertDialog::has_panel_width_override() const noexcept -> bool {
+        return panel_width_.has_value();
+    }
+
+    auto AlertDialog::panel_width() const -> float {
+        return resolved_style().metrics.panel_width;
+    }
+
+    void AlertDialog::set_panel_max_width(const float width) {
+        require_positive_finite(width, "panel_max_width");
+        if (panel_max_width_.has_value() && *panel_max_width_ == width) {
+            return;
+        }
+        panel_max_width_ = width;
+        sync_dialog_override();
+        mark_layout_dirty();
+    }
+
+    void AlertDialog::clear_panel_max_width() {
+        if (!panel_max_width_.has_value()) {
+            return;
+        }
+        panel_max_width_.reset();
+        sync_dialog_override();
+        mark_layout_dirty();
+    }
+
+    auto AlertDialog::panel_max_width() const noexcept -> std::optional<float> {
+        return panel_max_width_;
+    }
+
     // ─── 主题 ────────────────────────────────────────────────────────────
 
     void AlertDialog::set_theme(theme::NanTheme theme) {
         dialog_->set_theme(theme);
         cancel_button_->set_theme(theme);
         confirm_button_->set_theme(theme);
-        apply_text_styles();
+        sync_dialog_override();
     }
 
     auto AlertDialog::theme_ref() const -> const theme::NanTheme& {
@@ -179,12 +359,26 @@ namespace nandina::widget
     }
 
     void AlertDialog::set_override(theme::DialogRecipeRule rule) {
-        dialog_->set_override(std::move(rule));
-        apply_text_styles();
+        override_ = std::move(rule);
+        sync_dialog_override();
     }
 
     auto AlertDialog::resolved_style() const -> theme::ResolvedDialogStyle {
         return dialog_->resolved_style();
+    }
+
+    void AlertDialog::apply_default_text_pipeline(const text::TextPipeline& pipeline) {
+        dialog_->apply_default_text_pipeline(pipeline);
+        description_text_->apply_default_text_pipeline(pipeline);
+        cancel_button_->apply_default_text_pipeline(pipeline);
+        confirm_button_->apply_default_text_pipeline(pipeline);
+    }
+
+    void AlertDialog::apply_font_context(text::FontContext& context) {
+        dialog_->apply_font_context(context);
+        description_text_->apply_font_context(context);
+        cancel_button_->apply_font_context(context);
+        confirm_button_->apply_font_context(context);
     }
 
     void AlertDialog::on_style_context_changed(const theme::ResolvedStyleContext& context) {
@@ -196,7 +390,7 @@ namespace nandina::widget
         dialog_->on_theme_changed(manager);
         cancel_button_->on_theme_changed(manager);
         confirm_button_->on_theme_changed(manager);
-        apply_text_styles();
+        sync_dialog_override();
     }
 
     void AlertDialog::on_theme_motion_changed(const theme::ThemeManager& manager) {
@@ -245,8 +439,30 @@ namespace nandina::widget
         dialog_->set_overlay_service(host);
     }
 
+    void AlertDialog::sync_dialog_override() {
+        auto effective = override_;
+        if (panel_width_) {
+            effective.metrics_panel_width = theme::ThemeScalar::literal(*panel_width_);
+        }
+        if (panel_max_width_) {
+            auto style = theme::resolve_dialog(*dialog_->system_, dialog_->appearance_);
+            theme::apply_rule(*dialog_->system_, dialog_->appearance_, style, effective);
+            effective.metrics_panel_width =
+                theme::ThemeScalar::literal(std::min(style.metrics.panel_width, *panel_max_width_));
+        }
+        if (description_max_lines_) {
+            effective.description_max_lines = *description_max_lines_;
+        }
+        if (description_overflow_) {
+            effective.description_overflow = *description_overflow_;
+        }
+        dialog_->set_override(std::move(effective));
+        apply_text_styles();
+    }
+
     void AlertDialog::apply_text_styles() {
         const auto style = resolved_style();
+        description_text_->set_metrics(style.metrics);
         const auto& context = resolved_style_context();
         text::TextStyle text_style {
             .color = context.text_color_from_context ? context.text_color : style.description.color,
@@ -254,8 +470,8 @@ namespace nandina::widget
                 context.font_size_from_context ? context.font_size : style.description.font_size,
             .font = context.font_from_context ? context.font : description_text_->font(),
             .wrap = text::TextWrap::wrap,
-            .overflow = text::TextOverflow::clip,
-            .max_lines = kDescriptionMaxLines,
+            .overflow = to_text_overflow(style.description_overflow),
+            .max_lines = style.description_max_lines,
         };
         internal::apply_type_metrics(text_style, style.description, context.font_from_context);
         if (!description_text_->style().approx_equals(text_style)) {

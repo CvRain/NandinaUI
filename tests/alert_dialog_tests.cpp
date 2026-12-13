@@ -4,6 +4,7 @@
 //
 
 #include <nandina/reactive/graph.hpp>
+#include <nandina/render/render_device.hpp>
 #include <nandina/scene/input_event.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
@@ -16,14 +17,78 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 using namespace nandina;
 
 namespace
 {
+    struct DrawnText {
+        std::string text;
+        float clip_height = 0.0F;
+    };
+
+    class RecordingDevice final: public render::IRenderDevice {
+    public:
+        std::vector<DrawnText> texts;
+        float clip_height = 0.0F;
+
+        void begin_frame() override {}
+        void end_frame() override {}
+        void set_clip(const foundation::NanRect& rect) override {
+            clip_height = rect.get_height();
+        }
+        void clear_clip() override {
+            clip_height = 0.0F;
+        }
+        void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
+        void
+        draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void
+        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        }
+        void draw_rounded_rect_outline(
+            const foundation::NanRect&,
+            float,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_line(
+            const foundation::NanPoint&,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {}
+        void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
+        }
+        void draw_text(
+            std::string_view text,
+            const foundation::NanPoint&,
+            float,
+            const foundation::NanColor&
+        ) override {
+            texts.push_back(DrawnText {.text = std::string(text), .clip_height = clip_height});
+        }
+    };
+
+    [[nodiscard]] auto description_draws(const RecordingDevice& device, std::string_view title)
+        -> std::vector<DrawnText> {
+        std::vector<DrawnText> result;
+        for (const auto& entry: device.texts) {
+            if (entry.text == title || entry.text == "取消" || entry.text == "确定") {
+                continue;
+            }
+            result.push_back(entry);
+        }
+        return result;
+    }
+
     struct AlertHarness {
         reactive::Graph graph;
         theme_test::Manager themes;
@@ -442,4 +507,318 @@ TEST_CASE(
     );
     CHECK(moved_cancel->ripple_active());
     harness.alert->close();
+}
+
+TEST_CASE(
+    "alert dialog description measures and paints configured lines and overflow",
+    "[alert-dialog][layout][overflow][regression]"
+) {
+    AlertHarness harness("Confirm", "one\ntwo\nthree\nfour\nfive");
+    harness.alert->apply_default_text_pipeline(text::TextPipeline {});
+    harness.open();
+
+    const auto initial = harness.alert->resolved_style();
+    CHECK(initial.description_max_lines == 4);
+    CHECK(initial.description_overflow == theme::DialogDescriptionOverflow::clip);
+    CHECK(harness.alert->description_max_lines() == 4);
+    CHECK(harness.alert->description_overflow() == text::TextOverflow::clip);
+
+    auto* panel = harness.panel();
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->child_count() == 3);
+    const auto* header = panel->get_child(0)->as_control();
+    const auto* footer = panel->get_child(2)->as_control();
+    REQUIRE(header != nullptr);
+    REQUIRE(footer != nullptr);
+    const float line_height = initial.description.font_size * initial.description.line_height;
+    const float chrome_height = initial.metrics.padding_y * 2.0F + header->height()
+        + footer->height() + initial.metrics.gap * 2.0F;
+
+    const auto check_description = [&](const int expected_lines, const std::string_view last_line) {
+        harness.layout();
+        const float expected_height =
+            std::max(initial.metrics.min_height, chrome_height + expected_lines * line_height);
+        CHECK(panel->height() == Catch::Approx(expected_height));
+        RecordingDevice device;
+        harness.tree.draw(device);
+        const auto drawn = description_draws(device, "Confirm");
+        REQUIRE(static_cast<int>(drawn.size()) == expected_lines);
+        CHECK(drawn.back().text == last_line);
+    };
+
+    // 默认 4 行 clip。
+    check_description(4, "four");
+
+    // DialogRecipeRule 覆盖 2 行 clip。
+    harness.alert->set_override({.description_max_lines = 2});
+    check_description(2, "two");
+
+    // 2 行 ellipsis。
+    harness.alert->set_override({
+        .description_max_lines = 2,
+        .description_overflow = theme::DialogDescriptionOverflow::ellipsis,
+    });
+    check_description(2, "two...");
+
+    // 0 表示不限行数。
+    harness.alert->set_override({.description_max_lines = 0});
+    check_description(5, "five");
+
+    // 负值在主题解析时规范化为 0（不限行数），避免抖动。
+    harness.alert->set_override({.description_max_lines = -3});
+    CHECK(harness.alert->resolved_style().description_max_lines == 0);
+    check_description(5, "five");
+
+    // DesignSystem 配方级配置（含负值净化）同样生效。
+    auto design = theme::default_design_system();
+    design.components.dialog.base.description_max_lines = -7;
+    CHECK(theme::resolve_dialog(design, theme::ColorAppearance::light).description_max_lines == 0);
+    design.components.dialog.base.description_max_lines = 3;
+    design.components.dialog.base.description_overflow = theme::DialogDescriptionOverflow::ellipsis;
+    harness.alert->set_override({});
+    harness.themes.apply(std::make_shared<const theme::DesignSystem>(design));
+    check_description(3, "three...");
+
+    // 实例级 setter 优先于配方，clear_* 恢复配方值。
+    harness.alert->set_description_max_lines(-2);
+    CHECK(harness.alert->description_max_lines() == 0);
+    harness.alert->set_description_overflow(text::TextOverflow::clip);
+    check_description(5, "five");
+
+    harness.alert->clear_description_max_lines();
+    harness.alert->clear_description_overflow();
+    check_description(3, "three...");
+}
+
+TEST_CASE(
+    "alert dialog ellipsis computes visible lines from remaining panel height",
+    "[alert-dialog][layout][overflow][regression]"
+) {
+    AlertHarness harness("Confirm", "one\ntwo\nthree\nfour\nfive");
+    harness.alert->apply_default_text_pipeline(text::TextPipeline {});
+    harness.alert->set_override({
+        .description_max_lines = 0,
+        .description_overflow = theme::DialogDescriptionOverflow::ellipsis,
+    });
+    harness.open();
+
+    auto* panel = harness.panel();
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->child_count() == 3);
+    const auto* header = panel->get_child(0)->as_control();
+    const auto* footer = panel->get_child(2)->as_control();
+    REQUIRE(header != nullptr);
+    REQUIRE(footer != nullptr);
+
+    const auto style = harness.alert->resolved_style();
+    const float line_height = style.description.font_size * style.description.line_height;
+    const float used_height = style.metrics.padding_y * 2.0F + header->height() + footer->height()
+        + style.metrics.gap * 2.0F;
+    const float two_line_panel = used_height + 2.0F * line_height;
+
+    // 恰好容纳两行：绘制两行且第二行带省略号，按钮仍在面板内。
+    harness.viewport = foundation::NanSize(640.0F, two_line_panel);
+    harness.layout();
+    CHECK(panel->height() == Catch::Approx(two_line_panel));
+    CHECK(footer->position().get_y() + footer->height() <= panel->height() + 0.5F);
+    {
+        RecordingDevice device;
+        harness.tree.draw(device);
+        const auto drawn = description_draws(device, "Confirm");
+        REQUIRE(drawn.size() == 2);
+        CHECK(drawn.back().text == "two...");
+    }
+
+    // 多出不足一行的高（+4px）不应拉高面板，仍绘制两行并省略。
+    harness.viewport = foundation::NanSize(640.0F, two_line_panel + 4.0F);
+    harness.layout();
+    CHECK(panel->height() == Catch::Approx(two_line_panel));
+    {
+        RecordingDevice device;
+        harness.tree.draw(device);
+        const auto drawn = description_draws(device, "Confirm");
+        REQUIRE(drawn.size() == 2);
+        CHECK(drawn.back().text == "two...");
+    }
+
+    // 剩余高度不足一行（8px）：保留首行省略并按剩余高度裁剪，不溢出按钮区。
+    harness.viewport = foundation::NanSize(640.0F, used_height + 8.0F);
+    harness.layout();
+    CHECK(panel->height() == Catch::Approx(used_height + 8.0F));
+    {
+        RecordingDevice device;
+        harness.tree.draw(device);
+        const auto drawn = description_draws(device, "Confirm");
+        REQUIRE(drawn.size() == 1);
+        CHECK(drawn.front().text == "one...");
+        CHECK(drawn.front().clip_height == Catch::Approx(8.0F));
+    }
+
+    // 剩余高度为 0：不绘制描述文本，仅保留标题与按钮。
+    harness.viewport = foundation::NanSize(640.0F, used_height);
+    harness.layout();
+    {
+        RecordingDevice device;
+        harness.tree.draw(device);
+        const auto drawn = description_draws(device, "Confirm");
+        CHECK(drawn.empty());
+    }
+
+    // Growing again must reflow the full text, including edits made while the slot was hidden.
+    harness.alert->set_description("first\nsecond\nthird");
+    harness.viewport = foundation::NanSize(640.0F, 400.0F);
+    harness.layout();
+    RecordingDevice device;
+    harness.tree.draw(device);
+    const auto drawn = description_draws(device, "Confirm");
+    REQUIRE(drawn.size() == 3);
+    CHECK(drawn.back().text == "third");
+    CHECK(
+        panel->get_child(1)->as_control()->semantics_properties().label
+        == harness.alert->description()
+    );
+}
+
+TEST_CASE(
+    "alert dialog panel width and max width overrides validate input and respect recipe defaults",
+    "[alert-dialog][layout][width][regression]"
+) {
+    AlertHarness harness("Confirm", "Check width behavior.");
+    harness.open();
+    auto* panel = harness.panel();
+    REQUIRE(panel != nullptr);
+
+    // 默认沿用 DialogRecipe 的 360px 面板宽度。
+    CHECK_FALSE(harness.alert->has_panel_width_override());
+    CHECK_FALSE(harness.alert->panel_max_width().has_value());
+    CHECK(harness.alert->panel_width() == Catch::Approx(360.0F));
+    CHECK(panel->width() == Catch::Approx(360.0F));
+
+    // 实例级 panel_width 覆盖生效，并在窄视口下仍受视口边距裁剪。
+    harness.alert->set_panel_width(480.0F);
+    CHECK(harness.alert->has_panel_width_override());
+    CHECK(harness.alert->panel_width() == Catch::Approx(480.0F));
+    harness.layout();
+    CHECK(panel->width() == Catch::Approx(480.0F));
+
+    harness.viewport = foundation::NanSize(400.0F, 400.0F);
+    harness.layout();
+    CHECK(panel->width() == Catch::Approx(368.0F));
+
+    harness.viewport = foundation::NanSize(640.0F, 400.0F);
+    // panel_max_width 对更大宽度封顶。
+    harness.alert->set_panel_max_width(420.0F);
+    REQUIRE(harness.alert->panel_max_width().has_value());
+    CHECK(*harness.alert->panel_max_width() == Catch::Approx(420.0F));
+    CHECK(harness.alert->panel_width() == Catch::Approx(420.0F));
+    harness.layout();
+    CHECK(panel->width() == Catch::Approx(420.0F));
+
+    // 清除 panel_width 后回到默认 360px；panel_max_width(420) 只收紧不放大。
+    harness.alert->clear_panel_width();
+    CHECK_FALSE(harness.alert->has_panel_width_override());
+    CHECK(harness.alert->panel_width() == Catch::Approx(360.0F));
+    harness.layout();
+    CHECK(panel->width() == Catch::Approx(360.0F));
+
+    // 主题切换时 panel_max_width 动态封顶且不放大更窄主题。
+    harness.alert->set_panel_max_width(300.0F);
+    CHECK(harness.alert->panel_width() == Catch::Approx(300.0F));
+
+    auto narrow_design = theme::default_design_system();
+    narrow_design.components.dialog.base.metrics.panel_width = theme::ThemeScalar::literal(260.0F);
+    harness.themes.apply(std::make_shared<const theme::DesignSystem>(narrow_design));
+    CHECK(harness.alert->panel_width() == Catch::Approx(260.0F));
+
+    auto wide_design = theme::default_design_system();
+    wide_design.components.dialog.base.metrics.panel_width = theme::ThemeScalar::literal(500.0F);
+    harness.themes.apply(std::make_shared<const theme::DesignSystem>(wide_design));
+    CHECK(harness.alert->panel_width() == Catch::Approx(300.0F));
+
+    harness.alert->clear_panel_max_width();
+    CHECK_FALSE(harness.alert->panel_max_width().has_value());
+    CHECK(harness.alert->panel_width() == Catch::Approx(500.0F));
+
+    // 非法值（<= 0 / NaN / +Inf / -Inf）必须拒绝且保持原值不变。
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    for (const float invalid: {0.0F, -10.0F, qnan, inf, -inf}) {
+        REQUIRE_THROWS_AS(harness.alert->set_panel_width(invalid), std::invalid_argument);
+        REQUIRE_THROWS_AS(harness.alert->set_panel_max_width(invalid), std::invalid_argument);
+    }
+    CHECK_FALSE(harness.alert->has_panel_width_override());
+    CHECK_FALSE(harness.alert->panel_max_width().has_value());
+    CHECK(harness.alert->panel_width() == Catch::Approx(500.0F));
+
+    // 配方规则里的非法 metrics_panel_width 被净化，不会毒化布局。
+    for (const float invalid: {0.0F, -20.0F, qnan, inf, -inf}) {
+        harness.alert->set_override({
+            .metrics_panel_width = theme::ThemeScalar::literal(invalid),
+        });
+        CHECK(harness.alert->resolved_style().metrics.panel_width == Catch::Approx(500.0F));
+    }
+    auto broken_design = theme::default_design_system();
+    broken_design.components.dialog.base.metrics.panel_width = theme::ThemeScalar::literal(qnan);
+    CHECK(
+        theme::resolve_dialog(broken_design, theme::ColorAppearance::light).metrics.panel_width
+        == Catch::Approx(360.0F)
+    );
+}
+
+TEST_CASE(
+    "alert dialog builder forwards panel width and description overflow options",
+    "[alert-dialog][authoring][regression]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    auto host = scene::OverlayHost::create();
+    widget::BuildContext ui {graph, scope, themes, nullptr, host.get()};
+
+    auto alert = ui.make<widget::AlertDialog>("Delete?", "This cannot be undone.")
+                     .panel_width(460.0F)
+                     .panel_max_width(420.0F)
+                     .description_max_lines(2)
+                     .description_overflow(text::TextOverflow::ellipsis)
+                     .build();
+    REQUIRE(alert != nullptr);
+    CHECK(alert->has_panel_width_override());
+    REQUIRE(alert->panel_max_width().has_value());
+    CHECK(*alert->panel_max_width() == Catch::Approx(420.0F));
+    CHECK(alert->panel_width() == Catch::Approx(420.0F));
+    CHECK(alert->description_max_lines() == 2);
+    CHECK(alert->description_overflow() == text::TextOverflow::ellipsis);
+    const auto style = alert->resolved_style();
+    CHECK(style.metrics.panel_width == Catch::Approx(420.0F));
+    CHECK(style.description_max_lines == 2);
+    CHECK(style.description_overflow == theme::DialogDescriptionOverflow::ellipsis);
+}
+
+TEST_CASE(
+    "alert dialog confirm and cancel callbacks remain safe when releasing owner",
+    "[alert-dialog][interaction][regression]"
+) {
+    for (const bool test_confirm: {true, false}) {
+        AlertHarness harness;
+        harness.open();
+        int fired = 0;
+        auto handler = [&] {
+            ++fired;
+            auto owned = harness.alert;
+            harness.alert.reset();
+            harness.body->remove_and_delete(*owned);
+        };
+        if (test_confirm) {
+            harness.alert->set_on_confirm(handler);
+        }
+        else {
+            harness.alert->set_on_cancel(handler);
+        }
+        auto* button = AlertHarness::find_button(harness.panel(), test_confirm ? "确定" : "取消");
+        REQUIRE(button != nullptr);
+        harness.click(*button);
+        CHECK(fired == 1);
+        CHECK(harness.alert == nullptr);
+        CHECK(harness.host->overlay_count() == 0);
+    }
 }

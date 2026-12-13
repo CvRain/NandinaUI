@@ -182,6 +182,12 @@ namespace nandina::theme
         ellipsis,
     };
 
+    /// Dialog / AlertDialog 描述达到行数上限时的显示方式。
+    enum class DialogDescriptionOverflow : std::uint8_t {
+        clip,
+        ellipsis,
+    };
+
     /** Button 交互状态。 */
     enum class ButtonVisualState : std::uint8_t {
         normal,

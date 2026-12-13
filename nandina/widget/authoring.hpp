@@ -379,6 +379,34 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto panel_width(float width) -> NodeBuilder&
+            requires requires(Node& node) { node.set_panel_width(width); }
+        {
+            node_->set_panel_width(width);
+            return *this;
+        }
+
+        auto panel_max_width(float width) -> NodeBuilder&
+            requires requires(Node& node) { node.set_panel_max_width(width); }
+        {
+            node_->set_panel_max_width(width);
+            return *this;
+        }
+
+        auto description_max_lines(int lines) -> NodeBuilder&
+            requires requires(Node& node) { node.set_description_max_lines(lines); }
+        {
+            node_->set_description_max_lines(lines);
+            return *this;
+        }
+
+        auto description_overflow(text::TextOverflow overflow) -> NodeBuilder&
+            requires requires(Node& node) { node.set_description_overflow(overflow); }
+        {
+            node_->set_description_overflow(overflow);
+            return *this;
+        }
+
         auto max_list_height(float height) -> NodeBuilder&
             requires requires(Node& node) { node.set_max_list_height(height); }
         {

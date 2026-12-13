@@ -22,11 +22,13 @@
 #define NANDINA_EXPERIMENT_WIDGET_ALERT_DIALOG_HPP
 
 #include "../scene/control.hpp"
+#include "../text/text_layout.hpp"
 #include "../theme/design_system.hpp"
 #include "menu_item.hpp"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -43,11 +45,6 @@ namespace nandina::widget
     class Button;
     class Dialog;
     class Flex;
-
-    namespace primitives
-    {
-        class Text;
-    } // namespace primitives
 
     /**
      * 断言式模态对话框：标题 + 说明 + 取消 / 确认。
@@ -108,6 +105,33 @@ namespace nandina::widget
             return false;
         }
 
+        // ─── 描述溢出与面板宽度 ──────────────────────────────────────────
+
+        /// 描述最大行数（0 = 不限；负值规范化为 0）；覆盖配方中的 `description_max_lines`。
+        void set_description_max_lines(int lines);
+        void clear_description_max_lines();
+        [[nodiscard]] auto description_max_lines() const -> int;
+
+        /// 描述达到行数或可用高度上限时的溢出策略；覆盖配方中的 `description_overflow`。
+        void set_description_overflow(text::TextOverflow overflow);
+        void clear_description_overflow();
+        [[nodiscard]] auto description_overflow() const -> text::TextOverflow;
+
+        /// 实例级面板宽度覆盖（需为有限正数，否则抛 `std::invalid_argument`）。
+        /// 优先于 `DialogRecipe` 与 `set_override` 的 `metrics_panel_width`；仍受视口边距与
+        /// `panel_max_width` 约束。
+        void set_panel_width(float width);
+        void clear_panel_width();
+        [[nodiscard]] auto has_panel_width_override() const noexcept -> bool;
+        /// 当前生效的面板目标宽度（综合配方、`set_override`、`panel_width` 与 `panel_max_width`）。
+        [[nodiscard]] auto panel_width() const -> float;
+
+        /// 可选的面板最大宽度上限（需为有限正数，否则抛 `std::invalid_argument`）。
+        /// 只收紧、不放大：最终面板宽度不超过 `panel_max_width`。
+        void set_panel_max_width(float width);
+        void clear_panel_max_width();
+        [[nodiscard]] auto panel_max_width() const noexcept -> std::optional<float>;
+
         // ─── 主题（沿用 DialogRecipe，AlertDialog 没有自己的配方）─────────
 
         void set_theme(theme::NanTheme theme);
@@ -115,6 +139,8 @@ namespace nandina::widget
         void set_override(theme::DialogRecipeRule rule);
         [[nodiscard]] auto resolved_style() const -> theme::ResolvedDialogStyle;
 
+        void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
+        void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
         void on_theme_motion_changed(const theme::ThemeManager& manager) override;
@@ -129,12 +155,16 @@ namespace nandina::widget
         void on_layout() override;
 
     private:
+        class DescriptionSlot;
+
         friend struct ComponentTraits<AlertDialog>;
 
         /// Internal: bind the owning window's overlay portal. Called by
         /// `ComponentTraits<AlertDialog>` and forwarded to the inner Dialog.
         void set_overlay_service(scene::OverlayHost* host) noexcept;
 
+        /// 合并 `override_` 与实例级覆盖，生成透传给内部 `Dialog` 的有效规则。
+        void sync_dialog_override();
         /// 刷新说明文本的排版样式（沿用 `DialogRecipe::description`）。
         void apply_text_styles();
         /// 重建底部动作行（文案 / 语气 / 可见性变化时调用）。
@@ -144,13 +174,19 @@ namespace nandina::widget
         std::shared_ptr<Flex> actions_;
         std::shared_ptr<Button> cancel_button_;
         std::shared_ptr<Button> confirm_button_;
-        std::shared_ptr<primitives::Text> description_text_;
+        std::shared_ptr<DescriptionSlot> description_text_;
 
         std::string title_;
         std::string description_;
         std::string cancel_text_ = "取消";
         std::string confirm_text_ = "确定";
         theme::ButtonTone confirm_tone_ = theme::ButtonTone::primary;
+
+        theme::DialogRecipeRule override_;
+        std::optional<int> description_max_lines_;
+        std::optional<theme::DialogDescriptionOverflow> description_overflow_;
+        std::optional<float> panel_width_;
+        std::optional<float> panel_max_width_;
 
         std::function<void()> on_confirm_;
         std::function<void()> on_cancel_;
