@@ -390,7 +390,12 @@ namespace nandina::render
             .completions = {},
             .resolve = std::make_shared<
                 std::move_only_function<std::optional<resource::ResolvedResource>()>>(
-                [&resources, key, attempts]() -> std::optional<resource::ResolvedResource> {
+                [&resources, domain = request_key.resource.domain, key, attempts]()
+                    -> std::optional<resource::ResolvedResource> {
+                    // 排队期间管理器可能已转移或替换域，不能用新域解析旧请求。
+                    if (domain.expired() || resources.domain() != domain) {
+                        return std::nullopt;
+                    }
                     for (std::size_t attempt = 0; attempt < attempts; ++attempt) {
                         auto loaded = resources.require(key);
                         if (loaded && loaded->resource
@@ -646,9 +651,13 @@ namespace nandina::render
             if (ready.generation != generation_) {
                 continue;
             }
-            ++uploads_this_frame_;
-            std::shared_ptr<CachedTexture> texture;
-            if (ready.decoded.valid()) {
+            // 跨帧等待期间，同一作用域可能已经被同步加载。
+            auto texture = ready.cacheable ? find(ready.key) : nullptr;
+            if (texture) {
+                retain(ready.key, texture);
+            }
+            else if (ready.decoded.valid()) {
+                ++uploads_this_frame_;
                 const auto handle = device_->create_rgba_texture(
                     ready.decoded.width,
                     ready.decoded.height,
