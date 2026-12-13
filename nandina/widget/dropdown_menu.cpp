@@ -1097,6 +1097,13 @@ namespace nandina::widget
 
     void DropdownMenu::set_items(std::vector<MenuItem> items) {
         clear_submenu_safe_state();
+        if (auto* tree = surface_->get_tree(); tree && tree->defers_tree_mutation()) {
+            auto self = std::static_pointer_cast<DropdownMenu>(shared_from_this());
+            tree->defer_tree_mutation([self, items = std::move(items)]() mutable {
+                self->set_items(std::move(items));
+            });
+            return;
+        }
         if (submenu_ != nullptr) {
             submenu_->close();
         }
@@ -1631,6 +1638,7 @@ namespace nandina::widget
     }
 
     void DropdownMenu::handle_closed() {
+        const auto keep_alive = weak_from_this().lock();
         clear_submenu_safe_state();
         if (submenu_ != nullptr) {
             submenu_->close();

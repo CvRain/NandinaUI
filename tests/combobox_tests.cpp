@@ -1349,3 +1349,49 @@ TEST_CASE(
     harness.tree.dispatch_text_input(scene::TextInputEvent("ap"));
     CHECK(harness.combo->filtered_ids() == std::vector<std::string> {"apple", "apricot"});
 }
+
+TEST_CASE("combobox retains the chosen id for equal labels", "[combobox][value][regression]") {
+    ComboboxHarness harness({item("first", "Same"), item("second", "Same")});
+    REQUIRE(harness.open_and_layout() != nullptr);
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    harness.tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    REQUIRE_FALSE(harness.combo->is_open());
+    CHECK(harness.combo->selected_id() == "second");
+    harness.combo->open();
+    CHECK(harness.combo->active_index() == 1);
+}
+
+TEST_CASE("combobox replaces open rows during process", "[combobox][mutation][regression]") {
+    ComboboxHarness harness;
+    REQUIRE(harness.open_and_layout() != nullptr);
+    const auto height = harness.panel()->height();
+    auto* field = harness.tree.focused_node();
+    REQUIRE(field != nullptr);
+    {
+        auto phase = harness.tree.enter_phase(scene::FramePhase::process);
+        harness.combo->set_items({item("one", "One")});
+    }
+    harness.tree.flush_tree_mutations();
+    harness.layout();
+    REQUIRE(harness.surface() != nullptr);
+    CHECK(harness.surface()->child_count() == 1);
+    CHECK(harness.panel()->height() < height);
+    CHECK(harness.tree.focused_node() == field);
+}
+
+TEST_CASE("combobox survives owner release in on_close", "[combobox][callback][regression]") {
+    auto combo = widget::Combobox::create();
+    std::weak_ptr weak = combo;
+    combo->set_on_close([&] {
+        auto observer = weak;
+        combo.reset();
+        CHECK_FALSE(observer.expired());
+    });
+    combo->open();
+    combo->close();
+    CHECK(weak.expired());
+}

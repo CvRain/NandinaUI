@@ -862,10 +862,8 @@ namespace nandina::widget
                 first_main = std::clamp(available * ratio_, eff_min_first, eff_max_first);
             }
             else {
-                const float min_sum = min_first_extent_ + min_second_extent_;
-                const float fallback = min_sum > foundation::nan_epsilon
-                    ? std::clamp(min_first_extent_ / min_sum, 0.0F, 1.0F)
-                    : ratio_;
+                const double min_sum = static_cast<double>(min_first_extent_) + min_second_extent_;
+                const float fallback = static_cast<float>(min_first_extent_ / min_sum);
                 min_ratio = fallback;
                 max_ratio = fallback;
                 first_main = std::clamp(available * fallback, 0.0F, available);

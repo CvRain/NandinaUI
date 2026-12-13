@@ -302,12 +302,13 @@ namespace nandina::widget
         if (open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         open_ = true;
         close_timer_ = 0.0F;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-        if (on_open_) {
-            on_open_();
+        if (auto callback = on_open_) {
+            callback();
         }
     }
 
@@ -315,14 +316,15 @@ namespace nandina::widget
         if (!open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         open_ = false;
         close_portal();
         open_timer_ = 0.0F;
         close_timer_ = 0.0F;
         pointer_in_content_ = false;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-        if (on_close_) {
-            on_close_();
+        if (auto callback = on_close_) {
+            callback();
         }
     }
 

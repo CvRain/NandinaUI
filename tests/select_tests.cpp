@@ -1197,3 +1197,17 @@ TEST_CASE("select rebuilt options inherit text pipeline", "[select][text][pipeli
     // 1 trigger value text + 3 inline popup option texts = 4 draws.
     CHECK(renderer.draws == 4);
 }
+
+TEST_CASE("select pages using replacement options before paint", "[select][scroll][regression]") {
+    auto select = widget::Select::create({"Old"});
+    scene::NanSceneTree tree;
+    tree.set_root(select);
+    (void)tree.layout_root(foundation::NanSize(240.0F, 260.0F));
+    tree.set_focus(select.get());
+    select->open();
+    select->set_options({"One", "Two", "Three"});
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::page_down, scene::KeyEvent::Action::press)
+    );
+    CHECK(select->selected_index() == 2);
+}

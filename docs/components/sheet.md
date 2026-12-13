@@ -66,7 +66,7 @@ auto open_btn = ui.make<widget::Button>("打开抽屉").on_click([sheet] { sheet
 
 ## 焦点、嵌套浮层与无障碍
 
-- 打开时通过 `FocusScope` 将焦点移入面板首个可聚焦控件（无可聚焦子项时由 `FocusScope` 自身兜底以保证 Escape/Tab 可达），Tab / Shift+Tab 限制在抽屉内循环；关闭卸载后恢复打开前焦点。
+- 打开时通过 `FocusScope` 将焦点移入面板首个可聚焦控件（无可聚焦子项时由 `FocusScope` 自身兜底以保证 Escape/Tab 可达），Tab / Shift+Tab 限制在抽屉内循环；关闭卸载后恢复本次打开前的焦点，离树时清除恢复目标。
 - 抽屉内部打开 `Select`、`DropdownMenu` 等子浮层时，自动抬升为 `OverlayLevel::nested_popup`，位于模态遮罩之上且可正常交互。
 - 浮层承载时页面内的 `Sheet` 锚点保持不可见且不占父容器 `gap`；可见面板节点暴露 `semantics::Role::dialog`，`label` 取当前 `title()`。
 - 无 `OverlayHost` 的单元测试或离屏树自动回退为树内模态。

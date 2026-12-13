@@ -629,3 +629,16 @@ TEST_CASE(
     CHECK(mid_bottom->measure_count == 1);
     CHECK(mid_bottom->layout_count == 1);
 }
+
+TEST_CASE(
+    "Resizable preserves large finite minimum weights in narrow slots",
+    "[widget][resizable][regression]"
+) {
+    auto split = widget::Resizable::create();
+    scene::NanSceneTree tree;
+    tree.set_root(split);
+    const auto largest = std::numeric_limits<float>::max();
+    split->set_min_panes_extent(largest, largest / 2.0F);
+    (void)tree.layout_root(foundation::NanSize(20.0F, 40.0F));
+    CHECK(split->effective_ratio() == Catch::Approx(2.0F / 3.0F));
+}

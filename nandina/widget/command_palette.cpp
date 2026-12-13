@@ -1579,12 +1579,13 @@ namespace nandina::widget
             phase_ = MountPhase::opened;
         }
         else if (phase_ == MountPhase::closing && !fade.is_animating()) {
+            const auto keep_alive = weak_from_this().lock();
             phase_ = MountPhase::closed;
             dismiss_layer_->set_visible(false);
             unmount();
             set_visible(false);
-            if (on_close_) {
-                on_close_();
+            if (auto callback = on_close_) {
+                callback();
             }
             mark_dirty(
                 scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
@@ -1739,6 +1740,11 @@ namespace nandina::widget
     }
 
     void CommandPalette::refresh_results() {
+        if (auto* tree = surface_->get_tree(); tree && tree->defers_tree_mutation()) {
+            auto self = std::static_pointer_cast<CommandPalette>(shared_from_this());
+            tree->defer_tree_mutation([self] { self->refresh_results(); });
+            return;
+        }
         results_.clear();
         const std::string_view needle = text_field_->value();
 
@@ -1833,7 +1839,7 @@ namespace nandina::widget
     }
 
     void CommandPalette::activate_id(const std::string_view id) {
-        if (disabled_ || id.empty()) {
+        if (!is_open() || disabled_ || id.empty()) {
             return;
         }
         const auto self = weak_from_this().lock();

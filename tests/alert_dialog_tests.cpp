@@ -822,3 +822,42 @@ TEST_CASE(
         CHECK(harness.host->overlay_count() == 0);
     }
 }
+
+TEST_CASE(
+    "alert dialog accepts only one action during fade out",
+    "[alert-dialog][interaction][regression]"
+) {
+    AlertHarness harness;
+    int actions = 0;
+    harness.alert->set_on_confirm([&] { ++actions; });
+    harness.alert->set_on_cancel([&] { ++actions; });
+    harness.open();
+    auto* confirm = AlertHarness::find_button(harness.panel(), "确定");
+    auto* cancel = AlertHarness::find_button(harness.panel(), "取消");
+    REQUIRE(confirm != nullptr);
+    REQUIRE(cancel != nullptr);
+    harness.click(*confirm);
+    REQUIRE_FALSE(harness.alert->is_open());
+    harness.click(*cancel);
+    CHECK(actions == 1);
+}
+
+TEST_CASE(
+    "alert dialog survives release in a confirm callback",
+    "[alert-dialog][callback][regression]"
+) {
+    AlertHarness harness;
+    harness.open();
+    std::weak_ptr weak = harness.alert;
+    harness.alert->set_on_confirm([&] {
+        auto observer = weak;
+        (void)harness.body->remove_child(*harness.alert);
+        harness.alert.reset();
+        CHECK_FALSE(observer.expired());
+    });
+    auto* confirm = AlertHarness::find_button(harness.panel(), "确定");
+    REQUIRE(confirm != nullptr);
+    harness.click(*confirm);
+    CHECK(weak.expired());
+    CHECK(harness.host->overlay_count() == 0);
+}
