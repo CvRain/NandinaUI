@@ -25,6 +25,7 @@ namespace
     public:
         int rects = 0;
         int rounded_rects = 0;
+        std::string last_text;
         int text_calls = 0;
 
         void begin_frame() override {}
@@ -50,11 +51,12 @@ namespace
         void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
         }
         void draw_text(
-            std::string_view,
+            std::string_view text,
             const foundation::NanPoint&,
             float,
             const foundation::NanColor&
         ) override {
+            last_text = text;
             ++text_calls;
         }
     };
@@ -79,6 +81,59 @@ TEST_CASE("divider measures and exposes separator semantics", "[divider][layout]
     const auto* node = tree.semantics_tree().find(divider->semantics_id());
     REQUIRE(node != nullptr);
     REQUIRE(node->properties.role == semantics::Role::separator);
+}
+
+TEST_CASE("avatar words take two complete initials", "[avatar][initials][authoring]") {
+    auto avatar = widget::authoring::make<widget::Avatar>("ada lovelace")
+                      .initials_mode(widget::AvatarInitials::words)
+                      .build();
+    CHECK(avatar->initials_mode() == widget::AvatarInitials::words);
+    CHECK(avatar->initials() == "AL");
+    avatar->set_name(" \tgrace\r\n  brewster murray ");
+    CHECK(avatar->initials() == "GB");
+    avatar->set_name("plato");
+    CHECK(avatar->initials() == "P");
+    avatar->set_name("南天\u3000竹子");
+    CHECK(avatar->initials() == "南竹");
+    avatar->set_name("e\u0301mile\u00a0👩🏽‍💻 dev");
+    CHECK(avatar->initials() == "E\u0301👩🏽‍💻");
+    avatar->set_name("élise 张");
+    CHECK(avatar->initials() == "é张");
+    avatar->set_name(" \t\n");
+    CHECK(avatar->initials().empty());
+    avatar->set_name("");
+    CHECK(avatar->initials().empty());
+}
+
+TEST_CASE(
+    "avatar mode repaints initials and keeps the full name",
+    "[avatar][initials][paint][semantics]"
+) {
+    auto avatar = widget::Avatar::create("e\u0301mile zola");
+    CHECK(avatar->initials_mode() == widget::AvatarInitials::first);
+    CHECK(avatar->initials() == "E");
+    scene::NanSceneTree tree;
+    tree.set_root(avatar);
+    const foundation::NanSize viewport(80, 80);
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    RecordingDevice device;
+    tree.draw(device);
+    CHECK(device.last_text == "E");
+    avatar->set_initials_mode(widget::AvatarInitials::words);
+    CHECK(avatar->is_dirty(scene::DirtyFlags::paint));
+    tree.draw(device);
+    CHECK(device.last_text == "E\u0301Z");
+    avatar->set_name("alan turing");
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    tree.draw(device);
+    CHECK(device.last_text == "AT");
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(avatar->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.label == "alan turing");
+    avatar->set_initials_mode(widget::AvatarInitials::first);
+    tree.draw(device);
+    CHECK(device.last_text == "A");
 }
 
 TEST_CASE("avatar computes initials and exposes name semantics", "[avatar][semantics]") {

@@ -319,6 +319,16 @@ TEST_CASE("read-only targets do not open an editing session", "[input][text-sess
     REQUIRE(fixture.tree.focused_node() == fixture.editable.get());
 }
 
+TEST_CASE("text area forwards its purpose when focused", "[text-area][purpose][text-session]") {
+    Fixture fixture;
+    auto area = widget::TextArea::create();
+    area->set_input_purpose(scene::TextInputPurpose::email);
+    fixture.root->add_child(area);
+    fixture.tree.set_focus(area.get());
+    CHECK(fixture.service.last_request.purpose == scene::TextInputPurpose::email);
+    CHECK(fixture.service.last_request.multiline);
+}
+
 TEST_CASE("purpose and multiline reach the begin request", "[input][text-session]") {
     Fixture fixture;
     fixture.editable->purpose = scene::TextInputPurpose::password;
