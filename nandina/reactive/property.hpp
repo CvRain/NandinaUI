@@ -22,8 +22,8 @@ namespace nandina::reactive
         using Apply = std::function<void(const T&)>;
 
         explicit Property(T initial, Apply apply = {}):
-            value_(std::move(initial)),
-            apply_(std::move(apply)) {}
+            value_(std::make_shared<T>(std::move(initial))),
+            apply_(apply ? std::make_shared<Apply>(std::move(apply)) : nullptr) {}
 
         Property(const Property&) = delete;
         auto operator=(const Property&) -> Property& = delete;
@@ -31,7 +31,7 @@ namespace nandina::reactive
         auto operator=(Property&&) -> Property& = delete;
 
         [[nodiscard]] auto get() const -> const T& {
-            return value_;
+            return *value_;
         }
 
         /// A direct write replaces the current binding, including equal-value writes.
@@ -85,19 +85,27 @@ namespace nandina::reactive
             if (!has_changed(value)) {
                 return false;
             }
-            value_ = std::move(value);
-            if (apply_) {
-                apply_(value_);
+            // 重入 set 或释放目标时，当前通知的参数仍须有效。
+            if (value_.use_count() == 1) {
+                *value_ = std::move(value);
             }
-            changed_.emit(value_);
+            else {
+                value_ = std::make_shared<T>(std::move(value));
+            }
+            auto next = value_;
+            if (auto apply = apply_) {
+                std::weak_ptr<void> lifetime = lifetime_;
+                (*apply)(*next);
+                if (lifetime.expired()) {
+                    return true;
+                }
+            }
+            changed_.emit(*next);
             return true;
         }
 
         template<typename Install, typename Source>
         void bind_in(Install install, Source& source) {
-            if (!lifetime_) {
-                lifetime_ = std::make_shared<int>(0);
-            }
             auto binding = std::make_shared<int>(0);
             binding_ = binding;
             install([this, lifetime = std::weak_ptr<void>(lifetime_), binding, &source] {
@@ -117,16 +125,16 @@ namespace nandina::reactive
 
         [[nodiscard]] auto has_changed(const T& value) const -> bool {
             if constexpr (std::equality_comparable<T>) {
-                return !(value_ == value);
+                return !(*value_ == value);
             }
             return true;
         }
 
-        T value_;
-        Apply apply_;
+        std::shared_ptr<T> value_;
+        std::shared_ptr<Apply> apply_;
         Event<const T&> changed_;
         std::weak_ptr<void> binding_;
-        std::shared_ptr<void> lifetime_;
+        std::shared_ptr<void> lifetime_ = std::make_shared<int>(0);
     };
 
     template<typename T>

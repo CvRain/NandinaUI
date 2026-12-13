@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -25,12 +26,14 @@ namespace nandina::reactive
         auto operator=(const Subscription&) -> Subscription& = delete;
 
         Subscription(Subscription&& other) noexcept:
-            disconnect_(std::exchange(other.disconnect_, {})) {}
+            disconnect_(std::exchange(other.disconnect_, {})),
+            owner_(std::move(other.owner_)) {}
 
         auto operator=(Subscription&& other) noexcept -> Subscription& {
             if (this != &other) {
                 disconnect();
                 disconnect_ = std::exchange(other.disconnect_, {});
+                owner_ = std::move(other.owner_);
             }
             return *this;
         }
@@ -43,11 +46,15 @@ namespace nandina::reactive
         }
 
         [[nodiscard]] auto connected() const -> bool {
-            return static_cast<bool>(disconnect_);
+            return disconnect_ && (!owner_ || !owner_->expired());
         }
 
     private:
+        template<typename...>
+        friend class Event;
+
         std::function<void()> disconnect_;
+        std::optional<std::weak_ptr<void>> owner_;
     };
 
     template<typename... Args>
@@ -56,27 +63,30 @@ namespace nandina::reactive
         using Handler = std::function<void(Args...)>;
 
         [[nodiscard]] auto subscribe(Handler handler) const -> Subscription {
-            const auto id = state_->next_id++;
-            state_->handlers.push_back(Entry {.id = id, .handler = std::move(handler)});
+            auto entry = std::make_shared<Entry>(std::move(handler));
+            state_->handlers.push_back(entry);
             std::weak_ptr<State> state = state_;
-            return Subscription {[state, id] {
+            Subscription token {[state, weak = std::weak_ptr(entry)] {
                 if (auto locked = state.lock()) {
-                    std::erase_if(locked->handlers, [id](const Entry& entry) {
-                        return entry.id == id;
-                    });
+                    auto current = weak.lock();
+                    current->connected = false;
+                    std::erase(locked->handlers, current);
                 }
             }};
+            token.owner_ = state;
+            return token;
         }
 
         void emit(Args... args) const {
+            // 保活同一个可变回调，但不延长事件所有者的寿命。
+            std::weak_ptr<State> state = state_;
             const auto snapshot = state_->handlers;
             for (const auto& entry: snapshot) {
-                const auto still_connected =
-                    std::ranges::any_of(state_->handlers, [&entry](const Entry& current) {
-                        return current.id == entry.id;
-                    });
-                if (still_connected) {
-                    entry.handler(args...);
+                if (state.expired()) {
+                    break;
+                }
+                if (entry->connected) {
+                    entry->handler(args...);
                 }
             }
         }
@@ -87,13 +97,12 @@ namespace nandina::reactive
 
     private:
         struct Entry {
-            std::size_t id;
             Handler handler;
+            bool connected = true;
         };
 
         struct State {
-            std::size_t next_id = 1;
-            std::vector<Entry> handlers;
+            std::vector<std::shared_ptr<Entry>> handlers;
         };
 
         std::shared_ptr<State> state_ = std::make_shared<State>();

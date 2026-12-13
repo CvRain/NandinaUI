@@ -895,3 +895,344 @@ TEST_CASE("failed service construction leaves the scope usable", "[reactive][sco
     REQUIRE_NOTHROW(scope.own<Service>(false));
     REQUIRE_NOTHROW(scope.clear());
 }
+
+TEST_CASE(
+    "disposing the running effect preserves its queued successor",
+    "[reactive][effect][regression][queue]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    Effect* first = nullptr;
+    first = make_effect(graph, [&] {
+        if (value.get() == 1) {
+            first->dispose();
+        }
+    });
+    int seen = 0;
+    make_effect(graph, [&] { seen = value.get(); });
+    value.set(1);
+    REQUIRE(seen == 1);
+    value.set(2);
+    REQUIRE(seen == 2);
+}
+
+TEST_CASE(
+    "scope teardown keeps the active callback alive without tracking later reads",
+    "[reactive][scope][regression][active]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    Signal<int> other(graph, 0);
+    auto scope = std::make_unique<ReactiveScope>(graph);
+    std::weak_ptr<int> capture;
+    int runs = 0;
+    scope->effect([&, owned = std::make_shared<int>(42)] {
+        capture = owned;
+        ++runs;
+        if (value.get() == 1) {
+            scope.reset();
+            REQUIRE_FALSE(capture.expired());
+            (void)other.get();
+        }
+    });
+    value.set(1);
+    REQUIRE(capture.expired());
+    other.set(1);
+    REQUIRE(runs == 2);
+}
+
+TEST_CASE("scopes forget explicitly disposed handles", "[reactive][scope][regression][handles]") {
+    Graph graph;
+    EffectScope effects(graph);
+    ReactiveScope scope(graph);
+    effects.add([] {})->dispose();
+    scope.effect([] {}).dispose();
+    scope.computed([] { return 1; }).dispose();
+    CHECK(effects.count() == 0);
+    CHECK(scope.effect_count() == 0);
+    CHECK(scope.computed_count() == 0);
+    int runs = 0;
+    Signal<int> value(graph, 0);
+    make_effect(graph, [&] { runs += value.get(); });
+    scope.clear();
+    effects.clear();
+    value.set(1);
+    REQUIRE(runs == 1);
+}
+
+TEST_CASE(
+    "effect installation cannot outlive its scope generation",
+    "[reactive][scope][regression][install]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    int runs = 0;
+    ReactiveScope scope(graph);
+    REQUIRE_THROWS_AS(
+        scope.effect([&] {
+            (void)value.get();
+            ++runs;
+            scope.clear();
+        }),
+        std::logic_error
+    );
+    REQUIRE(scope.effect_count() == 0);
+    value.set(1);
+    REQUIRE(runs == 1);
+}
+
+TEST_CASE(
+    "initial callback may destroy its EffectScope",
+    "[reactive][scope][regression][destroy]"
+) {
+    Graph graph;
+    auto scope = std::make_unique<EffectScope>(graph);
+    REQUIRE_THROWS_AS(scope->add([&] { scope.reset(); }), std::logic_error);
+}
+
+TEST_CASE(
+    "computed disposed during evaluation cannot return a dangling reference",
+    "[reactive][computed][regression][dispose]"
+) {
+    Graph graph;
+    ReactiveScope scope(graph);
+    auto& derived = scope.computed([&] {
+        scope.clear();
+        return 7;
+    });
+    REQUIRE_THROWS_AS((void)derived.get(), std::logic_error);
+    REQUIRE(scope.computed_count() == 0);
+}
+
+TEST_CASE(
+    "failed computed reads retry and keep notifying downstream",
+    "[reactive][computed][regression][retry]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 1);
+    auto* doubled = make_computed(graph, [&] {
+        if (value.get() < 0) {
+            throw std::runtime_error("negative");
+        }
+        return value.get() * 2;
+    });
+    int seen = 0;
+    make_effect(graph, [&] { seen = doubled->get(); });
+    REQUIRE_THROWS_AS(value.set(-1), std::runtime_error);
+    CHECK_THROWS_AS((void)doubled->peek(), std::runtime_error);
+    value.set(3);
+    REQUIRE(seen == 6);
+}
+
+TEST_CASE(
+    "failed flush re-arms skipped direct and derived effects and next wave",
+    "[reactive][scheduler][regression][rearm]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    int direct = 0, derived = 0, feedback = 0;
+    auto* doubled = make_computed(graph, [&] { return value.get() * 2; });
+    make_effect(graph, [&] {
+        feedback = value.get();
+        if (feedback == 1) {
+            value.set(2);
+            throw std::runtime_error("stop wave");
+        }
+    });
+    make_effect(graph, [&] { direct = value.get(); });
+    make_effect(graph, [&] { derived = doubled->get(); });
+    REQUIRE_THROWS_AS(value.set(1), std::runtime_error);
+    REQUIRE_FALSE(graph.has_pending_effects());
+    REQUIRE(direct == 0);
+    REQUIRE(derived == 0);
+    value.set(3);
+    CHECK(direct == 3);
+    CHECK(derived == 6);
+    CHECK(feedback == 3);
+}
+
+TEST_CASE(
+    "batch exit propagates an effect exception and restores scheduling",
+    "[reactive][batch][regression][exit]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    int seen = 0;
+    make_effect(graph, [&] {
+        if (value.get() == 1) {
+            throw std::runtime_error("flush");
+        }
+        seen = value.get();
+    });
+    REQUIRE_THROWS_AS(
+        batch(graph, [&] { batch(graph, [&] { value.set(1); }); }),
+        std::runtime_error
+    );
+    value.set(2);
+    REQUIRE(seen == 2);
+}
+
+TEST_CASE(
+    "batch preserves the body error when exit also throws",
+    "[reactive][batch][regression][unwind]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    make_effect(graph, [&] {
+        if (value.get() == 1) {
+            throw std::runtime_error("flush");
+        }
+    });
+    REQUIRE_THROWS_AS(
+        batch(
+            graph,
+            [&] {
+                value.set(1);
+                throw std::logic_error("body");
+            }
+        ),
+        std::logic_error
+    );
+    REQUIRE_FALSE(graph.has_pending_effects());
+    REQUIRE_NOTHROW(value.set(2));
+}
+
+TEST_CASE(
+    "destroying the last event owner stops the current emission",
+    "[reactive][event][regression][last-owner]"
+) {
+    auto event = std::make_unique<Event<>>();
+    int calls = 0;
+    auto first = event->subscribe([&] { event.reset(); });
+    auto second = event->subscribe([&] { ++calls; });
+    event->emit();
+    REQUIRE(calls == 0);
+}
+
+TEST_CASE(
+    "event snapshots preserve handler state across nested emission",
+    "[reactive][event][regression][snapshot]"
+) {
+    Event<> event;
+    Subscription late;
+    int seen = 0;
+    int added = 0;
+    auto first = event.subscribe([&, count = 0]() mutable {
+        seen = ++count;
+        if (!late.connected()) {
+            late = event.subscribe([&] { ++added; });
+            event.emit();
+        }
+    });
+    event.emit();
+    REQUIRE(added == 1);
+    REQUIRE(seen == 2);
+}
+
+TEST_CASE(
+    "property apply may release the target before change notification",
+    "[reactive][property][regression][apply]"
+) {
+    std::unique_ptr<Property<int>> property;
+    property = std::make_unique<Property<int>>(0, [&](const int&) { property.reset(); });
+    int calls = 0;
+    auto watch = property->changed().subscribe([&](const int&) { ++calls; });
+    REQUIRE(property->set(1));
+    REQUIRE(calls == 0);
+}
+
+TEST_CASE(
+    "computed writes cannot flush a subscriber against an unfinished cache",
+    "[reactive][computed][regression][pull]"
+) {
+    Graph graph;
+    Signal<int> source(graph, 0);
+    Signal<int> trigger(graph, 0);
+    auto* derived = make_computed(graph, [&] {
+        const auto current = source.get();
+        if (current == 1) {
+            trigger.set(1);
+        }
+        return current + 10;
+    });
+    int seen = 0;
+    make_effect(graph, [&] {
+        (void)trigger.get();
+        seen = derived->get();
+    });
+    {
+        auto deferred = graph.defer_effects();
+        source.set(1);
+    }
+    REQUIRE(derived->peek() == 11);
+    REQUIRE(seen == 11);
+}
+
+TEST_CASE(
+    "subscription reflects the lifetime of shared event owners",
+    "[reactive][event][regression][connected]"
+) {
+    Subscription token;
+    {
+        Event<> event;
+        token = event.subscribe([] {});
+        auto copy = event;
+        event = Event<> {};
+        REQUIRE(token.connected());
+    }
+    REQUIRE_FALSE(token.connected());
+}
+
+TEST_CASE(
+    "failed initial run leaves nested feedback schedulable",
+    "[reactive][scheduler][regression][nested]"
+) {
+    Graph graph;
+    Signal<int> value(graph, 0);
+    int seen = -1;
+    REQUIRE_THROWS_AS(
+        make_effect(
+            graph,
+            [&] {
+                make_effect(graph, [&] {
+                    seen = value.get();
+                    if (seen == 0) {
+                        value.set(1);
+                    }
+                });
+                throw std::runtime_error("initial");
+            }
+        ),
+        std::runtime_error
+    );
+    value.set(2);
+    REQUIRE(seen == 2);
+}
+
+TEST_CASE(
+    "recursive computed read cannot publish an unfinished result",
+    "[reactive][computed][regression][cycle]"
+) {
+    Graph graph;
+    Signal<bool> loop(graph, true);
+    Computed<int>* value = nullptr;
+    value = make_computed(graph, [&] { return loop.get() ? value->get() + 1 : 7; });
+    REQUIRE_THROWS_AS((void)value->get(), std::logic_error);
+    loop.set(false);
+    REQUIRE(value->get() == 7);
+}
+
+TEST_CASE(
+    "property observers retain their change argument across nested writes",
+    "[reactive][property][regression][argument]"
+) {
+    Property<int> property(0);
+    auto watch = property.changed().subscribe([&](const int& value) {
+        if (value == 1) {
+            property.set(2);
+            REQUIRE(value == 1);
+        }
+    });
+    REQUIRE(property.set(1));
+    REQUIRE(property.get() == 2);
+}

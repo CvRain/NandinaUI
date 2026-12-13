@@ -28,7 +28,7 @@
 
 ## 推入失效 + 拉取求值
 
-系统采用「推入失效、拉取取值」的混合模型，而不是在写入时急式计算。`notify_source()` 递增 version，然后对订阅者快照逐个调用 `invalidate_reactor()`：把节点标为 dirty，并执行该节点自己的 `on_invalidate()`。该函数在节点已是 dirty 时直接返回，这个幂等性正是菱形依赖不会重复传播、effect 不会重复入队的根据。
+系统采用「推入失效、拉取取值」的混合模型，而不是在写入时急式计算。`notify_source()` 递增 version，然后对订阅者快照逐个调用 `invalidate_reactor()`：把节点标为 dirty，并执行该节点自己的 `on_invalidate()`。该函数在节点本次失效已传播时直接返回，这个幂等性正是菱形依赖不会重复传播、effect 不会重复入队的根据。
 
 两个身份的失效行为不同。`Effect::on_invalidate()` 只把自己排进 pending 队列；`Computed::on_invalidate()` 把自己标 dirty 后继续向它的订阅者传播，但本身不重算。Computed 的重算只发生在 `get()` / `peek()` 读到 dirty 时：先清空旧依赖边，把状态置回 clean，再进入追踪上下文调用计算函数，结果缓存起来。由此有两个直接后果：创建 computed 不会执行计算函数，首次读取才计算；未被读取的 computed 在依赖变化后根本不会重算。
 
@@ -39,14 +39,14 @@
 `Effect` 是 eager 的一侧：`make_effect()` 创建后立即执行一次以建立初始依赖，此后由队列调度。`enqueue()` 用 `in_queue` 去重，保证同一节点在一波待执行队列里只出现一次。
 
 首次执行若抛异常，`make_effect()` 必须 dispose 已交给 Graph 的 effect，再原样传播异常。
-因为工厂尚未返回，EffectScope / ReactiveScope 此时还没有获得句柄；若只恢复 flush 状态，
+工厂在首次执行前就把句柄登记到对应 scope，失败时一并撤销登记。若只恢复 flush 状态，
 就会残留一个无法随 scope 清理的订阅。dispose 同时清理依赖、队列和捕获资源，不回滚用户
 回调已经产生的外部副作用。`effect_initialization_tests.cpp` 覆盖普通及嵌套 flush 的失败路径，
 anchors 作者测试还验证非法初始绑定不会在后续 source 更新时“复活”。
 
 `notify_source()` 在传播结束后才判断是否立即 flush：只有不在 batch 中、不在延迟域中、当前也没有正在 flush 时才调用 `flush()`。因此单独一次 `set()` 是同步的——写入返回时 effect 已经跑完。这正是测试里「写入后立刻断言」能够成立的原因。
 
-`batch()` 用 RAII guard 递增 / 递减 `batch_depth_`，支持嵌套，只在最外层退出且延迟域也为空时 flush 一次；即使 fn 抛异常，guard 析构也保证退出批量模式。`flush()` 按索引遍历 pending 队列（执行过程中可能继续入队），同一波内每个 effect 最多执行一次：如果 effect 在执行中再次使自己失效，`enqueue()` 会把它放进 `next_pending_`，留到下一波。这条规则避免了自反馈 effect 在同一波里锁死 UI 线程，代价是这类更新要多一个波次才稳定。作为兜底，单次 flush 的执行数超过 10000 会抛出 `reactive effect cascade exceeded flush limit`，而不是静默卡死。
+`batch()` 用 `begin_batch()` / `end_batch()` 配对调整 `batch_depth_`，支持嵌套，只在最外层退出且延迟域也为空时 flush 一次；即使 fn 抛异常，异常分支也会结束批量模式。`flush()` 在执行前先取出队首（执行过程中可能继续入队），同一波内每个 effect 最多执行一次：如果 effect 在执行中再次使自己失效，`enqueue()` 会把它放进 `next_pending_`，留到下一波。这条规则避免了自反馈 effect 在同一波里锁死 UI 线程，代价是这类更新要多一个波次才稳定。作为兜底，单次 flush 的执行数超过 10000 会抛出 `reactive effect cascade exceeded flush limit`，而不是静默卡死。
 
 `make_effect()` 的首次执行走 `run_effect_once()`：它不进入 flush 的循环，而是在隔离的
 flushing 状态下只跑这一个 effect。这里有一条必须在改动调度代码时守住的不变量：**创建
@@ -62,7 +62,7 @@ effect 不能覆盖已有的 pending 队列**。窗口 tick 的延迟域里，�
 
 ## ReactiveScope 的持有与清理顺序
 
-`ReactiveScope` 是页面与组件把「一组响应式资源」绑到对象生命周期上的容器。它按类型分别持有四类资源：signal（通过 `SignalHolderBase` 做类型擦除后以 `unique_ptr` 保存）、computed、effect，以及 `Event` 订阅。它的清理顺序是有意设计的：先清订阅，再 dispose effect，再 dispose computed，最后释放 signal。先断开外部事件，是为了避免拆除过程中还有回调重新进入这个作用域；先断开 effect / computed 的上游依赖，再销毁它们所读取的 signal，避免留下指向已释放 source 的边。
+`ReactiveScope` 是页面与组件把「一组响应式资源」绑到对象生命周期上的容器。它按类型分别持有五类资源：signal（通过 `SignalHolderBase` 做类型擦除后以 `unique_ptr` 保存）、computed、effect、服务以及 `Event` 订阅。它的清理顺序是有意设计的：先清订阅，再 dispose effect，再 dispose computed，释放服务，最后释放 signal。先断开外部事件，是为了避免拆除过程中还有回调重新进入这个作用域；先断开 effect / computed 的上游依赖，再销毁它们所读取的 signal，避免留下指向已释放 source 的边。
 
 注意 ownership 的层次：computed 与 effect 的内存实际由 Graph 持有，`ReactiveScope` 只保存句柄并在清理时调用 `dispose()`，由 Graph 从自己的持有列表中移除并释放。
 
@@ -70,18 +70,24 @@ effect 不能覆盖已有的 pending 队列**。窗口 tick 的延迟域里，�
 
 ## 拆除路径：dispose 与整体析构
 
-单个节点的提前释放统一走 `dispose_reactor()`，并且是幂等的：已 dispose 的节点直接返回。它先置 `disposed` 并清空双向边，然后把该指针从 `pending_`、`next_pending_` 和 `ran_in_flush_` 中抹掉，最后才从 Graph 的持有列表中移除并真正析构。先清队列这一步不能省——flush 期间队列里存的是裸指针，任何存活到下一轮的已释放节点都会变成 use-after-free。`Effect::dispose()` 与 `Computed::dispose()` 都只是转发到这里，因此「先 dispose 再让 Graph 析构」与「从不 dispose」都是安全的。
+单个节点的提前释放统一走 `dispose_reactor()`，并且是幂等的：已 dispose 的节点直接返回。它先置 `disposed` 并清空双向边，然后把该指针从 `pending_`、`next_pending_` 和 `ran_in_flush_` 中抹掉，同时撤销作用域登记，最后从 Graph 的持有列表中移除。执行中的节点由栈上的临时共享引用保活到返回。先清队列这一步不能省——flush 期间队列里存的是裸指针，任何存活到下一轮的已释放节点都会变成 use-after-free。`Effect::dispose()` 与 `Computed::dispose()` 都只是转发到这里，因此「先 dispose 再让 Graph 析构」与「从不 dispose」都是安全的。
 
 整体析构是另一条路径。`Graph::~Graph()` 先置 `tearing_down_ = true`，再清空持有列表；`Computed` 与 `Effect` 的析构函数看到这个标志就跳过解绑上下游。此时所有节点都将一起释放，逐个解绑既无必要，又会读到正在被释放的邻居。这也是为什么跨节点解绑必须由 Graph 主导，而不能写进 reactor 的析构里。
 
 参与这套机制的类型都不可拷贝也不可移动（Graph、Reactor、Signal、ReactiveScope、EffectScope 均删除了拷贝与移动）。对外暴露的都是裸指针句柄，其有效期由 `dispose()` 与 Graph 的生命周期共同界定，不存在所有权转移的中间状态。
+
+## 回调重入与异常恢复（2026-12-13）
+
+- Graph 在执行期间保活当前节点。dispose 立即停订、移出队列和作用域，正在执行的回调可以返回，后续读取不再建边。首次 effect 安装期间作用域失效、求值中 computed 被释放、递归读取尚未完成的 computed 时抛出 `std::logic_error`，避免返回无效句柄或缓存。
+- computed 求值中写入引起的同步刷新等到最外层求值成功后执行，显式 batch 和帧延迟域的提交点不变。求值失败保留本次已读依赖，下一次读取重试。flush 失败丢弃未执行工作，后续写入仍能通过脏的派生链重新唤醒订阅者。
+- batch 最外层退出时执行刷新。只有刷新失败时向调用方传播该异常，批体和刷新均失败时保留批体异常。
 
 ## 维护约定
 
 改动这一层时，有几条不变量需要一并保持：
 
 - 依赖边必须成对增删。新增任何建立依赖的路径，都要同时确认 `clear_reactor_deps()` 与 `detach_source()` 能覆盖它；
-- 失效传播必须保持幂等。`invalidate_reactor()` 的「已 dirty 即返回」是去重与防重复传播的唯一根据；
+- 失效传播必须保持幂等。`invalidate_reactor()` 的「本次已传播即返回」是去重与防重复传播的唯一根据；
 - 执行用户代码前一律先清空旧依赖边并进入读取作用域。动态依赖的正确性完全依赖这两步，任何「优化掉」的尝试都会让分支切换后的旧依赖继续触发；
 - `dispose()` 必须可重入、可在 flush 中调用；
 - 不要在 `nandina/reactive/` 里重新引入全局或线程局部状态。追踪上下文刻意放在 Graph 上，正是为了让多实例隔离与单线程假设保持显式。
@@ -98,12 +104,12 @@ Graph 的粒度最粗：它由应用持有并跨页面共享。`PageContext` 持
 
 ## event 与 property 在模型中的位置
 
-`Event` 不属于依赖图：它没有 Source / Reactor，也不持有 Graph，只是一个共享状态里的订阅者列表。`subscribe()` 返回 move-only 的 `Subscription`，其析构即断开；`emit()` 先对订阅者取快照，再逐个确认订阅仍然存在后才调用，因此「回调里断开自己或别人」是安全的。订阅状态由 shared_ptr 持有，`Subscription` 晚于 `Event` 销毁也不会悬空。
+`Event` 不属于依赖图：它没有 Source / Reactor，也不持有 Graph，只是一个共享状态里的订阅者列表。`subscribe()` 返回 move-only 的 `Subscription`，其析构即断开；`emit()` 先对订阅者取快照，再逐个确认订阅仍然存在后才调用，因此「回调里断开自己或别人」是安全的。快照保留同一处理器，嵌套发送能看到已更新的捕获状态和新订阅。最后一个 Event 所有者销毁后，当前发送停止分发，关联的 `Subscription::connected()` 返回 false。
 
 `Property` 是控件侧的适配层，同样不是图节点：它是一个普通值，加一个 `Apply` 落点和一个
 `changed` 事件。2026-11-03 P4.1 文本作者子批将绑定明确为单源：`bind(EffectScope&, source)`
 或 `bind(ReactiveScope&, source)` 替换旧源并立即读取；公开 `set()` 先解绑，再做等值检测，
-先应用落点再发变更事件。同值写入也解绑但不发事件。`unbind()` 保留值，`is_bound()` 查询
+先应用落点再发变更事件。单次写入的回调参数保持到通知返回，嵌套写入使用独立值。Apply 释放目标时跳过变更事件。同值写入也解绑但不发事件。`unbind()` 保留值，`is_bound()` 查询
 有效绑定；ReadProperty 只提供状态查询。
 
 scope 持有 effect 与绑定令牌，Property 只弱持有当前令牌，并提供独立的目标寿命守卫。
@@ -123,5 +129,5 @@ Label 的文本 Property 是生产消费者：控件绑定、BuildContext 文本
 - **单线程**：`nandina/reactive/` 中没有任何 mutex / atomic / 线程设施，Graph 的队列、批处理深度与去重标志都假定同一线程内顺序调用。应用层的 `UiDispatcher`、`AsyncScope` 属于 app 层，不是响应式的同步机制；从后台线程直接 `set()` 不受支持。
 - **重入语义**：effect 在执行中触发的自身失效被推迟到下一波，而不是被禁止；硬保证只有「每波每 effect 最多一次」。批量与延迟域都是 Graph 上的深度计数器，可以嵌套，但不可跨线程。
 - **异常**：effect 抛出的异常沿 flush 向上传播；`flush()` 在异常路径上会复位所有 `in_queue` 标志、清空队列并恢复 `flushing_`，RAII 读取作用域负责恢复追踪上下文。调度器不会停留在破损状态，但该波次尚未执行的 effect 会被丢弃。
-- **`version` 目前只是观测值**：`Source::version` 的注释提到「供更精细的脏检查使用」，但当前脏判定只看 `clean` / `dirty` 标志，`version` 仅通过 `source_version()` 暴露给测试；把它用于增量比对仍是尚未收口的方向。
+- **`version` 目前只是观测值**：`Source::version` 的注释提到「供更精细的脏检查使用」，缓存是否需要重算由 `clean` / `dirty` 标志决定，失效去重另看 `propagated_`，`version` 仅通过 `source_version()` 暴露给测试；把它用于增量比对仍是尚未收口的方向。
 - **历史文档中的部分原语并未进入当前实现**：v1 的集合细粒度事件与 v2 讨论过的可写派生 signal 在当前 `nandina/reactive/` 下都没有对应文件。设计新能力时应以本目录实际存在的原语为准。

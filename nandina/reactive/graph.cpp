@@ -45,7 +45,7 @@ namespace nandina::reactive
 
     Graph::~Graph() {
         // 整体析构: 各 reactor 的 teardown 跳过跨节点解绑 (都将被释放, 解绑既无必要
-        // 又有 use-after-free 风险)。unique_ptr 逐个释放。
+        // 又有 use-after-free 风险)。逐个释放。
         tearing_down_ = true;
         reactors_.clear();
     }
@@ -56,7 +56,8 @@ namespace nandina::reactive
 
     auto Graph::adopt(std::unique_ptr<Reactor> reactor) -> Reactor* {
         auto* raw = reactor.get();
-        reactors_.push_back(std::move(reactor));
+        reactors_.emplace_back(std::move(reactor));
+        raw->self_ = reactors_.back();
         return raw;
     }
 
@@ -65,15 +66,18 @@ namespace nandina::reactive
             return;
         }
         reactor->disposed = true;
+        if (reactor->scope_) {
+            std::erase(*reactor->scope_, reactor);
+            reactor->scope_ = nullptr;
+        }
         clear_reactor_deps(*reactor);
         // 从 pending 移除, 避免 flush 时执行已释放对象。
         std::erase(pending_, reactor);
         std::erase(next_pending_, reactor);
         ran_in_flush_.erase(reactor);
-        // 从持有列表移除 (触发析构)。
-        std::erase_if(reactors_, [reactor](const std::unique_ptr<Reactor>& r) {
-            return r.get() == reactor;
-        });
+        // 从容器摘除后才释放捕获，析构回调可能重入图。
+        auto owned = reactor->self_.lock();
+        std::erase(reactors_, owned);
     }
 
     // ── 依赖追踪 ────────────────────────────────────────────────────────────────
@@ -96,6 +100,9 @@ namespace nandina::reactive
     auto Graph::begin_read(Reactor* reactor) -> Reactor* {
         auto* prev = current_reader_;
         current_reader_ = reactor;
+        if (reactor) {
+            reactor->propagated_ = false;
+        }
         return prev;
     }
 
@@ -137,10 +144,11 @@ namespace nandina::reactive
         if (reactor.disposed) {
             return;
         }
-        // 已 dirty 的节点无需重复传播 (computed 传播幂等的关键)。
-        if (reactor.state == ReactorState::dirty) {
+        // 脏缓存和下游是否已收到失效通知是两个独立状态。
+        if (reactor.propagated_) {
             return;
         }
+        reactor.propagated_ = true;
         reactor.state = ReactorState::dirty;
         reactor.on_invalidate(*this);
     }
@@ -158,27 +166,35 @@ namespace nandina::reactive
         reactor.in_queue = true;
     }
 
+    void Graph::rearm_after_failure() {
+        // 丢弃波次时，所有已传播过的中间节点也必须允许重新通知。
+        for (const auto& reactor: reactors_) {
+            reactor->propagated_ = false;
+        }
+    }
+
     void Graph::flush() {
         if (flushing_ || batch_depth_ > 0 || deferred_effect_depth_ > 0) {
             return;
         }
+        if (current_reader_) {
+            flush_requested_ = true;
+            return;
+        }
+        flush_requested_ = false;
         flushing_ = true;
         ran_in_flush_.clear();
 
         try {
-            // 执行过程中可能有新 reactor 入队, 故用索引遍历。
-            std::size_t idx = 0;
+            // 先出队再执行，回调中 dispose 任意节点都不会跳过下一项。
+            std::size_t runs = 0;
             constexpr std::size_t max_effects_per_flush = 10'000;
-            while (idx < pending_.size()) {
-                if (idx >= max_effects_per_flush) {
-                    pending_.erase(
-                        pending_.begin(),
-                        pending_.begin() + static_cast<std::ptrdiff_t>(idx)
-                    );
+            while (!pending_.empty()) {
+                if (runs++ >= max_effects_per_flush) {
                     throw std::runtime_error("reactive effect cascade exceeded flush limit");
                 }
-                auto* reactor = pending_[idx];
-                ++idx;
+                auto* reactor = pending_.front();
+                pending_.pop_front();
                 reactor->in_queue = false;
                 if (reactor->disposed) {
                     continue;
@@ -186,9 +202,7 @@ namespace nandina::reactive
                 ran_in_flush_.insert(reactor);
                 reactor->run(*this);
             }
-            pending_.clear();
-            pending_ = std::move(next_pending_);
-            next_pending_.clear();
+            pending_.swap(next_pending_);
         }
         catch (...) {
             for (auto* reactor: pending_) {
@@ -199,6 +213,7 @@ namespace nandina::reactive
             }
             pending_.clear();
             next_pending_.clear();
+            rearm_after_failure();
             ran_in_flush_.clear();
             flushing_ = false;
             throw;
@@ -223,6 +238,7 @@ namespace nandina::reactive
                     pending->in_queue = false;
                 }
                 next_pending_.clear();
+                rearm_after_failure();
                 ran_in_flush_.clear();
                 flushing_ = false;
             }
