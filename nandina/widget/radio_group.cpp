@@ -6,8 +6,11 @@
 
 #include "radio_button.hpp"
 
+#include "../scene/input_event.hpp"
+
 #include <algorithm>
 #include <cstddef>
+#include <string>
 
 namespace nandina::widget
 {
@@ -43,6 +46,8 @@ namespace nandina::widget
         if (radio == nullptr || radio == selected_ || radio->disabled() || index_of(radio) < 0) {
             return;
         }
+        const auto self_group = weak_from_this().lock();
+        const auto target_guard = radio->weak_from_this().lock();
         auto* previous = selected_;
         selected_ = radio;
         if (previous != nullptr) {
@@ -70,9 +75,6 @@ namespace nandina::widget
         }
         // 成员的 disabled 状态可在注册后动态变化，每次漫游前按实时状态同步过滤条件。
         sync_focus();
-        focus_.set_movement(RovingMovement::focus_and_selection);
-        // RadioGroup 不限定排列轴：横向/纵向布局都接受上下左右键，保持迁移前语义。
-        focus_.set_orientation(RovingOrientation::both);
         focus_.set_active_index(current);
         // 方向语义由共享设施统一（step 沿配置轴走一步），这里只负责把索引映射回成员
         // 并按 Intent 的两个独立决定落地：选中跟随 + 控件焦点移动。
@@ -88,12 +90,55 @@ namespace nandina::widget
             return false;
         }
         sync_focus();
-        focus_.set_movement(RovingMovement::focus_and_selection);
-        focus_.set_orientation(RovingOrientation::both);
         focus_.set_active_index(current);
         // handle_key 统一处理方向键与 Home/End/PageUp/PageDown；非导航键返回空 Intent，
         // 由 Pressable 继续处理（Enter / Space / Tab / Escape 等不属于漫游设施）。
         return apply_intent(focus_.handle_key(event));
+    }
+
+    auto RadioGroup::handle_text(RadioButton* from, const scene::TextInputEvent& event) -> bool {
+        if (members_.empty()) {
+            return false;
+        }
+        const int current = index_of(from);
+        if (current < 0) {
+            return false;
+        }
+        sync_focus();
+        focus_.set_active_index(current);
+        return apply_intent(focus_.handle_text(event));
+    }
+
+    auto RadioGroup::handle_text(const std::string_view text) -> bool {
+        if (members_.empty() || text.empty()) {
+            return false;
+        }
+        sync_focus();
+        int current = -1;
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            if (members_[i] != nullptr && members_[i]->focused()) {
+                current = static_cast<int>(i);
+                break;
+            }
+        }
+        if (current < 0 && selected_ != nullptr) {
+            current = index_of(selected_);
+        }
+        // 未聚焦且未选中时把起点设为末位，使 RovingFocus 的 (start + 1) % size 从索引 0 开始查找。
+        if (current < 0) {
+            current = static_cast<int>(members_.size()) - 1;
+        }
+        focus_.set_active_index(current);
+        const scene::TextInputEvent event {std::string(text)};
+        return apply_intent(focus_.handle_text(event));
+    }
+
+    void RadioGroup::advance_time(const float dt) {
+        focus_.advance_time(dt);
+    }
+
+    auto RadioGroup::typeahead_buffer() const -> std::string_view {
+        return focus_.typeahead_buffer();
     }
 
     auto RadioGroup::apply_intent(const std::optional<RovingFocus::Intent>& intent) -> bool {
@@ -106,7 +151,9 @@ namespace nandina::widget
         if (target == nullptr || target->disabled()) {
             return false;
         }
-        // `select()` emits `selection_changed_`, whose subscribers may disable or destroy `target`.
+        // `select()` emits `selection_changed_`, whose subscribers may disable or destroy `target`
+        // or drop the last external reference to this group.
+        const auto self_group = weak_from_this().lock();
         const auto target_guard = target->weak_from_this().lock();
         if (intent->selection_follows_focus) {
             select(target);
@@ -130,10 +177,19 @@ namespace nandina::widget
     }
 
     void RadioGroup::sync_focus() {
-        focus_.sync(members_.size(), [this](const std::size_t index) -> bool {
-            const auto* member = members_[index];
-            return member != nullptr && !member->disabled();
-        });
+        focus_.set_movement(RovingMovement::focus_and_selection);
+        focus_.set_orientation(RovingOrientation::both);
+        focus_.sync(
+            members_.size(),
+            [this](const std::size_t index) -> bool {
+                const auto* member = members_[index];
+                return member != nullptr && !member->disabled();
+            },
+            [this](const std::size_t index) -> std::string_view {
+                const auto* member = members_[index];
+                return member != nullptr ? member->label() : std::string_view {};
+            }
+        );
     }
 
     auto RadioGroup::index_of(const RadioButton* radio) const -> int {

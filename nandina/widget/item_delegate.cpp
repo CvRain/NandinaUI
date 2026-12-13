@@ -34,15 +34,20 @@ namespace nandina::widget
             void apply_item_state(const ItemState& state) {
                 const bool selection_changed = selected_ != state.selected;
                 const bool current_changed = current_ != state.current;
+                const bool hover_changed = hovered_ != state.hovered;
+                const bool enabled_changed = enabled_ != state.enabled;
                 selected_ = state.selected;
                 current_ = state.current;
-                if (selection_changed) {
+                hovered_ = state.hovered;
+                enabled_ = state.enabled;
+                if (selection_changed || enabled_changed) {
                     set_color_token(
-                        selected_ ? theme::ColorToken::accent_foreground
-                                  : theme::ColorToken::surface_foreground
+                        !enabled_ ? theme::ColorToken::muted_foreground
+                                  : (selected_ ? theme::ColorToken::accent_foreground
+                                               : theme::ColorToken::surface_foreground)
                     );
                 }
-                if (selection_changed || current_changed) {
+                if (selection_changed || current_changed || hover_changed || enabled_changed) {
                     mark_dirty(scene::DirtyFlags::paint);
                 }
             }
@@ -51,11 +56,20 @@ namespace nandina::widget
                 const auto world =
                     render::world_bounds_from_local(ctx.world_transform(), local_rect());
                 const float radius = ctx.logical_to_screen(kCellCornerRadius);
+                const float effective_opacity =
+                    enabled_ ? ctx.opacity() : ctx.opacity() * theme_.tokens.opacity.disabled;
                 if (selected_) {
                     ctx.device().draw_rounded_rect(
                         world,
                         radius,
-                        fill_color_.with_alpha(fill_color_.alpha() * ctx.opacity())
+                        fill_color_.with_alpha(fill_color_.alpha() * effective_opacity)
+                    );
+                }
+                else if (hovered_ && enabled_) {
+                    ctx.device().draw_rounded_rect(
+                        world,
+                        radius,
+                        hover_fill_color_.with_alpha(hover_fill_color_.alpha() * effective_opacity)
                     );
                 }
 
@@ -77,7 +91,7 @@ namespace nandina::widget
                         world,
                         radius,
                         thickness,
-                        ring_color_.with_alpha(ring_color_.alpha() * ctx.opacity())
+                        ring_color_.with_alpha(ring_color_.alpha() * effective_opacity)
                     );
                 }
             }
@@ -96,6 +110,10 @@ namespace nandina::widget
                     theme_,
                     theme::ThemeColor::token(theme::ColorToken::accent)
                 );
+                hover_fill_color_ = theme::resolve_theme_color(
+                    theme_,
+                    theme::ThemeColor::token(theme::ColorToken::muted)
+                );
                 ring_color_ = theme::resolve_theme_color(
                     theme_,
                     theme::ThemeColor::token(theme::ColorToken::ring)
@@ -104,9 +122,12 @@ namespace nandina::widget
 
             theme::NanTheme theme_;
             theme::NanColor fill_color_ {};
+            theme::NanColor hover_fill_color_ {};
             theme::NanColor ring_color_ {};
             bool selected_ = false;
             bool current_ = false;
+            bool hovered_ = false;
+            bool enabled_ = true;
         };
     } // namespace
 

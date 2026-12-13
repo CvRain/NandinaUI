@@ -13,8 +13,8 @@ namespace nandina::widget
         void set_semantics(ItemSemantics next) {
             const bool changed = semantics_.role != next.role
                 || semantics_.selected != next.selected || semantics_.expanded != next.expanded
-                || semantics_.focused != next.focused || semantics_.actions != next.actions
-                || semantics_.collection != next.collection;
+                || semantics_.focused != next.focused || semantics_.disabled != next.disabled
+                || semantics_.actions != next.actions || semantics_.collection != next.collection;
             semantics_ = std::move(next);
             if (changed) {
                 mark_dirty(scene::DirtyFlags::semantics);
@@ -36,6 +36,7 @@ namespace nandina::widget
                     {
                         .focusable = false,
                         .focused = semantics_.focused,
+                        .disabled = semantics_.disabled,
                         .selected = semantics_.selected,
                         .expanded = semantics_.expanded,
                     },

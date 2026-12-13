@@ -9,6 +9,7 @@
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/theme_manager.hpp>
 #include <nandina/widget/build_context.hpp>
+#include <nandina/widget/builtin_component_traits.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/layout.hpp>
 #include <nandina/widget/list_view.hpp>
@@ -71,6 +72,8 @@ namespace
     struct StateRecord {
         bool selected = false;
         bool current = false;
+        bool hovered = false;
+        bool enabled = true;
         std::uint64_t theme_revision = 0;
     };
 
@@ -108,6 +111,8 @@ namespace
             states[binding.row.value] = StateRecord {
                 .selected = binding.state.selected,
                 .current = binding.state.current,
+                .hovered = binding.state.hovered,
+                .enabled = binding.state.enabled,
                 .theme_revision = binding.state.theme_revision,
             };
         }
@@ -751,4 +756,199 @@ TEST_CASE(
     CHECK(tree->perform_semantics_action(first_id, {semantics::Action::activate}));
     CHECK(harness.list == nullptr);
     CHECK(observed == "list-safe");
+}
+
+TEST_CASE(
+    "ListView tracks ItemState::hovered without redundant rebuilds and clears on leave, scroll and reset",
+    "[list-view][hover]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 100);
+    auto tree = mount(harness.list);
+
+    const auto created_after_mount = harness.delegate->created;
+    const auto updated_after_mount = harness.delegate->updated;
+
+    auto* row2 = harness.list->row_node(row_id(2));
+    auto* row3 = harness.list->row_node(row_id(3));
+    REQUIRE(row2 != nullptr);
+    REQUIRE(row3 != nullptr);
+
+    // 1. Moving into row 2 sets hovered only on row 2 without creating new nodes.
+    const auto row2_center = row2->global_bounds().get_center();
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(row2_center, foundation::NanPoint(1.0F, 0.0F)));
+    CHECK(harness.delegate->states.at(2).hovered);
+    CHECK_FALSE(harness.delegate->states.at(1).hovered);
+    CHECK_FALSE(harness.delegate->states.at(3).hovered);
+    CHECK(harness.delegate->created == created_after_mount);
+    CHECK(harness.delegate->updated == updated_after_mount + 1);
+
+    // 2. Moving within the same row triggers zero redundant delegate updates or rebuilds.
+    const auto updated_on_row2 = harness.delegate->updated;
+    const auto row2_shifted =
+        foundation::NanPoint(row2_center.get_x() + 12.0F, row2_center.get_y());
+    tree->dispatch_mouse_move(
+        scene::MouseMoveEvent(row2_shifted, foundation::NanPoint(12.0F, 0.0F))
+    );
+    CHECK(harness.delegate->states.at(2).hovered);
+    CHECK(harness.delegate->created == created_after_mount);
+    CHECK(harness.delegate->updated == updated_on_row2);
+
+    // 3. Moving to row 3 updates only row 2 (false) and row 3 (true).
+    const auto row3_center = row3->global_bounds().get_center();
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(row3_center, row3_center - row2_shifted));
+    CHECK_FALSE(harness.delegate->states.at(2).hovered);
+    CHECK(harness.delegate->states.at(3).hovered);
+    CHECK(harness.delegate->created == created_after_mount);
+    CHECK(harness.delegate->updated == updated_on_row2 + 2);
+
+    // 4. Leaving the list clears hover.
+    tree->dispatch_mouse_move(
+        scene::MouseMoveEvent(
+            foundation::NanPoint(900.0F, 900.0F),
+            foundation::NanPoint(1.0F, 1.0F)
+        )
+    );
+    CHECK_FALSE(harness.delegate->states.at(3).hovered);
+
+    // 5. Scrolling a hovered row out of the visible window clears hover.
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(row2_center, foundation::NanPoint(1.0F, 0.0F)));
+    REQUIRE(harness.delegate->states.at(2).hovered);
+    harness.list->set_scroll_offset(kRowHeight * 30.0F);
+    harness.list->set_scroll_offset(0.0F);
+    CHECK_FALSE(harness.delegate->states.at(2).hovered);
+
+    // 5b. Wheel scrolling shifts hover to the new row under the pointer.
+    row2 = harness.list->row_node(row_id(2));
+    REQUIRE(row2 != nullptr);
+    const auto wheel_pos = row2->global_bounds().get_center();
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(wheel_pos, foundation::NanPoint(1.0F, 0.0F)));
+    REQUIRE(harness.delegate->states.at(2).hovered);
+    // Scroll down by 20px (row 2 stays visible at y=[12,44); pointer y=48 is now over row 3).
+    tree->dispatch_mouse_wheel(
+        scene::MouseWheelEvent(wheel_pos, foundation::NanPoint(0.0F, -0.5F))
+    );
+    CHECK_FALSE(harness.delegate->states.at(2).hovered);
+    CHECK(harness.delegate->states.at(3).hovered);
+    // Scroll further so row 3 leaves the visible window; pointer y=48+100=148 lands on display row 4 (row_id 5).
+    tree->dispatch_mouse_wheel(
+        scene::MouseWheelEvent(wheel_pos, foundation::NanPoint(0.0F, -2.0F))
+    );
+    CHECK(harness.list->row_node(row_id(3)) == nullptr);
+    CHECK(harness.delegate->states.at(5).hovered);
+
+    // 6. Model reset clears hover even when surviving ids stay in the visible window.
+    harness.list->set_scroll_offset(0.0F);
+    row2 = harness.list->row_node(row_id(2));
+    REQUIRE(row2 != nullptr);
+    tree->dispatch_mouse_move(
+        scene::MouseMoveEvent(row2->global_bounds().get_center(), foundation::NanPoint(1.0F, 0.0F))
+    );
+    REQUIRE(harness.delegate->states.at(2).hovered);
+    model.reset(make_names(20), 1);
+    CHECK_FALSE(harness.delegate->states.at(2).hovered);
+}
+
+TEST_CASE(
+    "ListView disabled state rejects input, clears hover and focus, updates semantics and supports NodeBuilder",
+    "[list-view][disabled][semantics]"
+) {
+    Fixture fixture;
+    TestModel model;
+    model.reset(make_names(40), 1);
+    auto delegate = std::make_shared<TestDelegate>();
+
+    auto list = fixture.ui.make<widget::ListView>(widget::SelectionMode::multiple, kRowHeight)
+                    .disabled(true)
+                    .build();
+    REQUIRE(list->disabled());
+    list->set_delegate(delegate);
+    list->set_model(std::shared_ptr<widget::IRowModel>(&model, [](widget::IRowModel*) {}));
+
+    auto tree = mount(list);
+    auto& list_control = static_cast<scene::NanControl&>(*list);
+    CHECK_FALSE(list_control.is_focusable());
+    CHECK_FALSE(delegate->states.at(1).enabled);
+    CHECK_FALSE(delegate->states.at(1).hovered);
+
+    // Disabled semantics: root and materialized list_item rows report disabled and omit actions.
+    REQUIRE(tree->update_semantics());
+    const auto* list_sem = tree->semantics_tree().find(list->semantics_id());
+    REQUIRE(list_sem != nullptr);
+    CHECK(list_sem->properties.state.disabled);
+    CHECK_FALSE(list_sem->properties.state.focusable);
+    CHECK(list_sem->properties.actions == semantics::Action::none);
+    REQUIRE(list_sem->children.size() == kVisibleRows);
+    CHECK(list_sem->children[0].properties.state.disabled);
+    CHECK(list_sem->children[0].properties.actions == semantics::Action::none);
+    CHECK_FALSE(
+        tree->perform_semantics_action(list_sem->children[0].id, {semantics::Action::activate})
+    );
+
+    // Disabled ignores pointer hover, click, wheel and keyboard.
+    auto* row2 = list->row_node(row_id(2));
+    REQUIRE(row2 != nullptr);
+    const auto row2_center = row2->global_bounds().get_center();
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(row2_center, foundation::NanPoint(1.0F, 0.0F)));
+    CHECK_FALSE(delegate->states.at(2).hovered);
+    click_node(*tree, *row2);
+    CHECK(list->selection().count() == 0);
+    CHECK(tree->focused_node() == nullptr);
+    tree->dispatch_mouse_wheel(
+        scene::MouseWheelEvent(row2_center, foundation::NanPoint(0.0F, -2.0F))
+    );
+    CHECK(list->scroll_offset() == 0.0F);
+
+    // Re-enable: interaction, focus, hover and semantics actions work again.
+    list->set_disabled(false);
+    CHECK_FALSE(list->disabled());
+    CHECK(list_control.is_focusable());
+    CHECK(delegate->states.at(2).enabled);
+
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(row2_center, foundation::NanPoint(1.0F, 0.0F)));
+    CHECK(delegate->states.at(2).hovered);
+    click_node(*tree, *row2);
+    CHECK(list->selection().contains(row_id(2)));
+    CHECK(tree->focused_node() == list.get());
+
+    // Disabling while focused & hovered clears both focus and hover and blocks subsequent keys.
+    int activations = 0;
+    list->set_on_activated([&activations](widget::RowId) { ++activations; });
+    list->set_disabled(true);
+    CHECK(tree->focused_node() == nullptr);
+    CHECK_FALSE(delegate->states.at(2).hovered);
+    CHECK_FALSE(delegate->states.at(2).enabled);
+
+    scene::KeyEvent down(foundation::LogicalKey::down, scene::KeyEvent::Action::press);
+    CHECK_FALSE(list_control.on_input(down));
+    scene::KeyEvent enter(foundation::LogicalKey::enter, scene::KeyEvent::Action::press);
+    CHECK_FALSE(list_control.on_input(enter));
+    CHECK(activations == 0);
+
+    REQUIRE(tree->update_semantics());
+    list_sem = tree->semantics_tree().find(list->semantics_id());
+    REQUIRE(list_sem != nullptr);
+    CHECK(list_sem->properties.state.disabled);
+    CHECK_FALSE(list_sem->properties.state.focused);
+    CHECK(list_sem->properties.actions == semantics::Action::none);
+}
+
+TEST_CASE(
+    "ListView text rows restore selected color after re-enabling",
+    "[list-view][disabled][delegate]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model);
+    harness.list->set_delegate(std::make_shared<widget::TextItemDelegate>());
+    auto tree = mount(harness.list);
+    auto* label = static_cast<widget::Label*>(harness.list->row_node(row_id(1)));
+    REQUIRE(label != nullptr);
+    click_node(*tree, *label);
+    CHECK(label->color_token() == theme::ColorToken::accent_foreground);
+    harness.list->set_disabled(true);
+    CHECK(label->color_token() == theme::ColorToken::muted_foreground);
+    harness.list->set_disabled(false);
+    CHECK(label->color_token() == theme::ColorToken::accent_foreground);
 }

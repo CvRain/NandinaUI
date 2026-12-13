@@ -100,6 +100,10 @@ namespace nandina::widget
         [[nodiscard]] auto activated() const noexcept -> const reactive::Event<RowId>&;
         void set_on_activated(std::function<void(RowId)> callback);
 
+        // ─── 禁用态 ────────────────────────────────────────────────────
+        void set_disabled(bool disabled);
+        [[nodiscard]] auto disabled() const noexcept -> bool;
+
         [[nodiscard]] auto has_pending_notifications() const noexcept -> bool;
 
     protected:
@@ -128,6 +132,9 @@ namespace nandina::widget
         void retain_selection();
         [[nodiscard]] auto item_state_for(RowId row) const -> ItemState;
         void refresh_item_states();
+        void set_hovered_row(std::optional<RowId> row);
+        void refresh_hovered_rows(std::optional<RowId> previous, std::optional<RowId> current);
+        void clear_hover_if_outside_window();
         [[nodiscard]] auto row_at(foundation::NanPoint local) const -> std::optional<RowId>;
         auto handle_key(scene::KeyEvent& key_event) -> bool;
 
@@ -171,6 +178,8 @@ namespace nandina::widget
         std::vector<RowId> ordered_rows_;
         std::unordered_map<RowId, std::size_t> row_index_;
         std::optional<RowId> current_row_;
+        std::optional<RowId> hovered_row_;
+        bool disabled_ = false;
     };
 } // namespace nandina::widget
 

@@ -41,7 +41,7 @@
 | 成员 | 说明 |
 | --- | --- |
 | `ListView::create(ui, selection_mode = SelectionMode::multiple, row_height = 36.0F)` | 工厂入口（必须通过 `std::shared_ptr` 持有） |
-| `ui.make<ListView>(selection_mode = SelectionMode::multiple, row_height = 36.0F)` | 声明式入口（`ComponentTraits<ListView>`）；支持 `.wheel_step(float)` |
+| `ui.make<ListView>(selection_mode = SelectionMode::multiple, row_height = 36.0F)` | 声明式入口（`ComponentTraits<ListView>`）；支持 `.wheel_step(float)`、`.disabled(bool)` |
 | `set_model(std::shared_ptr<IRowModel>)` / `model()` | 绑定或查询行模型（`model()` 返回裸指针；与当前 delegate 的模型类型令牌不匹配时 `set_model` 抛 `std::invalid_argument`） |
 | `set_delegate(std::shared_ptr<IItemDelegate>)` / `delegate()` | 替换或查询行代理（类型不匹配抛 `std::invalid_argument`） |
 | `set_row_height(float)` / `row_height()` | 设置或查询统一行高（非有限或 `<= 0` 抛 `std::invalid_argument`） |
@@ -52,6 +52,7 @@
 | `set_wheel_step(float)` | 滚轮步长（非有限或 `< 0` 抛 `std::invalid_argument`） |
 | `selection_changed()` / `set_on_selection_changed(std::function<void()>)` | 选择变更事件与回调 |
 | `activated()` / `set_on_activated(std::function<void(RowId)>)` | 激活事件（Enter）与回调 |
+| `set_disabled(bool)` / `disabled()` | 设置或查询禁用态（默认 `false`）；禁用时拒绝指针/键盘/语义激活交互并清理 hover 与焦点 |
 | `has_pending_notifications()` | 查询是否存在待处理的模型通知 |
 
 ## 槽位与组合
@@ -75,14 +76,15 @@
 | Enter | 非 repeat 按下且存在当前行时触发 `activated()` |
 | Space | 非 repeat 按下且存在当前行时切换当前行选中态（`selection_.toggle()`） |
 | Up / Down / Home / End / PageUp / PageDown | 移动当前行并滚动入视口；`SelectionMode::single` 同步选中，`multiple` 仅移动焦点游标 |
+| 指针移动 / 离开 | 追踪悬停行并仅对受影响行向 delegate 传入 `ItemState::hovered`（不触发节点重建）；移出控件、滚动脱离视口、模型重置或禁用时清理 |
 | 指针左键 | 聚焦列表并设置当前行；普通点击独占选中，`Ctrl+Click`（多选模式）切换，`Shift+Click` 范围选中 |
-| 滚轮 | 按 `wheel_step`（默认 `40.0F`）纵向滚动；仅当偏移实际变化时消费事件 |
-| disabled 时 | 无内置 `disabled` 状态 |
+| 滚轮 | 按 `wheel_step`（默认 `40.0F`）纵向滚动并同步指针下悬停行；仅当偏移实际变化时消费事件 |
+| disabled 时 | 不可聚焦（`is_focusable() == false`），清理 hover/focus，拒绝指针/键盘/滚轮/语义激活交互，向 delegate 传入 `ItemState::enabled = false` |
 
 ## 无障碍语义
 
-- 根容器：`role = semantics::Role::list`，`state.{focusable, focused}`，`actions = Action::focus`
-- 行包装节点：每个已物化的可见行由内部 `SemanticSlot` 包装为 `semantics::Role::list_item`（按显示顺序排列、占整行边界、不拦截指针命中），暴露 `state.{selected, focused}` 与 `Action::activate`（激活后聚焦并选中该行，且对回调释放宿主安全）
+- 根容器：`role = semantics::Role::list`，`state.{focusable, focused, disabled}`，`actions = disabled() ? Action::none : Action::focus`
+- 行包装节点：每个已物化的可见行由内部 `SemanticSlot` 包装为 `semantics::Role::list_item`（按显示顺序排列、占整行边界、不拦截指针命中），暴露 `state.{selected, focused, disabled}` 与 `disabled() ? Action::none : Action::activate`（可用时激活后聚焦并选中该行，且对回调释放宿主安全）
 - 行节点的 `collection.pos_in_set` 为模型行下标加 1，`collection.set_size` 为 `row_count()`，`collection.level` 为 0。滚动只改变物化窗口，行号和总数按整个模型计算。位置或总数超出 `uint32_t` 范围时，仅超范围的字段记为 0（未知）。
 - 行包装节点不设置 `label` 和 `value`。
 
@@ -90,7 +92,7 @@
 
 ## 主题与覆盖
 
-无独立主题配方（无 `set_theme()` / `set_override()` / `resolved_style()`）。主题变化通过 `ItemState::theme_revision` 转发给行代理；内置 `TextItemDelegate` 消费主题语义色绘制选中与当前行状态。
+无独立主题配方（无 `set_theme()` / `set_override()` / `resolved_style()`）。主题变化通过 `ItemState::theme_revision` 转发给行代理；内置 `TextItemDelegate` 消费主题语义色绘制选中（`accent`）、悬停（`muted`）、禁用（`muted_foreground` 与 `opacity_disabled`）与当前行边框（`ring`）。
 
 ## 常见坑
 
@@ -107,4 +109,4 @@
 ## 已知空白
 
 - 仅支持统一行高（`row_height`），不支持变高行或内置滚动条外观。
-- 无 `disabled` 状态，无横向滚动，`ItemState::hovered` 恒为 `false`。
+- 无横向滚动。
