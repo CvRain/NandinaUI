@@ -11,22 +11,92 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <initializer_list>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace nandina::theme
 {
     namespace
     {
-        [[nodiscard]] auto number(const toml::node& node, std::string_view field) -> float {
-            if (const auto value = node.value<double>()) {
-                return static_cast<float>(*value);
+        void check_keys(
+            const toml::table& table,
+            const std::string& path,
+            std::initializer_list<std::string_view> keys
+        ) {
+            for (const auto& [key, value]: table) {
+                if (!std::ranges::contains(keys, key.str())) {
+                    const auto prefix = path.empty() ? path : path + ".";
+                    throw std::runtime_error(prefix + std::string(key.str()) + ": unknown key");
+                }
             }
-            if (const auto value = node.value<std::int64_t>()) {
-                return static_cast<float>(*value);
-            }
-            throw std::runtime_error(std::string(field) + " must be a number");
+        }
+
+        [[nodiscard]] auto require_table(const toml::node& node, const std::string& path)
+            -> const toml::table& {
+            if (const auto* table = node.as_table())
+                return *table;
+            throw std::runtime_error(path + " must be a table");
+        }
+
+        [[nodiscard]] auto
+        optional_table(const toml::table& table, std::string_view key, const std::string& path)
+            -> const toml::table* {
+            if (const auto* node = table.get(key))
+                return &require_table(*node, path);
+            return nullptr;
+        }
+
+        [[nodiscard]] auto
+        optional_array(const toml::table& table, std::string_view key, const std::string& path)
+            -> const toml::array* {
+            const auto* node = table.get(key);
+            if (!node)
+                return nullptr;
+            if (const auto* array = node->as_array())
+                return array;
+            throw std::runtime_error(path + " must be an array");
+        }
+
+        [[nodiscard]] auto
+        required_string(const toml::table& table, std::string_view key, const std::string& path)
+            -> std::string {
+            if (auto value = table[key].value<std::string>())
+                return std::move(*value);
+            throw std::runtime_error(path + " requires a string");
+        }
+
+        enum class NumberKind { color_component, metric, font_size, opacity };
+
+        [[nodiscard]] auto number(
+            const toml::node& node,
+            std::string_view field,
+            NumberKind kind = NumberKind::color_component
+        ) -> float {
+            double value;
+            if (const auto* integer = node.as_integer())
+                value = static_cast<double>(integer->get());
+            else if (const auto* real = node.as_floating_point())
+                value = real->get();
+            else
+                throw std::runtime_error(std::string(field) + " must be a number");
+
+            if (!std::isfinite(value))
+                throw std::runtime_error(std::string(field) + ": non-finite number");
+            if (std::abs(value) > std::numeric_limits<float>::max())
+                throw std::runtime_error(std::string(field) + ": number outside float range");
+            if (kind != NumberKind::color_component && value < 0.0)
+                throw std::runtime_error(std::string(field) + " must be non-negative");
+            if (kind == NumberKind::opacity && value > 1.0)
+                throw std::runtime_error(std::string(field) + " must be in [0, 1]");
+            const auto result = static_cast<float>(value);
+            if (kind == NumberKind::font_size && result == 0.0F)
+                throw std::runtime_error(std::string(field) + " must be positive");
+            return result;
         }
 
         [[nodiscard]] auto color(const toml::node& node, std::string_view field) -> NanColor {
@@ -79,9 +149,23 @@ namespace nandina::theme
                 {"950", ColorShade::shade_950},
             }};
 
+        [[nodiscard]] auto color_shade(std::string_view name) -> std::optional<ColorShade> {
+            for (const auto& [candidate, shade]: color_shades) {
+                if (candidate == name)
+                    return shade;
+            }
+            return std::nullopt;
+        }
+
         [[nodiscard]] auto parse_color_scale(const toml::table& table, std::string_view field)
             -> NanColorScale {
             NanColorScale scale;
+            for (const auto& [key, value]: table) {
+                if (!color_shade(key.str()))
+                    throw std::runtime_error(
+                        std::string(field) + "." + std::string(key.str()) + ": unknown shade"
+                    );
+            }
             for (const auto& [name, shade]: color_shades) {
                 const auto* node = table.get(name);
                 if (node == nullptr) {
@@ -95,63 +179,37 @@ namespace nandina::theme
             return scale;
         }
 
-        void parse_reference_scale(
-            const toml::table& table,
-            std::string_view name,
-            NanColorScale& scale,
-            std::string_view field
-        ) {
-            if (const auto* values = table[name].as_table()) {
-                scale = parse_color_scale(*values, std::string(field) + "." + std::string(name));
-            }
-        }
-
-        [[nodiscard]] auto parse_reference_palette(const toml::table& table, std::string_view field)
+        [[nodiscard]] auto
+        parse_reference_palette(const toml::table& table, const std::string& field)
             -> NanReferencePalette {
             NanReferencePalette palette;
-            parse_reference_scale(table, "primary", palette.primary, field);
-            parse_reference_scale(table, "secondary", palette.secondary, field);
-            parse_reference_scale(table, "tertiary", palette.tertiary, field);
-            parse_reference_scale(table, "neutral", palette.neutral, field);
-            parse_reference_scale(table, "success", palette.success, field);
-            parse_reference_scale(table, "warning", palette.warning, field);
-            parse_reference_scale(table, "error", palette.error, field);
+            for (const auto& [key, node]: table) {
+                const auto path = field + "." + std::string(key.str());
+                NanColorScale* scale;
+                if (key == "primary")
+                    scale = &palette.primary;
+                else if (key == "secondary")
+                    scale = &palette.secondary;
+                else if (key == "tertiary")
+                    scale = &palette.tertiary;
+                else if (key == "neutral")
+                    scale = &palette.neutral;
+                else if (key == "success")
+                    scale = &palette.success;
+                else if (key == "warning")
+                    scale = &palette.warning;
+                else if (key == "error")
+                    scale = &palette.error;
+                else
+                    throw std::runtime_error(path + ": unknown scale");
+                *scale = parse_color_scale(require_table(node, path), path);
+            }
             return palette;
         }
 
         [[nodiscard]] auto
-        reference_scale(const NanReferencePalette& palette, std::string_view name)
-            -> const NanColorScale* {
-            if (name == "primary")
-                return &palette.primary;
-            if (name == "secondary")
-                return &palette.secondary;
-            if (name == "tertiary")
-                return &palette.tertiary;
-            if (name == "neutral")
-                return &palette.neutral;
-            if (name == "success")
-                return &palette.success;
-            if (name == "warning")
-                return &palette.warning;
-            if (name == "error")
-                return &palette.error;
-            return nullptr;
-        }
-
-        [[nodiscard]] auto color_shade(std::string_view name) -> std::optional<ColorShade> {
-            for (const auto& [candidate, shade]: color_shades) {
-                if (candidate == name)
-                    return shade;
-            }
-            return std::nullopt;
-        }
-
-        [[nodiscard]] auto palette_reference(
-            std::string_view value,
-            const std::map<std::string, NanReferencePalette, std::less<>>& palettes,
-            std::string_view field
-        ) -> std::optional<NanColor> {
+        palette_reference(std::string_view value, const toml::table& root, std::string_view field)
+            -> std::optional<NanColor> {
             constexpr std::string_view prefix = "$palettes.";
             if (!value.starts_with(prefix))
                 return std::nullopt;
@@ -166,65 +224,30 @@ namespace nandina::theme
                     + "\" must include palette, scale, and shade"
                 );
             }
-            const auto found = palettes.find(value.substr(0, first));
-            if (found == palettes.end()) {
+            const auto palette = root["palettes"][value.substr(0, first)];
+            if (!palette) {
                 throw std::runtime_error(
                     std::string(field) + ": palette reference uses an unknown palette \""
                     + std::string(value.substr(0, first)) + "\""
                 );
             }
-            const auto* scale =
-                reference_scale(found->second, value.substr(first + 1, second - first - 1));
-            const auto shade = color_shade(value.substr(second + 1));
-            if (scale == nullptr || !shade) {
+            // Only a declared stop is a valid reference. Missing scales in NanReferencePalette
+            // are default initialized and cannot distinguish absence from a real color.
+            const auto scale = value.substr(first + 1, second - first - 1);
+            const auto shade = value.substr(second + 1);
+            const auto stop = palette[scale][shade];
+            if (!stop || !color_shade(shade)) {
                 throw std::runtime_error(
-                    std::string(field) + ": palette reference uses an unknown scale or shade"
+                    std::string(field)
+                    + ": palette reference uses an unknown scale or shade: " + std::string(original)
                 );
             }
-            return scale->at(*shade);
+            return literal_color(
+                *stop.node(),
+                std::string(field) + " via " + std::string(original.substr(1))
+            );
         }
 
-        void assign_color(
-            const toml::table& table,
-            std::string_view key,
-            NanColor& target,
-            const std::map<std::string, NanReferencePalette, std::less<>>& palettes,
-            std::string_view path
-        ) {
-            const auto* node = table.get(key);
-            if (node == nullptr) {
-                return;
-            }
-            const std::string field = std::string(path) + "." + std::string(key);
-            if (const auto reference = node->value<std::string_view>()) {
-                // Reference forms keep their own semantics; a failed match never falls back
-                // to a named-color literal.
-                if (reference->starts_with("$")) {
-                    const auto resolved = palette_reference(*reference, palettes, field);
-                    if (!resolved) {
-                        throw std::runtime_error(
-                            field + ": unknown color reference \"" + std::string(*reference) + "\""
-                        );
-                    }
-                    target = *resolved;
-                    return;
-                }
-            }
-            target = literal_color(*node, field);
-        }
-
-        void assign_scalar(const toml::table& table, std::string_view key, float& target) {
-            if (const auto* node = table.get(key)) {
-                target = number(*node, key);
-            }
-        }
-
-        /**
-         * 解析 `[themes.<name>.palette]`。
-         *
-         * 只接受 shadcn 规范角色名（`foreground` / `card` / `muted` / `accent` …）；
-         * 旧兼容别名（`on_*` / `outline*` / `focus_ring`）已在 1.0 收口批移除。
-         */
         /// 1.0 收口批移除的旧调色板别名 → 规范名；出现在 styles.toml 时直接报迁移错误。
         [[nodiscard]] auto removed_palette_alias(std::string_view key)
             -> std::optional<std::string_view> {
@@ -259,69 +282,40 @@ namespace nandina::theme
             return std::nullopt;
         }
 
+        [[nodiscard]] auto color_token(std::string_view role_name) -> std::optional<ColorToken>;
+
         void parse_palette(
             const toml::table& table,
             NanColorScheme& palette,
-            const std::map<std::string, NanReferencePalette, std::less<>>& palettes,
+            const toml::table& root,
             std::string_view path
         ) {
+            std::vector<SemanticColorOverride> overrides;
             for (const auto& [key, node]: table) {
-                (void)node;
+                const auto field = std::string(path) + "." + std::string(key.str());
                 if (const auto replacement = removed_palette_alias(key)) {
                     throw std::runtime_error(
-                        std::string(path) + "." + std::string(key)
-                        + " is a removed palette alias; use `" + std::string(*replacement)
+                        field + " is a removed palette alias; use `" + std::string(*replacement)
                         + "` instead"
                     );
                 }
-            }
-            std::vector<SemanticColorOverride> overrides;
-            const auto assign = [&](ColorToken role) {
-                const auto key = color_token_name(role);
-                if (!table.contains(key)) {
-                    return;
+                const auto role = color_token(key.str());
+                if (!role)
+                    throw std::runtime_error(field + ": unknown palette role");
+                if (const auto text = node.value<std::string_view>();
+                    text && text->starts_with("$"))
+                {
+                    const auto resolved = palette_reference(*text, root, field);
+                    if (!resolved)
+                        throw std::runtime_error(
+                            field + ": unknown color reference " + std::string(*text)
+                        );
+                    overrides.push_back({*role, *resolved});
                 }
-                auto value = semantic_color(palette, role);
-                assign_color(table, key, value, palettes, path);
-                overrides.push_back({role, std::move(value)});
-            };
-
-            // Every resolved override shares the C++ validation and commit path.
-            assign(ColorToken::background);
-            assign(ColorToken::foreground);
-            assign(ColorToken::card);
-            assign(ColorToken::card_foreground);
-            assign(ColorToken::popover);
-            assign(ColorToken::popover_foreground);
-            assign(ColorToken::primary);
-            assign(ColorToken::primary_foreground);
-            assign(ColorToken::secondary);
-            assign(ColorToken::secondary_foreground);
-            assign(ColorToken::muted);
-            assign(ColorToken::muted_foreground);
-            assign(ColorToken::accent);
-            assign(ColorToken::accent_foreground);
-            assign(ColorToken::destructive);
-            assign(ColorToken::destructive_foreground);
-            assign(ColorToken::border);
-            assign(ColorToken::input);
-            assign(ColorToken::ring);
-            assign(ColorToken::surface);
-            assign(ColorToken::surface_foreground);
-            assign(ColorToken::surface_variant);
-            assign(ColorToken::surface_variant_foreground);
-            assign(ColorToken::tertiary);
-            assign(ColorToken::tertiary_foreground);
-            assign(ColorToken::success);
-            assign(ColorToken::success_foreground);
-            assign(ColorToken::warning);
-            assign(ColorToken::warning_foreground);
-            assign(ColorToken::error);
-            assign(ColorToken::error_foreground);
-            assign(ColorToken::info);
-            assign(ColorToken::info_foreground);
-            assign(ColorToken::selection);
-
+                else {
+                    overrides.push_back({*role, literal_color(node, field)});
+                }
+            }
             if (const auto result = apply_semantic_colors(palette, overrides); !result) {
                 throw std::runtime_error(
                     std::string(path) + "." + std::string(color_token_name(result.error().role))
@@ -342,40 +336,60 @@ namespace nandina::theme
             return std::nullopt;
         }
 
-        void parse_tokens(const toml::table& table, NanTokens& tokens, std::string_view path) {
-            if (const auto* values = table["spacing"].as_table()) {
-                assign_scalar(*values, "xs", tokens.spacing.xs);
-                assign_scalar(*values, "sm", tokens.spacing.sm);
-                assign_scalar(*values, "md", tokens.spacing.md);
-                assign_scalar(*values, "lg", tokens.spacing.lg);
-                assign_scalar(*values, "xl", tokens.spacing.xl);
-            }
-            if (const auto* values = table["radius"].as_table()) {
-                assign_scalar(*values, "sm", tokens.radius.sm);
-                assign_scalar(*values, "md", tokens.radius.md);
-                assign_scalar(*values, "lg", tokens.radius.lg);
-                assign_scalar(*values, "full", tokens.radius.full);
-            }
-            if (const auto* values = table["border"].as_table()) {
-                assign_scalar(*values, "thin", tokens.border.thin);
-                assign_scalar(*values, "medium", tokens.border.medium);
-                assign_scalar(*values, "focus_ring", tokens.border.focus_ring);
-            }
-            if (const auto* values = table["opacity"].as_table()) {
-                assign_scalar(*values, "disabled", tokens.opacity.disabled);
-                assign_scalar(*values, "hover_overlay", tokens.opacity.hover_overlay);
-                assign_scalar(*values, "pressed_overlay", tokens.opacity.pressed_overlay);
-            }
-            if (const auto* values = table["typography"].as_table()) {
+        void parse_tokens(const toml::table& table, NanTokens& tokens, const std::string& path) {
+            check_keys(table, path, {"spacing", "radius", "border", "opacity", "typography"});
+            using Field = std::pair<std::string_view, float*>;
+            const auto group = [&](const std::string& name, std::initializer_list<Field> fields) {
+                const auto prefix = path + "." + name;
+                const auto* values = optional_table(table, name, prefix);
+                if (!values)
+                    return;
                 for (const auto& [key, node]: *values) {
-                    (void)node;
+                    const auto field = prefix + "." + std::string(key.str());
+                    const auto it = std::ranges::find(fields, key.str(), &Field::first);
+                    if (it == fields.end())
+                        throw std::runtime_error(field + ": unknown token");
+                    const auto kind = name == "opacity" ? NumberKind::opacity : NumberKind::metric;
+                    *it->second = number(node, field, kind);
+                }
+            };
+            group(
+                "spacing",
+                {{"xs", &tokens.spacing.xs},
+                 {"sm", &tokens.spacing.sm},
+                 {"md", &tokens.spacing.md},
+                 {"lg", &tokens.spacing.lg},
+                 {"xl", &tokens.spacing.xl}}
+            );
+            group(
+                "radius",
+                {{"sm", &tokens.radius.sm},
+                 {"md", &tokens.radius.md},
+                 {"lg", &tokens.radius.lg},
+                 {"full", &tokens.radius.full}}
+            );
+            group(
+                "border",
+                {{"thin", &tokens.border.thin},
+                 {"medium", &tokens.border.medium},
+                 {"focus_ring", &tokens.border.focus_ring}}
+            );
+            group(
+                "opacity",
+                {{"disabled", &tokens.opacity.disabled},
+                 {"hover_overlay", &tokens.opacity.hover_overlay},
+                 {"pressed_overlay", &tokens.opacity.pressed_overlay}}
+            );
+            if (const auto* values = optional_table(table, "typography", path + ".typography")) {
+                for (const auto& [key, node]: *values) {
+                    const auto field = path + ".typography." + std::string(key.str());
                     if (const auto role = removed_typography_label_token(key.str())) {
                         throw std::runtime_error(
-                            std::string(path) + ".typography." + std::string(key.str())
-                            + " is a removed typography token; override `roles."
+                            field + " is a removed typography token; override `roles."
                             + std::string(*role) + "` under the theme instead"
                         );
                     }
+                    throw std::runtime_error(field + ": unknown typography token");
                 }
             }
         }
@@ -423,8 +437,22 @@ namespace nandina::theme
             return std::nullopt;
         }
 
-        /// Per-theme semantic role table override:
-        /// `[themes.<name>.roles.<role>]` with optional size/leading/weight/slant fields.
+        [[nodiscard]] auto font_weight(const toml::node& node, const std::string& field) -> int {
+            const auto weight = node.value_exact<std::int64_t>();
+            if (!weight || *weight < 1 || *weight > 1000)
+                throw std::runtime_error(field + " must be an integer in [1, 1000]");
+            return static_cast<int>(*weight);
+        }
+
+        [[nodiscard]] auto font_slant(const toml::node& node, const std::string& field)
+            -> FontSlant {
+            const auto slant = slant_from_name(node.value_or(std::string_view {}));
+            if (!slant)
+                throw std::runtime_error(field + " must be normal, italic, or oblique");
+            return *slant;
+        }
+
+        /// Per-theme semantic role table override.
         void parse_role_overrides(
             const toml::table& table,
             NanTypeScale& scale,
@@ -440,6 +468,7 @@ namespace nandina::theme
                 if (!role) {
                     throw std::runtime_error(role_path + ": unknown typography role");
                 }
+                check_keys(*role_table, role_path, {"size", "leading", "weight", "slant"});
                 auto& style = scale.roles[typography_role_index(*role)];
                 if (const auto value = (*role_table)["size"]) {
                     const auto text = value.value<std::string_view>();
@@ -467,37 +496,14 @@ namespace nandina::theme
                     }
                     style.leading = *leading;
                 }
-                if (const auto value = (*role_table)["weight"]) {
-                    const auto weight = value.value<std::int64_t>();
-                    if (!weight || *weight < 1 || *weight > 1000) {
-                        throw std::runtime_error(
-                            role_path + ".weight must be an integer in [1, 1000]"
-                        );
-                    }
-                    style.font_weight = static_cast<int>(*weight);
-                }
-                if (const auto value = (*role_table)["slant"]) {
-                    const auto text = value.value<std::string_view>();
-                    if (!text) {
-                        throw std::runtime_error(role_path + ".slant must be a string");
-                    }
-                    const auto slant = slant_from_name(*text);
-                    if (!slant) {
-                        throw std::runtime_error(
-                            role_path + ".slant must be normal, italic, or oblique"
-                        );
-                    }
-                    style.slant = *slant;
-                }
+                if (const auto* value = role_table->get("weight"))
+                    style.font_weight = font_weight(*value, role_path + ".weight");
+                if (const auto* value = role_table->get("slant"))
+                    style.slant = font_slant(*value, role_path + ".slant");
             }
         }
 
-        [[nodiscard]] auto color_token(std::string_view value) -> std::optional<ColorToken> {
-            constexpr std::string_view prefix = "$palette.";
-            if (!value.starts_with(prefix)) {
-                return std::nullopt;
-            }
-            const std::string_view role_name = value.substr(prefix.size());
+        [[nodiscard]] auto color_token(std::string_view role_name) -> std::optional<ColorToken> {
             constexpr std::array<ColorToken, 34> all_tokens {{
                 ColorToken::background,
                 ColorToken::foreground,
@@ -602,13 +608,10 @@ namespace nandina::theme
                 // `$palette.*` keeps its semantic-token meaning; other `$...` forms stay
                 // unsupported here rather than being reinterpreted as color names.
                 if (reference->starts_with("$palette.")) {
-                    if (const auto token = color_token(*reference)) {
+                    const auto role = reference->substr(std::string_view("$palette.").size());
+                    if (const auto token = color_token(role))
                         return ThemeColor::token(*token);
-                    }
-                    if (const auto replacement = removed_palette_alias(
-                            reference->substr(std::string_view("$palette.").size())
-                        ))
-                    {
+                    if (const auto replacement = removed_palette_alias(role)) {
                         throw std::runtime_error(
                             std::string(field) + ": \"" + std::string(*reference)
                             + "\" is a removed palette alias; use \"$palette."
@@ -637,8 +640,11 @@ namespace nandina::theme
             return ThemeColor::literal(literal_color(node, field));
         }
 
-        [[nodiscard]] auto theme_scalar(const toml::node& node, std::string_view field)
-            -> ThemeScalar {
+        [[nodiscard]] auto theme_scalar(
+            const toml::node& node,
+            const std::string& field,
+            NumberKind kind = NumberKind::metric
+        ) -> ThemeScalar {
             if (const auto reference = node.value<std::string_view>()) {
                 if (const auto token = scalar_token(*reference)) {
                     return ThemeScalar::token(*token);
@@ -655,33 +661,75 @@ namespace nandina::theme
                         );
                     }
                 }
-                throw std::runtime_error(std::string(field) + " has an unknown scalar token");
+                throw std::runtime_error(
+                    field + ": unknown scalar token " + std::string(*reference)
+                );
             }
-            return ThemeScalar::literal(number(node, field));
+            return ThemeScalar::literal(number(node, field, kind));
         }
 
         template<typename Enum>
         [[nodiscard]] auto required_enum(
             const toml::table& table,
             std::string_view key,
+            const std::string& path,
             const std::map<std::string_view, Enum>& values
         ) -> std::optional<Enum> {
             const auto* node = table.get(key);
             if (node == nullptr)
                 return std::nullopt;
             const auto value = node->value<std::string_view>();
-            if (!value || !values.contains(*value)) {
-                throw std::runtime_error(std::string(key) + " has an unknown value");
+            if (!value)
+                throw std::runtime_error(path + "." + std::string(key) + " must be a string");
+            if (!values.contains(*value)) {
+                throw std::runtime_error(
+                    path + "." + std::string(key) + " has an unknown value: " + std::string(*value)
+                );
             }
             return values.at(*value);
         }
 
-        [[nodiscard]] auto parse_button_rule(const toml::table& table, std::string_view path)
+        template<typename Rule>
+        void parse_rule_fields(
+            const toml::table& table,
+            const std::string& path,
+            Rule& rule,
+            std::initializer_list<std::string_view> handled
+        ) {
+            for (const auto& [key, node]: table) {
+                const auto field = path + "." + std::string(key.str());
+                if (key == "background")
+                    rule.background = theme_color(node, field);
+                else if (key == "foreground")
+                    rule.foreground = theme_color(node, field);
+                else if (key == "border_color")
+                    rule.border_color = theme_color(node, field);
+                else if (key == "focus_ring_color")
+                    rule.focus_ring_color = theme_color(node, field);
+                else if (key == "border_width")
+                    rule.border_width = theme_scalar(node, field);
+                else if (key == "radius")
+                    rule.radius = theme_scalar(node, field);
+                else if (key == "focus_ring_width")
+                    rule.focus_ring_width = theme_scalar(node, field);
+                else if (key == "height")
+                    rule.height = theme_scalar(node, field);
+                else if (key == "padding_x")
+                    rule.padding_x = theme_scalar(node, field);
+                else if (key == "font_size")
+                    rule.font_size = theme_scalar(node, field, NumberKind::font_size);
+                else if (!std::ranges::contains(handled, key.str()))
+                    throw std::runtime_error(field + ": unknown rule field");
+            }
+        }
+
+        [[nodiscard]] auto parse_button_rule(const toml::table& table, const std::string& path)
             -> ButtonStyleRule {
             ButtonStyleRule rule;
             rule.selector.tone = required_enum(
                 table,
                 "tone",
+                path,
                 std::map<std::string_view, ButtonTone> {
                     {"primary", ButtonTone::primary},
                     {"secondary", ButtonTone::secondary},
@@ -692,6 +740,7 @@ namespace nandina::theme
             rule.selector.treatment = required_enum(
                 table,
                 "treatment",
+                path,
                 std::map<std::string_view, ButtonTreatment> {
                     {"filled", ButtonTreatment::filled},
                     {"tonal", ButtonTreatment::tonal},
@@ -703,6 +752,7 @@ namespace nandina::theme
             rule.selector.size = required_enum(
                 table,
                 "size",
+                path,
                 std::map<std::string_view, ButtonSize> {
                     {"small", ButtonSize::small},
                     {"medium", ButtonSize::medium},
@@ -712,6 +762,7 @@ namespace nandina::theme
             rule.selector.state = required_enum(
                 table,
                 "state",
+                path,
                 std::map<std::string_view, ButtonVisualState> {
                     {"normal", ButtonVisualState::normal},
                     {"hovered", ButtonVisualState::hovered},
@@ -721,36 +772,17 @@ namespace nandina::theme
                 }
             );
 
-            if (const auto* value = table.get("background"))
-                rule.background = theme_color(*value, std::string(path) + ".background");
-            if (const auto* value = table.get("foreground"))
-                rule.foreground = theme_color(*value, std::string(path) + ".foreground");
-            if (const auto* value = table.get("border_color"))
-                rule.border_color = theme_color(*value, std::string(path) + ".border_color");
-            if (const auto* value = table.get("focus_ring_color"))
-                rule.focus_ring_color =
-                    theme_color(*value, std::string(path) + ".focus_ring_color");
-            if (const auto* value = table.get("border_width"))
-                rule.border_width = theme_scalar(*value, "border_width");
-            if (const auto* value = table.get("radius"))
-                rule.radius = theme_scalar(*value, "radius");
-            if (const auto* value = table.get("focus_ring_width"))
-                rule.focus_ring_width = theme_scalar(*value, "focus_ring_width");
-            if (const auto* value = table.get("height"))
-                rule.height = theme_scalar(*value, "height");
-            if (const auto* value = table.get("padding_x"))
-                rule.padding_x = theme_scalar(*value, "padding_x");
-            if (const auto* value = table.get("font_size"))
-                rule.font_size = theme_scalar(*value, "font_size");
+            parse_rule_fields(table, path, rule, {"tone", "treatment", "size", "state"});
             return rule;
         }
 
-        [[nodiscard]] auto parse_text_field_rule(const toml::table& table, std::string_view path)
+        [[nodiscard]] auto parse_text_field_rule(const toml::table& table, const std::string& path)
             -> TextFieldStyleRule {
             TextFieldStyleRule rule;
             rule.state = required_enum(
                 table,
                 "state",
+                path,
                 std::map<std::string_view, TextFieldVisualState> {
                     {"normal", TextFieldVisualState::normal},
                     {"hovered", TextFieldVisualState::hovered},
@@ -760,76 +792,86 @@ namespace nandina::theme
                     {"read_only", TextFieldVisualState::read_only},
                 }
             );
-            if (const auto* value = table.get("background"))
-                rule.background = theme_color(*value, std::string(path) + ".background");
-            if (const auto* value = table.get("foreground"))
-                rule.foreground = theme_color(*value, std::string(path) + ".foreground");
             if (const auto* value = table.get("placeholder"))
-                rule.placeholder = theme_color(*value, std::string(path) + ".placeholder");
-            if (const auto* value = table.get("border_color"))
-                rule.border_color = theme_color(*value, std::string(path) + ".border_color");
-            if (const auto* value = table.get("focus_ring_color"))
-                rule.focus_ring_color =
-                    theme_color(*value, std::string(path) + ".focus_ring_color");
+                rule.placeholder = theme_color(*value, path + ".placeholder");
             if (const auto* value = table.get("selection"))
-                rule.selection = theme_color(*value, std::string(path) + ".selection");
-            if (const auto* value = table.get("border_width"))
-                rule.border_width = theme_scalar(*value, "border_width");
-            if (const auto* value = table.get("radius"))
-                rule.radius = theme_scalar(*value, "radius");
-            if (const auto* value = table.get("focus_ring_width"))
-                rule.focus_ring_width = theme_scalar(*value, "focus_ring_width");
-            if (const auto* value = table.get("height"))
-                rule.height = theme_scalar(*value, "height");
-            if (const auto* value = table.get("padding_x"))
-                rule.padding_x = theme_scalar(*value, "padding_x");
-            if (const auto* value = table.get("font_size"))
-                rule.font_size = theme_scalar(*value, "font_size");
+                rule.selection = theme_color(*value, path + ".selection");
+            parse_rule_fields(table, path, rule, {"state", "placeholder", "selection"});
             return rule;
         }
 
-        [[nodiscard]] auto parse_font_family(const toml::table& table) -> FontFamilyDeclaration {
-            const auto name = table["name"].value<std::string>();
-            if (!name)
-                throw std::runtime_error("font family requires name");
-            FontFamilyDeclaration declaration {.family = resource::ResourceKey(*name)};
-            declaration.is_default = table["default"].value_or(false);
-            if (const auto* fallbacks = table["fallbacks"].as_array()) {
-                for (const auto& node: *fallbacks) {
-                    const auto fallback = node.value<std::string>();
-                    if (!fallback)
-                        throw std::runtime_error("font fallback must be a string");
-                    declaration.fallbacks.emplace_back(*fallback);
+        [[nodiscard]] auto
+        resource_key(const toml::node_view<const toml::node> node, const std::string& path)
+            -> resource::ResourceKey {
+            const auto text = node.value<std::string_view>();
+            if (!text)
+                throw std::runtime_error(path + " requires a resource key string");
+            auto key = resource::ResourceKey::parse(*text);
+            if (!key)
+                throw std::runtime_error(path + ": invalid resource key");
+            return std::move(*key);
+        }
+
+        [[nodiscard]] auto parse_font_family(const toml::table& table, const std::string& path)
+            -> FontFamilyDeclaration {
+            check_keys(table, path, {"name", "default", "fallbacks", "faces"});
+            FontFamilyDeclaration declaration {
+                .family = resource_key(table["name"], path + ".name")
+            };
+            if (const auto* node = table.get("default")) {
+                const auto value = node->value_exact<bool>();
+                if (!value)
+                    throw std::runtime_error(path + ".default must be a boolean");
+                declaration.is_default = *value;
+            }
+            if (const auto* fallbacks = optional_array(table, "fallbacks", path + ".fallbacks")) {
+                for (std::size_t i = 0; i < fallbacks->size(); ++i) {
+                    declaration.fallbacks.push_back(resource_key(
+                        toml::node_view {(*fallbacks)[i]},
+                        path + ".fallbacks[" + std::to_string(i) + "]"
+                    ));
                 }
             }
-            const auto* faces = table["faces"].as_array();
-            if (faces == nullptr || faces->empty()) {
-                throw std::runtime_error("font family requires at least one face");
-            }
+            const auto* faces = optional_array(table, "faces", path + ".faces");
+            if (!faces || faces->empty())
+                throw std::runtime_error(path + ".faces requires at least one face");
             for (const auto& node: *faces) {
-                const auto* face = node.as_table();
-                if (face == nullptr)
-                    throw std::runtime_error("font face must be a table");
-                const auto resource = (*face)["resource"].value<std::string>();
-                if (!resource)
-                    throw std::runtime_error("font face requires resource");
-                theme::FontSlant slant = theme::FontSlant::normal;
-                if (const auto value = (*face)["slant"].value<std::string_view>()) {
-                    if (*value == "italic")
-                        slant = theme::FontSlant::italic;
-                    else if (*value == "oblique")
-                        slant = theme::FontSlant::oblique;
-                    else if (*value != "normal")
-                        throw std::runtime_error("unknown font slant");
+                const auto prefix =
+                    path + ".faces[" + std::to_string(declaration.faces.size()) + "]";
+                const auto& face = require_table(node, prefix);
+                check_keys(face, prefix, {"resource", "face_index", "weight", "slant"});
+                FontFaceDeclaration entry {
+                    .resource = resource_key(face["resource"], prefix + ".resource")
+                };
+                if (const auto* index = face.get("face_index")) {
+                    const auto value = index->value_exact<std::int64_t>();
+                    if (!value || !std::in_range<std::uint32_t>(*value))
+                        throw std::runtime_error(prefix + ".face_index must be a uint32 integer");
+                    entry.face_index = static_cast<std::uint32_t>(*value);
                 }
-                declaration.faces.push_back({
-                    .resource = resource::ResourceKey(*resource),
-                    .face_index = static_cast<std::uint32_t>((*face)["face_index"].value_or(0)),
-                    .weight = static_cast<int>((*face)["weight"].value_or(400)),
-                    .slant = slant,
-                });
+                if (const auto* weight = face.get("weight"))
+                    entry.weight = font_weight(*weight, prefix + ".weight");
+                if (const auto* slant = face.get("slant"))
+                    entry.slant = font_slant(*slant, prefix + ".slant");
+                declaration.faces.push_back(std::move(entry));
             }
             return declaration;
+        }
+
+        template<typename Parse>
+        void parse_array(
+            const toml::table& table,
+            std::string_view key,
+            const std::string& path,
+            Parse parse
+        ) {
+            if (const auto* values = optional_array(table, key, path)) {
+                std::size_t index = 0;
+                for (const auto& node: *values) {
+                    const auto item = path + "[" + std::to_string(index++) + "]";
+                    parse(require_table(node, item), item);
+                }
+            }
         }
     } // namespace
 
@@ -869,8 +911,8 @@ namespace nandina::theme
             auto result = ThemeSchemeId::parse(text);
             if (!result) {
                 return std::unexpected(
-                    "styles theme alias cannot form an ID: " + std::string(name) + ": "
-                    + describe(result.error())
+                    "themes." + std::string(name)
+                    + ": cannot form a scheme ID: " + describe(result.error())
                 );
             }
             return std::move(*result);
@@ -880,8 +922,8 @@ namespace nandina::theme
             auto result = ThemeFamilyId::parse("styles:" + encoded(name));
             if (!result) {
                 return std::unexpected(
-                    "styles family alias cannot form an ID: " + std::string(name) + ": "
-                    + describe(result.error())
+                    "theme_families." + std::string(name)
+                    + ": cannot form a family ID: " + describe(result.error())
                 );
             }
             return std::move(*result);
@@ -940,9 +982,7 @@ namespace nandina::theme
                 );
             }
             else {
-                return std::unexpected(
-                    "styles family references an unknown theme: " + std::string(name)
-                );
+                return std::unexpected("unknown theme: " + std::string(name));
             }
             const auto* scheme = staged.find(id);
             if (!scheme) {
@@ -971,11 +1011,10 @@ namespace nandina::theme
                     appearance == ColorAppearance::light ? pair.light_theme : pair.dark_theme;
                 auto member = resolve(alias, appearance);
                 auto member_id = scheme_key(alias, appearance, name);
-                if (!member) {
-                    return std::unexpected(member.error());
-                }
-                if (!member_id) {
-                    return std::unexpected(member_id.error());
+                if (!member || !member_id) {
+                    const auto slot = appearance == ColorAppearance::light ? "light" : "dark";
+                    const auto& reason = !member ? member.error() : member_id.error();
+                    return std::unexpected("theme_families." + name + "." + slot + ": " + reason);
                 }
                 member->id = std::move(*member_id);
                 member->family = *id;
@@ -989,9 +1028,7 @@ namespace nandina::theme
         if (!active_family.empty()) {
             const auto family = document.theme_families.find(active_family);
             if (family == document.theme_families.end()) {
-                return std::unexpected(
-                    "styles document selects an unknown theme family: " + active_family
-                );
+                return std::unexpected("active_family: unknown theme family: " + active_family);
             }
             auto light =
                 scheme_key(family->second.light_theme, ColorAppearance::light, active_family);
@@ -1005,7 +1042,7 @@ namespace nandina::theme
             const auto& active_theme = document.active_theme;
             auto scheme = resolve(active_theme, ColorAppearance::light);
             if (!scheme) {
-                return std::unexpected("styles document selects an unknown theme: " + active_theme);
+                return std::unexpected("active_theme: " + scheme.error());
             }
             selected = FixedThemeSelection {scheme->id};
         }
@@ -1032,6 +1069,8 @@ namespace nandina::theme
                 std::make_move_iterator(check->end())
             );
         }
+        // The caller can edit the document after apply, including before a failed reimport.
+        auto style = std::make_shared<const NanStyle>(*document.style);
         if (register_fonts) {
             if (auto result = register_fonts(); !result) {
                 return result;
@@ -1040,7 +1079,7 @@ namespace nandina::theme
         if (!upserted_ids.empty()) {
             manager.shadow_contrast_diagnostics_ = std::move(shadow_diagnostics);
         }
-        manager.commit_catalog(std::move(staged), false, std::nullopt, document.style);
+        manager.commit_catalog(std::move(staged), false, std::nullopt, std::move(style));
         return {};
     }
 
@@ -1049,107 +1088,102 @@ namespace nandina::theme
         try {
             const auto root = toml::parse(source, source_name);
             StyleDocument document;
-            document.active_theme = root["active_theme"].value_or(std::string("default"));
-            document.active_family = root["active_family"].value_or(std::string {});
-            if (const auto appearance = root["appearance"].value<std::string_view>()) {
-                if (*appearance == "system")
-                    document.preference = ThemePreference::system;
-                else if (*appearance == "light")
+            check_keys(
+                root,
+                "",
+                {"active_theme",
+                 "active_family",
+                 "appearance",
+                 "palettes",
+                 "themes",
+                 "theme_families",
+                 "styles",
+                 "fonts"}
+            );
+            if (root.contains("active_theme"))
+                document.active_theme = required_string(root, "active_theme", "active_theme");
+            if (root.contains("active_family"))
+                document.active_family = required_string(root, "active_family", "active_family");
+            if (root.contains("appearance")) {
+                const auto appearance = required_string(root, "appearance", "appearance");
+                if (appearance == "light")
                     document.preference = ThemePreference::light;
-                else if (*appearance == "dark")
+                else if (appearance == "dark")
                     document.preference = ThemePreference::dark;
-                else
+                else if (appearance != "system")
                     throw std::runtime_error("appearance must be system, light, or dark");
             }
-            if (const auto* palettes = root["palettes"].as_table()) {
-                for (const auto& [name, node]: *palettes) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr)
-                        throw std::runtime_error("reference palette must be a table");
-                    document.reference_palettes.emplace(
-                        std::string(name.str()),
-                        parse_reference_palette(*table, "palettes." + std::string(name.str()))
-                    );
-                }
-            }
-            if (const auto* themes = root["themes"].as_table()) {
+            if (const auto* themes = optional_table(root, "themes", "themes")) {
                 for (const auto& [name, node]: *themes) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr)
-                        throw std::runtime_error("theme must be a table");
+                    const auto path = "themes." + std::string(name.str());
+                    const auto& table = require_table(node, path);
+                    check_keys(table, path, {"palette", "tokens", "roles"});
                     auto value = default_theme();
-                    if (const auto* palette = (*table)["palette"].as_table()) {
-                        parse_palette(
-                            *palette,
-                            value.palette,
-                            document.reference_palettes,
-                            "themes." + std::string(name.str()) + ".palette"
-                        );
-                    }
-                    if (const auto* tokens = (*table)["tokens"].as_table()) {
-                        parse_tokens(
-                            *tokens,
-                            value.tokens,
-                            "themes." + std::string(name.str()) + ".tokens"
-                        );
-                    }
-                    if (const auto* roles = (*table)["roles"].as_table()) {
+                    if (const auto* palette = optional_table(table, "palette", path + ".palette"))
+                        parse_palette(*palette, value.palette, root, path + ".palette");
+                    if (const auto* tokens = optional_table(table, "tokens", path + ".tokens"))
+                        parse_tokens(*tokens, value.tokens, path + ".tokens");
+                    if (const auto* roles = optional_table(table, "roles", path + ".roles"))
                         parse_role_overrides(
                             *roles,
                             value.tokens.typography.scale,
-                            "themes." + std::string(name.str()) + ".roles"
+                            path + ".roles"
                         );
-                    }
                     document.themes.emplace(std::string(name.str()), std::move(value));
                 }
             }
-            if (const auto* families = root["theme_families"].as_table()) {
-                for (const auto& [name, node]: *families) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr)
-                        throw std::runtime_error("theme family must be a table");
-                    const auto light = (*table)["light"].value<std::string>();
-                    const auto dark = (*table)["dark"].value<std::string>();
-                    if (!light || !dark)
-                        throw std::runtime_error("theme family requires light and dark variants");
-                    document.theme_families.emplace(
+            if (const auto* palettes = optional_table(root, "palettes", "palettes")) {
+                for (const auto& [name, node]: *palettes) {
+                    const auto path = "palettes." + std::string(name.str());
+                    document.reference_palettes.emplace(
                         std::string(name.str()),
-                        StyleThemePair {.light_theme = *light, .dark_theme = *dark}
+                        parse_reference_palette(require_table(node, path), path)
                     );
                 }
             }
-            if (const auto* rules = root["styles"]["button"].as_array()) {
-                for (const auto& node: *rules) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr)
-                        throw std::runtime_error("button rule must be a table");
-                    document.style->add_button_rule(parse_button_rule(
-                        *table,
-                        "styles.button[" + std::to_string(document.style->button_rules().size())
-                            + "]"
-                    ));
+            if (const auto* families = optional_table(root, "theme_families", "theme_families")) {
+                for (const auto& [name, node]: *families) {
+                    const auto path = "theme_families." + std::string(name.str());
+                    const auto& table = require_table(node, path);
+                    check_keys(table, path, {"light", "dark"});
+                    document.theme_families.emplace(
+                        std::string(name.str()),
+                        StyleThemePair {
+                            .light_theme = required_string(table, "light", path + ".light"),
+                            .dark_theme = required_string(table, "dark", path + ".dark")
+                        }
+                    );
                 }
             }
-            if (const auto* rules = root["styles"]["text_field"].as_array()) {
-                for (const auto& node: *rules) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr) {
-                        throw std::runtime_error("text_field rule must be a table");
+            if (const auto* styles = optional_table(root, "styles", "styles")) {
+                check_keys(*styles, "styles", {"button", "text_field"});
+                parse_array(
+                    *styles,
+                    "button",
+                    "styles.button",
+                    [&](const auto& rule, const auto& path) {
+                        document.style->add_button_rule(parse_button_rule(rule, path));
                     }
-                    document.style->add_text_field_rule(parse_text_field_rule(
-                        *table,
-                        "styles.text_field["
-                            + std::to_string(document.style->text_field_rules().size()) + "]"
-                    ));
-                }
+                );
+                parse_array(
+                    *styles,
+                    "text_field",
+                    "styles.text_field",
+                    [&](const auto& rule, const auto& path) {
+                        document.style->add_text_field_rule(parse_text_field_rule(rule, path));
+                    }
+                );
             }
-            if (const auto* families = root["fonts"]["family"].as_array()) {
-                for (const auto& node: *families) {
-                    const auto* table = node.as_table();
-                    if (table == nullptr)
-                        throw std::runtime_error("font family must be a table");
-                    document.font_families.push_back(parse_font_family(*table));
-                }
+            if (const auto* fonts = optional_table(root, "fonts", "fonts")) {
+                check_keys(*fonts, "fonts", {"family"});
+                parse_array(
+                    *fonts,
+                    "family",
+                    "fonts.family",
+                    [&](const auto& family, const auto& path) {
+                        document.font_families.push_back(parse_font_family(family, path));
+                    }
+                );
             }
             return document;
         }
