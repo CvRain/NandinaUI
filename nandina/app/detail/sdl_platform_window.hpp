@@ -134,6 +134,8 @@ namespace nandina::app::detail
     private:
         /// 逻辑（作者/布局）单位到 SDL 原生窗口坐标的内容缩放；`high_dpi=false` 时恒为 1。
         [[nodiscard]] auto content_scale() const noexcept -> float;
+        /// 查询当前窗口实时的内容缩放（不修改缓存，用于检测缩放变更是否已先于事件到达）。
+        [[nodiscard]] auto query_content_scale() const noexcept -> float;
         /// 依据当前窗口的 display scale / pixel density 重算内容缩放、渲染 scale 与输入区比例。
         void refresh_content_scale();
         /// 把渲染器 scale 设为物理像素 / 逻辑单位（1× 模式下恒为 1）。

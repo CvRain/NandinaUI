@@ -1088,3 +1088,56 @@ TEST_CASE(
     CHECK(zero_swapchain.copy_height == 0U);
     CHECK_FALSE(zero_swapchain.clear_uncovered_margin);
 }
+
+TEST_CASE(
+    "SDL text input service deduplicates identical caret rectangles and refreshes on scale or session change",
+    "[sdl][input][text][caret][dedup]"
+) {
+    PlatformInputFixture fixture;
+    auto* window = SDL_GetWindowFromID(fixture.window_id);
+    app::detail::SdlTextInputService service(window);
+    const scene::TextInputSession first {.id = 31};
+    REQUIRE(service.begin_session({.session = first}) == scene::TextInputRequestResult::accepted);
+
+    const scene::TextInputArea area {
+        .caret = foundation::NanRect::from_xywh(20.0F, 30.0F, 2.0F, 18.0F),
+        .window = foundation::NanRect::from_xywh(0.0F, 0.0F, 400.0F, 300.0F),
+    };
+    REQUIRE(service.update_caret_area(first, area) == scene::TextInputRequestResult::accepted);
+    SDL_Rect rect {};
+    REQUIRE(SDL_GetTextInputArea(window, &rect, nullptr));
+    CHECK(rect.x == 20);
+    CHECK(rect.y == 30);
+    CHECK(rect.w == 2);
+    CHECK(rect.h == 18);
+
+    // Overwrite SDL's rect directly to prove an unchanged update is deduplicated rather than
+    // hammering Win32 IMM/TSF every frame.
+    const SDL_Rect sentinel {.x = 99, .y = 99, .w = 9, .h = 9};
+    REQUIRE(SDL_SetTextInputArea(window, &sentinel, 0));
+    REQUIRE(service.update_caret_area(first, area) == scene::TextInputRequestResult::accepted);
+    REQUIRE(SDL_GetTextInputArea(window, &rect, nullptr));
+    CHECK(rect.x == 99);
+    CHECK(rect.y == 99);
+
+    // Changing content scale produces a different native rectangle and must immediately re-send.
+    service.set_window_scale(2.0F);
+    REQUIRE(service.update_caret_area(first, area) == scene::TextInputRequestResult::accepted);
+    REQUIRE(SDL_GetTextInputArea(window, &rect, nullptr));
+    CHECK(rect.x == 40);
+    CHECK(rect.y == 60);
+    CHECK(rect.w == 4);
+    CHECK(rect.h == 36);
+
+    // A new session must reset deduplication even when the caret rectangle matches the previous
+    // session's last rectangle.
+    service.end_session(first, scene::TextInputEndReason::focus_lost);
+    const scene::TextInputSession second {.id = 32};
+    REQUIRE(service.begin_session({.session = second}) == scene::TextInputRequestResult::accepted);
+    REQUIRE(SDL_SetTextInputArea(window, &sentinel, 0));
+    REQUIRE(service.update_caret_area(second, area) == scene::TextInputRequestResult::accepted);
+    REQUIRE(SDL_GetTextInputArea(window, &rect, nullptr));
+    CHECK(rect.x == 40);
+    CHECK(rect.y == 60);
+    service.end_session(second, scene::TextInputEndReason::focus_lost);
+}

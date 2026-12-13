@@ -94,6 +94,7 @@ namespace nandina::app::detail
             return scene::TextInputRequestResult::unavailable;
         }
         active_session_ = request.session;
+        last_sent_rect_.reset();
         return scene::TextInputRequestResult::accepted;
     }
 
@@ -129,8 +130,17 @@ namespace nandina::app::detail
             static_cast<int>(right - left),
             static_cast<int>(bottom - top)
         };
-        return SDL_SetTextInputArea(window_, &rect, 0) ? scene::TextInputRequestResult::accepted
-                                                       : scene::TextInputRequestResult::rejected;
+        if (last_sent_rect_.has_value() && last_sent_rect_->x == rect.x
+            && last_sent_rect_->y == rect.y && last_sent_rect_->w == rect.w
+            && last_sent_rect_->h == rect.h)
+        {
+            return scene::TextInputRequestResult::accepted;
+        }
+        if (!SDL_SetTextInputArea(window_, &rect, 0)) {
+            return scene::TextInputRequestResult::rejected;
+        }
+        last_sent_rect_ = rect;
+        return scene::TextInputRequestResult::accepted;
     }
 
     auto SdlTextInputService::request_keyboard_visibility(
@@ -150,6 +160,7 @@ namespace nandina::app::detail
         SDL_StopTextInput(window_);
         (void)SDL_SetTextInputArea(window_, nullptr, 0);
         active_session_ = {};
+        last_sent_rect_.reset();
     }
 
     void SdlTextInputService::set_sink(scene::ITextInputSessionSink* sink) noexcept {

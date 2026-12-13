@@ -530,9 +530,20 @@ namespace nandina::app::detail
         // nullptr)` + 显式 `SDL_TEXTUREACCESS_TARGET` 离屏帧目标），避免 SDL 内置
         // `GPU_RenderPresent` 在缩放帧先把上一尺寸 `backbuffer` 线性拉伸到新尺寸 swapchain、提交后
         // 才重建 `backbuffer` 造成的固定组件抽搐；同时允许在连续缩放期临时切到 `MAILBOX` 消除
-        // Wayland `wp_fifo_v1` 队列积压。无窗口表面（如 dummy 驱动）上 `ClaimWindow` 失败则退回
-        // 默认 2D 渲染器。
+        // Wayland `wp_fifo_v1` 队列积压。按平台原生着色器格式选择 GPU 后端（Windows 优先 D3D12/
+        // DXIL，失败回落 SPIR-V；macOS 用 Metal；Linux 用 Vulkan/SPIR-V），避免 Windows 强绑
+        // Vulkan 触发跨屏缩放 `VK_ERROR_DEVICE_LOST` 或无 Vulkan ICD 时丢失 SDF。无窗口表面（如
+        // dummy 驱动）上 `ClaimWindow` 失败则退回默认 2D 渲染器。
+#if defined(_WIN32)
+        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, nullptr);
+        if (gpu_device_ == nullptr) {
+            gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
+        }
+#elif defined(__APPLE__)
+        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_METAL, false, nullptr);
+#else
         gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan");
+#endif
         if (gpu_device_ != nullptr) {
             if (SDL_ClaimWindowForGPUDevice(gpu_device_, window_)) {
                 gpu_swapchain_claimed_ = true;
@@ -676,6 +687,8 @@ namespace nandina::app::detail
         ready_ = true;
 
         const auto* renderer_name = SDL_GetRendererName(renderer_);
+        const auto* gpu_driver =
+            gpu_device_ != nullptr ? SDL_GetGPUDeviceDriver(gpu_device_) : nullptr;
         int native_width = 0;
         int native_height = 0;
         int pixel_width = 0;
@@ -684,7 +697,7 @@ namespace nandina::app::detail
         (void)SDL_GetWindowSizeInPixels(window_, &pixel_width, &pixel_height);
         SDL_Log(
             "SdlPlatformWindow: ready %dx%d logical (%dx%d native, %dx%d pixels), "
-            "content_scale=%.2f renderer=%s",
+            "content_scale=%.2f renderer=%s gpu_driver=%s",
             config.width,
             config.height,
             native_width,
@@ -692,7 +705,8 @@ namespace nandina::app::detail
             pixel_width,
             pixel_height,
             content_scale(),
-            renderer_name != nullptr ? renderer_name : "unknown"
+            renderer_name != nullptr ? renderer_name : "unknown",
+            gpu_driver != nullptr ? gpu_driver : "none"
         );
 
         // OS 偏好来源：SDL3 原生系统亮暗外观（事件驱动，Linux/Windows 通用）叠加平台无障碍
@@ -767,15 +781,19 @@ namespace nandina::app::detail
         return content_scale_ > 0.0F ? content_scale_ : 1.0F;
     }
 
-    void SdlPlatformWindow::refresh_content_scale() {
-        float scale = 1.0F;
-        if (high_dpi_ && window_ != nullptr) {
-            // display_scale = 物理像素 / 原生窗口坐标；pixel_density = framebuffer 像素 /
-            // 原生窗口坐标。二者之比才是 OS 内容缩放（Windows 175% -> 1.75，Retina -> 1.0）。
-            const float display_scale = SDL_GetWindowDisplayScale(window_);
-            const float pixel_density = SDL_GetWindowPixelDensity(window_);
-            scale = app::content_scale_from_display(display_scale, pixel_density);
+    auto SdlPlatformWindow::query_content_scale() const noexcept -> float {
+        if (!high_dpi_ || window_ == nullptr) {
+            return 1.0F;
         }
+        // display_scale = 物理像素 / 原生窗口坐标；pixel_density = framebuffer 像素 /
+        // 原生窗口坐标。二者之比才是 OS 内容缩放（Windows 175% -> 1.75，Retina -> 1.0）。
+        const float display_scale = SDL_GetWindowDisplayScale(window_);
+        const float pixel_density = SDL_GetWindowPixelDensity(window_);
+        return app::content_scale_from_display(display_scale, pixel_density);
+    }
+
+    void SdlPlatformWindow::refresh_content_scale() {
+        const float scale = query_content_scale();
         content_scale_ = scale;
         apply_render_scale();
         if (text_input_service_) {
@@ -809,6 +827,14 @@ namespace nandina::app::detail
         if (window_ == nullptr || !high_dpi_) {
             return;
         }
+        // 最大化/全屏/最小化窗口的几何由 OS 托管，跨屏 DPI 变更时不得强行改写其窗口尺寸。
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window_);
+        if ((flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED)) != 0) {
+            return;
+        }
+        if (!logical_size_.is_valid()) {
+            return;
+        }
         const auto native = app::window_size_from_logical_size(logical_size_, content_scale_);
         const int width = static_cast<int>(std::lround(native.get_width()));
         const int height = static_cast<int>(std::lround(native.get_height()));
@@ -827,6 +853,15 @@ namespace nandina::app::detail
                 height,
                 SDL_GetError()
             );
+            return;
+        }
+        // Windows 跨屏 DPI 切换时，首次 `SDL_SetWindowSize` 可能在 `GetDpiForWindow` / 非客户区
+        // 边框尚未同步前按旧 DPI 计算外框，导致客户区出现 ±(新旧边框差) 像素偏差（实测 100%↔200%
+        // 偏差 ±10×32 px）。若同步后客户区未达目标，再补调一次即可按新 DPI 精确收敛。
+        if (SDL_GetWindowSize(window_, &current_width, &current_height)
+            && (current_width != width || current_height != height))
+        {
+            (void)SDL_SetWindowSize(window_, width, height);
         }
     }
 
@@ -834,9 +869,9 @@ namespace nandina::app::detail
         if (window_ == nullptr) {
             return;
         }
-        // 最大化/全屏由 OS 管理，不主动改位置。
+        // 最大化/全屏/最小化由 OS 管理，不主动改位置。
         const SDL_WindowFlags flags = SDL_GetWindowFlags(window_);
-        if ((flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN)) != 0) {
+        if ((flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED)) != 0) {
             return;
         }
         const SDL_DisplayID display = SDL_GetDisplayForWindow(window_);
@@ -937,11 +972,18 @@ namespace nandina::app::detail
     }
 
     void SdlPlatformWindow::remember_logical_size_from_window() {
+        if (window_ == nullptr) {
+            return;
+        }
+        // 最大化/全屏/最小化不覆盖作者/还原态的逻辑尺寸，避免还原或跨屏时把最大化尺寸当成
+        // 正常窗口尺寸按新 DPI 再次放大。
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window_);
+        if ((flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED)) != 0) {
+            return;
+        }
         int width = 0;
         int height = 0;
-        if (window_ == nullptr || !SDL_GetWindowSize(window_, &width, &height) || width <= 0
-            || height <= 0)
-        {
+        if (!SDL_GetWindowSize(window_, &width, &height) || width <= 0 || height <= 0) {
             return;
         }
         logical_size_ = app::logical_size_from_window_size(
@@ -1018,6 +1060,7 @@ namespace nandina::app::detail
             return;
         }
 
+        bool scale_changed_this_poll = false;
         SDL_Event event {};
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
@@ -1046,8 +1089,21 @@ namespace nandina::app::detail
                     }
                     break;
 
+                case SDL_EVENT_WINDOW_RESTORED:
+                    if (event.window.windowID == SDL_GetWindowID(window_)) {
+                        // 最大化状态下跨屏切换 DPI 后再还原时，Windows 可能恢复旧 DPI 的像素尺寸
+                        // 或残留边框差值；按已保存的逻辑尺寸重新对齐并夹入当前显示器可用区域。
+                        refresh_content_scale();
+                        apply_logical_window_size();
+                        ensure_window_visible();
+                        scale_changed_this_poll = true;
+                        last_resize_ns_ = SDL_GetTicksNS();
+                    }
+                    break;
+
                 case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
                     if (event.window.windowID == SDL_GetWindowID(window_)) {
+                        scale_changed_this_poll = true;
                         handle_display_scale_changed();
                         last_resize_ns_ = SDL_GetTicksNS();
                     }
@@ -1056,7 +1112,17 @@ namespace nandina::app::detail
                 case SDL_EVENT_WINDOW_RESIZED:
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     if (event.window.windowID == SDL_GetWindowID(window_)) {
-                        remember_logical_size_from_window();
+                        // Windows 跨屏或从最大化还原到不同 DPI 显示器时，RESIZED/PIXEL_SIZE_CHANGED
+                        // 常先于或同批伴随 DISPLAY_SCALE_CHANGED 到达（且可能携带非客户区边框
+                        // 变化或旧缩放下的瞬态尺寸）。若实时内容缩放已变化或本帧已处理缩放切换，
+                        // 不得用该瞬态尺寸覆盖逻辑尺寸。
+                        if (query_content_scale() != content_scale()) {
+                            scale_changed_this_poll = true;
+                            handle_display_scale_changed();
+                        }
+                        else if (!scale_changed_this_poll) {
+                            remember_logical_size_from_window();
+                        }
                         last_resize_ns_ = SDL_GetTicksNS();
                     }
                     break;
@@ -1184,12 +1250,15 @@ namespace nandina::app::detail
         }
 
         // 指针位置与修饰键每帧都要给（不只是变化时）。有 motion 事件就用最近一次位置，
-        // 否则退回 `SDL_GetMouseState`（窗口刚建好、鼠标还没动过的那一帧）。
+        // 否则退回 `SDL_GetMouseState`（窗口刚建好、鼠标还没动过的那一帧），同样折回逻辑坐标。
         float queried_x = 0.0F;
         float queried_y = 0.0F;
         static_cast<void>(SDL_GetMouseState(&queried_x, &queried_y));
+        const float pointer_scale = content_scale();
         out.has_pointer = true;
-        out.pointer = has_pointer_ ? pointer_ : foundation::NanPoint(queried_x, queried_y);
+        out.pointer = has_pointer_
+            ? pointer_
+            : foundation::NanPoint(queried_x / pointer_scale, queried_y / pointer_scale);
         // 帧级状态与事件快照不同：保留 SDL 当前状态，不能反向覆盖排队事件的快照。
         out.modifiers = translate_modifiers(SDL_GetModState());
         out.window_active = window_active_;
