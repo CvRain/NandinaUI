@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <stdexcept>
 
 namespace nandina::physics2d
@@ -528,6 +529,9 @@ namespace nandina::physics2d
             return nullptr;
         }
         const auto* body = static_cast<PhysicsBody2D*>(b2Body_GetUserData(b2Shape_GetBody(id)));
+        if (body == nullptr) {
+            return nullptr;
+        }
         for (const auto& shape: body->shapes_) {
             if (shape->raw_id_ == raw_shape_id) {
                 return shape;
@@ -560,16 +564,29 @@ namespace nandina::physics2d
             b2AABB bounds;
             bool test_point;
             std::vector<std::shared_ptr<PhysicsShape2D>> shapes;
+            std::exception_ptr error;
         };
-        Query query {*this, {to_b2_vec(*this, lower), to_b2_vec(*this, upper)}, test_point, {}};
-        auto collect = [](b2ShapeId id, void* context) {
+        Query query {
+            *this,
+            {to_b2_vec(*this, lower), to_b2_vec(*this, upper)},
+            test_point,
+            {},
+            nullptr,
+        };
+        auto collect = [](b2ShapeId id, void* context) -> bool {
             auto& q = *static_cast<Query*>(context);
-            const bool hit = q.test_point ? b2Shape_TestPoint(id, q.bounds.lowerBound)
-                                          : b2AABB_Overlaps(q.bounds, shape_bounds(id));
-            if (hit) {
-                q.shapes.push_back(q.world.find_shape(pack_shape_id(id)));
+            try {
+                const bool hit = q.test_point ? b2Shape_TestPoint(id, q.bounds.lowerBound)
+                                              : b2AABB_Overlaps(q.bounds, shape_bounds(id));
+                if (hit) {
+                    q.shapes.push_back(q.world.find_shape(pack_shape_id(id)));
+                }
+                return true;
             }
-            return true;
+            catch (...) {
+                q.error = std::current_exception();
+                return false;
+            }
         };
         b2World_OverlapAABB(
             unpack_world_id(raw_world_id_),
@@ -578,6 +595,9 @@ namespace nandina::physics2d
             collect,
             &query
         );
+        if (query.error) {
+            std::rethrow_exception(query.error);
+        }
         return std::move(query.shapes);
     }
 
@@ -614,19 +634,29 @@ namespace nandina::physics2d
         struct Query {
             const PhysicsWorld2D& world;
             std::vector<PhysicsRaycastHit> hits;
+            std::exception_ptr error;
         };
-        Query query {*this, {}};
-        auto collect =
-            [](b2ShapeId id, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
-                if (fraction == 0.0F) {
-                    return -1.0F;
-                }
-                auto& q = *static_cast<Query*>(context);
+        Query query {*this, {}, nullptr};
+        auto collect = [](b2ShapeId id,
+                          b2Vec2 point,
+                          b2Vec2 normal,
+                          float fraction,
+                          void* context) {
+            if (fraction == 0.0F) {
+                return -1.0F;
+            }
+            auto& q = *static_cast<Query*>(context);
+            try {
                 q.hits.push_back(
                     ray_hit(q.world, q.world.find_shape(pack_shape_id(id)), point, normal, fraction)
                 );
                 return 1.0F;
-            };
+            }
+            catch (...) {
+                q.error = std::current_exception();
+                return 0.0F;
+            }
+        };
         b2World_CastRay(
             unpack_world_id(raw_world_id_),
             ray.origin,
@@ -635,6 +665,9 @@ namespace nandina::physics2d
             collect,
             &query
         );
+        if (query.error) {
+            std::rethrow_exception(query.error);
+        }
         std::ranges::sort(query.hits, {}, &PhysicsRaycastHit::fraction);
         return std::move(query.hits);
     }
@@ -684,10 +717,13 @@ namespace nandina::physics2d
 
     void PhysicsWorld2D::flush_pending_destroys() {
         // 先销毁显式排队的关节，再由刚体销毁其余关联关节。
-        for (auto* joint: pending_joint_destroys_) {
-            destroy_joint(*joint);
-        }
+        auto joints = std::move(pending_joint_destroys_);
         pending_joint_destroys_.clear();
+        for (auto* joint: joints) {
+            if (joint != nullptr) {
+                destroy_joint(*joint);
+            }
+        }
         auto shapes = std::move(pending_shape_destroys_);
         pending_shape_destroys_.clear();
         for (auto* shape: shapes) {
@@ -842,8 +878,16 @@ namespace nandina::physics2d
         if (!def.enable_spring) {
             joint.hertz = 0.0F;
         }
-        if (joint.enableLimit && joint.minLength == joint.maxLength) {
-            joint.length = joint.minLength;
+        // Box2D clamps distance joint minLength to B2_LINEAR_SLOP (0.005 m * lengthUnitsPerMeter)
+        // while keeping maxLength against the unclamped minLength; clamp both so sub-slop limits
+        // cannot invert minLength > maxLength and silently disable limits.
+        if (joint.enableLimit) {
+            const float linear_slop = 0.005F * b2GetLengthUnitsPerMeter();
+            joint.minLength = std::max(joint.minLength, linear_slop);
+            joint.maxLength = std::max(joint.maxLength, linear_slop);
+            if (joint.minLength == joint.maxLength) {
+                joint.length = joint.minLength;
+            }
         }
         joint.collideConnected = def.collide_connected;
         const auto id = b2CreateDistanceJoint(unpack_world_id(raw_world_id_), &joint);
@@ -914,9 +958,12 @@ namespace nandina::physics2d
             }
             return;
         }
-        b2DestroyJoint(b2LoadJointId(joint.raw_id_));
+        if (joint.valid()) {
+            b2DestroyJoint(b2LoadJointId(joint.raw_id_));
+        }
         joint.invalidate();
-        std::erase_if(joints_, [&joint](const auto& owned) { return owned.get() == &joint; });
+        const auto* target = &joint;
+        std::erase_if(joints_, [target](const auto& owned) { return owned.get() == target; });
     }
 
     auto PhysicsWorld2D::joint_count() const noexcept -> std::size_t {

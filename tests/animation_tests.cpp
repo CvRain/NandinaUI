@@ -2400,3 +2400,85 @@ TEST_CASE("a running clip may remove the scene root", "[animation][group][regres
     CHECK(tree.animation_host().active_count() == 0);
     CHECK(probe->a.value() == 1.0F);
 }
+
+TEST_CASE(
+    "reentrant track removal during advance still ticks and marks remaining tracks dirty",
+    "[animation][host][regression]"
+) {
+    scene::NanSceneTree tree;
+    auto root = std::make_shared<scene::NanControl>();
+    auto first = std::make_shared<GroupProbe>();
+    auto second = std::make_shared<GroupProbe>();
+    root->add_child(first);
+    root->add_child(second);
+    tree.set_root(root);
+
+    const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+    first->a.set_behavior(linear);
+    tree.animation_host().set_target(*first, first->a, 1.0F, scene::DirtyFlags::paint);
+
+    auto clip =
+        scene::AnimationGroup::clip(*second, second->a, 1.0F, linear, scene::DirtyFlags::paint);
+    clip.tick = [&, tick = clip.tick](float dt) {
+        const bool changed = tick(dt);
+        if (dt > 0.0F && first->is_inside_tree()) {
+            // Removes the earlier track at index 0 while index 1 is ticking.
+            root->remove_and_delete(*first);
+        }
+        return changed;
+    };
+    tree.animation_host().run(*second, scene::AnimationGroup::parallel({clip}));
+    second->clear_dirty(scene::DirtyFlags::paint);
+
+    tree.advance_animations(0.5F);
+    CHECK_FALSE(first->is_inside_tree());
+    CHECK(second->a.value() == Catch::Approx(0.5F));
+    CHECK(second->is_dirty(scene::DirtyFlags::paint));
+    CHECK(tree.animation_host().active_count() == 1);
+
+    tree.advance_animations(0.5F);
+    CHECK(second->a.value() == Catch::Approx(1.0F));
+    CHECK(tree.animation_host().active_count() == 0);
+}
+
+TEST_CASE(
+    "stagger clip detaching owner during start does not double-start or tick after finish",
+    "[animation][group][regression]"
+) {
+    scene::NanSceneTree tree;
+    auto root = std::make_shared<scene::NanControl>();
+    auto probe = std::make_shared<GroupProbe>();
+    root->add_child(probe);
+    tree.set_root(root);
+
+    const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+    int second_starts = 0;
+    int first_ticks_after_detach = 0;
+    bool detached = false;
+
+    auto clip_a =
+        scene::AnimationGroup::clip(*probe, probe->a, 1.0F, linear, scene::DirtyFlags::paint);
+    clip_a.tick = [&, tick = clip_a.tick](float dt) {
+        if (detached) {
+            ++first_ticks_after_detach;
+        }
+        return tick(dt);
+    };
+
+    auto clip_b =
+        scene::AnimationGroup::clip(*probe, probe->b, 2.0F, linear, scene::DirtyFlags::paint);
+    clip_b.start = [&, start = clip_b.start]() mutable {
+        ++second_starts;
+        start();
+        detached = true;
+        root->remove_and_delete(*probe);
+    };
+
+    tree.animation_host().run(*probe, scene::AnimationGroup::stagger({clip_a, clip_b}, 0.5F));
+    tree.advance_animations(0.5F);
+    CHECK(second_starts == 1);
+    CHECK(first_ticks_after_detach == 0);
+    CHECK(probe->a.value() == Catch::Approx(1.0F));
+    CHECK(probe->b.value() == Catch::Approx(2.0F));
+    CHECK(tree.animation_host().active_count() == 0);
+}

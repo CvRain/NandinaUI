@@ -583,8 +583,13 @@ namespace nandina::scene
         }
         on_exit_tree();
         on_theme_context_removed();
-        for (auto& child: children_) {
-            child->_propagate_exit_tree();
+        // Snapshot children before walking so sibling removal/insertion in on_exit_tree()
+        // cannot invalidate iteration over children_.
+        const auto snapshot = children_;
+        for (const auto& child: snapshot) {
+            if (child != nullptr && child->tree_ != nullptr) {
+                child->_propagate_exit_tree();
+            }
         }
         tree_ = nullptr;
         ready_state_ = ReadyState::pending;

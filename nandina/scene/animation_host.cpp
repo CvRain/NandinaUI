@@ -20,32 +20,41 @@ namespace nandina::scene
         if (!std::isfinite(dt) || dt <= 0.0F) {
             return;
         }
-        for (std::size_t index = 0; index < tracks_.size();) {
-            const auto owner = tracks_[index].owner.lock();
+        std::vector<std::uint64_t> active_ids;
+        active_ids.reserve(tracks_.size());
+        for (const auto& track: tracks_) {
+            active_ids.push_back(track.id);
+        }
+        for (const auto track_id: active_ids) {
+            const auto found = std::ranges::find(tracks_, track_id, &Track::id);
+            if (found == tracks_.end()) {
+                continue;
+            }
+            const auto owner = found->owner.lock();
             auto* node = owner != nullptr ? owner->as_node2d() : nullptr;
             if (node == nullptr || node->get_tree() != tree_) {
-                auto track = std::move(tracks_[index]);
-                tracks_.erase(tracks_.begin() + static_cast<std::ptrdiff_t>(index));
+                auto track = std::move(*found);
+                tracks_.erase(found);
                 if (owner != nullptr) {
                     track.finish();
                 }
                 continue;
             }
 
-            // A clip can remove its owner and cancel this track during tick.
-            const auto identity = tracks_[index].identity;
-            const auto result = tracks_[index].tick(dt);
-            if (index >= tracks_.size() || tracks_[index].identity != identity) {
+            // Copy tick/dirty_flags out before invoking: callbacks can cancel tracks or append
+            // new tracks (reallocating tracks_), which would invalidate references into tracks_.
+            const auto tick = found->tick;
+            const auto dirty_flags = found->dirty_flags;
+            const auto result = tick(dt);
+            const auto after = std::ranges::find(tracks_, track_id, &Track::id);
+            if (after == tracks_.end()) {
                 continue;
             }
             if (result.changed) {
-                node->mark_dirty(tracks_[index].dirty_flags);
+                node->mark_dirty(dirty_flags);
             }
-            if (result.active) {
-                ++index;
-            }
-            else {
-                tracks_.erase(tracks_.begin() + static_cast<std::ptrdiff_t>(index));
+            if (!result.active) {
+                tracks_.erase(after);
             }
         }
     }
@@ -141,6 +150,7 @@ namespace nandina::scene
         const auto existing =
             std::ranges::find(tracks_, identity, [](const Track& track) { return track.identity; });
         if (existing != tracks_.end()) {
+            existing->id = next_track_id_++;
             existing->owner = std::move(owner);
             existing->tick = std::move(tick);
             existing->finish = std::move(finish);
@@ -150,6 +160,7 @@ namespace nandina::scene
         }
         tracks_.push_back(
             Track {
+                .id = next_track_id_++,
                 .owner = std::move(owner),
                 .identity = identity,
                 .tick = std::move(tick),
@@ -167,18 +178,22 @@ namespace nandina::scene
     }
 
     void AnimationHost::cancel_conflicting(const void* identity) noexcept {
-        const auto found = std::ranges::find_if(tracks_, [identity](const Track& track) {
-            return track.identity == identity || std::ranges::contains(track.conflicts, identity);
+        // Detach all matching tracks before finish callbacks can re-enter cancellation.
+        // Ordinary retargeting keeps its current value; group tracks finish with owner pinned.
+        std::vector<Track> pending;
+        std::erase_if(tracks_, [&](Track& track) {
+            if (track.identity == identity || std::ranges::contains(track.conflicts, identity)) {
+                pending.push_back(std::move(track));
+                return true;
+            }
+            return false;
         });
-        if (found == tracks_.end()) {
-            return;
-        }
-        // Remove the sole scheduler before finish can re-enter owner cancellation.
-        // Ordinary retargeting keeps its current value.
-        auto track = std::move(*found);
-        tracks_.erase(found);
-        if (track.identity != identity) {
-            track.finish();
+        for (const auto& track: pending) {
+            if (track.identity != identity) {
+                if (const auto keep_alive = track.owner.lock(); keep_alive != nullptr) {
+                    track.finish();
+                }
+            }
         }
     }
 

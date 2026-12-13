@@ -213,7 +213,9 @@ namespace nandina::scene
             const auto& sizing = node->size_spec();
             for (const auto& target: spec.targets()) {
                 if (target && needs_extent(target->line, horizontal)
-                    && (target->parent || target->identity->node.lock().get() == this))
+                    && (target->parent
+                        || (target->identity != nullptr
+                            && target->identity->node.lock().get() == this)))
                 {
                     return true;
                 }

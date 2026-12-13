@@ -729,3 +729,42 @@ TEST_CASE(
     CHECK_THROWS_AS(world.create_weld_joint(*a, *b, p), std::logic_error);
     CHECK(world.joint_count() == 0);
 }
+
+TEST_CASE(
+    "Distance joint handles equal limits and sub-slop limits without inverting bounds",
+    "[physics2d][joint][regression]"
+) {
+    PhysicsWorld2D world({.gravity = NanPoint(0, 0), .pixels_per_meter = 100.0F});
+    const auto anchor = world.create_body({.type = PhysicsBodyType::static_body});
+    const auto mover = unit_box(world, NanPoint(100, 0));
+
+    // Sub-slop max_length (0.25 px < 0.5 px B2_LINEAR_SLOP) must clamp both bounds cleanly
+    // instead of inverting minLength > maxLength inside Box2D.
+    const auto tight = world.create_distance_joint(
+        *anchor,
+        *mover,
+        NanPoint(0, 0),
+        NanPoint(100, 0),
+        {.min_length = 0.0F, .max_length = 0.25F}
+    );
+    REQUIRE(tight->valid());
+    mover->set_linear_velocity(NanPoint(200, 0));
+    world.step(0.1F);
+    CHECK(mover->position().get_x() < 50.0F);
+    world.destroy_joint(*tight);
+    CHECK_FALSE(tight->valid());
+
+    // Equal min/max limits pin distance cleanly.
+    const auto fixed_mover = unit_box(world, NanPoint(80, 0));
+    const auto pinned = world.create_distance_joint(
+        *anchor,
+        *fixed_mover,
+        NanPoint(0, 0),
+        NanPoint(80, 0),
+        {.min_length = 80.0F, .max_length = 80.0F}
+    );
+    REQUIRE(pinned->valid());
+    fixed_mover->set_linear_velocity(NanPoint(300, 0));
+    world.step(0.1F);
+    CHECK(fixed_mover->position().get_x() == Catch::Approx(80.0F).margin(2.0F));
+}

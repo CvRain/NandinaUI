@@ -267,12 +267,16 @@ namespace nandina::scene
     }
 
     auto NanSceneTree::set_root(std::shared_ptr<NanNode2D> root) -> void {
-        if (root_) {
-            _release_subtree_input(*root_);
+        // Detach root_ before callbacks run so reentrant set_root() cannot double-exit old_root.
+        auto old_root = std::exchange(root_, nullptr);
+        if (old_root) {
+            _release_subtree_input(*old_root);
+            old_root->_propagate_exit_tree();
         }
-
         if (root_) {
-            root_->_propagate_exit_tree();
+            auto reentrant_root = std::exchange(root_, nullptr);
+            _release_subtree_input(*reentrant_root);
+            reentrant_root->_propagate_exit_tree();
         }
 
         delete_queue_.clear();
@@ -1440,7 +1444,14 @@ namespace nandina::scene
             return;
         }
 
+        const auto gen = ++hover_transition_gen_;
+        const bool suppress_old_leave = (old_hover != nullptr && old_hover == pending_hover_enter_);
+        if (suppress_old_leave) {
+            pending_hover_enter_ = nullptr;
+        }
+
         hovered_node_ = weak_2d(next_hover);
+        pending_hover_enter_ = next_hover;
 
         const auto old_chain = build_chain(old_hover);
         const auto new_chain = build_chain(next_hover);
@@ -1454,14 +1465,22 @@ namespace nandina::scene
 
         const auto* common_ancestor = (old_idx < old_chain.size()) ? old_chain[old_idx] : nullptr;
 
-        if (old_hover) {
+        if (old_hover && !suppress_old_leave) {
             MouseLeaveEvent leave_event(screen_pos);
             _bubble_input(old_hover, leave_event, common_ancestor);
         }
 
-        if (next_hover && hovered_node() == next_hover) {
-            MouseEnterEvent enter_event(screen_pos);
-            _bubble_input(next_hover, enter_event, common_ancestor);
+        if (hover_transition_gen_ == gen) {
+            pending_hover_enter_ = nullptr;
+            if (next_hover && hovered_node() == next_hover) {
+                if (!_input_enabled_for(next_hover)) {
+                    hovered_node_.reset();
+                }
+                else {
+                    MouseEnterEvent enter_event(screen_pos);
+                    _bubble_input(next_hover, enter_event, common_ancestor);
+                }
+            }
         }
     }
 
@@ -1471,7 +1490,14 @@ namespace nandina::scene
             return;
         }
 
+        const auto gen = ++focus_transition_gen_;
+        const bool suppress_old_leave = (old_focus != nullptr && old_focus == pending_focus_enter_);
+        if (suppress_old_leave) {
+            pending_focus_enter_ = nullptr;
+        }
+
         focused_node_ = weak_2d(next_focus);
+        pending_focus_enter_ = next_focus;
 
         const auto old_chain = build_chain(old_focus);
         const auto new_chain = build_chain(next_focus);
@@ -1485,14 +1511,22 @@ namespace nandina::scene
 
         const auto* common_ancestor = (old_idx < old_chain.size()) ? old_chain[old_idx] : nullptr;
 
-        if (old_focus) {
+        if (old_focus && !suppress_old_leave) {
             FocusLeaveEvent leave_event;
             _bubble_input(old_focus, leave_event, common_ancestor);
         }
 
-        if (next_focus && focused_node() == next_focus) {
-            FocusEnterEvent enter_event;
-            _bubble_input(next_focus, enter_event, common_ancestor);
+        if (focus_transition_gen_ == gen) {
+            pending_focus_enter_ = nullptr;
+            if (next_focus && focused_node() == next_focus) {
+                if (!_input_enabled_for(next_focus) || !next_focus->is_focusable()) {
+                    focused_node_.reset();
+                }
+                else {
+                    FocusEnterEvent enter_event;
+                    _bubble_input(next_focus, enter_event, common_ancestor);
+                }
+            }
         }
         mark_semantics_dirty();
         _refresh_focus_hint();
@@ -1584,9 +1618,9 @@ namespace nandina::scene
                 parent->remove_and_delete(*node);
             }
             else if (node == root_.get()) {
-                _release_subtree_input(*node);
-                root_->_propagate_exit_tree();
-                root_.reset();
+                auto old_root = std::exchange(root_, nullptr);
+                _release_subtree_input(*old_root);
+                old_root->_propagate_exit_tree();
             }
         }
 

@@ -10,6 +10,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -95,6 +96,7 @@ namespace nandina::scene
         };
 
         struct Track {
+            std::uint64_t id = 0;
             std::weak_ptr<scene::NanNode> owner;
             const void* identity = nullptr;
             std::function<TickResult(float)> tick;
@@ -119,6 +121,7 @@ namespace nandina::scene
 
         NanSceneTree* tree_;
         std::vector<Track> tracks_;
+        std::uint64_t next_track_id_ = 1;
     };
 } // namespace nandina::scene
 

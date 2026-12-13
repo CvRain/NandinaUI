@@ -75,7 +75,15 @@ namespace nandina::widget
             if (overflow() == text::TextOverflow::ellipsis && measured_text_height() > height()) {
                 const auto world =
                     render::world_bounds_from_local(context.world_transform(), local_rect());
-                auto clip = context.clip().push(world);
+                const float overhang =
+                    context.logical_to_screen(text::glyph_overhang_allowance(laid_out_font_size()));
+                const auto clip_rect = foundation::NanRect::from_xywh(
+                    world.get_left(),
+                    world.get_top(),
+                    world.get_width() + overhang,
+                    world.get_height()
+                );
+                auto clip = context.clip().push(clip_rect);
                 draw_in(context, world);
                 return;
             }
@@ -85,23 +93,28 @@ namespace nandina::widget
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override {
-            if (overflow() != text::TextOverflow::ellipsis
-                || !std::isfinite(constraints.max_height))
+            if (overflow() != text::TextOverflow::ellipsis || !std::isfinite(constraints.max_height)
+                || parent() == nullptr || parent()->child_count() == 0 || footer_ == nullptr)
             {
                 return Text::on_measure(constraints);
             }
             // AlertDialog always installs title, description and action row in that order.
-            const auto* header = parent()->get_child(0)->as_control();
-            const float header_height = header->measured_size().get_height();
+            const auto* header_node = parent()->get_child(0);
+            const auto* header =
+                header_node != nullptr && header_node != this ? header_node->as_control() : nullptr;
+            const float header_height =
+                header != nullptr ? header->measured_size().get_height() : 0.0F;
             const float footer_height = footer_->measure_layout(constraints).get_height();
             const float gaps = header_height > 0.0F ? 2.0F * gap_ : gap_;
             const float used = 2.0F * padding_y_ + header_height + gaps + footer_height;
             const float available = std::max(0.0F, constraints.max_height - used);
             if (available == 0.0F) {
+                set_size(foundation::NanSize::zero());
                 return foundation::NanSize::zero();
             }
-            // Avoid losing an exact-fit line to rounding after subtracting the chrome.
-            constexpr float kHeightTolerance = 1.0e-3F;
+            // Avoid losing an exact-fit line to rounding after subtracting the chrome, while
+            // staying strictly below scene::layout_size_epsilon (0.001F) to prevent size ping-pong.
+            constexpr float kHeightTolerance = 5.0e-4F;
             constraints.max_height = available + kHeightTolerance;
             const auto measured = Text::on_measure(constraints);
             return foundation::NanSize(

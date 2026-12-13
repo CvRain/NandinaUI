@@ -1,5 +1,7 @@
 #include "overlay_host.hpp"
 
+#include "scene_tree.hpp"
+
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
@@ -170,7 +172,26 @@ namespace nandina::scene
                 .parent = options.parent,
             }
         );
-        overlay_surface_->add_child(std::move(overlay));
+        if (auto* tree = overlay_surface_->get_tree();
+            tree != nullptr && tree->defers_tree_mutation())
+        {
+            auto weak_host = self_;
+            auto weak_surface = std::weak_ptr<NanNode>(overlay_surface_);
+            tree->defer_tree_mutation(
+                [weak_host, weak_surface, id, pending = std::move(overlay)]() mutable {
+                    const auto host = weak_host.lock();
+                    const auto surface = weak_surface.lock();
+                    if (host != nullptr && surface != nullptr && host->contains(id)
+                        && pending->parent() == nullptr)
+                    {
+                        surface->add_child(std::move(pending));
+                    }
+                }
+            );
+        }
+        else {
+            overlay_surface_->add_child(std::move(overlay));
+        }
         update_input_mode();
 
         OverlayHandle handle {std::static_pointer_cast<OverlayHost>(shared_from_this()), id};
@@ -256,17 +277,16 @@ namespace nandina::scene
             reason == OverlayCloseReason::owner ? OverlayCloseReason::parent : reason
         );
 
-        // found 可能因为在上面关闭后代时被 erase 而失效，重新查找一次。
+        // found 可能因为在上面关闭后代时被重入关闭或扩容而失效，重新查找并确认仍处于打开态。
         const auto current = std::ranges::find(entries_, id, &Entry::id);
-        if (current == entries_.end()) {
+        if (current == entries_.end() || current->close_reason != OverlayCloseReason::none) {
             return false;
         }
         auto overlay = current->control.lock();
         // 条目保留（只标记原因）：句柄据此查询关闭原因，且 id 永不复用。
         current->close_reason = reason;
         current->control.reset();
-        // A pending add and its removal must be queued in the same order.
-        if (overlay != nullptr) {
+        if (overlay != nullptr && overlay->parent() == overlay_surface_.get()) {
             overlay_surface_->remove_and_delete(*overlay);
         }
         update_input_mode();
@@ -279,7 +299,9 @@ namespace nandina::scene
         // by index and include new children before detaching their parent.
         std::size_t closed = 0;
         for (std::size_t i = 0; i < entries_.size(); ++i) {
-            if (entries_[i].parent == id && close(entries_[i].id, reason)) {
+            if (entries_[i].close_reason == OverlayCloseReason::none && entries_[i].parent == id
+                && close(entries_[i].id, reason))
+            {
                 ++closed;
             }
         }
