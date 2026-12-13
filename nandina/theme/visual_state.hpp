@@ -194,7 +194,7 @@ namespace nandina::theme
         disabled,
     };
 
-    /** ProgressBar 交互状态（确定性进度条：非交互，仅 normal / disabled）。 */
+    /** ProgressBar 交互状态（两种进度模式共用 normal / disabled）。 */
     enum class ProgressBarVisualState : std::uint8_t {
         normal,
         disabled,
