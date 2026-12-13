@@ -147,6 +147,19 @@ namespace nandina::widget
         void handle_activate(std::string_view id);
         /// 指针进入 submenu 条目时打开子层；进入普通条目时收起现有子层。
         void handle_hover(std::string_view id);
+        /// 指针移动悬停：若已打开子菜单且指针沿安全三角斜向移向子菜单，则暂缓切换/关闭。
+        /// 返回 true 表示立即更新悬停高亮，false 表示在安全三角宽限期内暂缓。
+        [[nodiscard]] auto
+        handle_pointer_hover(int index, std::string_view id, foundation::NanPoint screen_pos)
+            -> bool;
+        void cancel_pending_submenu_hover();
+        void clear_submenu_safe_state();
+        void commit_pending_submenu_hover();
+        [[nodiscard]] auto submenu_panel_bounds() const -> foundation::NanRect;
+        [[nodiscard]] auto should_defer_submenu_switch(
+            foundation::NanPoint screen_pos,
+            bool& progressing_toward_submenu
+        ) const -> bool;
         void sync_submenu_items();
         /// 从任意深度关闭最外层菜单，交由浮层父子关系递归清理所有子层。
         void close_menu_tree();
@@ -170,6 +183,11 @@ namespace nandina::widget
         std::shared_ptr<DropdownMenu> submenu_;
         std::weak_ptr<scene::OverlayHost> overlay_service_;
         std::string submenu_parent_id_;
+        std::optional<foundation::NanPoint> submenu_safe_origin_;
+        std::optional<foundation::NanPoint> submenu_safe_last_pos_;
+        std::string pending_hover_id_;
+        int pending_hover_index_ = -1;
+        float pending_hover_elapsed_ = 0.0F;
         DropdownMenu* parent_menu_ = nullptr;
         bool nested_ = false;
         MenuSelection selection_;

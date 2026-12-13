@@ -47,6 +47,44 @@ namespace nandina::widget
         constexpr float kIndicatorGap = 8.0F;
         /// submenu 尾部指示（右向 chevron）的臂长。
         constexpr float kArrowArm = 4.0F;
+        /// 子菜单安全三角宽限时长（秒）：斜向穿过相邻条目时暂缓切换/关闭，停留超时则提交。
+        constexpr float kSubmenuSafeGraceSeconds = 0.28F;
+        /// 安全三角内允许的微小回撤抖动容差（逻辑像素）；明显反向移离子菜单时立即切换。
+        constexpr float kSubmenuSafeBacktrackTolerance = 2.0F;
+
+        [[nodiscard]] auto point_in_submenu_safe_triangle(
+            const foundation::NanPoint point,
+            const foundation::NanPoint origin,
+            const foundation::NanRect& parent_rect,
+            const foundation::NanRect& submenu_rect,
+            bool& submenu_on_right
+        ) -> bool {
+            if (!std::isfinite(point.get_x()) || !std::isfinite(point.get_y())
+                || !std::isfinite(origin.get_x()) || !std::isfinite(origin.get_y())
+                || !parent_rect.is_valid() || !submenu_rect.is_valid())
+            {
+                return false;
+            }
+            submenu_on_right =
+                submenu_rect.get_center().get_x() >= parent_rect.get_center().get_x();
+            const float near_x =
+                submenu_on_right ? submenu_rect.get_left() : submenu_rect.get_right();
+            const float span_x =
+                submenu_on_right ? (near_x - origin.get_x()) : (origin.get_x() - near_x);
+            if (span_x <= 0.0F) {
+                return false;
+            }
+            const float progress_x = submenu_on_right ? (point.get_x() - origin.get_x())
+                                                      : (origin.get_x() - point.get_x());
+            if (progress_x <= 0.0F || progress_x > span_x) {
+                return false;
+            }
+            const float t = progress_x / span_x;
+            const float top_y = origin.get_y() + t * (submenu_rect.get_top() - origin.get_y());
+            const float bottom_y =
+                origin.get_y() + t * (submenu_rect.get_bottom() - origin.get_y());
+            return point.get_y() >= top_y && point.get_y() <= bottom_y;
+        }
 
         /// 从解析后的排版 + 继承的样式上下文构造文本样式（与 Select 同款）。
     } // namespace
@@ -433,6 +471,16 @@ namespace nandina::widget
                 on_hover_ = std::move(callback);
             }
 
+            void set_on_pointer_hover(
+                std::function<bool(int, std::string_view, foundation::NanPoint)> callback
+            ) {
+                on_pointer_hover_ = std::move(callback);
+            }
+
+            void set_on_cancel_hover(std::function<void()> callback) {
+                on_cancel_hover_ = std::move(callback);
+            }
+
             void set_on_close_level(std::function<void()> callback) {
                 on_close_level_ = std::move(callback);
             }
@@ -505,6 +553,17 @@ namespace nandina::widget
                 sync_highlight_states();
             }
 
+            void set_pointer_hover_index(const int index) {
+                if (index < 0 || static_cast<std::size_t>(index) >= items_.size()
+                    || !menu_item_is_focusable(items_[static_cast<std::size_t>(index)]))
+                {
+                    return;
+                }
+                hovered_ = index;
+                focus_.set_active_index(index);
+                sync_highlight_states();
+            }
+
             void reset_typeahead() {
                 focus_.reset_typeahead();
             }
@@ -545,14 +604,22 @@ namespace nandina::widget
                         return handle_mouse_move(static_cast<scene::MouseMoveEvent&>(event));
                     case scene::EventType::mouse_leave:
                         clear_hover();
+                        if (auto callback = on_cancel_hover_) {
+                            callback();
+                        }
                         return false;
                     case scene::EventType::mouse_button:
                         return handle_mouse_button(static_cast<scene::MouseButtonEvent&>(event));
                     case scene::EventType::mouse_wheel:
                         return handle_mouse_wheel(static_cast<scene::MouseWheelEvent&>(event));
                     case scene::EventType::key:
+                        // Cancel before activation, which may release the entire menu.
+                        if (static_cast<scene::KeyEvent&>(event).is_press_or_repeat()) {
+                            on_cancel_hover_();
+                        }
                         return handle_key(static_cast<scene::KeyEvent&>(event));
                     case scene::EventType::text_input:
+                        on_cancel_hover_();
                         return handle_text(static_cast<scene::TextInputEvent&>(event));
                     default:
                         return false;
@@ -738,19 +805,13 @@ namespace nandina::widget
             auto handle_mouse_move(scene::MouseMoveEvent& event) -> bool {
                 const auto local = to_local(event.screen_pos());
                 const int index = hit_index(local.get_y());
-                if (index < 0) {
+                if (index < 0 || !menu_item_is_focusable(items_[static_cast<std::size_t>(index)])) {
+                    on_cancel_hover_();
                     return false;
                 }
-                const auto target = static_cast<std::size_t>(index);
-                if (!menu_item_is_focusable(items_[target])) {
-                    // 结构性条目（separator / label）不参与高亮。
-                    return false;
-                }
-                hovered_ = index;
-                focus_.set_active_index(index);
-                sync_highlight_states();
-                if (on_hover_) {
-                    on_hover_(items_[target].id);
+                const auto& item = items_[static_cast<std::size_t>(index)];
+                if (on_pointer_hover_(index, item.id, event.screen_pos())) {
+                    set_pointer_hover_index(index);
                 }
                 event.accept();
                 return true;
@@ -938,6 +999,8 @@ namespace nandina::widget
             theme::ResolvedStyleContext context_;
             std::function<void(std::string_view)> on_activate_;
             std::function<void(std::string_view)> on_hover_;
+            std::function<bool(int, std::string_view, foundation::NanPoint)> on_pointer_hover_;
+            std::function<void()> on_cancel_hover_;
             std::function<void()> on_close_level_;
             std::function<void()> on_scroll_;
         };
@@ -973,6 +1036,19 @@ namespace nandina::widget
             handle_activate(id);
         });
         surface_->set_on_hover([this](const std::string_view id) { handle_hover(id); });
+        surface_->set_on_pointer_hover(
+            [this](
+                const int index,
+                const std::string_view id,
+                const foundation::NanPoint screen_pos
+            ) -> bool { return handle_pointer_hover(index, id, screen_pos); }
+        );
+        surface_->set_on_cancel_hover([this] {
+            cancel_pending_submenu_hover();
+            if (parent_menu_ != nullptr) {
+                parent_menu_->cancel_pending_submenu_hover();
+            }
+        });
         surface_->set_on_close_level([this] {
             if (nested_) {
                 close();
@@ -1012,6 +1088,7 @@ namespace nandina::widget
     }
 
     void DropdownMenu::set_items(std::vector<MenuItem> items) {
+        clear_submenu_safe_state();
         if (submenu_ != nullptr) {
             submenu_->close();
         }
@@ -1213,6 +1290,17 @@ namespace nandina::widget
         // Surface 挂在浮层里，但它的 typeahead 时钟统一由本组件推进（同 Select 的做法），
         // 这样即使浮层尚未挂载也能一致地衰减缓冲。
         surface_->advance_time(dt);
+        if (!pending_hover_id_.empty()) {
+            if (!is_open() || submenu_ == nullptr || !submenu_->is_open()) {
+                clear_submenu_safe_state();
+            }
+            else {
+                pending_hover_elapsed_ += std::max(0.0F, dt);
+                if (pending_hover_elapsed_ >= kSubmenuSafeGraceSeconds) {
+                    commit_pending_submenu_hover();
+                }
+            }
+        }
         if (submenu_ != nullptr && submenu_->is_open()) {
             submenu_->on_process(dt);
         }
@@ -1220,6 +1308,7 @@ namespace nandina::widget
 
     void DropdownMenu::on_exit_tree() {
         // Popover 自己的 on_exit_tree 会释放浮层；这里只复位本组件的瞬态。
+        clear_submenu_safe_state();
         surface_->reset_typeahead();
         surface_->clear_hover();
         if (submenu_ != nullptr) {
@@ -1264,10 +1353,15 @@ namespace nandina::widget
     }
 
     void DropdownMenu::handle_hover(const std::string_view id) {
+        if (parent_menu_ != nullptr) {
+            parent_menu_->cancel_pending_submenu_hover();
+        }
+        cancel_pending_submenu_hover();
         const auto* item = find_menu_item(surface_->items(), id);
         if (item == nullptr || item->kind != MenuItemKind::submenu || item->children.empty()
             || !menu_item_is_activatable(*item))
         {
+            clear_submenu_safe_state();
             if (submenu_ != nullptr) {
                 submenu_->close();
             }
@@ -1317,6 +1411,7 @@ namespace nandina::widget
             submenu_->set_on_close([this] {
                 sync_submenu_items();
                 submenu_parent_id_.clear();
+                clear_submenu_safe_state();
             });
         }
         else {
@@ -1327,6 +1422,133 @@ namespace nandina::widget
         submenu_->popover_->set_external_anchor(anchor);
         submenu_->popover_->set_pointer_passthrough_outside(true);
         submenu_->open();
+    }
+
+    auto DropdownMenu::handle_pointer_hover(
+        const int index,
+        const std::string_view id,
+        const foundation::NanPoint screen_pos
+    ) -> bool {
+        if (parent_menu_ != nullptr) {
+            parent_menu_->cancel_pending_submenu_hover();
+        }
+        if (submenu_parent_id_ == id) {
+            cancel_pending_submenu_hover();
+            submenu_safe_origin_ = screen_pos;
+            submenu_safe_last_pos_ = screen_pos;
+            return true;
+        }
+
+        bool progressing_toward_submenu = false;
+        if (should_defer_submenu_switch(screen_pos, progressing_toward_submenu)) {
+            if (pending_hover_id_.empty() || progressing_toward_submenu) {
+                pending_hover_elapsed_ = 0.0F;
+            }
+            submenu_safe_last_pos_ = screen_pos;
+            pending_hover_id_ = std::string(id);
+            pending_hover_index_ = index;
+            return false;
+        }
+
+        clear_submenu_safe_state();
+        handle_hover(id);
+        if (submenu_ != nullptr && submenu_->is_open()) {
+            submenu_safe_origin_ = screen_pos;
+            submenu_safe_last_pos_ = screen_pos;
+        }
+        return true;
+    }
+
+    void DropdownMenu::cancel_pending_submenu_hover() {
+        pending_hover_id_.clear();
+        pending_hover_index_ = -1;
+        pending_hover_elapsed_ = 0.0F;
+    }
+
+    void DropdownMenu::clear_submenu_safe_state() {
+        cancel_pending_submenu_hover();
+        submenu_safe_origin_.reset();
+        submenu_safe_last_pos_.reset();
+    }
+
+    void DropdownMenu::commit_pending_submenu_hover() {
+        auto apply = [weak_self = weak_from_this()] {
+            const auto live = weak_self.lock();
+            if (!live) {
+                return;
+            }
+            auto* menu = static_cast<DropdownMenu*>(live.get());
+            // Input or set_items may have cancelled the pending row before the safe point.
+            if (menu->pending_hover_elapsed_ < kSubmenuSafeGraceSeconds) {
+                return;
+            }
+            const auto target_id = std::move(menu->pending_hover_id_);
+            const auto last_pos = menu->submenu_safe_last_pos_;
+            menu->surface_->set_pointer_hover_index(menu->pending_hover_index_);
+            menu->clear_submenu_safe_state();
+            menu->handle_hover(target_id);
+            if (menu->submenu_ && menu->submenu_->is_open()) {
+                menu->submenu_safe_origin_ = last_pos;
+                menu->submenu_safe_last_pos_ = last_pos;
+            }
+        };
+
+        auto* tree = get_tree() != nullptr ? get_tree() : surface_->get_tree();
+        if (tree != nullptr && tree->phase() != scene::FramePhase::idle) {
+            tree->defer_tree_mutation(std::move(apply));
+            return;
+        }
+        apply();
+    }
+
+    auto DropdownMenu::submenu_panel_bounds() const -> foundation::NanRect {
+        if (submenu_ == nullptr || !submenu_->is_open() || submenu_->surface_ == nullptr) {
+            return foundation::NanRect::empty();
+        }
+        if (auto* parent = submenu_->surface_->parent(); parent != nullptr) {
+            if (auto* panel = parent->as_control(); panel != nullptr) {
+                const auto bounds = panel->global_bounds();
+                if (bounds.is_valid()) {
+                    return bounds;
+                }
+            }
+        }
+        return submenu_->surface_->global_bounds();
+    }
+
+    auto DropdownMenu::should_defer_submenu_switch(
+        const foundation::NanPoint screen_pos,
+        bool& progressing_toward_submenu
+    ) const -> bool {
+        progressing_toward_submenu = false;
+        if (!submenu_safe_origin_.has_value() || submenu_ == nullptr || !submenu_->is_open()
+            || surface_ == nullptr)
+        {
+            return false;
+        }
+        const auto submenu_rect = submenu_panel_bounds();
+        const auto parent_rect = surface_->global_bounds();
+        bool submenu_on_right = true;
+        if (!point_in_submenu_safe_triangle(
+                screen_pos,
+                *submenu_safe_origin_,
+                parent_rect,
+                submenu_rect,
+                submenu_on_right
+            ))
+        {
+            return false;
+        }
+        if (submenu_safe_last_pos_.has_value()) {
+            const float delta_toward = submenu_on_right
+                ? (screen_pos.get_x() - submenu_safe_last_pos_->get_x())
+                : (submenu_safe_last_pos_->get_x() - screen_pos.get_x());
+            if (delta_toward < -kSubmenuSafeBacktrackTolerance) {
+                return false;
+            }
+            progressing_toward_submenu = delta_toward > 0.0F;
+        }
+        return true;
     }
 
     void DropdownMenu::sync_submenu_items() {
@@ -1395,16 +1617,17 @@ namespace nandina::widget
     }
 
     void DropdownMenu::handle_closed() {
+        clear_submenu_safe_state();
         if (submenu_ != nullptr) {
             submenu_->close();
         }
         surface_->reset_scroll();
         surface_->reset_typeahead();
         surface_->clear_hover();
-        if (on_close_) {
-            on_close_();
-        }
         mark_semantics_dirty();
+        if (auto callback = on_close_) {
+            callback();
+        }
     }
 
     void DropdownMenu::sync_surface_style() {
@@ -1412,6 +1635,7 @@ namespace nandina::widget
     }
 
     void DropdownMenu::close_submenu_for_scroll() {
+        clear_submenu_safe_state();
         if (submenu_ == nullptr || !submenu_->is_open()) {
             return;
         }

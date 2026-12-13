@@ -18,6 +18,12 @@
 
 ## 2. 三档分类
 
+2026-12-13 1.1.0 批次 `widget-ergonomics`（非破坏性源码增量，无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `widget/radio_group.hpp` 与 `widget/radio_button.hpp`：`RadioGroup` 继承 `std::enable_shared_from_this<RadioGroup>`（保证回调释放宿主安全），在 `sync_focus()` 接入成员 `label()`，新增 `handle_text(RadioButton*, const scene::TextInputEvent&)`、`handle_text(std::string_view)`、`advance_time(float)` 与 `typeahead_buffer()`；`RadioButton` 在 `on_input` 转发文本输入并覆写 `on_process(float)` 由持焦点成员推进组内 typeahead 缓冲超时。
+- public `widget/dropdown_menu.hpp`：子菜单已打开时新增安全三角（safe-polygon）轨迹保护与 `on_process(dt)` 驱动的 280 ms 宽限计时，斜向经过相邻项时暂缓切换/关闭，离开安全三角、反向移离、超时或点击条目立即落地；无公开签名变更。
+- experimental `widget/list_view.hpp`：新增 `set_disabled(bool)` / `disabled()`（默认 `false`，自动接入 `NodeBuilder::disabled(bool)` 简写），追踪指针移动/离开并按受影响行向 delegate 传入 `ItemState::hovered` / `enabled`（不引发节点重建，离开/滚动脱离/模型重置/禁用时清理），禁用态拒绝指针/键盘/滚轮/语义激活交互、清理 hover/focus 并在根 `list` 与行 `list_item` 同步 `state.disabled = true` 及清空 `actions`；内置 `TextItemDelegate` 消费 `hovered`（`muted`）与 `enabled`（`muted_foreground` + `opacity_disabled`），默认非悬停启用态渲染零改动。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

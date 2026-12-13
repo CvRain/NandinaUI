@@ -566,3 +566,124 @@ TEST_CASE("radio group Home and End jump between enabled members", "[radio][keyb
     REQUIRE(tree.focused_node() == second.get());
     REQUIRE(second->checked());
 }
+
+TEST_CASE(
+    "radio group typeahead jumps by label prefix, skips disabled members and expires on tick",
+    "[radio][keyboard][typeahead]"
+) {
+    auto group = widget::RadioGroup::create();
+    auto apple = widget::RadioButton::create("Apple", group);
+    auto apricot = widget::RadioButton::create("Apricot", group);
+    auto avocado = widget::RadioButton::create("Avocado", group);
+    auto banana = widget::RadioButton::create("Banana", group);
+    auto column = widget::Column::create();
+    column->add(apple).add(apricot).add(avocado).add(banana);
+
+    apricot->set_disabled(true);
+
+    scene::NanSceneTree tree;
+    tree.set_root(column);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 200.0F)) >= 1);
+    apple->select();
+    tree.set_focus(apple.get());
+    REQUIRE(tree.focused_node() == apple.get());
+
+    // TextInputEvent on focused member skips disabled "Apricot" and lands on "Avocado".
+    tree.dispatch_text_input(scene::TextInputEvent("a"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == avocado.get());
+    CHECK(avocado->checked());
+    CHECK_FALSE(apricot->checked());
+    CHECK(group->selected() == avocado.get());
+    CHECK(group->typeahead_buffer() == "a");
+
+    // Non-matching input leaves focus and selection unchanged.
+    tree.dispatch_text_input(scene::TextInputEvent("z"));
+    CHECK_FALSE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == avocado.get());
+    CHECK(group->selected() == avocado.get());
+
+    // Buffer expires via focused member on_process(dt).
+    for (int frame = 0; frame < 8; ++frame) {
+        tree.process(0.1F);
+    }
+    CHECK(group->typeahead_buffer().empty());
+
+    // Multi-character prefix matching: re-enable Apricot and type "a" then "v" -> Avocado.
+    apricot->set_disabled(false);
+    tree.dispatch_text_input(scene::TextInputEvent("b"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == banana.get());
+    CHECK(group->selected() == banana.get());
+
+    group->advance_time(0.6F);
+    CHECK(group->typeahead_buffer().empty());
+
+    CHECK(group->handle_text("a"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == apple.get());
+    CHECK(group->selected() == apple.get());
+
+    CHECK(group->handle_text("v"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == avocado.get());
+    CHECK(group->selected() == avocado.get());
+}
+
+TEST_CASE(
+    "radio group typeahead handles empty group, disabled sender and owner release safely",
+    "[radio][keyboard][typeahead][lifecycle]"
+) {
+    // Empty group is a safe no-op.
+    auto empty_group = widget::RadioGroup::create();
+    CHECK_FALSE(empty_group->handle_text("a"));
+    empty_group->advance_time(1.0F);
+    CHECK(empty_group->typeahead_buffer().empty());
+
+    // Disabled sender ignores text input and all-disabled group refuses typeahead.
+    {
+        auto all_disabled_group = widget::RadioGroup::create();
+        auto d1 = widget::RadioButton::create("Delta", all_disabled_group);
+        auto d2 = widget::RadioButton::create("Echo", all_disabled_group);
+        d1->set_disabled(true);
+        d2->set_disabled(true);
+        scene::TextInputEvent text_event("e");
+        CHECK_FALSE(d1->on_input(text_event));
+        CHECK_FALSE(text_event.is_accepted());
+        CHECK_FALSE(all_disabled_group->handle_text("e"));
+        CHECK(all_disabled_group->selected() == nullptr);
+    }
+
+    // Owner-release safety: subscriber drops both target radio and external group reference.
+    auto root = std::make_shared<scene::NanControl>(foundation::NanSize(240.0F, 120.0F));
+    auto group = widget::RadioGroup::create();
+    auto alpha = widget::RadioButton::create("Alpha", group);
+    auto beta = widget::RadioButton::create("Beta", group);
+    root->add_child(alpha);
+    root->add_child(beta);
+
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 120.0F)) >= 1);
+
+    alpha->select();
+    tree.set_focus(alpha.get());
+
+    int observed_index = -1;
+    auto sub = group->selection_changed().subscribe([&](const int idx) {
+        observed_index = idx;
+        if (idx == 1) {
+            alpha->set_group(nullptr);
+            beta->set_group(nullptr);
+            root->remove_child(*beta);
+            beta.reset();
+            group.reset();
+        }
+    });
+
+    tree.dispatch_text_input(scene::TextInputEvent("b"));
+    (void)tree.flush_post_layout_actions();
+    CHECK(observed_index == 1);
+    CHECK(beta == nullptr);
+    CHECK(group == nullptr);
+}
