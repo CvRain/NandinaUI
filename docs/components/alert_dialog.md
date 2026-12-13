@@ -62,6 +62,11 @@ AlertDialog **没有自己的配方**：它内部组合一个 `Dialog`，把两�
 | `create(title, description, theme)` | 构造入口；`ui.make<AlertDialog>(title, description)` 注入主题与浮层服务 |
 | `set_title` / `title` | 标题（也是读屏 label） |
 | `set_description` / `description` | 说明文本，必填 |
+| `set_description_max_lines(int)` / `description_max_lines()` / `clear_description_max_lines()` | 默认 4 行，0 不限，负数按 0 处理 |
+| `set_description_overflow(text::TextOverflow)` / `description_overflow()` / `clear_description_overflow()` | 默认 `clip`。选用 `ellipsis` 时按行数与可用高度中更紧的限制省略 |
+| `set_panel_width(float)` / `panel_width()` / `clear_panel_width()` / `has_panel_width_override()` | 设置目标宽度。查询值含宽度上限，实际布局还受视口两侧各 16 px 边距限制 |
+| `set_panel_max_width(float)` / `panel_max_width()` / `clear_panel_max_width()` | 可选宽度上限，默认未设置。两种宽度 setter 均要求有限正数，否则抛出 `std::invalid_argument` 并保留原值 |
+| `NodeBuilder` | 支持 `.description_max_lines(n)`、`.description_overflow(mode)`、`.panel_width(w)`、`.panel_max_width(w)` |
 | `set_cancel_text` / `cancel_text` | 取消文案，默认「取消」；空 = 隐藏该按钮 |
 | `set_confirm_text` / `confirm_text` | 确认文案，默认「确定」；空值被拒绝 |
 | `set_confirm_tone` / `confirm_tone` | 确认按钮语气，默认 `ButtonTone::primary` |
@@ -70,6 +75,15 @@ AlertDialog **没有自己的配方**：它内部组合一个 `Dialog`，把两�
 | `open` / `close` / `is_open` | 开关；动作按钮会自动关闭 |
 | `dismissible()` | 静态常量，恒为 `false`：这个约束不可配置 |
 | `set_override(DialogRecipeRule)` / `resolved_style()` | 沿用 Dialog 的实例覆盖路径 |
+
+## 配方与布局
+
+| `DialogRecipe` / `DialogRecipeRule` | 行为 |
+| --- | --- |
+| `description_max_lines` | 描述按可用宽度折行。行数限制仅作用于 AlertDialog 的描述 |
+| `description_overflow` | `theme::DialogDescriptionOverflow::{clip, ellipsis}`。省略时先扣除标题、按钮、上下内边距和间距。剩余不足一行时裁剪首行，剩余为零时隐藏描述 |
+| `metrics.panel_width` / `metrics_panel_width` | 默认 360 px。无效的规则宽度沿用原值，无效的基础宽度回退到默认值 |
+| 覆盖顺序 | 实例 setter 优先于 `set_override`，再取主题配方。相应的 `clear_*` 恢复继承，最大宽度只收紧目标宽度 |
 
 ## 无障碍语义
 
@@ -84,7 +98,4 @@ AlertDialog **没有自己的配方**：它内部组合一个 `Dialog`，把两�
 
 <!-- TODO: 确认这些空白是否仍是当前决定。 -->
 
-- **描述只铺 4 行**（内部常量 `kDescriptionMaxLines`）：超出部分被裁掉。超长说明应改用
-  `Dialog` 自己排内容。
-- **面板宽度沿用 `DialogRecipe`**：AlertDialog 没有独立的宽度档，需要更宽的确认面板时
-  通过 `set_override` 调 `metrics_panel_width`。
+- 描述区没有独立滚动条。行数设为 0 时，面板仍受视口高度限制。
