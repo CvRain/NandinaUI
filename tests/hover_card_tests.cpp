@@ -371,3 +371,26 @@ TEST_CASE("hover card is reachable through BuildContext", "[hover-card][traits]"
     REQUIRE(card->trigger() != nullptr);
     REQUIRE(card->content() != nullptr);
 }
+
+TEST_CASE(
+    "hover card survives owner release in open and close callbacks",
+    "[hover-card][callback][regression]"
+) {
+    auto card = widget::HoverCard::create();
+    std::weak_ptr weak = card;
+    const auto release = [&] {
+        auto observer = weak;
+        card.reset();
+        CHECK_FALSE(observer.expired());
+    };
+    SECTION("open") {
+        card->set_on_open(release);
+        card->open();
+    }
+    SECTION("close") {
+        card->open();
+        card->set_on_close(release);
+        card->close();
+    }
+    CHECK(weak.expired());
+}

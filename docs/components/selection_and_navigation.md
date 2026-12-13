@@ -67,7 +67,7 @@ orientation 过滤对实际输入保持权威。
 | 字母数字 | typeahead（见下） |
 | `Enter` / `Space` / `Escape` / `Tab` | **不由本设施处理**，返回「不是我的键」，仍归组件自己 |
 
-到边界后默认**环绕**（`set_loop(false)` 可关闭）。
+到边界后默认**环绕**（`set_loop(false)` 可关闭）。没有可聚焦成员或调用 `set_active_index(-1)` 清空时，`active_index()` 返回 `-1`。清空后向前、向后分别从首个、末个可聚焦成员开始，前缀查找从首项开始。
 
 ## typeahead
 

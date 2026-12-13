@@ -17,14 +17,7 @@ namespace nandina::widget
     {
         /// 成员数量变化时要把活动项夹回合法范围。
         [[nodiscard]] auto clamp_index(const int index, const std::size_t count) -> int {
-            if (count == 0) {
-                return -1;
-            }
-            if (index < 0) {
-                return 0;
-            }
-            const auto size = static_cast<int>(count);
-            return index >= size ? size - 1 : index;
+            return std::clamp(index, -1, static_cast<int>(count) - 1);
         }
 
         /// 标签是否以缓冲开头（ASCII 大小写不敏感）。
@@ -68,10 +61,7 @@ namespace nandina::widget
     }
 
     auto RovingFocus::active_index() const -> int {
-        if (!has_members()) {
-            return -1;
-        }
-        return clamp_index(active_, members_.size());
+        return has_members() ? active_ : -1;
     }
 
     void RovingFocus::set_active_index(const int index) {
@@ -109,8 +99,11 @@ namespace nandina::widget
             return -1;
         }
         const auto size = static_cast<int>(members_.size());
-        // 起点可能越界（例如成员刚被删掉），先夹回范围再走一步。
-        int current = clamp_index(from < 0 ? (direction > 0 ? -1 : size) : from, members_.size());
+        // 清空活动项后，首次移动从对应方向的边界开始。
+        if (from < 0) {
+            return edge_focusable(direction < 0);
+        }
+        int current = from;
         for (int step = 0; step < size; ++step) {
             current += direction;
             if (current < 0 || current >= size) {
@@ -145,7 +138,7 @@ namespace nandina::widget
             return -1;
         }
         const auto size = static_cast<int>(members_.size());
-        const int start = std::max(0, active_index());
+        const int start = active_index();
         // 从当前项之后开始找，这样"重复按同一个键"能在同首字母的成员间轮转。
         for (int step = 1; step <= size; ++step) {
             const int index = (start + step) % size;

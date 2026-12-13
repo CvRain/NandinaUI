@@ -804,7 +804,8 @@ namespace nandina::widget
         dismiss_layer_->set_visible(true);
         if (auto* tree = get_tree(); tree != nullptr) {
             auto* focused = tree->focused_node();
-            if (focused != nullptr && focused != this && !focus_scope_->is_ancestor_of(*focused)) {
+            if (focused != nullptr && focused != this && !dismiss_layer_->is_ancestor_of(*focused))
+            {
                 previous_focus_ = focused->weak_from_this();
             }
         }
@@ -818,7 +819,7 @@ namespace nandina::widget
 
         if (auto* tree = get_tree(); tree != nullptr) {
             auto* focused = tree->focused_node();
-            if (focused == nullptr || !focus_scope_->is_ancestor_of(*focused)) {
+            if (focused == nullptr || !dismiss_layer_->is_ancestor_of(*focused)) {
                 if (focused != nullptr && focused != this) {
                     previous_focus_ = focused->weak_from_this();
                 }
@@ -986,6 +987,7 @@ namespace nandina::widget
     }
 
     void Sheet::on_exit_tree() {
+        previous_focus_.reset();
         phase_ = SheetPhase::closed;
         unmount();
         set_visible(false);
@@ -1086,16 +1088,21 @@ namespace nandina::widget
     void Sheet::restore_previous_focus() {
         auto previous = previous_focus_.lock();
         previous_focus_.reset();
-        if (previous == nullptr) {
+        auto* tree = get_tree();
+        if (tree == nullptr) {
             return;
         }
-        auto* tree = get_tree();
-        auto* target = previous->as_node2d();
-        if (tree != nullptr && target != nullptr) {
+        if (previous) {
             tree->set_focus(
-                target,
+                previous->as_node2d(),
                 scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
             );
+        }
+        // 没有可恢复的打开者时，焦点不能留在已关闭的面板或兜底 FocusScope 内。
+        if (auto* focused = tree->focused_node();
+            focused && dismiss_layer_->is_ancestor_of(*focused))
+        {
+            tree->set_focus(nullptr);
         }
     }
 

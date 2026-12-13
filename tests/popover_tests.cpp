@@ -723,3 +723,26 @@ TEST_CASE("popover authoring via ComponentTraits", "[popover][authoring]") {
     popover->close();
     REQUIRE(host->overlay_count() == 0);
 }
+
+TEST_CASE(
+    "popover survives owner release in open and close callbacks",
+    "[popover][callback][regression]"
+) {
+    auto popover = widget::Popover::create();
+    std::weak_ptr weak = popover;
+    const auto release = [&] {
+        auto observer = weak;
+        popover.reset();
+        CHECK_FALSE(observer.expired());
+    };
+    SECTION("open") {
+        popover->set_on_open(release);
+        popover->open();
+    }
+    SECTION("close") {
+        popover->open();
+        popover->set_on_close(release);
+        popover->close();
+    }
+    CHECK(weak.expired());
+}
