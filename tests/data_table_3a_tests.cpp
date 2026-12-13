@@ -785,3 +785,172 @@ TEST_CASE(
     CHECK(table->item_count() == 100 * 2);
     CHECK(table->cell_node(cell(100, "name")) != nullptr);
 }
+
+TEST_CASE(
+    "DataTable reveals the current or first selected row after sorting",
+    "[data-table][3a][sort][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 20);
+    auto column = name_column();
+    widget::set_local_sort<TestModel>(column, [](const TestModel& m, std::size_t a, std::size_t b) {
+        return m.names.at(a) <=> m.names.at(b);
+    });
+    table->set_columns({column});
+    auto tree = mount(fixture, table);
+    const auto first = cell(1, "name");
+    const widget::SortSpec descending {
+        .column = column_id("name"),
+        .direction = widget::SortDirection::descending
+    };
+    SECTION("current takes priority over selection") {
+        REQUIRE(table->apply_selection(widget::SelectionOp::replace, cell(10, "name")));
+        REQUIRE(table->set_current_cell(first));
+        REQUIRE(table->set_sort(descending));
+        CHECK(table->navigation().scroll_to_index() == 19);
+        CHECK(table->cell_node(first) != nullptr);
+        CHECK(table->scroll_offset() == table->maximum_scroll_offset());
+    }
+    SECTION("first selected without current") {
+        REQUIRE(table->apply_selection(widget::SelectionOp::replace, first));
+        REQUIRE(table->set_current_cell(std::nullopt));
+        REQUIRE(table->set_sort(descending));
+        CHECK_FALSE(table->navigation().current().has_value());
+        CHECK(table->cell_node(first) != nullptr);
+    }
+    SECTION("clearing sort") {
+        REQUIRE(table->set_sort(descending));
+        REQUIRE(table->set_current_cell(first));
+        table->scroll_to_row(19);
+        REQUIRE(table->set_sort(std::nullopt));
+        CHECK(table->cell_node(first) != nullptr);
+    }
+    SECTION("local sort key changes") {
+        REQUIRE(table->set_sort(widget::SortSpec {.column = column_id("name")}));
+        REQUIRE(table->set_current_cell(first));
+        model.names.front() = "z";
+        model.change({0, 1});
+        CHECK(table->cell_node(first) != nullptr);
+    }
+    SECTION("external sort result") {
+        auto external = name_column();
+        external.sort = widget::SortStrategy::external;
+        table->set_columns({external});
+        const auto current = cell(20, "name");
+        model.reset({"only"}, 20);
+        REQUIRE(table->set_current_cell(current));
+        REQUIRE(table->set_sort(descending));
+        model.reset(make_names(20), 1);
+        CHECK(table->cell_node(current) != nullptr);
+    }
+}
+
+TEST_CASE(
+    "DataTable rejects removed cells while reset is pending",
+    "[data-table][3a][selection][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 3);
+    auto tree = mount(fixture, table);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({"only"}, 1);
+        CHECK_FALSE(table->apply_selection(widget::SelectionOp::replace, cell(2, "name")));
+        CHECK_FALSE(table->set_current_cell(cell(3, "name")));
+        CHECK(table->selection().selected().empty());
+    }
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(table->set_current_cell(cell(1, "name")));
+}
+
+TEST_CASE(
+    "DataTable waits for a deferred reset before scrolling old display rows",
+    "[data-table][3a][virtualization][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 20);
+    auto tree = mount(fixture, table);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({"only"}, 100);
+    }
+    CHECK_NOTHROW(table->set_scroll_offset(32.0F));
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(table->scroll_offset() == 0.0F);
+    CHECK(table->cell_node(cell(100, "name")) != nullptr);
+}
+
+TEST_CASE(
+    "DataTable sort request callback can unregister itself",
+    "[data-table][3a][sort][regression]"
+) {
+    Fixture fixture;
+    auto column = name_column();
+    column.sort = widget::SortStrategy::external;
+    auto table = widget::DataTable::create(fixture.ui, {column});
+    std::weak_ptr<int> lifetime;
+    table->set_on_sort_requested([&, token = std::make_shared<int>()](const widget::SortRequest&) {
+        lifetime = token;
+        auto& observed = lifetime;
+        table->set_on_sort_requested({});
+        CHECK_FALSE(observed.expired());
+    });
+
+    REQUIRE(table->set_sort(widget::SortSpec {.column = column_id("name")}));
+    CHECK(lifetime.expired());
+}
+
+TEST_CASE(
+    "DataTable keyboard respects selection callbacks that replace the model",
+    "[data-table][3a][selection][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 20);
+    auto tree = mount(fixture, table);
+    tree->set_focus(table.get());
+    SECTION("seed current") {}
+    SECTION("move current") {
+        REQUIRE(table->set_current_cell(cell(1, "name")));
+    }
+    auto replacement = std::make_shared<TestModel>();
+    replacement->reset(make_names(20), 100);
+    table->set_on_selection_changed([&] {
+        if (table->model() == &model) {
+            table->set_model(replacement);
+            table->set_current_cell(cell(119, "name"));
+            table->scroll_to_row(19);
+        }
+    });
+    tree->dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+    );
+    CHECK(table->selection().current() == cell(119, "name"));
+    CHECK(table->scroll_offset() == table->maximum_scroll_offset());
+    CHECK(table->cell_node(cell(119, "name")) != nullptr);
+}
+
+TEST_CASE(
+    "DataTable defers content updates behind a pending reset",
+    "[data-table][3a][model][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 3);
+    auto tree = mount(fixture, table);
+    auto* node = static_cast<widget::Label*>(table->cell_node(cell(2, "name")));
+    REQUIRE(node != nullptr);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({"updated"}, 2);
+    }
+    model.change({0, 1});
+    CHECK(node->text() == "n1");
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    node = static_cast<widget::Label*>(table->cell_node(cell(2, "name")));
+    REQUIRE(node != nullptr);
+    CHECK(node->text() == "updated");
+}

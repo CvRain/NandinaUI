@@ -158,7 +158,7 @@ namespace nandina::widget
         void apply_data_changes(const std::vector<RowRange>& ranges);
         void rebuild_all();
         void apply_sort_to_display();
-        void sync_derived();
+        void sync_derived(bool reveal_selection = false);
         void retain_selection();
         void sync_navigation();
         [[nodiscard]] auto contains_cell(const CellId& cell) const -> bool;
