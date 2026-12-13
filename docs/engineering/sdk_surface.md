@@ -18,6 +18,11 @@
 
 ## 2. 三档分类
 
+2026-12-13 响应式重入与异常恢复（非破坏性修复，公开签名与默认值不变，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- `reactive/` 的 effect 与 computed 支持回调内释放，作用域计数排除已释放节点。初始化时失去作用域、求值中释放或递归读取未完成的 computed 抛出 `std::logic_error`。batch 退出传播刷新异常，求值与刷新失败后可重新调度。
+- Event 复用已注册的处理器，最后一个事件所有者销毁时停止分发并使订阅失效。Property 保持单次通知的值，目标在 Apply 中销毁时停止通知。详见[响应式内部模型](reactive_model.md)。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

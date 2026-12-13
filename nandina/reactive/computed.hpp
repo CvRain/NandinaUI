@@ -25,6 +25,7 @@
 
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 namespace nandina::reactive
@@ -55,14 +56,14 @@ namespace nandina::reactive
         /// 读取派生值; 若依赖已变化则重算。在追踪上下文中自动注册依赖。
         [[nodiscard]] auto get() -> const T& {
             graph_->track(source_);
-            if (state == ReactorState::dirty) {
-                recompute();
-            }
-            return cached_;
+            return peek();
         }
 
         /// 不建立依赖地读取; 若 dirty 仍会重算以返回最新值。
         [[nodiscard]] auto peek() -> const T& {
+            if (computing_) {
+                throw std::logic_error("recursive computed read");
+            }
             if (state == ReactorState::dirty) {
                 recompute();
             }
@@ -77,7 +78,7 @@ namespace nandina::reactive
         // ── Reactor 接口 ──────────────────────────────────────────────────────────
 
         /// 上游变化时把失效继续传播给本 computed 的订阅者。
-        /// 因 invalidate_reactor 在置 dirty 前会判重, 此处不会重复传播。
+        /// 由 invalidate_reactor 对已传播的节点判重。
         void on_invalidate(Graph& graph) override {
             // 失效传播可能改变订阅关系，遍历稳定快照而不是原容器。
             const auto snapshot = source_.subs;
@@ -93,12 +94,30 @@ namespace nandina::reactive
 
     private:
         void recompute() {
+            // 恢复外层 reader 之后才允许刷新。刷新中的订阅者也可能释放本节点。
+            auto active = self_.lock();
             graph_->clear_reactor_deps(*this);
             state = ReactorState::clean;
-            auto read = graph_->enter_read(this);
-            cached_ = compute_();
+            computing_ = true;
+            try {
+                auto read = graph_->enter_read(this);
+                cached_ = compute_();
+            }
+            catch (...) {
+                computing_ = false;
+                state = ReactorState::dirty;
+                throw;
+            }
+            computing_ = false;
+            if (graph_->flush_requested_ && !graph_->current_reader_) {
+                graph_->flush();
+            }
+            if (disposed) {
+                throw std::logic_error("computed disposed during evaluation");
+            }
         }
 
+        bool computing_ = false;
         Graph* graph_;
         Source source_;
         std::function<T()> compute_;
