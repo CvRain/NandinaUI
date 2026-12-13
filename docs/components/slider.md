@@ -1,6 +1,6 @@
 # Slider
 
-`Slider` 在连续或离散的数值区间里选一个值：音量、缩放比例、阈值、透明度。它自带数值语义（`Role::slider`），可用方向键、Home / End 与指针拖动调节。
+`Slider` 在连续或离散的数值区间里选一个值：音量、缩放比例、阈值、透明度。它自带数值语义（`Role::slider`），可用方向键、Home / End 与指针拖动调节，也可按需启用滚轮。
 
 ## 与其它输入的分工
 
@@ -18,14 +18,19 @@
 ```cpp
 // 声明式（BuildContext），绑定 float signal
 auto& scale = ui.signal<float>(1.0F);
-auto slider = ui.make<widget::Slider>(scale, "Scale", 0.5F, 2.0F, 0.1F).build();
+auto zoom = ui.make<widget::Slider>(scale, "Scale", 0.5F, 2.0F, 0.1F)
+                .show_value_label(true)
+                .value_formatter([](float value) { return std::format("{:.1f}", value); })
+                .value_suffix("×")
+                .wheel_enabled(true)
+                .build();
 
 // 直接构造
 auto slider = widget::Slider::create("Volume", 40.0F, 0.0F, 100.0F, 1.0F);
 slider->set_on_change([](float value) { /* ... */ });
 ```
 
-值在每次变化时被规范到 `[minimum, maximum]` 并对齐到 `step` 的整数倍。`set_range()` 要求 `minimum < maximum`，`set_step()` 要求有限且为正，否则抛 `std::invalid_argument`。
+值在每次变化时被规范到 `[minimum, maximum]` 并以 `minimum` 为起点按 `step` 对齐。`set_range()` 要求 `minimum < maximum`，`set_step()` 要求有限且为正，否则抛 `std::invalid_argument`。
 
 ## 公开 API
 
@@ -35,26 +40,42 @@ slider->set_on_change([](float value) { /* ... */ });
 | `set_value()` / `value()` | 当前值（规范后） |
 | `set_range()` / `minimum()` / `maximum()` | 区间 |
 | `set_step()` / `step()` | 步长 |
+| `set_wheel_enabled(bool)` / `wheel_enabled()` | 滚轮调值开关，默认关闭 |
 | `set_label()` / `label()` | 无障碍标签 |
 | `set_disabled()` / `disabled()` | 禁用：清除 hover / 拖动 / 焦点并释放指针捕获 |
-| `set_on_change(std::function<void(float)>)` | 值变化回调（规范后且真正变化时才触发） |
+| `set_on_change(std::function<void(float)>)` | 用户操作使规范后的值发生变化时触发，程序化 setter 静默更新 |
 | `value_changed()` | 值变化的响应式事件 |
 | `set_show_value_label()` / `show_value_label()` | 是否在轨道上方显示数值标签（默认关闭） |
-| `value_label_text()` | 值标签的当前数字文本（未开启时也随 `value` 更新） |
+| `set_value_formatter(std::function<std::string(float)>)` | 用规范后的值生成单行文本，传 `{}` 恢复默认数字格式 |
+| `set_value_suffix(std::string)` | 在格式化结果后原样追加单位等文本，默认空串。需要空格时写入后缀 |
+| `value_label_text()` | 与语义 `value` 共用的格式化文本，隐藏标签时仍更新 |
 | `set_text_pipeline()` / `text_pipeline()` / `apply_font_context()` | 值标签文本管线 |
 | `set_override(SliderRecipeRule)` | 类型化字段覆盖，系统切换后跟随新快照重解析 |
 | `set_theme(NanTheme)` / `theme_ref()` | 整份主题覆盖（不再跟随系统） |
 | `visual_state()` / `resolved_style()` | 当前视觉状态与解析后的具体样式 |
 | `is_focusable()` / `on_input()` / `on_draw()` / `on_measure()` | 控件协议实现 |
 
-测量：优先宽度来自 `metrics.preferred_width`（默认 240），最小高度来自 `metrics.min_height`（默认 32）；开启值标签后高度额外增加标签高度 + 4。
+## 值标签与测量
 
-## 键盘、指针与无障碍
+默认用 `std::to_chars` 的 `general` 格式，精度为 6 位有效数字。只加单位可直接用 `.value_suffix("%")`。
+示例中的 `std::format` 需要 `<format>`，会将 `1.0F` 显示为 `1.0×`。格式化和后缀都不改变数值或步长。
 
-- **键盘**（需先获得焦点）：`←` / `↓` 减一个 `step`，`→` / `↑` 加一个 `step`，`Home` 跳到最小值，`End` 跳到最大值。滚轮不处理。
+值或格式配置变化时生成文本，绘制和语义查询直接读取结果。格式化器和 `on_change` 在连续调用间保留各自的可变捕获状态。
+如果格式化器在调用中改值或替换自身，以内层更新的文本为准。格式化器抛异常时，本次使用默认数字并保留后缀，
+同一格式化器每次安装最多记录一条警告，下次更新仍会尝试调用。通过 Builder 安装的回调在构建作用域清理后停止调用，后续更新使用默认数字。
+
+最小高度来自 `metrics.min_height`（默认 32）。开启标签且文本非空时增加标签高度和 4 的间距。
+宽度有界时沿用可用宽度，长标签按控件宽度裁剪。宽度无界时取 `metrics.preferred_width`（默认 240）和可见标签宽度中的较大值。
+可见标签尺寸或空态变化时重新布局，等宽等高换值只更新绘制与语义。
+
+## 键盘、指针、滚轮与无障碍
+
+- **键盘**（需先获得焦点）：`←` / `↓` 减一个 `step`，`→` / `↑` 加一个 `step`，`Home` 跳到最小值，`End` 跳到最大值。
 - **指针**：在轨道上按下即把值设为指针位置对应的值并开始拖动；拖动期间通过指针捕获持续更新，即使指针移出控件边界仍跟随；松开释放捕获。
+- **滚轮**默认关闭，避免滚动外层 `ScrollView` 时误改数值。启用后，指针命中即可调值，无需聚焦。向上、向右增加，向下、向左减少，每刻度一个 `step`。斜向取绝对值较大的轴，相等取纵轴。按步长索引移动，若最后一步被上限截短，反向一格回到前一个刻度。
+- **精确滚轮**在可调方向上累积并消费分数刻度，避免父容器同时滚动。满一刻度才改值，保留余量，反向时重新累积。一次事件即使跨越多步，也只在值实际变化时调用一次 `on_change` 并发出一次 `value_changed`。关闭滚轮、禁用控件或沿当前方向无法再调时，事件留给父容器。
 - **焦点**：`focus_enter` 置为可聚焦，`focus_leave` 取消焦点并结束拖动。
-- **semantics**：`Role::slider`，`value` 为数字文本，`hint` 为 `"min to max"`，动作集为 `focus | set_value | increment | decrement`（禁用时为空）。
+- **semantics**：`Role::slider`，`value` 为含后缀的显示文本，`hint` 保留原始数字范围 `"min to max"`，动作集为 `focus | set_value | increment | decrement`（禁用时为空）。`Action::set_value` 只接受能完整解析为有限浮点数的原始文本，例如 `"1.5"`，拒绝 `"1.5×"`。
 
 ## 主题与配方字段
 
@@ -92,5 +113,3 @@ slider->set_override(theme::SliderRecipeRule {
 
 - `thumb_radius` 没有对应的尺度 token（语义上就是组件几何），只能用 `literal`；这是刻意的。
 - 无垂直方向、无双拇指区间、无刻度/吸附点、无 `prefers-reduced-motion` 相关行为（拖动本身无动画）。
-- 值标签只能显示原始数字，不支持单位、小数位或自定义格式化；`semantics` 的 `value` 同样是无格式数字。
-- 滚轮不调节数值。
