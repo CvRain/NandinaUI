@@ -314,12 +314,14 @@ namespace nandina::widget
                         continue;
                     }
                     focused_index_ = index;
+                    const auto keep_alive = weak_from_this().lock();
+                    const ColumnId column_id = order_[index];
                     if (auto* tree = get_tree()) {
                         tree->set_focus(this);
                     }
                     sync_cells();
                     if (click_) {
-                        click_(order_[index]);
+                        click_(column_id);
                     }
                     mark_dirty(scene::DirtyFlags::paint);
                     event.accept();
@@ -363,8 +365,10 @@ namespace nandina::widget
             if (focused_index_ >= order_.size()) {
                 return false;
             }
+            const auto keep_alive = weak_from_this().lock();
+            const ColumnId column_id = order_[focused_index_];
             if (click_) {
-                click_(order_[focused_index_]);
+                click_(column_id);
             }
             event.accept();
             return true;
@@ -792,6 +796,7 @@ namespace nandina::widget
                 std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
             }
             sync_derived(true);
+            pending_sort_reveal_ = external;
             if (external) {
                 emit_sort_request(std::nullopt, reason);
             }
@@ -836,6 +841,7 @@ namespace nandina::widget
                 }
             );
             sort_ = *sort;
+            pending_sort_reveal_ = false;
             display_order_ = std::move(order);
             sync_derived(true);
             sort_changed_.emit();
@@ -844,6 +850,7 @@ namespace nandina::widget
 
         // external：先提交状态，再同步发事件；显示序以模型顺序为准。
         sort_ = *sort;
+        pending_sort_reveal_ = true;
         display_order_.clear();
         if (model_) {
             display_order_.resize(model_->row_count());
@@ -1304,10 +1311,30 @@ namespace nandina::widget
             if (column != nullptr && column->sort == SortStrategy::local) {
                 // data_changed carries no changed-column information, so any local sort must
                 // rebuild from model order and re-run the comparator before refreshing cells.
+                // Only reveal the target row if its display index actually changed, avoiding
+                // viewport yanking on unrelated-row updates.
+                std::optional<RowId> tracked_row;
+                if (const auto current = selection_.current(); current.has_value()) {
+                    tracked_row = current->row;
+                }
+                else if (!selection_.selected().empty()) {
+                    tracked_row = selection_.selected().front().row;
+                }
+                const auto previous_display =
+                    tracked_row.has_value() ? display_row_for(*tracked_row) : std::nullopt;
                 display_order_.resize(model_->row_count());
                 std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
                 apply_sort_to_display();
-                sync_derived(true);
+                bool target_moved = false;
+                if (tracked_row.has_value()) {
+                    for (std::size_t i = 0; i < display_order_.size(); ++i) {
+                        if (model_->row_id(display_order_[i]) == *tracked_row) {
+                            target_moved = !previous_display.has_value() || *previous_display != i;
+                            break;
+                        }
+                    }
+                }
+                sync_derived(target_moved);
                 return;
             }
         }
@@ -1413,6 +1440,7 @@ namespace nandina::widget
         }
         sync_navigation();
         if (reveal_selection) {
+            pending_scroll_row_.reset();
             auto row = navigation_.scroll_to_index();
             if (!row && !selection_.selected().empty()) {
                 row = display_row_for(selection_.selected().front().row);
@@ -1421,7 +1449,9 @@ namespace nandina::widget
                 const auto viewport = body_viewport_height();
                 if (viewport > 0.0F) {
                     const auto window = make_uniform_row_window(row_height_, viewport, row_count());
-                    scroll_offset_ = *window.reveal_offset(*row, scroll_offset_);
+                    if (const auto target = window.reveal_offset(*row, scroll_offset_)) {
+                        scroll_offset_ = *target;
+                    }
                 }
                 else {
                     pending_scroll_row_ = row;
@@ -1470,7 +1500,8 @@ namespace nandina::widget
         display_order_.resize(model_->row_count());
         std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
         apply_sort_to_display();
-        sync_derived(sort_.has_value());
+        const bool reveal = std::exchange(pending_sort_reveal_, false);
+        sync_derived(reveal);
     }
 
     auto DataTable::column_widths(const float available_width) const -> std::vector<float> {

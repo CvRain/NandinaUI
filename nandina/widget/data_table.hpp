@@ -241,6 +241,7 @@ namespace nandina::widget
         float scroll_offset_ = 0.0F;
         float wheel_step_ = 40.0F;
         bool pending_window_sync_ = false;
+        bool pending_sort_reveal_ = false;
         std::optional<std::size_t> pending_scroll_row_;
 
         float row_height_ = 32.0F;

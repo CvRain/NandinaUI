@@ -954,3 +954,36 @@ TEST_CASE(
     REQUIRE(node != nullptr);
     CHECK(node->text() == "updated");
 }
+
+TEST_CASE(
+    "DataTable reveals current row on external clear-sort without yanking on unrelated updates",
+    "[data-table][3a][sort][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_large_table(fixture, model, 20);
+    auto external = name_column();
+    external.sort = widget::SortStrategy::external;
+    table->set_columns({external});
+    auto tree = mount(fixture, table);
+
+    const auto current = cell(20, "name");
+    model.reset({"only"}, 20);
+    REQUIRE(table->set_current_cell(current));
+    REQUIRE(table->set_sort(
+        widget::SortSpec {
+            .column = column_id("name"),
+            .direction = widget::SortDirection::descending,
+        }
+    ));
+    // Clearing external sort arms one-shot reveal for the backend's subsequent model.reset().
+    REQUIRE(table->set_sort(std::nullopt));
+    model.reset(make_names(20), 1);
+    CHECK(table->cell_node(current) != nullptr);
+    CHECK(table->scroll_offset() == table->maximum_scroll_offset());
+
+    // A later unrelated model reset while unsorted must not yank the scroll offset back.
+    table->set_scroll_offset(0.0F);
+    model.reset(make_names(20), 1);
+    CHECK(table->scroll_offset() == 0.0F);
+}

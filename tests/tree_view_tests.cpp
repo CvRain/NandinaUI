@@ -1282,3 +1282,26 @@ TEST_CASE(
     REQUIRE(node != nullptr);
     CHECK(node->text() == "updated");
 }
+
+TEST_CASE(
+    "TreeView blocks expansion APIs while a reset is pending",
+    "[tree-view][expansion][model][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    int expansions = 0;
+    harness.view->set_on_expansion_changed([&] { ++expansions; });
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset_roots(1);
+    }
+    CHECK_FALSE(harness.view->expand(row_id(2)));
+    CHECK_NOTHROW(harness.view->expand_all());
+    CHECK_NOTHROW(harness.view->collapse_all());
+    CHECK(expansions == 0);
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(harness.view->item_count() == 1);
+}
