@@ -2139,3 +2139,83 @@ TEST_CASE(
     tree.advance_animations(1.0F);
     REQUIRE(*radius_now() == Catch::Approx(base).margin(0.01F));
 }
+
+TEST_CASE("cross-node groups share one track and finish on either exit", "[animation][l2]") {
+    theme_test::Manager themes;
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    auto root = std::make_shared<scene::NanControl>();
+    auto first = std::make_shared<GroupProbe>();
+    auto second = std::make_shared<GroupProbe>();
+    root->add_child(first);
+    root->add_child(second);
+    tree.set_root(root);
+    using Group = scene::AnimationGroup;
+    const motion::Behavior<float> linear(1, motion::Easing::linear);
+    auto clips = [&] {
+        return std::vector<Group::Clip> {
+            Group::clip(*first, first->a, 10.0F, linear, scene::DirtyFlags::paint),
+            Group::clip(*second, second->a, 20.0F, linear, scene::DirtyFlags::paint)
+        };
+    };
+    auto& host = tree.animation_host();
+    SECTION("parallel, participant exit and release") {
+        host.run(*first, Group::parallel(clips()));
+        REQUIRE(host.active_count() == 1);
+        advance(tree, 0.25F);
+        CHECK(first->a.value() == Catch::Approx(2.5F));
+        CHECK(second->a.value() == Catch::Approx(5));
+        (void)root->remove_child(*second);
+        CHECK(second->a.value() == 20);
+        std::weak_ptr<GroupProbe> weak = second;
+        second.reset();
+        CHECK(weak.expired());
+    }
+    SECTION("sequential advances on the frame after completion") {
+        host.run(*first, Group::sequential(clips()));
+        advance(tree, 1);
+        CHECK(second->a.value() == 0);
+        advance(tree, 0.25F);
+        CHECK(second->a.value() == Catch::Approx(5));
+        (void)root->remove_child(*first);
+        CHECK(second->a.value() == 20);
+    }
+    SECTION("stagger finishes a waiting participant on exit") {
+        host.run(*first, Group::stagger(clips(), 1));
+        advance(tree, 0.25F);
+        CHECK(second->a.target() == 0);
+        (void)root->remove_child(*second);
+        CHECK(second->a.value() == 20);
+    }
+    SECTION("a secondary setter completes the siblings") {
+        host.run(*first, Group::parallel(clips()));
+        host.set_target(*second, second->a, 40.0F, scene::DirtyFlags::paint);
+        CHECK(first->a.value() == 10);
+        advance(tree, 1);
+        CHECK(second->a.value() == 40);
+    }
+    SECTION("reduced motion before and during play") {
+        host.run(*first, Group::stagger(clips(), 2));
+        themes.set_system_reduced_motion(true);
+        CHECK(second->a.value() == 20);
+        second->a.set_target(30);
+        host.run(*first, Group::sequential(clips()));
+        CHECK(second->a.value() == 20);
+    }
+    SECTION("foreign and expired participants are rejected before arbitration") {
+        first->a.set_behavior(linear);
+        host.set_target(*first, first->a, 10.0F, scene::DirtyFlags::paint);
+        auto pending = clips();
+        (void)root->remove_child(*second);
+        scene::NanSceneTree other;
+        other.set_root(second);
+        CHECK_THROWS_AS(host.run(*first, Group::parallel(pending)), std::invalid_argument);
+        other.set_root(nullptr);
+        second.reset();
+        CHECK_THROWS_AS(host.run(*first, Group::parallel(pending)), std::invalid_argument);
+        CHECK(host.active_count() == 1);
+        advance(tree, 1);
+    }
+    REQUIRE(host.active_count() == 0);
+    CHECK(first->a.value() == 10);
+}

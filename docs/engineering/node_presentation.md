@@ -377,7 +377,7 @@ Spring 只给浮点值是 `AnimatedProperty` 侧的限制（`set_spring` 约束
 
 补齐 L2 之后，005 里那些"造好了没接出去"的能力开始有用武之地：`Group` 的
 `stagger`（错峰入场）、`Keyframes`（脉冲/呼吸）都需要能廉价改变的量。
-组合调度的同一节点 L2 作者入口见 §6.1；Keyframes 的作者入口仍未开放。
+组合调度与关键帧作者入口见 §6.1。
 
 ### 5.1 L2 的脏标记契约
 
@@ -447,30 +447,42 @@ L2 范围（0–7）已全部落地；以下顺序保留为同类能力的实现
 > 第 6 条（handler 的 concept 化与开发体验）不属于本文范围，见
 > [配置与开发体验](authoring_configuration.md)。
 
-### 6.1 同一节点的组合调度（experimental）
+### 6.1 L2 组合调度（1.1.0，experimental）
 
-`NodeBuilder::group(spec)` 已提供同一节点 L2 的作者入口，返回可复制的弱节点
-`NanAnimation` 句柄。`widget::authoring::to(...)`、`parallel(...)`、`sequential(...)` 与
-`stagger(...)` 描述目标与 Tween 规格；声明不改变属性，挂树后的 `play()` 显式触发。
-设计与生命周期规则见 [同一节点的组合动画作者入口](animation_authoring.md)。
+同一节点用 `NodeBuilder::group(spec)` 声明扁平组合。返回的 `NanAnimation` 可复制，
+只弱引用节点。声明不改变属性，挂树后调用 `play()`，每次从当前树取得稳定 endpoint 并创建新 clip。
+离树或销毁时返回 `false`。重新挂载后可再次播放。早期设计见[同一节点的组合动画作者入口](animation_authoring.md)。
 
-初始范围只包含 `opacity`、`translate`、`scale` 的扁平 Tween 组合。每次播放取得当前
-节点与 SceneTree，再由稳定 endpoint 生成 clips；回调可以按值捕获句柄而不强持有节点。
-离树或销毁时播放返回 `false`，重新挂载后句柄使用当前树。
+```cpp
+using widget::authoring::keyframes;
+using widget::authoring::parallel;
+using widget::authoring::to;
 
-- `PropertyEndpoint::clip(target, behavior)` 自带属性身份与脏标记。创建不改值；开始时
-  借用稳定 endpoint，同步更新 endpoint 配置与实际 AnimatedProperty 的持久 Tween 行为。
-- `AnimationHost::run()` 在仲裁前校验每个 clip 的 owner、重复身份和必要回调。接管普通
-  轨道时保留当前值；与旧组重叠时先整体完成旧组，再安装新组。
-- 普通 setter 命中任一组属性时完成并移除整个组。显式修改行为或 Spring 必须先完成旧组，
-  再安装新配置，防止尚未开始的步骤覆盖作者的新设置。
-- 离树、Host 清空和 reduced-motion 采用整组完成；播放时 reduced-motion 当场完成，
-  不等待下一帧、不保留轨道。
-- 公开入口测试贯穿真实指针事件、组合推进、几何/语义更新和实际重排计数；不能用仅测
-  插值的底层测试替代作者路径。
+auto pulse = builder.group(parallel(
+    to(widget::visual::opacity, 0.6F, motion::spring(280.0F, 26.0F)),
+    keyframes(widget::visual::scale, {
+        {0.0F, foundation::NanPoint(1, 1)},
+        {0.1F, foundation::NanPoint(1.05F, 1.05F)},
+        {0.2F, foundation::NanPoint(1, 1)}
+    })
+));
+```
 
-未开放的部分：跨节点组合、嵌套时间线、组内 Spring、Keyframes 作者入口，以及浮层组件
-的自动打开/关闭过渡。它们不能从本轮的同一节点入口推断为已完成。
+- `to` 的 Tween 与 `keyframes` 支持 opacity、translate、scale。Spring 只支持浮点路径 opacity。
+  Tween 和 Spring 在 clip 开始时同步安装到 endpoint，后续普通 setter 沿用该策略。
+- `keyframes(path, frames)` 接收 `motion::Keyframe<T>` 序列。时间以秒计，首帧时间为零，
+  后续严格递增。空序列、非有限时间或值、非法时序在声明时抛出 `std::invalid_argument`。
+  opacity 逐帧钳制到 [0, 1]。每次从首帧播放，末帧为逻辑目标，完成后保留末值并清除一次性策略。
+- 跨节点用 `AnimationGroup::parallel({a, b})`、`sequential({a, b})` 或
+  `stagger({a, b}, seconds)` 编排不同节点的 clip，由 `tree.animation_host().run(owner, std::move(group))`
+  提交。顺序组在前一段完成后的下一帧启动下一段，Spring 以收敛为准。每个节点按自己的属性标脏，
+  L2 变化不请求重排。低层裸属性由调用方保证存储期覆盖播放。
+- Host 在仲裁前校验参与节点同树、属性身份唯一及回调有效。普通轨道被接管时保留当前值。
+  新组重叠、普通 setter 或策略写入命中任一属性时，先完成旧组全部步骤，再应用新设置。
+- 任一参与节点离树、Host 清空或启用 `reduced_motion` 都完成整组，包括尚未开始的步骤。
+  减少动效时播放同步到达终值，不留轨道。
+- [Popover](../components/popover.md) 支持可选淡入淡出，默认时长为零。嵌套时间线仍未开放。
+- 公开入口测试须贯穿真实指针事件、组合推进、几何与语义更新，并检查实际重排计数。
 
 ## 7. 明确的非目标
 

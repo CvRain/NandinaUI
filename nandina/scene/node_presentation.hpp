@@ -4,6 +4,7 @@
 #define NANDINA_SCENE_NODE_PRESENTATION_HPP
 
 #include "../foundation/geometry.hpp"
+#include "../foundation/motion/animated_property.hpp"
 #include "../foundation/motion/behavior.hpp"
 #include "../foundation/motion/spring.hpp"
 #include "animation_clip.hpp"
@@ -47,6 +48,9 @@ namespace nandina::scene
             /// Borrows the node's stable endpoint; starting adopts this behavior.
             [[nodiscard]] auto clip(float opacity, motion::Behavior<float> behavior)
                 -> AnimationClip;
+            [[nodiscard]] auto clip(float opacity, motion::SpringSpec spec) -> AnimationClip;
+            [[nodiscard]] auto keyframe_clip(motion::AnimatedProperty<float> timeline)
+                -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const float*;
             [[nodiscard]] auto target() const noexcept -> const float*;
 
@@ -62,6 +66,8 @@ namespace nandina::scene
             [[nodiscard]] auto
             clip(foundation::NanPoint translate, motion::Behavior<foundation::NanPoint> behavior)
                 -> AnimationClip;
+            [[nodiscard]] auto
+            keyframe_clip(motion::AnimatedProperty<foundation::NanPoint> timeline) -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const foundation::NanPoint*;
             [[nodiscard]] auto target() const noexcept -> const foundation::NanPoint*;
 
@@ -77,6 +83,8 @@ namespace nandina::scene
             [[nodiscard]] auto
             clip(foundation::NanPoint scale, motion::Behavior<foundation::NanPoint> behavior)
                 -> AnimationClip;
+            [[nodiscard]] auto
+            keyframe_clip(motion::AnimatedProperty<foundation::NanPoint> timeline) -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const foundation::NanPoint*;
             [[nodiscard]] auto target() const noexcept -> const foundation::NanPoint*;
 

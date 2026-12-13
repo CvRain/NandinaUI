@@ -598,6 +598,13 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto transition_duration(float seconds) -> NodeBuilder&
+            requires requires(Node& node) { node.set_transition_duration(seconds); }
+        {
+            node_->set_transition_duration(seconds);
+            return *this;
+        }
+
         auto gap(float gap) -> NodeBuilder&
             requires requires(Node& node) { node.set_gap(gap); }
         {

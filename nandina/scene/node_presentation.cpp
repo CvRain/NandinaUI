@@ -58,6 +58,19 @@ namespace nandina::scene
         );
     }
 
+    auto NodePresentation::OpacityProperty::clip(float opacity, motion::SpringSpec spec)
+        -> AnimationClip {
+        return presentation_->impl_->opacity.clip(
+            visual::validated_target(visual::opacity_t {}, opacity),
+            spec
+        );
+    }
+
+    auto NodePresentation::OpacityProperty::keyframe_clip(motion::AnimatedProperty<float> timeline)
+        -> AnimationClip {
+        return presentation_->impl_->opacity.keyframe_clip(std::move(timeline));
+    }
+
     auto NodePresentation::OpacityProperty::value() const noexcept -> const float* {
         return presentation_->impl_->opacity.value();
     }
@@ -91,6 +104,12 @@ namespace nandina::scene
         );
     }
 
+    auto NodePresentation::TranslateProperty::keyframe_clip(
+        motion::AnimatedProperty<foundation::NanPoint> timeline
+    ) -> AnimationClip {
+        return presentation_->impl_->translate.keyframe_clip(std::move(timeline));
+    }
+
     auto NodePresentation::TranslateProperty::value() const noexcept
         -> const foundation::NanPoint* {
         return presentation_->impl_->translate.value();
@@ -121,6 +140,12 @@ namespace nandina::scene
             visual::validated_target(visual::scale_t {}, scale),
             std::move(behavior)
         );
+    }
+
+    auto NodePresentation::ScaleProperty::keyframe_clip(
+        motion::AnimatedProperty<foundation::NanPoint> timeline
+    ) -> AnimationClip {
+        return presentation_->impl_->scale.keyframe_clip(std::move(timeline));
     }
 
     auto NodePresentation::ScaleProperty::value() const noexcept -> const foundation::NanPoint* {
