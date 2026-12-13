@@ -192,10 +192,11 @@ namespace nandina::theme
                         },
                     .badge_rules =
                         {
-                            // 徽章带利落细边，在亮暗两种纸卡层次上都清晰分明。
+                            // 实心徽章沿用纸卡细边，描边变体保留各自的语义色。
                             BadgeRecipeRule {
                                 .container_border = ThemeColor::token(ColorToken::border),
                                 .container_border_width = ThemeScalar::literal(1.0F),
+                                .treatment = BadgeTreatment::filled,
                             },
                         },
                     .dialog_rules = {
@@ -259,6 +260,27 @@ namespace nandina::theme
                             .dark_on_brand = ColorShade::shade_950,
                         },
                     .tokens = tokens,
+                    .badge_rules = {
+                        // 两套外观的 error_foreground 都是深色，略提亮红底以满足正文对比度。
+                        BadgeRecipeRule {
+                            .container_fill = ThemeColor::mix(
+                                ColorToken::error,
+                                ColorToken::warning,
+                                ThemeScalar::literal(0.12F)
+                            ),
+                            .tone = BadgeTone::danger,
+                            .treatment = BadgeTreatment::filled,
+                        },
+                        // 浅色 secondary 接近白色表面，仅加深新增的描边变体底色。
+                        BadgeRecipeRule {
+                            .container_fill = ThemeColor::mix(
+                                ColorToken::secondary,
+                                ColorToken::secondary_foreground,
+                                ThemeScalar::literal(0.05F)
+                            ),
+                            .treatment = BadgeTreatment::outlined,
+                        },
+                    },
                 }
             );
         }

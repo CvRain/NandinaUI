@@ -591,6 +591,20 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto tone(theme::BadgeTone tone) -> NodeBuilder&
+            requires requires(Node& node) { node.set_tone(tone); }
+        {
+            node_->set_tone(tone);
+            return *this;
+        }
+
+        auto treatment(theme::BadgeTreatment treatment) -> NodeBuilder&
+            requires requires(Node& node) { node.set_treatment(treatment); }
+        {
+            node_->set_treatment(treatment);
+            return *this;
+        }
+
         auto open(bool value) -> NodeBuilder&
             requires requires(Node& node) { node.set_open(value); }
         {
