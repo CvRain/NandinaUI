@@ -241,3 +241,14 @@ python tools\release_check.py --ci --build-dir buildDir
 - 说明：本轮用「环境变量指定期望值」代替 GUI 截图，因为当前会话无法可靠捕获窗口。证据覆盖
   OS → app → theme 链路，**不代替**“用户在系统设置里改文字大小后窗口文字重排”的人工目检；
   后者仍是 `typography_scale.md` §8/§10 记录的剩余验收项。
+
+## 11. 双屏混合 DPI（100% ↔ 200%）与 D3D12 实机复验（2026-12-13）
+
+- 在 Intel Arc B390 + 双屏（`2560×1440 @100%` 主屏 + 左侧负 X `3072×1920 @200%` 副屏）上
+  完成实机复验并修复 Windows GPU 后端选择（优先 DXIL/D3D12）、跨屏瞬态 resize/边框漂移、
+  最大化/还原逻辑尺寸保护、首帧指针缩放、caret 区域去重与 Windows `reduced_motion` 桥接，
+  详见 [高 DPI 与多显示器](high_dpi_and_multi_display.md) §7。
+- `sdf_device_test.exe --require-gpu --expect-format dxil` 通过；`nandina_sdl_page_probe.exe`
+  在 `overview` 页的 DXIL SDF 与 CPU `sdl2d` 模式均通过；全量套件 136/136 通过。
+- 仍待桌面人工验收：解锁桌面真实标题栏拖动、真实 IME 候选窗跨屏位置、热插拔/在线改缩放，以及
+  §5 的 Windows 13 页 golden 重采。
