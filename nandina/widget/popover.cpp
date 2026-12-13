@@ -255,6 +255,7 @@ namespace nandina::widget
         if (open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         if (mount_mode_ == MountMode::unmounted) {
             mount_mode_ = resolve_overlay_host() != nullptr ? MountMode::overlay : MountMode::tree;
         }
@@ -287,6 +288,7 @@ namespace nandina::widget
         if (!open_) {
             return;
         }
+        const auto keep_alive = weak_from_this().lock();
         open_ = false;
         closing_ = true;
         mark_semantics_dirty();

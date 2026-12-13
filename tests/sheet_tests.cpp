@@ -683,3 +683,43 @@ TEST_CASE(
     (void)root->remove_child(*sheet);
     CHECK(tree.focused_node() == later.get());
 }
+
+TEST_CASE("Sheet forgets its opener on tree exit", "[sheet][focus][regression]") {
+    OverlaySheetHarness harness;
+    harness.sheet->set_content(widget::Button::create("OK"));
+    auto opener = widget::Button::create("Open");
+    harness.body->add_child(opener);
+    harness.layout();
+    harness.tree.set_focus(opener.get());
+    harness.sheet->open();
+    harness.layout();
+    harness.sheet->close();
+    settle(harness);
+    CHECK(harness.tree.focused_node() == opener.get());
+
+    harness.sheet->open();
+    harness.layout();
+    (void)harness.body->remove_child(*harness.sheet);
+    REQUIRE(harness.host->overlay_count() == 0);
+    harness.tree.set_focus(nullptr);
+    harness.body->add_child(harness.sheet);
+    harness.sheet->open();
+    harness.layout();
+    harness.sheet->close();
+    settle(harness);
+    CHECK(harness.tree.focused_node() == nullptr);
+}
+
+TEST_CASE("empty in-tree sheet restores its opener", "[sheet][focus][regression]") {
+    DetachedSheetHarness harness;
+    auto opener = widget::Button::create("Open");
+    harness.root->add_child(opener);
+    harness.layout();
+    harness.tree.set_focus(opener.get());
+    harness.sheet->open();
+    REQUIRE(harness.tree.focused_node() != opener.get());
+    harness.sheet->close();
+    tick(harness, 0.5F);
+    tick(harness, 0.5F);
+    CHECK(harness.tree.focused_node() == opener.get());
+}

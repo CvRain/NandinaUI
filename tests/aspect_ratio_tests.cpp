@@ -221,3 +221,13 @@ TEST_CASE(
     CHECK(dsl_box->child()->width() == Catch::Approx(320.0F));
     CHECK(dsl_box->child()->height() == Catch::Approx(180.0F));
 }
+
+TEST_CASE(
+    "AspectRatio applies proportional changes to small ratios",
+    "[widget][aspect_ratio][regression]"
+) {
+    auto box = widget::AspectRatio::create(0.0000005F);
+    box->set_ratio(0.000001F);
+    const auto size = box->measure_layout({.max_width = 1.0F});
+    CHECK(size.get_height() == Catch::Approx(1000000.0F));
+}

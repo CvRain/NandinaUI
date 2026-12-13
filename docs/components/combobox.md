@@ -42,10 +42,10 @@
 | --- | --- |
 | `Combobox::create(items = {}, value = {}, placeholder = {}, theme = default_theme())` | 工厂入口 |
 | `ui.make<Combobox>(items = {}, value = {}, placeholder = {})` | 声明式入口（自动注入 `OverlayHost`）；支持 `.text(std::string)`、`.placeholder(std::string)`、`.on_change(...)`、`.disabled(bool)` |
-| `set_items(std::vector<MenuItem>)` / `items()` / `item_count()` / `filtered_ids()` | 设置/查询全部条目与当前筛选后的可见条目 ID 列表（大小写不敏感子串匹配） |
+| `set_items(std::vector<MenuItem>)` / `items()` / `item_count()` / `filtered_ids()` | 按标签做大小写不敏感的子串匹配。遍历场景树期间替换条目时，可见列表在树变更提交时更新 |
 | `set_text(std::string)` / `text()` | 静默设置（若恰好匹配某可激活条目 `label` 则同步 `selected_id()`）或查询输入框文本 |
 | `set_placeholder(std::string)` / `placeholder()` | 设置或查询输入框占位文案（亦作无障碍 `label`） |
-| `selected_id()` / `set_selected_id(std::string_view)` / `clear_selection()` | 查询、静默选中（未知或不可激活返回 `false`）或清空选择与文本 |
+| `selected_id()` / `set_selected_id(std::string_view)` / `clear_selection()` | 查询、静默选中（未知或不可激活返回 `false`）或清空选择与文本。同名项优先保留仍可激活且标签匹配的已选 ID |
 | `set_allow_custom_value(bool)` / `allow_custom_value()` | 是否允许保留未匹配任何条目的自由文本（默认 `false`） |
 | `open()` / `close()` / `is_open()` / `active_index()` | 开合候选浮层及查询当前过滤列表中的高亮下标（无高亮为 `-1`） |
 | `set_max_list_height(float)` / `max_list_height()` | 候选列表视口最大高度（默认 `320.0F`；`0` 只受屏幕可用空间限制；负数/非有限抛 `std::invalid_argument`） |
@@ -61,7 +61,7 @@
 
 - 变更回调：`set_on_change(std::function<void(std::string_view text, std::string_view id)>)` 或 builder `.on_change(...)`。
 - 选中事件：`item_selected()`（`const reactive::Event<std::string>&`，携带条目 `id`）。
-- 关闭回调：`set_on_close(std::function<void()>)`。
+- 关闭回调：`set_on_close(std::function<void()>)`。回调可以释放最后一个外部引用。
 
 <!-- TODO: 补充严格匹配模式与 `allow_custom_value(true)` 模式的事件处理示例。 -->
 

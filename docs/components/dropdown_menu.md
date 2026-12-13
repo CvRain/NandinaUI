@@ -82,7 +82,7 @@ const auto ids = menu->checked_ids();
 | `set_on_select()` | action、checkbox 或 radio 被用户激活时回调 id |
 | `item_selected()` | 同一次激活对应的响应式事件 |
 | `set_on_submenu()` | submenu 被 Enter、Space、Right 或点击激活时回调 leaf id；单纯悬停展开不通知 |
-| `set_on_close()` | 菜单因程序调用、Escape 或外部点击关闭后触发 |
+| `set_on_close()` | 菜单因程序调用、Escape 或外部点击关闭后触发，可在回调中释放最后一个外部引用 |
 
 回调保存在菜单自身时，不要让回调强捕获菜单本身；需要读回 `checked_ids()` 时应捕获 `weak_ptr`，避免形成引用环。
 

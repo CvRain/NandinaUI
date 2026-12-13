@@ -144,7 +144,10 @@ namespace nandina::widget
         cancel_button_ = Button::create(cancel_text_, theme);
         cancel_button_->set_tone(theme::ButtonTone::neutral);
         cancel_button_->set_on_click([this] {
-            const auto self = weak_from_this().lock();
+            if (!is_open()) {
+                return;
+            }
+            const auto keep_alive = weak_from_this().lock();
             if (auto callback = on_cancel_) {
                 callback();
             }
@@ -154,7 +157,10 @@ namespace nandina::widget
         confirm_button_ = Button::create(confirm_text_, theme);
         confirm_button_->set_tone(confirm_tone_);
         confirm_button_->set_on_click([this] {
-            const auto self = weak_from_this().lock();
+            if (!is_open()) {
+                return;
+            }
+            const auto keep_alive = weak_from_this().lock();
             if (auto callback = on_confirm_) {
                 callback();
             }

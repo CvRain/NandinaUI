@@ -61,7 +61,7 @@ auto profile_card = ui.make<widget::HoverCard>(
 | `set_gap(float)` / `gap()` | 卡片与触发控件的间距；未设置时跟随配方的 `metrics.gap` |
 | `set_viewport_padding(float)` | 卡片与窗口边缘至少保留的距离 |
 | `open()` / `close()` / `toggle()` / `is_open()` | 程序化开合（自动开合之外的手动入口） |
-| `set_on_open(cb)` / `set_on_close(cb)` | 开合回调 |
+| `set_on_open(cb)` / `set_on_close(cb)` | 开合回调，可以释放最后一个外部引用 |
 | `set_override(HoverCardRecipeRule)` / `resolved_style()` | 实例级样式覆盖 |
 
 ## 开合时机

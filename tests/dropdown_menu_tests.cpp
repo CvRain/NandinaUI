@@ -1761,3 +1761,44 @@ TEST_CASE(
         CHECK(harness.host->overlay_count() == 2);
     }
 }
+
+TEST_CASE("dropdown menu has no highlight for structural rows", "[dropdown-menu][regression]") {
+    MenuHarness harness({item("title", "Group", widget::MenuItemKind::label)});
+    REQUIRE(harness.open_and_layout() != nullptr);
+    CHECK(harness.menu->active_index() == -1);
+}
+
+TEST_CASE(
+    "dropdown menu replaces open rows during process",
+    "[dropdown-menu][mutation][regression]"
+) {
+    MenuHarness harness;
+    REQUIRE(harness.open_and_layout() != nullptr);
+    const auto height = harness.panel()->height();
+    {
+        auto phase = harness.tree.enter_phase(scene::FramePhase::process);
+        harness.menu->set_items({item("one", "One")});
+    }
+    harness.tree.flush_tree_mutations();
+    harness.layout();
+    REQUIRE(harness.surface() != nullptr);
+    CHECK(harness.surface()->child_count() == 1);
+    CHECK(harness.panel()->height() < height);
+    CHECK(harness.tree.focused_node() == harness.surface());
+}
+
+TEST_CASE(
+    "dropdown menu survives owner release in on_close",
+    "[dropdown-menu][callback][regression]"
+) {
+    auto menu = widget::DropdownMenu::create();
+    std::weak_ptr weak = menu;
+    menu->set_on_close([&] {
+        auto observer = weak;
+        menu.reset();
+        CHECK_FALSE(observer.expired());
+    });
+    menu->open();
+    menu->close();
+    CHECK(weak.expired());
+}
