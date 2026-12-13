@@ -86,6 +86,7 @@
 ## 无障碍语义
 
 - `role`：`semantics::Role::combobox`
+- 弹出选项由控件直接绘制，没有独立的选项语义节点。根节点的 `collection` 保持全零，当前选择仍由 `label` 和 `value` 表达。
 - `label`：有选中时为 `selected_label()`，无选中时为 `placeholder()`
 - `value`：有选中时为 `std::to_string(selected_index())`，无选中时为空串
 - `state`：`focusable = !disabled() && option_count() > 0`、`focused`、`disabled`、`expanded = is_open()`
