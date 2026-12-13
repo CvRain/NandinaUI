@@ -176,6 +176,12 @@ namespace nandina::theme
         error,
     };
 
+    /// Alert 描述达到行数上限时的显示方式。
+    enum class AlertDescriptionOverflow : std::uint8_t {
+        clip,
+        ellipsis,
+    };
+
     /** Button 交互状态。 */
     enum class ButtonVisualState : std::uint8_t {
         normal,

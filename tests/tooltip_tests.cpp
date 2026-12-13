@@ -15,7 +15,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -28,22 +30,34 @@ namespace
         struct TextCall {
             std::string text;
             float size = 0.0F;
+            foundation::NanPoint position;
+            foundation::NanRect clip;
         };
 
         int rounded_rects = 0;
+        foundation::NanRect last_fill;
         int text_calls = 0;
         std::vector<TextCall> texts;
 
         void begin_frame() override {}
         void end_frame() override {}
-        void set_clip(const foundation::NanRect&) override {}
-        void clear_clip() override {}
+        foundation::NanRect current_clip;
+        void set_clip(const foundation::NanRect& rect) override {
+            current_clip = rect;
+        }
+        void clear_clip() override {
+            current_clip = foundation::NanRect::empty();
+        }
         void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
         void
         draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
         }
-        void
-        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        void draw_rounded_rect(
+            const foundation::NanRect& rect,
+            float,
+            const foundation::NanColor&
+        ) override {
+            last_fill = rect;
             ++rounded_rects;
         }
         void draw_line(
@@ -56,12 +70,17 @@ namespace
         }
         void draw_text(
             std::string_view text,
-            const foundation::NanPoint&,
+            const foundation::NanPoint& position,
             float size,
             const foundation::NanColor&
         ) override {
             ++text_calls;
-            texts.push_back({.text = std::string(text), .size = size});
+            texts.push_back(
+                {.text = std::string(text),
+                 .size = size,
+                 .position = position,
+                 .clip = current_clip}
+            );
         }
     };
 } // namespace
@@ -620,4 +639,314 @@ TEST_CASE(
         scene::MouseMoveEvent {foundation::NanPoint(300.0F, 300.0F), foundation::NanPoint::zero()}
     );
     CHECK_FALSE(btn_tip->visible());
+}
+
+TEST_CASE(
+    "tooltip centers left and right bubbles at the recipe gap",
+    "[tooltip][overlay][placement]"
+) {
+    PositionedTooltipHarness h {
+        foundation::NanPoint(200.0F, 90.0F),
+        foundation::NanSize(520.0F, 240.0F)
+    };
+    const auto anchor = h.trigger->global_bounds();
+    const float gap = h.tooltip->resolved_style().metrics.gap;
+    h.tooltip->set_placement(widget::Tooltip::Placement::left);
+    h.tooltip->show();
+    (void)h.tree.layout_root(h.viewport);
+    auto* bubble = overlay_bubble(*h.host);
+    REQUIRE(bubble != nullptr);
+    const auto left = bubble->global_bounds();
+    CHECK(left.get_right() == Catch::Approx(anchor.get_left() - gap));
+    CHECK(left.get_center().get_y() == Catch::Approx(anchor.get_center().get_y()));
+
+    h.tooltip->set_placement(widget::Tooltip::Placement::right);
+    const auto right = bubble->global_bounds();
+    CHECK(right.get_left() == Catch::Approx(anchor.get_right() + gap));
+    CHECK(right.get_center().get_y() == Catch::Approx(anchor.get_center().get_y()));
+}
+
+TEST_CASE(
+    "tooltip flips horizontal bubbles and shifts the wrapped height",
+    "[tooltip][overlay][placement][wrap]"
+) {
+    PositionedTooltipHarness h {
+        foundation::NanPoint(0.0F, 0.0F),
+        foundation::NanSize(320.0F, 160.0F)
+    };
+    h.tooltip->set_text("abcdefghijklmnop");
+    h.tooltip->set_bubble_max_width(50.0F);
+    h.tooltip->set_max_lines(0);
+    h.tooltip->set_placement(widget::Tooltip::Placement::left);
+    h.tooltip->show();
+    (void)h.tree.layout_root(h.viewport);
+    auto* bubble = overlay_bubble(*h.host);
+    REQUIRE(bubble != nullptr);
+    const auto gap = h.tooltip->resolved_style().metrics.gap;
+    CHECK(
+        bubble->global_bounds().get_left()
+        == Catch::Approx(h.trigger->global_bounds().get_right() + gap)
+    );
+    CHECK(bubble->global_bounds().get_top() == Catch::Approx(0.0F));
+
+    h.tooltip->set_position(
+        foundation::NanPoint {
+            h.viewport.get_width() - h.trigger->width(),
+            h.viewport.get_height() - h.trigger->height()
+        }
+    );
+    h.tooltip->set_placement(widget::Tooltip::Placement::right);
+    CHECK(
+        bubble->global_bounds().get_right()
+        == Catch::Approx(h.trigger->global_bounds().get_left() - gap)
+    );
+    CHECK(bubble->global_bounds().get_bottom() == Catch::Approx(h.viewport.get_height()));
+}
+
+TEST_CASE(
+    "tooltip remeasures visible text and ellipsizes the final line",
+    "[tooltip][overlay][wrap][paint]"
+) {
+    PositionedTooltipHarness h {
+        foundation::NanPoint(100.0F, 128.0F),
+        foundation::NanSize(320.0F, 240.0F)
+    };
+    h.tooltip->set_text_pipeline(text::TextPipeline {});
+    h.tooltip->set_text("abcdefghijkl");
+    const auto style = h.tooltip->resolved_style();
+    // The deterministic backend advances 0.56 em per grapheme. Leave room for four.
+    const float advance = style.label.font_size * 0.56F;
+    const float line_height = style.label.font_size * style.label.line_height;
+    const float padding = 2 * style.metrics.padding_x;
+    const auto check_bubble = [&](int lines, int columns, float height, std::string_view last) {
+        (void)h.tree.layout_root(h.viewport);
+        auto* bubble = overlay_bubble(*h.host);
+        REQUIRE(bubble != nullptr);
+        const auto bounds = bubble->global_bounds();
+        CHECK(bounds.get_width() == Catch::Approx(columns * advance + padding));
+        CHECK(bounds.get_height() == Catch::Approx(height));
+        CHECK(
+            bounds.get_bottom()
+            == Catch::Approx(h.trigger->global_bounds().get_top() - style.metrics.gap)
+        );
+        RecordingDevice device;
+        h.tree.draw(device);
+        CHECK(device.text_calls == lines + 1); // trigger + bubble
+        REQUIRE_FALSE(device.texts.empty());
+        CHECK(device.texts.back().text == last);
+    };
+    CHECK(h.tooltip->bubble_max_width() == 0.0F);
+    CHECK(h.tooltip->max_lines() == 1);
+    h.tooltip->show();
+    check_bubble(1, 12, style.metrics.min_height, "abcdefghijkl");
+    h.tooltip->set_bubble_max_width(padding + 4.5F * advance);
+    check_bubble(1, 4, style.metrics.min_height, "a...");
+    h.tooltip->set_max_lines(0);
+    check_bubble(3, 4, 3 * line_height, "ijkl");
+    h.tooltip->set_max_lines(2);
+    check_bubble(2, 4, 2 * line_height, "e...");
+    h.tooltip->set_bubble_max_width(0);
+    check_bubble(1, 12, style.metrics.min_height, "abcdefghijkl");
+}
+
+TEST_CASE(
+    "tooltip paints wrapped local bubbles without flipping",
+    "[tooltip][wrap][paint][placement]"
+) {
+    auto trigger = std::make_shared<scene::NanControl>(foundation::NanSize(80.0F, 36.0F));
+    auto tip = widget::Tooltip::create("abcdefghijkl", trigger);
+    tip->set_text_pipeline(text::TextPipeline {});
+    tip->set_bubble_max_width(50.0F);
+    tip->set_max_lines(2);
+    const auto style = tip->resolved_style();
+    scene::NanSceneTree tree;
+    tree.set_root(tip);
+    (void)tree.layout_root(foundation::NanSize(80.0F, 36.0F));
+    tip->set_placement(widget::Tooltip::Placement::left);
+    tip->show();
+    RecordingDevice left;
+    tree.draw(left);
+    REQUIRE(left.text_calls == 2);
+    CHECK(left.texts.back().text == "e...");
+    CHECK(
+        left.last_fill.get_height()
+        == Catch::Approx(2 * style.label.font_size * style.label.line_height)
+    );
+    CHECK(left.last_fill.get_right() == Catch::Approx(-style.metrics.gap));
+    CHECK(left.last_fill.get_center().get_y() == Catch::Approx(18.0F));
+    tip->set_placement(widget::Tooltip::Placement::right);
+    RecordingDevice right;
+    tree.draw(right);
+    CHECK(right.last_fill.get_left() == Catch::Approx(80.0F + style.metrics.gap));
+}
+
+TEST_CASE(
+    "tooltip builder forwards bubble limits independently of the trigger",
+    "[tooltip][authoring][wrap]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto trigger = std::make_shared<scene::NanControl>(foundation::NanSize(120.0F, 40.0F));
+    auto tip = ui.make<widget::Tooltip>("Hint", trigger)
+                   .placement(widget::Tooltip::Placement::right)
+                   .bubble_max_width(60.0F)
+                   .max_lines(3)
+                   .build();
+    CHECK(tip->placement() == widget::Tooltip::Placement::right);
+    CHECK(tip->bubble_max_width() == 60.0F);
+    CHECK(tip->max_lines() == 3);
+    CHECK(tip->measure_layout({}).get_width() == Catch::Approx(120.0F));
+    tip->set_max_width(scene::percent(50.0F));
+    CHECK(tip->bubble_max_width() == 60.0F);
+    CHECK(tip->measure_layout({.max_width = 180.0F}).get_width() == Catch::Approx(90.0F));
+}
+
+TEST_CASE("tooltip keeps trigger and bubble width limits independent", "[tooltip][layout]") {
+    auto trigger = std::make_shared<scene::NanControl>(foundation::NanSize(120.0F, 40.0F));
+    auto tip = widget::Tooltip::create("Hint", trigger);
+    tip->set_max_width(80.0F);
+    CHECK(tip->bubble_max_width() == 0.0F);
+    CHECK(tip->measure_layout({}).get_width() == Catch::Approx(80.0F));
+
+    tip->set_bubble_max_width(60.0F);
+    CHECK(tip->bubble_max_width() == 60.0F);
+    CHECK(tip->measure_layout({}).get_width() == Catch::Approx(80.0F));
+
+    scene::NanControl& control = *tip;
+    control.set_max_width(90.0F);
+    CHECK(tip->bubble_max_width() == 60.0F);
+    CHECK(tip->measure_layout({}).get_width() == Catch::Approx(90.0F));
+}
+
+TEST_CASE(
+    "tooltip builder limits trigger layout independently of the bubble",
+    "[tooltip][authoring][layout]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto trigger = std::make_shared<scene::NanControl>(foundation::NanSize(120.0F, 40.0F));
+    auto tip =
+        ui.make<widget::Tooltip>("Hint", trigger).bubble_max_width(60.0F).max_width(80.0F).build();
+
+    scene::NanSceneTree tree;
+    tree.set_root(tip);
+    (void)tree.layout_root(foundation::NanSize(200.0F, 40.0F));
+    CHECK(trigger->width() == Catch::Approx(80.0F));
+    CHECK(tip->bubble_max_width() == 60.0F);
+}
+
+TEST_CASE("tooltip rejects invalid bubble limits", "[tooltip][boundary]") {
+    auto tip = widget::Tooltip::create("Hint");
+    CHECK_THROWS_AS(tip->set_bubble_max_width(-1.0F), std::invalid_argument);
+    CHECK_THROWS_AS(
+        tip->set_bubble_max_width(std::numeric_limits<float>::infinity()),
+        std::invalid_argument
+    );
+    CHECK_THROWS_AS(tip->set_max_lines(-1), std::invalid_argument);
+}
+
+TEST_CASE(
+    "tooltip reflows against a narrower viewport before positioning",
+    "[tooltip][overlay][wrap][resize]"
+) {
+    PositionedTooltipHarness h {foundation::NanPoint(0.0F, 120.0F)};
+    h.tooltip->set_text_pipeline(text::TextPipeline {});
+    h.tooltip->set_text("abcdefghijklmnopqrst");
+    h.tooltip->set_bubble_max_width(200.0F);
+    h.tooltip->set_max_lines(0);
+    h.tooltip->show();
+    const auto style = h.tooltip->resolved_style();
+    auto* bubble = overlay_bubble(*h.host);
+    REQUIRE(bubble != nullptr);
+    CHECK(bubble->height() == Catch::Approx(style.metrics.min_height));
+    // 112 px including padding fits 12 of the 20 graphemes.
+    h.tree.process(0.016F);
+    (void)h.tree.layout_root(foundation::NanSize(112.0F, 240.0F));
+    const auto bounds = bubble->global_bounds();
+    CHECK(
+        bounds.get_height() == Catch::Approx(2 * style.label.font_size * style.label.line_height)
+    );
+    CHECK(bounds.get_left() == Catch::Approx(0.0F));
+    CHECK(bounds.get_right() <= 112.0F);
+    CHECK(
+        bounds.get_bottom()
+        == Catch::Approx(h.trigger->global_bounds().get_top() - style.metrics.gap)
+    );
+    RecordingDevice device;
+    h.tree.draw(device);
+    REQUIRE(device.text_calls == 3);
+    CHECK(device.texts.back().text == "mnopqrst");
+
+    h.tree.process(0.016F);
+    (void)h.tree.layout_root(h.viewport);
+    CHECK(bubble->height() == Catch::Approx(style.metrics.min_height));
+    CHECK(
+        bubble->global_bounds().get_bottom()
+        == Catch::Approx(h.trigger->global_bounds().get_top() - style.metrics.gap)
+    );
+}
+
+TEST_CASE("tooltip clips narrow text to the padded bubble", "[tooltip][wrap][clip]") {
+    PositionedTooltipHarness h {foundation::NanPoint(0.0F, 120.0F)};
+    h.tooltip->set_text_pipeline(text::TextPipeline {});
+    h.tooltip->set_text("abcd");
+    h.tooltip->set_max_lines(0);
+    h.tooltip->set_bubble_max_width(4.0F);
+    h.tooltip->show();
+    (void)h.tree.layout_root(h.viewport);
+    RecordingDevice empty;
+    h.tree.draw(empty);
+    CHECK(empty.last_fill.get_width() == Catch::Approx(4.0F));
+    CHECK(
+        empty.last_fill.get_height()
+        == Catch::Approx(h.tooltip->resolved_style().metrics.min_height)
+    );
+    CHECK(empty.text_calls == 1); // Only the trigger.
+
+    const float padding = h.tooltip->resolved_style().metrics.padding_x;
+    h.tooltip->set_bubble_max_width(2 * padding + 2.0F); // Less than one glyph.
+    (void)h.tree.layout_root(h.viewport);
+    RecordingDevice narrow;
+    h.tree.draw(narrow);
+    REQUIRE(narrow.texts.size() > 1);
+    for (std::size_t i = 1; i < narrow.texts.size(); ++i) {
+        const auto& clip = narrow.texts[i].clip;
+        CHECK(clip.get_left() == Catch::Approx(narrow.last_fill.get_left() + padding));
+        CHECK(clip.get_right() == Catch::Approx(narrow.last_fill.get_right() - padding));
+    }
+}
+
+TEST_CASE("limited single-line tooltip follows theme font height", "[tooltip][theme][paint]") {
+    theme_test::Manager themes;
+    PositionedTooltipHarness h {foundation::NanPoint(0.0F, 120.0F)};
+    h.tree.set_theme_manager(themes);
+    h.tooltip->set_text_pipeline(text::TextPipeline {});
+    h.tooltip->set_text("abcd");
+    h.tooltip->set_bubble_max_width(120.0F);
+    h.tooltip->show();
+    const auto check = [&](float expected_height) {
+        (void)h.tree.layout_root(h.viewport);
+        RecordingDevice device;
+        h.tree.draw(device);
+        REQUIRE(device.text_calls == 2);
+        const auto& text = device.texts.back();
+        CHECK(device.last_fill.get_height() == Catch::Approx(expected_height));
+        CHECK(text.position.get_y() >= device.last_fill.get_top());
+        CHECK(
+            text.position.get_y() + text.size * h.tooltip->resolved_style().label.line_height
+            <= device.last_fill.get_bottom()
+        );
+    };
+    const auto style = h.tooltip->resolved_style();
+    check(style.metrics.min_height);
+    auto design = theme::default_design_system();
+    design.components.tooltip.base.label.font_size = theme::ThemeScalar::literal(32.0F);
+    themes.apply(std::make_shared<const theme::DesignSystem>(design));
+    check(32.0F * style.label.line_height);
+    h.tooltip->set_override({.label_font_size = theme::ThemeScalar::literal(24.0F)});
+    check(24.0F * style.label.line_height);
 }
