@@ -18,6 +18,25 @@
 
 ## 2. 三档分类
 
+2026-12-13 1.1.0 physics2d 扩展（experimental `physics2d/physics_world2d.hpp`，非破坏性源码 API 增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- `PhysicsBodyDef` 末尾追加 `linear_damping = 0`、`angular_damping = 0`、`gravity_scale = 1`。
+  `PhysicsBody2D` 新增 `mass()`、`angular_velocity()` / `set_angular_velocity()`、`gravity_scale()` / `set_gravity_scale()`、
+  `set_linear_damping()`、`set_angular_damping()`。阻尼非负，重力倍率可负。质量用 kg，密度沿用 kg/m²，角速度用 rad/s。
+- `apply_force`、`apply_linear_impulse` 的作用点为世界像素坐标，向量方向与场景轴一致，单位分别为 kg·px/s²、kg·px/s。
+  两者的 `_to_center` 版本作用于质心。`apply_torque`、`apply_angular_impulse` 分别用 kg·px²/s²、kg·px²/s。
+  线性量除以 `pixels_per_meter`，力矩、角冲量和马达最大力矩除以其平方。默认 `wake = true`。冲量立即改变速度，持续施力需每个固定步重新施加。
+- `PhysicsWorld2D::query_aabb` 按当前姿态下的几何包围盒查询，`query_point` 按实际形状判定，均返回形状共享句柄。
+  `raycast_closest` 返回可选的 `PhysicsRaycastHit`，`raycast_all` 按 `fraction` 升序返回全部命中。线段忽略起点重叠，
+  命中含 `shape`、世界像素 `point`、单位法线 `normal`、线段比例 `fraction`。四项查询包含传感器，`PhysicsQueryFilter`
+  默认 `category = 1`、`mask` 全开，查询与形状的类别均须命中对方掩码。非正宽高、非有限坐标和零长度射线抛 `std::invalid_argument`。
+- `create_distance_joint` 接受两刚体、两个世界像素锚点和 `PhysicsDistanceJointDef`（默认静长取锚距，须大于零。可设弹簧频率、阻尼比，单独指定最短或最长距离即可限长）。
+  `create_revolute_joint` / `create_weld_joint` 接受两刚体、一个世界像素锚点和对应的 `PhysicsRevoluteJointDef` / `PhysicsWeldJointDef`。
+  创建时的相对角为零位，转轴限位范围为 [−0.99π, 0.99π] 弧度，马达速度用 rad/s，焊接可分别配置线性和角向频率及阻尼比。默认不碰撞。
+  世界持有 `PhysicsJoint2D`，提供 `joint_count()` 和 `destroy_joint()`。句柄可查 `valid()`、`type()`（`PhysicsJointType::{distance,revolute,weld}`）、
+  `body_a()`、`body_b()` 和 `collide_connected()`。步进中销毁延迟到本次 `step` 结束，销毁任一刚体或世界会使关联句柄失效并清空两端指针。
+  新接口拒绝非有限数值和非法范围（`std::invalid_argument`），访问已失效的物理状态抛 `std::logic_error`。Box2D 类型仍限于实现文件。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

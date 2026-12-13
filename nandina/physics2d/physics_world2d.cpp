@@ -1,3 +1,4 @@
+// 物理桥负责世界像素与米的换算，Box2D 句柄和查询回调仅在本文件中使用。
 #include "physics_world2d.hpp"
 
 #include "../scene/node2d.hpp"
@@ -37,6 +38,32 @@ namespace nandina::physics2d
             return b2LoadShapeId(raw);
         }
 
+        auto finite_value(float value) -> float {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("physics value must be finite");
+            }
+            return value;
+        }
+
+        auto non_negative(float value) -> float {
+            if (!std::isfinite(value) || value < 0.0F) {
+                throw std::invalid_argument("physics value must be finite and non-negative");
+            }
+            return value;
+        }
+
+        auto checked_point(foundation::NanPoint value) -> foundation::NanPoint {
+            finite_value(value.get_x());
+            finite_value(value.get_y());
+            return value;
+        }
+
+        // 力矩与角冲量包含两个长度因子，分两次除避免比例平方溢出。
+        auto to_b2_torque(const PhysicsWorld2D& world, float value) -> float {
+            const auto scale = world.config().pixels_per_meter;
+            return finite_value(value / scale / scale);
+        }
+
         [[nodiscard]] auto to_b2_vec(const PhysicsWorld2D& world, const foundation::NanPoint value)
             -> b2Vec2 {
             const auto meters = world.pixels_to_meters(value);
@@ -46,6 +73,67 @@ namespace nandina::physics2d
         [[nodiscard]] auto from_b2_vec(const PhysicsWorld2D& world, const b2Vec2 value)
             -> foundation::NanPoint {
             return world.meters_to_pixels(foundation::NanPoint(value.x, value.y));
+        }
+
+        void
+        set_joint_anchors(auto& joint, b2BodyId a, b2BodyId b, b2Vec2 anchor_a, b2Vec2 anchor_b) {
+            joint.bodyIdA = a;
+            joint.bodyIdB = b;
+            joint.localAnchorA = b2Body_GetLocalPoint(a, anchor_a);
+            joint.localAnchorB = b2Body_GetLocalPoint(b, anchor_b);
+            if (!b2IsValidVec2(joint.localAnchorA) || !b2IsValidVec2(joint.localAnchorB)) {
+                throw std::invalid_argument("invalid local joint anchor");
+            }
+        }
+
+        void set_joint_pivot(auto& joint, b2BodyId a, b2BodyId b, b2Vec2 anchor) {
+            set_joint_anchors(joint, a, b, anchor, anchor);
+            joint.referenceAngle = b2RelativeAngle(b2Body_GetRotation(b), b2Body_GetRotation(a));
+        }
+
+        // b2Shape_GetAABB 还包含预判接触的余量。查询只取当前姿态下的几何包围盒。
+        auto shape_bounds(b2ShapeId id) -> b2AABB {
+            const auto transform = b2Body_GetTransform(b2Shape_GetBody(id));
+            if (b2Shape_GetType(id) == b2_circleShape) {
+                const auto circle = b2Shape_GetCircle(id);
+                return b2ComputeCircleAABB(&circle, transform);
+            }
+            const auto box = b2Shape_GetPolygon(id);
+            return b2ComputePolygonAABB(&box, transform);
+        }
+
+        struct Ray {
+            b2Vec2 origin;
+            b2Vec2 translation;
+        };
+
+        auto make_ray(
+            const PhysicsWorld2D& world,
+            foundation::NanPoint origin,
+            foundation::NanPoint target
+        ) -> Ray {
+            const auto start = to_b2_vec(world, origin);
+            const auto delta = to_b2_vec(world, target - origin);
+            const auto length_squared = b2LengthSquared(delta);
+            if (!std::isfinite(length_squared) || length_squared == 0.0F) {
+                throw std::invalid_argument("ray must have finite non-zero length");
+            }
+            return {start, delta};
+        }
+
+        auto ray_hit(
+            const PhysicsWorld2D& world,
+            std::shared_ptr<PhysicsShape2D> shape,
+            b2Vec2 point,
+            b2Vec2 normal,
+            float fraction
+        ) -> PhysicsRaycastHit {
+            return {
+                std::move(shape),
+                from_b2_vec(world, point),
+                foundation::NanPoint(normal.x, normal.y),
+                fraction
+            };
         }
 
         [[nodiscard]] auto to_b2_type(const PhysicsBodyType type) -> b2BodyType {
@@ -75,52 +163,133 @@ namespace nandina::physics2d
         return world_ != nullptr && B2_IS_NON_NULL(id) && b2Body_IsValid(id);
     }
 
+    void PhysicsBody2D::require_valid() const {
+        if (!valid()) {
+            throw std::logic_error("PhysicsBody2D is not valid");
+        }
+    }
+
     auto PhysicsBody2D::type() const -> PhysicsBodyType {
         return type_;
     }
 
     auto PhysicsBody2D::position() const -> foundation::NanPoint {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         return from_b2_vec(*world_, b2Body_GetPosition(unpack_body_id(raw_id_)));
     }
 
     void PhysicsBody2D::set_position(const foundation::NanPoint position) {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         const auto id = unpack_body_id(raw_id_);
         b2Body_SetTransform(id, to_b2_vec(*world_, position), b2Body_GetRotation(id));
     }
 
     auto PhysicsBody2D::rotation() const -> float {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         return b2Rot_GetAngle(b2Body_GetRotation(unpack_body_id(raw_id_)));
     }
 
     void PhysicsBody2D::set_rotation(const float radians) {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         const auto id = unpack_body_id(raw_id_);
-        b2Body_SetTransform(id, b2Body_GetPosition(id), b2MakeRot(radians));
+        b2Body_SetTransform(id, b2Body_GetPosition(id), b2MakeRot(finite_value(radians)));
     }
 
     auto PhysicsBody2D::linear_velocity() const -> foundation::NanPoint {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         return from_b2_vec(*world_, b2Body_GetLinearVelocity(unpack_body_id(raw_id_)));
     }
 
     void PhysicsBody2D::set_linear_velocity(const foundation::NanPoint velocity) {
-        if (!valid()) {
-            throw std::logic_error("PhysicsBody2D is not valid");
-        }
+        require_valid();
         b2Body_SetLinearVelocity(unpack_body_id(raw_id_), to_b2_vec(*world_, velocity));
+    }
+
+    auto PhysicsBody2D::angular_velocity() const -> float {
+        require_valid();
+        return b2Body_GetAngularVelocity(unpack_body_id(raw_id_));
+    }
+
+    void PhysicsBody2D::set_angular_velocity(float radians_per_second) {
+        require_valid();
+        b2Body_SetAngularVelocity(unpack_body_id(raw_id_), finite_value(radians_per_second));
+    }
+
+    auto PhysicsBody2D::mass() const -> float {
+        require_valid();
+        return b2Body_GetMass(unpack_body_id(raw_id_));
+    }
+
+    void PhysicsBody2D::apply_force(
+        foundation::NanPoint force,
+        foundation::NanPoint world_point,
+        bool wake
+    ) {
+        require_valid();
+        b2Body_ApplyForce(
+            unpack_body_id(raw_id_),
+            to_b2_vec(*world_, force),
+            to_b2_vec(*world_, world_point),
+            wake
+        );
+    }
+
+    void PhysicsBody2D::apply_force_to_center(foundation::NanPoint force, bool wake) {
+        require_valid();
+        b2Body_ApplyForceToCenter(unpack_body_id(raw_id_), to_b2_vec(*world_, force), wake);
+    }
+
+    void PhysicsBody2D::apply_linear_impulse(
+        foundation::NanPoint impulse,
+        foundation::NanPoint world_point,
+        bool wake
+    ) {
+        require_valid();
+        b2Body_ApplyLinearImpulse(
+            unpack_body_id(raw_id_),
+            to_b2_vec(*world_, impulse),
+            to_b2_vec(*world_, world_point),
+            wake
+        );
+    }
+
+    void PhysicsBody2D::apply_linear_impulse_to_center(foundation::NanPoint impulse, bool wake) {
+        require_valid();
+        b2Body_ApplyLinearImpulseToCenter(
+            unpack_body_id(raw_id_),
+            to_b2_vec(*world_, impulse),
+            wake
+        );
+    }
+
+    void PhysicsBody2D::apply_torque(float torque, bool wake) {
+        require_valid();
+        b2Body_ApplyTorque(unpack_body_id(raw_id_), to_b2_torque(*world_, torque), wake);
+    }
+
+    void PhysicsBody2D::apply_angular_impulse(float impulse, bool wake) {
+        require_valid();
+        b2Body_ApplyAngularImpulse(unpack_body_id(raw_id_), to_b2_torque(*world_, impulse), wake);
+    }
+
+    void PhysicsBody2D::set_gravity_scale(float scale) {
+        require_valid();
+        b2Body_SetGravityScale(unpack_body_id(raw_id_), finite_value(scale));
+    }
+
+    auto PhysicsBody2D::gravity_scale() const -> float {
+        require_valid();
+        return b2Body_GetGravityScale(unpack_body_id(raw_id_));
+    }
+
+    void PhysicsBody2D::set_linear_damping(float damping) {
+        require_valid();
+        b2Body_SetLinearDamping(unpack_body_id(raw_id_), non_negative(damping));
+    }
+
+    void PhysicsBody2D::set_angular_damping(float damping) {
+        require_valid();
+        b2Body_SetAngularDamping(unpack_body_id(raw_id_), non_negative(damping));
     }
 
     auto PhysicsBody2D::visual() const -> scene::NanNode2D* {
@@ -251,6 +420,49 @@ namespace nandina::physics2d
         b2Shape_SetFilter(unpack_shape_id(raw_id_), {filter.category, filter.mask, filter.group});
     }
 
+    PhysicsJoint2D::PhysicsJoint2D(
+        PhysicsWorld2D& world,
+        PhysicsBody2D& a,
+        PhysicsBody2D& b,
+        PhysicsJointType type,
+        std::uint64_t raw_id
+    ):
+        world_(&world),
+        body_a_(&a),
+        body_b_(&b),
+        type_(type),
+        raw_id_(raw_id) {}
+
+    auto PhysicsJoint2D::valid() const -> bool {
+        return world_ != nullptr && b2Joint_IsValid(b2LoadJointId(raw_id_));
+    }
+
+    auto PhysicsJoint2D::type() const noexcept -> PhysicsJointType {
+        return type_;
+    }
+
+    auto PhysicsJoint2D::body_a() const noexcept -> PhysicsBody2D* {
+        return body_a_;
+    }
+
+    auto PhysicsJoint2D::body_b() const noexcept -> PhysicsBody2D* {
+        return body_b_;
+    }
+
+    auto PhysicsJoint2D::collide_connected() const -> bool {
+        if (!valid()) {
+            throw std::logic_error("PhysicsJoint2D is not valid");
+        }
+        return b2Joint_GetCollideConnected(b2LoadJointId(raw_id_));
+    }
+
+    void PhysicsJoint2D::invalidate() noexcept {
+        raw_id_ = 0;
+        world_ = nullptr;
+        body_a_ = nullptr;
+        body_b_ = nullptr;
+    }
+
     PhysicsWorld2D::PhysicsWorld2D(PhysicsWorldConfig config): config_(config) {
         if (!std::isfinite(config_.pixels_per_meter) || config_.pixels_per_meter <= 0.0F) {
             throw std::invalid_argument("pixels_per_meter must be finite and positive");
@@ -294,29 +506,137 @@ namespace nandina::physics2d
         return events_;
     }
     void PhysicsWorld2D::set_event_handler(std::function<void(const PhysicsTouchEvent&)> handler) {
-        event_handler_ = std::move(handler);
+        event_handler_ =
+            handler ? std::make_shared<decltype(handler)>(std::move(handler)) : nullptr;
     }
 
     auto PhysicsWorld2D::pixels_to_meters(const foundation::NanPoint value) const
         -> foundation::NanPoint {
-        return value * (1.0F / config_.pixels_per_meter);
+        return checked_point(value * (1.0F / config_.pixels_per_meter));
     }
 
     auto PhysicsWorld2D::meters_to_pixels(const foundation::NanPoint value) const
         -> foundation::NanPoint {
-        return value * config_.pixels_per_meter;
+        return checked_point(value * config_.pixels_per_meter);
     }
 
     auto PhysicsWorld2D::find_shape(const std::uint64_t raw_shape_id) const
         -> std::shared_ptr<PhysicsShape2D> {
-        for (const auto& body: bodies_) {
-            for (const auto& shape: body->shapes_) {
-                if (shape->raw_id_ == raw_shape_id) {
-                    return shape;
-                }
+        // 结束事件可能引用已销毁的形状。有效形状只需在所属刚体中查找。
+        const auto id = unpack_shape_id(raw_shape_id);
+        if (!b2Shape_IsValid(id)) {
+            return nullptr;
+        }
+        const auto* body = static_cast<PhysicsBody2D*>(b2Body_GetUserData(b2Shape_GetBody(id)));
+        for (const auto& shape: body->shapes_) {
+            if (shape->raw_id_ == raw_shape_id) {
+                return shape;
             }
         }
         return nullptr;
+    }
+
+    auto PhysicsWorld2D::query_aabb(foundation::NanRect rect, PhysicsQueryFilter filter) const
+        -> std::vector<std::shared_ptr<PhysicsShape2D>> {
+        if (finite_value(rect.get_width()) <= 0.0F || finite_value(rect.get_height()) <= 0.0F) {
+            throw std::invalid_argument("query rectangle must have positive width and height");
+        }
+        return query_bounds(rect.get_top_left(), rect.get_bottom_right(), filter, false);
+    }
+
+    auto PhysicsWorld2D::query_point(foundation::NanPoint point, PhysicsQueryFilter filter) const
+        -> std::vector<std::shared_ptr<PhysicsShape2D>> {
+        return query_bounds(point, point, filter, true);
+    }
+
+    auto PhysicsWorld2D::query_bounds(
+        foundation::NanPoint lower,
+        foundation::NanPoint upper,
+        PhysicsQueryFilter filter,
+        bool test_point
+    ) const -> std::vector<std::shared_ptr<PhysicsShape2D>> {
+        struct Query {
+            const PhysicsWorld2D& world;
+            b2AABB bounds;
+            bool test_point;
+            std::vector<std::shared_ptr<PhysicsShape2D>> shapes;
+        };
+        Query query {*this, {to_b2_vec(*this, lower), to_b2_vec(*this, upper)}, test_point, {}};
+        auto collect = [](b2ShapeId id, void* context) {
+            auto& q = *static_cast<Query*>(context);
+            const bool hit = q.test_point ? b2Shape_TestPoint(id, q.bounds.lowerBound)
+                                          : b2AABB_Overlaps(q.bounds, shape_bounds(id));
+            if (hit) {
+                q.shapes.push_back(q.world.find_shape(pack_shape_id(id)));
+            }
+            return true;
+        };
+        b2World_OverlapAABB(
+            unpack_world_id(raw_world_id_),
+            query.bounds,
+            {filter.category, filter.mask},
+            collect,
+            &query
+        );
+        return std::move(query.shapes);
+    }
+
+    auto PhysicsWorld2D::raycast_closest(
+        foundation::NanPoint origin,
+        foundation::NanPoint target,
+        PhysicsQueryFilter filter
+    ) const -> std::optional<PhysicsRaycastHit> {
+        const auto ray = make_ray(*this, origin, target);
+        const auto hit = b2World_CastRayClosest(
+            unpack_world_id(raw_world_id_),
+            ray.origin,
+            ray.translation,
+            {filter.category, filter.mask}
+        );
+        if (!hit.hit) {
+            return std::nullopt;
+        }
+        return ray_hit(
+            *this,
+            find_shape(pack_shape_id(hit.shapeId)),
+            hit.point,
+            hit.normal,
+            hit.fraction
+        );
+    }
+
+    auto PhysicsWorld2D::raycast_all(
+        foundation::NanPoint origin,
+        foundation::NanPoint target,
+        PhysicsQueryFilter filter
+    ) const -> std::vector<PhysicsRaycastHit> {
+        const auto ray = make_ray(*this, origin, target);
+        struct Query {
+            const PhysicsWorld2D& world;
+            std::vector<PhysicsRaycastHit> hits;
+        };
+        Query query {*this, {}};
+        auto collect =
+            [](b2ShapeId id, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
+                if (fraction == 0.0F) {
+                    return -1.0F;
+                }
+                auto& q = *static_cast<Query*>(context);
+                q.hits.push_back(
+                    ray_hit(q.world, q.world.find_shape(pack_shape_id(id)), point, normal, fraction)
+                );
+                return 1.0F;
+            };
+        b2World_CastRay(
+            unpack_world_id(raw_world_id_),
+            ray.origin,
+            ray.translation,
+            {filter.category, filter.mask},
+            collect,
+            &query
+        );
+        std::ranges::sort(query.hits, {}, &PhysicsRaycastHit::fraction);
+        return std::move(query.hits);
     }
 
     void PhysicsWorld2D::collect_events() {
@@ -363,6 +683,11 @@ namespace nandina::physics2d
     }
 
     void PhysicsWorld2D::flush_pending_destroys() {
+        // 先销毁显式排队的关节，再由刚体销毁其余关联关节。
+        for (auto* joint: pending_joint_destroys_) {
+            destroy_joint(*joint);
+        }
+        pending_joint_destroys_.clear();
         auto shapes = std::move(pending_shape_destroys_);
         pending_shape_destroys_.clear();
         for (auto* shape: shapes) {
@@ -388,9 +713,12 @@ namespace nandina::physics2d
         auto definition = b2DefaultBodyDef();
         definition.type = to_b2_type(def.type);
         definition.position = to_b2_vec(*this, def.position);
-        definition.rotation = b2MakeRot(def.rotation);
+        definition.rotation = b2MakeRot(finite_value(def.rotation));
         definition.linearVelocity = to_b2_vec(*this, def.linear_velocity);
-        definition.angularVelocity = def.angular_velocity;
+        definition.angularVelocity = finite_value(def.angular_velocity);
+        definition.linearDamping = non_negative(def.linear_damping);
+        definition.angularDamping = non_negative(def.angular_damping);
+        definition.gravityScale = finite_value(def.gravity_scale);
         definition.fixedRotation = def.fixed_rotation;
         definition.isBullet = def.bullet;
         const auto id = b2CreateBody(world_id, &definition);
@@ -399,6 +727,7 @@ namespace nandina::physics2d
         }
         auto body =
             std::shared_ptr<PhysicsBody2D>(new PhysicsBody2D(*this, pack_body_id(id), def.type));
+        b2Body_SetUserData(id, body.get());
         body->bind_visual(def.visual);
         bodies_.push_back(body);
         return body;
@@ -414,6 +743,14 @@ namespace nandina::physics2d
             }
             return;
         }
+        // Box2D 会随刚体销毁底层关节，此处只解除外部句柄。
+        std::erase_if(joints_, [&body](const auto& joint) {
+            if (joint->body_a_ != &body && joint->body_b_ != &body) {
+                return false;
+            }
+            joint->invalidate();
+            return true;
+        });
         for (const auto& shape: body.shapes_) {
             shape->raw_id_ = 0;
             shape->world_ = nullptr;
@@ -453,6 +790,139 @@ namespace nandina::physics2d
         }
     }
 
+    void
+    PhysicsWorld2D::validate_joint_bodies(const PhysicsBody2D& a, const PhysicsBody2D& b) const {
+        a.require_valid();
+        b.require_valid();
+        if (&a == &b || a.world_ != this || b.world_ != this) {
+            throw std::invalid_argument("joint requires two distinct bodies in this world");
+        }
+    }
+
+    auto PhysicsWorld2D::store_joint(
+        PhysicsBody2D& a,
+        PhysicsBody2D& b,
+        PhysicsJointType type,
+        std::uint64_t raw_id
+    ) -> std::shared_ptr<PhysicsJoint2D> {
+        if (B2_IS_NULL(b2LoadJointId(raw_id))) {
+            throw std::runtime_error("failed to create Box2D joint");
+        }
+        auto joint = std::shared_ptr<PhysicsJoint2D>(new PhysicsJoint2D(*this, a, b, type, raw_id));
+        joints_.push_back(joint);
+        return joint;
+    }
+
+    auto PhysicsWorld2D::create_distance_joint(
+        PhysicsBody2D& a,
+        PhysicsBody2D& b,
+        foundation::NanPoint anchor_a,
+        foundation::NanPoint anchor_b,
+        PhysicsDistanceJointDef def
+    ) -> std::shared_ptr<PhysicsJoint2D> {
+        validate_joint_bodies(a, b);
+        auto joint = b2DefaultDistanceJointDef();
+        const auto start = to_b2_vec(*this, anchor_a);
+        const auto end = to_b2_vec(*this, anchor_b);
+        set_joint_anchors(joint, unpack_body_id(a.raw_id_), unpack_body_id(b.raw_id_), start, end);
+        const auto scale = config_.pixels_per_meter;
+        joint.length = finite_value(def.length ? *def.length / scale : b2Distance(start, end));
+        joint.minLength = non_negative(def.min_length.value_or(0.0F) / scale);
+        if (def.max_length) {
+            joint.maxLength = finite_value(*def.max_length / scale);
+        }
+        if (joint.length <= 0.0F || joint.maxLength <= 0.0F || joint.minLength > joint.maxLength) {
+            throw std::invalid_argument("invalid distance joint length or limits");
+        }
+        joint.hertz = non_negative(def.hertz);
+        joint.dampingRatio = non_negative(def.damping_ratio);
+        joint.enableLimit = def.min_length.has_value() || def.max_length.has_value();
+        // Box2D 的刚性分支忽略限位。仅限长时用零频弹簧，等长上下界直接固定长度。
+        joint.enableSpring = def.enable_spring || joint.enableLimit;
+        if (!def.enable_spring) {
+            joint.hertz = 0.0F;
+        }
+        if (joint.enableLimit && joint.minLength == joint.maxLength) {
+            joint.length = joint.minLength;
+        }
+        joint.collideConnected = def.collide_connected;
+        const auto id = b2CreateDistanceJoint(unpack_world_id(raw_world_id_), &joint);
+        return store_joint(a, b, PhysicsJointType::distance, b2StoreJointId(id));
+    }
+
+    auto PhysicsWorld2D::create_revolute_joint(
+        PhysicsBody2D& a,
+        PhysicsBody2D& b,
+        foundation::NanPoint anchor,
+        PhysicsRevoluteJointDef def
+    ) -> std::shared_ptr<PhysicsJoint2D> {
+        validate_joint_bodies(a, b);
+        auto joint = b2DefaultRevoluteJointDef();
+        set_joint_pivot(
+            joint,
+            unpack_body_id(a.raw_id_),
+            unpack_body_id(b.raw_id_),
+            to_b2_vec(*this, anchor)
+        );
+        joint.enableLimit = def.enable_limit;
+        joint.lowerAngle = finite_value(def.lower_angle);
+        joint.upperAngle = finite_value(def.upper_angle);
+        constexpr float MAX_ANGLE = 0.99F * B2_PI;
+        if (joint.lowerAngle < -MAX_ANGLE || joint.upperAngle > MAX_ANGLE
+            || joint.lowerAngle > joint.upperAngle)
+        {
+            throw std::invalid_argument("invalid revolute joint angle limits");
+        }
+        joint.enableMotor = def.enable_motor;
+        joint.motorSpeed = finite_value(def.motor_speed);
+        joint.maxMotorTorque = to_b2_torque(*this, non_negative(def.max_motor_torque));
+        joint.collideConnected = def.collide_connected;
+        const auto id = b2CreateRevoluteJoint(unpack_world_id(raw_world_id_), &joint);
+        return store_joint(a, b, PhysicsJointType::revolute, b2StoreJointId(id));
+    }
+
+    auto PhysicsWorld2D::create_weld_joint(
+        PhysicsBody2D& a,
+        PhysicsBody2D& b,
+        foundation::NanPoint anchor,
+        PhysicsWeldJointDef def
+    ) -> std::shared_ptr<PhysicsJoint2D> {
+        validate_joint_bodies(a, b);
+        auto joint = b2DefaultWeldJointDef();
+        set_joint_pivot(
+            joint,
+            unpack_body_id(a.raw_id_),
+            unpack_body_id(b.raw_id_),
+            to_b2_vec(*this, anchor)
+        );
+        joint.linearHertz = non_negative(def.linear_hertz);
+        joint.angularHertz = non_negative(def.angular_hertz);
+        joint.linearDampingRatio = non_negative(def.linear_damping_ratio);
+        joint.angularDampingRatio = non_negative(def.angular_damping_ratio);
+        joint.collideConnected = def.collide_connected;
+        const auto id = b2CreateWeldJoint(unpack_world_id(raw_world_id_), &joint);
+        return store_joint(a, b, PhysicsJointType::weld, b2StoreJointId(id));
+    }
+
+    void PhysicsWorld2D::destroy_joint(PhysicsJoint2D& joint) {
+        if (joint.world_ != this) {
+            return;
+        }
+        if (stepping_) {
+            if (!std::ranges::contains(pending_joint_destroys_, &joint)) {
+                pending_joint_destroys_.push_back(&joint);
+            }
+            return;
+        }
+        b2DestroyJoint(b2LoadJointId(joint.raw_id_));
+        joint.invalidate();
+        std::erase_if(joints_, [&joint](const auto& owned) { return owned.get() == &joint; });
+    }
+
+    auto PhysicsWorld2D::joint_count() const noexcept -> std::size_t {
+        return joints_.size();
+    }
+
     void PhysicsWorld2D::sync_scene_to_physics() {
         for (const auto& body: bodies_) {
             auto visual = body->visual_.lock();
@@ -463,7 +933,7 @@ namespace nandina::physics2d
             b2Body_SetTransform(
                 unpack_body_id(body->raw_id_),
                 to_b2_vec(*this, visual->global_position()),
-                b2MakeRot(visual->global_rotation())
+                b2MakeRot(finite_value(visual->global_rotation()))
             );
         }
     }
@@ -490,6 +960,18 @@ namespace nandina::physics2d
         if (!std::isfinite(dt) || dt < 0.0F || !b2World_IsValid(world_id)) {
             return 0;
         }
+        if (stepping_) {
+            throw std::logic_error("PhysicsWorld2D::step cannot be re-entered");
+        }
+        // 回调可以释放世界的最后一个外部所有者，或在请求销毁后抛出异常。
+        const auto keep_alive = weak_from_this().lock();
+        struct StepScope {
+            PhysicsWorld2D& world;
+            ~StepScope() {
+                world.stepping_ = false;
+                world.flush_pending_destroys();
+            }
+        } scope {*this};
         accumulator_ += dt;
         events_.clear();
         int steps = 0;
@@ -497,20 +979,24 @@ namespace nandina::physics2d
         while (accumulator_ >= config_.fixed_timestep && steps < config_.max_steps_per_tick) {
             sync_scene_to_physics();
             b2World_Step(world_id, config_.fixed_timestep, config_.substeps);
+            // 派发期间仍显示前一步的计数。回调抛出时也要结算已完成的物理步。
+            struct CompletedStep {
+                PhysicsWorld2D& world;
+                ~CompletedStep() {
+                    world.accumulator_ -= world.config_.fixed_timestep;
+                    ++world.total_steps_;
+                }
+            } completed {*this};
             const auto event_begin = events_.size();
             collect_events();
-            if (event_handler_) {
-                for (auto index = event_begin; index < events_.size(); ++index) {
-                    event_handler_(events_[index]);
+            for (auto index = event_begin; index < events_.size(); ++index) {
+                if (const auto handler = event_handler_) {
+                    (*handler)(events_[index]);
                 }
             }
             sync_physics_to_scene();
-            accumulator_ -= config_.fixed_timestep;
             ++steps;
-            ++total_steps_;
         }
-        stepping_ = false;
-        flush_pending_destroys();
         if (steps == config_.max_steps_per_tick && accumulator_ >= config_.fixed_timestep) {
             accumulator_ = std::fmod(accumulator_, config_.fixed_timestep);
         }
@@ -522,6 +1008,11 @@ namespace nandina::physics2d
     }
 
     void PhysicsWorld2D::destroy_world() {
+        for (const auto& joint: joints_) {
+            joint->invalidate();
+        }
+        joints_.clear();
+        pending_joint_destroys_.clear();
         for (const auto& body: bodies_) {
             for (const auto& shape: body->shapes_) {
                 shape->raw_id_ = 0;

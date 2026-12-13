@@ -6,6 +6,9 @@
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/widget/authoring.hpp>
 
+#include <limits>
+#include <stdexcept>
+
 using namespace nandina;
 
 TEST_CASE("PhysicsWorld2D validates configuration and converts units", "[physics2d]") {
@@ -237,4 +240,492 @@ TEST_CASE("dynamic shape bodies respond to gravity", "[physics2d][simulation]") 
     (void)body->create_circle(5.0F);
     REQUIRE(world->step(0.1F) == 1);
     REQUIRE(body->position().get_y() > 0.0F);
+}
+
+namespace
+{
+    using foundation::NanPoint;
+    using foundation::NanRect;
+    using foundation::NanSize;
+    using physics2d::PhysicsBodyType;
+    using physics2d::PhysicsJointType;
+    using physics2d::PhysicsWorld2D;
+
+    constexpr auto INF = std::numeric_limits<float>::infinity();
+    constexpr auto NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
+
+    auto unit_box(PhysicsWorld2D& world, NanPoint position = NanPoint::zero())
+        -> std::shared_ptr<physics2d::PhysicsBody2D> {
+        auto body =
+            world.create_body({.type = PhysicsBodyType::dynamic_body, .position = position});
+        const auto side = world.config().pixels_per_meter;
+        body->create_box(NanSize(side, side));
+        return body;
+    }
+
+    void advance(PhysicsWorld2D& world, int frames) {
+        for (int i = 0; i < frames; ++i) {
+            world.step(world.config().fixed_timestep);
+        }
+    }
+} // namespace
+
+TEST_CASE("Forces and impulses use pixel lengths and world lever arms", "[physics2d][forces]") {
+    PhysicsWorld2D world(
+        {.gravity = NanPoint::zero(), .pixels_per_meter = 50, .fixed_timestep = 0.1F, .substeps = 1}
+    );
+    const auto body = unit_box(world, NanPoint(100, 150));
+    REQUIRE(body->mass() == Catch::Approx(1));
+    CHECK(body->gravity_scale() == 1);
+    // A 1 m square has inertia 1/6 kg·m². A 25 px lever arm is 0.5 m.
+    SECTION("instant velocity change") {
+        body->apply_linear_impulse_to_center(NanPoint(0, 50));
+        CHECK(body->linear_velocity().get_y() == Catch::Approx(50));
+        CHECK(body->angular_velocity() == 0);
+        body->apply_linear_impulse(NanPoint(0, 50), NanPoint(125, 150));
+        CHECK(body->linear_velocity().get_y() == Catch::Approx(100));
+        CHECK(body->angular_velocity() == Catch::Approx(3));
+        body->apply_angular_impulse(-2500);
+        CHECK(body->angular_velocity() == Catch::Approx(-3));
+    }
+    SECTION("forces integrate for one step") {
+        body->apply_force_to_center(NanPoint(100, 0));
+        body->apply_force(NanPoint(0, 50), NanPoint(125, 150));
+        CHECK(body->linear_velocity() == NanPoint::zero());
+        advance(world, 1);
+        CHECK(body->linear_velocity().get_x() == Catch::Approx(10));
+        CHECK(body->linear_velocity().get_y() == Catch::Approx(5));
+        CHECK(body->angular_velocity() == Catch::Approx(0.3F));
+        body->apply_torque(-2500);
+        advance(world, 1);
+        CHECK(body->linear_velocity().get_x() == Catch::Approx(10));
+        CHECK(body->angular_velocity() == Catch::Approx(-0.3F));
+    }
+    SECTION("sleeping bodies honor wake") {
+        advance(world, 12);
+        body->apply_linear_impulse_to_center(NanPoint(50, 0), false);
+        CHECK(body->linear_velocity() == NanPoint::zero());
+        body->apply_linear_impulse_to_center(NanPoint(50, 0));
+        CHECK(body->linear_velocity().get_x() == Catch::Approx(50));
+    }
+}
+
+TEST_CASE("Damping and gravity scale affect fixed steps", "[physics2d][damping]") {
+    PhysicsWorld2D world({.gravity = NanPoint(0, 100), .fixed_timestep = 0.1F, .substeps = 1});
+    const auto body = world.create_body(
+        {.type = PhysicsBodyType::dynamic_body,
+         .linear_velocity = NanPoint(80, 0),
+         .angular_velocity = 6,
+         .linear_damping = 10,
+         .angular_damping = 20,
+         .gravity_scale = -2}
+    );
+    body->create_box(NanSize(100, 100));
+    CHECK(body->gravity_scale() == -2);
+    advance(world, 1);
+    CHECK(body->linear_velocity().get_x() == Catch::Approx(40));
+    CHECK(body->linear_velocity().get_y() == Catch::Approx(-20));
+    CHECK(body->angular_velocity() == Catch::Approx(2));
+    body->set_gravity_scale(0);
+    body->set_linear_damping(0);
+    body->set_angular_velocity(-4);
+    body->set_angular_damping(10);
+    advance(world, 1);
+    CHECK(body->linear_velocity().get_x() == Catch::Approx(40));
+    CHECK(body->linear_velocity().get_y() == Catch::Approx(-20));
+    CHECK(body->angular_velocity() == Catch::Approx(-2));
+}
+
+TEST_CASE(
+    "Body inputs reject invalid numbers and expired handles",
+    "[physics2d][body][validation]"
+) {
+    const NanPoint bad(INF, 0);
+    const auto zero = NanPoint::zero();
+    REQUIRE_THROWS_AS(
+        PhysicsWorld2D(physics2d::PhysicsWorldConfig {.gravity = bad}),
+        std::invalid_argument
+    );
+    PhysicsWorld2D world;
+    CHECK_THROWS_AS(world.create_body({.position = bad}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.rotation = NOT_A_NUMBER}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.linear_velocity = bad}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.angular_velocity = INF}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.linear_damping = -1}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.angular_damping = NOT_A_NUMBER}), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_body({.gravity_scale = INF}), std::invalid_argument);
+    CHECK(world.body_count() == 0);
+    const auto body = unit_box(world);
+    CHECK_THROWS_AS(body->set_position(bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_rotation(INF), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_linear_velocity(bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_angular_velocity(NOT_A_NUMBER), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_linear_damping(-1), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_angular_damping(INF), std::invalid_argument);
+    CHECK_THROWS_AS(body->set_gravity_scale(NOT_A_NUMBER), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_force(bad, zero), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_force(zero, bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_force_to_center(bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_linear_impulse(zero, bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_linear_impulse(bad, zero), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_linear_impulse_to_center(bad), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_torque(INF), std::invalid_argument);
+    CHECK_THROWS_AS(body->apply_angular_impulse(NOT_A_NUMBER), std::invalid_argument);
+    world.destroy_body(*body);
+    CHECK_THROWS_AS(body->mass(), std::logic_error);
+    CHECK_THROWS_AS(body->angular_velocity(), std::logic_error);
+    CHECK_THROWS_AS(body->set_angular_velocity(0), std::logic_error);
+    CHECK_THROWS_AS(body->gravity_scale(), std::logic_error);
+    CHECK_THROWS_AS(body->set_gravity_scale(1), std::logic_error);
+    CHECK_THROWS_AS(body->set_linear_damping(1), std::logic_error);
+    CHECK_THROWS_AS(body->set_angular_damping(1), std::logic_error);
+    CHECK_THROWS_AS(body->apply_force(zero, zero), std::logic_error);
+    CHECK_THROWS_AS(body->apply_force_to_center(zero), std::logic_error);
+    CHECK_THROWS_AS(body->apply_linear_impulse(zero, zero), std::logic_error);
+    CHECK_THROWS_AS(body->apply_linear_impulse_to_center(zero), std::logic_error);
+    CHECK_THROWS_AS(body->apply_torque(1), std::logic_error);
+    CHECK_THROWS_AS(body->apply_angular_impulse(1), std::logic_error);
+}
+
+TEST_CASE("AABB and point queries distinguish bounds and geometry", "[physics2d][query]") {
+    PhysicsWorld2D world({.pixels_per_meter = 40});
+    const auto center = NanPoint(80, 40);
+    const auto body = world.create_body({.position = center});
+    const auto sensor =
+        body->create_circle(20, {.filter = {.category = 2, .mask = 4}, .sensor = true});
+    const auto box = body->create_box(NanSize(10, 10));
+    const physics2d::PhysicsQueryFilter only_sensor {.category = 4, .mask = 2};
+    const NanRect corner(96, 56, 99, 59);
+    const auto bounds = world.query_aabb(corner, only_sensor);
+    REQUIRE(bounds.size() == 1);
+    CHECK(bounds.front() == sensor);
+    CHECK(world.query_aabb(NanRect(100.25F, 39, 102, 41), only_sensor).empty());
+    const auto centered = world.query_aabb(NanRect(77, 37, 83, 43));
+    REQUIRE(centered.size() == 1);
+    CHECK(centered.front() == box);
+    CHECK(world.query_point(NanPoint(98, 58), only_sensor).empty());
+    const auto point = world.query_point(center, only_sensor);
+    REQUIRE(point.size() == 1);
+    CHECK(point.front() == sensor);
+    CHECK(world.query_aabb(corner, {.category = 1, .mask = 2}).empty());
+    const auto only_box = world.query_point(center, {.category = 4, .mask = 1});
+    REQUIRE(only_box.size() == 1);
+    CHECK(only_box.front() == box);
+    CHECK(world.query_point(center, {.category = 4}).size() == 2);
+    body->set_position(NanPoint(200, 80));
+    CHECK(world.query_point(center, only_sensor).empty());
+    body->destroy_shape(*sensor);
+    CHECK_FALSE(point.front()->valid());
+    CHECK(world.query_point(body->position(), only_sensor).empty());
+}
+
+TEST_CASE("Ray casts return sorted pixel hits and unit normals", "[physics2d][raycast]") {
+    PhysicsWorld2D world({.pixels_per_meter = 50});
+    const auto far_body = world.create_body({.position = NanPoint(160, 20)});
+    const auto far_shape = far_body->create_box(NanSize(20, 20), {.filter = {.category = 2}});
+    const auto near_body =
+        world.create_body({.type = PhysicsBodyType::dynamic_body, .position = NanPoint(60, 20)});
+    const auto near_shape = near_body->create_circle(10, {.sensor = true});
+    const NanPoint start(0, 20);
+    const NanPoint end(200, 20);
+    const auto hits = world.raycast_all(start, end);
+    REQUIRE(hits.size() == 2);
+    CHECK(hits[0].shape == near_shape);
+    CHECK(hits[0].fraction == Catch::Approx(0.25F));
+    CHECK(hits[0].point.get_x() == Catch::Approx(50));
+    CHECK(hits[0].point.get_y() == Catch::Approx(20));
+    CHECK(hits[0].normal.get_x() == Catch::Approx(-1));
+    CHECK(hits[0].normal.get_y() == Catch::Approx(0).margin(0.0001));
+    CHECK(hits[1].shape == far_shape);
+    CHECK(hits[1].fraction == Catch::Approx(0.75F));
+    const auto closest = world.raycast_closest(start, end);
+    REQUIRE(closest);
+    CHECK(closest->shape == near_shape);
+    CHECK(closest->fraction == Catch::Approx(hits.front().fraction));
+    const auto filtered = world.raycast_closest(start, end, {.mask = 2});
+    REQUIRE(filtered);
+    CHECK(filtered->shape == far_shape);
+    CHECK(world.raycast_all(start, end, {.mask = 1}).size() == 1);
+    const auto inside = world.raycast_all(near_body->position(), end);
+    REQUIRE(inside.size() == 1);
+    CHECK(inside.front().shape == far_shape);
+    CHECK_FALSE(world.raycast_closest(end, NanPoint(220, 20)));
+    CHECK(world.raycast_all(start, NanPoint(10, 20)).empty());
+}
+
+TEST_CASE("Queries reject degenerate and non-finite inputs", "[physics2d][query][validation]") {
+    PhysicsWorld2D world;
+    const auto p = NanPoint::zero();
+    CHECK_THROWS_AS(world.query_aabb(NanRect(0, 0, 0, 10)), std::invalid_argument);
+    CHECK_THROWS_AS(world.query_aabb(NanRect(0, 10, 5, 0)), std::invalid_argument);
+    CHECK_THROWS_AS(world.query_aabb(NanRect(0, 0, INF, 1)), std::invalid_argument);
+    CHECK_THROWS_AS(world.query_point(NanPoint(0, NOT_A_NUMBER)), std::invalid_argument);
+    CHECK_THROWS_AS(world.raycast_closest(p, p), std::invalid_argument);
+    CHECK_THROWS_AS(world.raycast_all(p, p), std::invalid_argument);
+    CHECK_THROWS_AS(world.raycast_closest(NanPoint(INF, 0), p), std::invalid_argument);
+    CHECK_THROWS_AS(world.raycast_all(p, NanPoint(0, NOT_A_NUMBER)), std::invalid_argument);
+    const auto limit = std::numeric_limits<float>::max();
+    CHECK_THROWS_AS(
+        world.raycast_all(NanPoint(-limit, 0), NanPoint(limit, 0)),
+        std::invalid_argument
+    );
+}
+
+TEST_CASE("Distance joints hold, spring and limit in pixels", "[physics2d][distance]") {
+    PhysicsWorld2D world({.gravity = NanPoint::zero(), .pixels_per_meter = 50});
+    const auto a = world.create_body();
+    const auto b = unit_box(world, NanPoint(100, 0));
+    SECTION("rigid rest length uses the original anchors") {
+        const auto joint = world.create_distance_joint(*a, *b, NanPoint(10, 0), NanPoint(80, 0));
+        CHECK(joint->type() == PhysicsJointType::distance);
+        b->set_linear_velocity(NanPoint(200, 0));
+        advance(world, 20);
+        CHECK(b->position().get_x() == Catch::Approx(100).margin(0.1));
+    }
+    SECTION("a damped spring converges to its rest length") {
+        world.create_distance_joint(
+            *a,
+            *b,
+            a->position(),
+            b->position(),
+            {.length = 60, .enable_spring = true, .hertz = 3, .damping_ratio = 1}
+        );
+        advance(world, 1);
+        CHECK(b->position().get_x() > 80);
+        CHECK(b->position().get_x() < 100);
+        advance(world, 60);
+        CHECK(b->position().get_x() == Catch::Approx(60).margin(0.25));
+    }
+    SECTION("limits work without a restoring force") {
+        world.create_distance_joint(
+            *a,
+            *b,
+            a->position(),
+            b->position(),
+            {.min_length = 80, .max_length = 120}
+        );
+        b->set_linear_velocity(NanPoint(120, 0));
+        advance(world, 20);
+        CHECK(b->position().get_x() == Catch::Approx(120).margin(0.25));
+        b->set_linear_velocity(NanPoint(-180, 0));
+        advance(world, 20);
+        CHECK(b->position().get_x() == Catch::Approx(80).margin(0.25));
+    }
+}
+
+TEST_CASE("Revolute motor stops at relative angular limits", "[physics2d][revolute]") {
+    PhysicsWorld2D world({.gravity = NanPoint::zero(), .pixels_per_meter = 50});
+    const auto a = world.create_body({.rotation = -0.25F});
+    const auto b = unit_box(world, NanPoint(80, 0));
+    b->set_rotation(0.4F);
+    const auto joint = world.create_revolute_joint(
+        *a,
+        *b,
+        b->position(),
+        {.enable_limit = true,
+         .lower_angle = -0.1F,
+         .upper_angle = 0.3F,
+         .enable_motor = true,
+         .motor_speed = 2,
+         .max_motor_torque = 2500}
+    );
+    CHECK(joint->type() == PhysicsJointType::revolute);
+    advance(world, 1);
+    CHECK(b->angular_velocity() == Catch::Approx(0.1F).margin(0.001));
+    advance(world, 60);
+    CHECK(b->rotation() == Catch::Approx(0.7F).margin(0.02));
+    CHECK(b->position().get_x() == Catch::Approx(80).margin(0.01));
+}
+
+TEST_CASE("Weld joints preserve offsets and damp displacement", "[physics2d][weld]") {
+    PhysicsWorld2D world({.gravity = NanPoint::zero(), .pixels_per_meter = 50});
+    const auto a = world.create_body({.position = NanPoint(20, 0), .rotation = 0.25F});
+    const auto b = unit_box(world, NanPoint(80, 0));
+    b->set_rotation(-0.4F);
+    SECTION("rigid weld follows a moved anchor") {
+        const auto joint = world.create_weld_joint(*a, *b, NanPoint(30, 0));
+        CHECK(joint->type() == PhysicsJointType::weld);
+        a->set_position(NanPoint(40, 0));
+        advance(world, 30);
+        CHECK(b->position().get_x() == Catch::Approx(100).margin(0.1));
+        CHECK(b->rotation() == Catch::Approx(-0.4F).margin(0.01));
+    }
+    SECTION("elastic weld returns gradually in both axes") {
+        world.create_weld_joint(
+            *a,
+            *b,
+            b->position(),
+            {.linear_hertz = 2,
+             .angular_hertz = 2,
+             .linear_damping_ratio = 1,
+             .angular_damping_ratio = 1}
+        );
+        b->set_position(NanPoint(120, 0));
+        b->set_rotation(0.4F);
+        advance(world, 1);
+        CHECK(b->position().get_x() > 110);
+        CHECK(b->position().get_x() < 120);
+        CHECK(b->rotation() > 0.2F);
+        CHECK(b->rotation() < 0.4F);
+        advance(world, 90);
+        CHECK(b->position().get_x() == Catch::Approx(80).margin(0.25));
+        CHECK(b->rotation() == Catch::Approx(-0.4F).margin(0.01));
+    }
+}
+
+TEST_CASE(
+    "Joint handles detach on explicit, body and world teardown",
+    "[physics2d][joint][lifecycle]"
+) {
+    auto world = PhysicsWorld2D::create();
+    const auto a = world->create_body();
+    const auto b = unit_box(*world, NanPoint(100, 0));
+    const auto c = unit_box(*world, NanPoint(200, 0));
+    const auto ab = world->create_distance_joint(
+        *a,
+        *b,
+        a->position(),
+        b->position(),
+        {.collide_connected = true}
+    );
+    const auto bc = world->create_weld_joint(*b, *c, b->position());
+    const auto ac = world->create_revolute_joint(*a, *c, a->position());
+    CHECK(world->joint_count() == 3);
+    CHECK(ab->body_a() == a.get());
+    CHECK(ab->body_b() == b.get());
+    CHECK(ab->collide_connected());
+    CHECK_FALSE(bc->collide_connected());
+    PhysicsWorld2D other;
+    other.destroy_joint(*ac);
+    CHECK(ac->valid());
+    world->destroy_joint(*ac);
+    world->destroy_joint(*ac);
+    CHECK_FALSE(ac->valid());
+    CHECK(ac->body_a() == nullptr);
+    CHECK(ac->body_b() == nullptr);
+    CHECK_THROWS_AS(ac->collide_connected(), std::logic_error);
+    CHECK(world->joint_count() == 2);
+    const auto survivor = world->create_weld_joint(*a, *c, a->position());
+    world->destroy_body(*b);
+    CHECK_FALSE(ab->valid());
+    CHECK_FALSE(bc->valid());
+    CHECK(ab->body_a() == nullptr);
+    CHECK(bc->body_b() == nullptr);
+    CHECK(survivor->valid());
+    CHECK(world->joint_count() == 1);
+    world.reset();
+    CHECK_FALSE(survivor->valid());
+    CHECK(survivor->body_a() == nullptr);
+    CHECK(survivor->body_b() == nullptr);
+    CHECK_FALSE(c->valid());
+}
+
+TEST_CASE("Step callbacks defer joint destruction safely", "[physics2d][joint][events]") {
+    auto world = PhysicsWorld2D::create({.gravity = NanPoint::zero()});
+    const auto sensor = world->create_body();
+    sensor->create_circle(10, {.sensor = true});
+    const auto visitor = unit_box(*world);
+    const auto anchor = world->create_body({.position = NanPoint(100, 0)});
+    const auto joint = world->create_weld_joint(*anchor, *visitor, visitor->position());
+    const auto dt = world->config().fixed_timestep;
+    bool called = false;
+    SECTION("explicit and attached joints share the same pending body") {
+        const auto other =
+            world
+                ->create_distance_joint(*visitor, *anchor, visitor->position(), anchor->position());
+        world->set_event_handler([&](const auto&) {
+            called = true;
+            world->destroy_body(*visitor);
+            world->destroy_joint(*joint);
+            world->destroy_joint(*joint);
+            CHECK(world->joint_count() == 2);
+            CHECK(joint->valid());
+            CHECK(other->valid());
+            CHECK_THROWS_AS(world->step(dt), std::logic_error);
+        });
+        REQUIRE(world->step(dt) == 1);
+        CHECK(world->joint_count() == 0);
+        CHECK_FALSE(other->valid());
+        CHECK_FALSE(visitor->valid());
+    }
+    SECTION("exception unwinding also flushes the queue") {
+        world->set_event_handler([&](const auto&) {
+            called = true;
+            world->destroy_joint(*joint);
+            CHECK(joint->valid());
+            throw std::runtime_error("event handler");
+        });
+        CHECK_THROWS_AS(world->step(dt), std::runtime_error);
+        CHECK(world->joint_count() == 0);
+        CHECK(visitor->valid());
+        CHECK(world->total_steps() == 1);
+        CHECK(world->accumulator() == 0);
+        world->set_event_handler({});
+        CHECK(world->step(dt) == 1);
+    }
+    SECTION("callback can disconnect itself and release the world") {
+        world->set_event_handler([&](const auto&) {
+            called = true;
+            world->set_event_handler({});
+            world.reset();
+            CHECK(joint->valid());
+        });
+        REQUIRE(world->step(dt) == 1);
+        CHECK_FALSE(world);
+    }
+    REQUIRE(called);
+    CHECK_FALSE(joint->valid());
+    CHECK(joint->body_a() == nullptr);
+    CHECK(joint->body_b() == nullptr);
+}
+
+TEST_CASE(
+    "Joint creation validates bodies, anchors and parameters",
+    "[physics2d][joint][validation]"
+) {
+    PhysicsWorld2D world;
+    PhysicsWorld2D other;
+    const auto a = world.create_body();
+    const auto b = unit_box(world, NanPoint(100, 0));
+    const auto foreign = other.create_body();
+    const auto p = a->position();
+    const auto q = b->position();
+    const NanPoint bad(0, NOT_A_NUMBER);
+    CHECK_THROWS_AS(world.create_distance_joint(*a, *a, p, q), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_revolute_joint(*a, *foreign, p), std::invalid_argument);
+    CHECK_THROWS_AS(other.create_weld_joint(*a, *b, p), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_distance_joint(*a, *b, bad, q), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_distance_joint(*a, *b, p, bad), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_revolute_joint(*a, *b, bad), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_weld_joint(*a, *b, bad), std::invalid_argument);
+    CHECK_THROWS_AS(world.create_distance_joint(*a, *b, p, p), std::invalid_argument);
+    const auto distance = [&](physics2d::PhysicsDistanceJointDef def) {
+        world.create_distance_joint(*a, *b, p, q, def);
+    };
+    CHECK_THROWS_AS(distance({.length = 0}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.length = INF}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.hertz = -1}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.damping_ratio = NOT_A_NUMBER}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.min_length = -1}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.max_length = INF}), std::invalid_argument);
+    CHECK_THROWS_AS(distance({.min_length = 80, .max_length = 60}), std::invalid_argument);
+    const auto hinge = [&](physics2d::PhysicsRevoluteJointDef def) {
+        world.create_revolute_joint(*a, *b, p, def);
+    };
+    CHECK_THROWS_AS(hinge({.lower_angle = 1, .upper_angle = -1}), std::invalid_argument);
+    CHECK_THROWS_AS(hinge({.lower_angle = -4}), std::invalid_argument);
+    CHECK_THROWS_AS(hinge({.upper_angle = 4}), std::invalid_argument);
+    CHECK_THROWS_AS(hinge({.lower_angle = NOT_A_NUMBER}), std::invalid_argument);
+    CHECK_THROWS_AS(hinge({.motor_speed = INF}), std::invalid_argument);
+    CHECK_THROWS_AS(hinge({.max_motor_torque = -1}), std::invalid_argument);
+    const auto weld = [&](physics2d::PhysicsWeldJointDef def) {
+        world.create_weld_joint(*a, *b, p, def);
+    };
+    CHECK_THROWS_AS(weld({.linear_hertz = -1}), std::invalid_argument);
+    CHECK_THROWS_AS(weld({.angular_hertz = INF}), std::invalid_argument);
+    CHECK_THROWS_AS(weld({.linear_damping_ratio = NOT_A_NUMBER}), std::invalid_argument);
+    CHECK_THROWS_AS(weld({.angular_damping_ratio = -1}), std::invalid_argument);
+    world.destroy_body(*a);
+    CHECK_THROWS_AS(world.create_weld_joint(*a, *b, p), std::logic_error);
+    CHECK(world.joint_count() == 0);
 }
