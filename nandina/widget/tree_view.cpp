@@ -340,6 +340,7 @@ namespace nandina::widget
     }
 
     void TreeView::expand_all() {
+        const auto keep_alive = weak_from_this().lock();
         bool changed = false;
         for (const auto& [row, model_row]: node_rows_) {
             (void)model_row;
@@ -361,6 +362,7 @@ namespace nandina::widget
     }
 
     void TreeView::collapse_all() {
+        const auto keep_alive = weak_from_this().lock();
         if (expanded_.empty()) {
             return;
         }
@@ -393,7 +395,8 @@ namespace nandina::widget
     }
 
     auto TreeView::select(const RowId row) -> bool {
-        if (!contains_node(row)) {
+        const auto keep_alive = weak_from_this().lock();
+        if (pending_reset_ || !contains_node(row)) {
             return false;
         }
         current_row_ = row;
@@ -405,7 +408,6 @@ namespace nandina::widget
                 expanded_ancestor = true;
             }
         }
-        (void)selection_.select(row);
         if (expanded_ancestor) {
             if (traversal_phase()) {
                 pending_select_row_ = row;
@@ -414,20 +416,21 @@ namespace nandina::widget
             else {
                 rebuild_visible_rows();
                 refresh_window();
-                if (const auto display = display_row_for(row); display.has_value()) {
-                    scroll_to_row(*display);
-                }
             }
-            expansion_changed_.emit();
         }
-        else if (const auto display = display_row_for(row); display.has_value()) {
+        if (const auto display = display_row_for(row)) {
             scroll_to_row(*display);
+        }
+        (void)selection_.select(row);
+        if (expanded_ancestor) {
+            expansion_changed_.emit();
         }
         refresh_item_states();
         return true;
     }
 
     void TreeView::clear_selection() {
+        const auto keep_alive = weak_from_this().lock();
         (void)selection_.clear();
     }
 
@@ -551,11 +554,11 @@ namespace nandina::widget
     }
 
     void TreeView::on_model_data_changed(const RowRange range) {
-        if (!traversal_phase()) {
-            apply_data_changes({range});
+        if (pending_reset_) {
             return;
         }
-        if (pending_reset_) {
+        if (!traversal_phase()) {
+            apply_data_changes({range});
             return;
         }
         merge_range(pending_ranges_, range);
@@ -603,6 +606,7 @@ namespace nandina::widget
     }
 
     void TreeView::rebuild_all() {
+        const auto keep_alive = weak_from_this().lock();
         pending_scheduled_ = false;
         pending_reset_ = false;
         pending_ranges_.clear();
@@ -629,7 +633,6 @@ namespace nandina::widget
         }
         rebuild_node_index();
         const bool expansion_pruned = retain_selection_and_expansion();
-        rebuild_visible_rows();
         refresh_window();
         if (expansion_pruned) {
             expansion_changed_.emit();
@@ -748,10 +751,18 @@ namespace nandina::widget
             return !node_rows_.contains(row) || !row_has_children(row);
         });
         const bool expansion_pruned = expanded_.size() != expanded_before;
-        ScopedSelectionRefresh refresh {updating_selection_};
-        (void)selection_.retain(universe);
         if (current_row_.has_value() && !node_rows_.contains(*current_row_)) {
             current_row_.reset();
+        }
+        // A retain callback may immediately select another surviving node.
+        rebuild_visible_rows();
+        try {
+            ScopedSelectionRefresh refresh {updating_selection_};
+            (void)selection_.retain(universe);
+        }
+        catch (...) {
+            refresh_window();
+            throw;
         }
         return expansion_pruned;
     }
@@ -765,6 +776,7 @@ namespace nandina::widget
     }
 
     auto TreeView::set_expanded(const RowId row, const bool expanded) -> bool {
+        const auto keep_alive = weak_from_this().lock();
         if (!contains_node(row) || (expanded && !row_has_children(row))) {
             return false;
         }
@@ -888,10 +900,10 @@ namespace nandina::widget
         }
         const RowId row = visible_rows_[display_row].row;
         current_row_ = row;
+        scroll_to_row(display_row);
         if (select_follows) {
             (void)selection_.select(row);
         }
-        scroll_to_row(display_row);
         refresh_item_states();
     }
 
@@ -1018,7 +1030,7 @@ namespace nandina::widget
                 next = visible_window_empty() ? 0 : visible_end_ - 1;
                 next = std::min(next, count - 1);
             }
-            else if (!visible_window_empty()) {
+            else if (logical != foundation::LogicalKey::home && !visible_window_empty()) {
                 next = std::min(visible_first_, count - 1);
             }
         }
@@ -1037,6 +1049,9 @@ namespace nandina::widget
     }
 
     void TreeView::refresh_window() {
+        if (pending_reset_) {
+            return;
+        }
         const auto math =
             make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         scroll_offset_ = clamped_offset(scroll_offset_);
@@ -1223,6 +1238,7 @@ namespace nandina::widget
     }
 
     auto TreeView::on_input(scene::InputEvent& event) -> bool {
+        const auto keep_alive = weak_from_this().lock();
         if (event.type() == scene::EventType::focus_enter
             || event.type() == scene::EventType::focus_leave)
         {
@@ -1250,6 +1266,7 @@ namespace nandina::widget
                 event.accept();
                 return true;
             }
+            scroll_to_row(*display);
             const auto mods = mouse.modifiers();
             const auto order = visible_order();
             if (mods.shift) {
@@ -1266,7 +1283,6 @@ namespace nandina::widget
             else {
                 (void)selection_.select_range(order, visible.row, visible.row);
             }
-            scroll_to_row(*display);
             refresh_item_states();
             event.accept();
             return true;

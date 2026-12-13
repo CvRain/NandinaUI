@@ -248,19 +248,23 @@ namespace nandina::widget
     }
 
     auto ListView::select(const RowId row) -> bool {
-        const auto found = row_index_.find(row);
-        if (found == row_index_.end()) {
+        const auto keep_alive = weak_from_this().lock();
+        if (pending_reset_ || !row_index_.contains(row)) {
             return false;
         }
         current_row_ = row;
         // 返回“身份有效”，与 DataTable 程序化入口一致；合法但已选中仍是 true。
         (void)selection_.select(row);
-        scroll_to_row(found->second);
+        // The callback may have replaced the model or selected a different row.
+        if (current_row_ == row && !pending_reset_) {
+            scroll_to_row(row_index_.at(row));
+        }
         refresh_item_states();
         return true;
     }
 
     void ListView::clear_selection() {
+        const auto keep_alive = weak_from_this().lock();
         (void)selection_.clear();
     }
 
@@ -405,11 +409,11 @@ namespace nandina::widget
     }
 
     void ListView::on_model_data_changed(const RowRange range) {
-        if (!traversal_phase()) {
-            apply_data_changes({range});
+        if (pending_reset_) {
             return;
         }
-        if (pending_reset_) {
+        if (!traversal_phase()) {
+            apply_data_changes({range});
             return;
         }
         merge_range(pending_ranges_, range);
@@ -456,6 +460,7 @@ namespace nandina::widget
     }
 
     void ListView::rebuild_all() {
+        const auto keep_alive = weak_from_this().lock();
         // 结构性重建读取模型当前快照；旧范围的排队动作属于上一代数据，直接丢弃。
         pending_scheduled_ = false;
         pending_reset_ = false;
@@ -473,10 +478,8 @@ namespace nandina::widget
             if (host_) {
                 host_->reset_items();
             }
-            updating_selection_ = true;
-            (void)selection_.retain(std::vector<RowId> {});
-            updating_selection_ = false;
             mark_layout_dirty();
+            (void)selection_.retain(ordered_rows_);
             return;
         }
         const std::size_t count = model_->row_count();
@@ -516,12 +519,19 @@ namespace nandina::widget
     }
 
     void ListView::retain_selection() {
-        updating_selection_ = true;
-        (void)selection_.retain(ordered_rows_);
-        updating_selection_ = false;
         if (current_row_.has_value() && !row_index_.contains(*current_row_)) {
             current_row_.reset();
         }
+        const bool previous = std::exchange(updating_selection_, true);
+        try {
+            (void)selection_.retain(ordered_rows_);
+        }
+        catch (...) {
+            updating_selection_ = previous;
+            refresh_window();
+            throw;
+        }
+        updating_selection_ = previous;
     }
 
     auto ListView::item_state_for(const RowId row) const -> ItemState {
@@ -682,15 +692,15 @@ namespace nandina::widget
                 seed = visible_window_empty() ? 0 : visible_end_ - 1;
                 seed = std::min(seed, count - 1);
             }
-            else if (!visible_window_empty()) {
+            else if (logical != foundation::LogicalKey::home && !visible_window_empty()) {
                 seed = std::min(visible_first_, count - 1);
             }
             const RowId id = model_->row_id(seed);
             current_row_ = id;
+            scroll_to_row(seed);
             if (selection_.mode() == SelectionMode::single) {
                 (void)selection_.select(id);
             }
-            scroll_to_row(seed);
             refresh_item_states();
             return true;
         }
@@ -720,10 +730,10 @@ namespace nandina::widget
         }
         const RowId id = model_->row_id(next);
         current_row_ = id;
+        scroll_to_row(next);
         if (selection_.mode() == SelectionMode::single) {
             (void)selection_.select(id);
         }
-        scroll_to_row(next);
         refresh_item_states();
         return true;
     }
@@ -920,6 +930,7 @@ namespace nandina::widget
     }
 
     auto ListView::on_input(scene::InputEvent& event) -> bool {
+        const auto keep_alive = weak_from_this().lock();
         if (event.type() == scene::EventType::focus_enter
             || event.type() == scene::EventType::focus_leave)
         {
@@ -952,8 +963,7 @@ namespace nandina::widget
                 tree->set_focus(this);
             }
             current_row_ = *row;
-            const auto found = row_index_.find(*row);
-            const std::size_t display = found == row_index_.end() ? 0 : found->second;
+            scroll_to_row(row_index_.at(*row));
             const auto mods = mouse.modifiers();
             if (mods.shift) {
                 const auto anchor = selection_.anchor().value_or(*row);
@@ -966,7 +976,6 @@ namespace nandina::widget
                 // 普通点击 = 独占选中：multiple 模式下也清掉其它行。
                 (void)selection_.select_range(ordered_rows_, *row, *row);
             }
-            scroll_to_row(display);
             refresh_item_states();
             event.accept();
             return true;
