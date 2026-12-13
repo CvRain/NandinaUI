@@ -308,6 +308,11 @@ Semantics 在后续 8 个 dispatcher drain 中挂载。Windows probe 首帧页�
 **上限仍然存在**：4096² 是刻意的内存上限（8 位 alpha 16 MB CPU + 后端 RGBA 展开），
 真正写满时仍会跳过字形而不是崩溃；长期方案是多图集页或字形淘汰，不在本批。
 
+**扩容和上传边界（2026-12-13）**：当换到下一行会超过高度上限时，图集先检查
+扩宽后当前行能否容纳字形。旧字形坐标与尺寸上限保持不变。
+`GlyphAtlasTexture::sync()` 在局部上传成功后才清除脏区域，上传抛错时下次同步可重试。
+图集扩容时先创建新纹理，成功后再释放旧纹理，避免重试时重复释放。
+
 ## 12. 文本复杂度守卫：结构单测 + 手工 release benchmark（2026-11-16）
 
 **背景**：2026-11-16 的 CI ASan job 在 `tests/font_tests.cpp` 的
@@ -543,7 +548,7 @@ tracked benchmark。真实窗口的缩放顺滑度同样只有人工观察，见
 
 - Linux GNOME Wayland + Vulkan 已实机验证；Windows（Vulkan GPU 路径；`SdlPlatformWindow` 当前未接入原生 D3D12 `SDL_GPUDevice`，无 Vulkan 时回退 `SDL_CreateRenderer`）与独立 Xorg 会话下的窗口边缘拖拽手感和 `MAILBOX` 切换仍待实机人工复验。
 - `libdecor < 0.3.0` 客户端标题栏自身的 Cairo 缓冲分配与 SDL 上游 `RemoveSupersededWindowEvents` 合并队列中已被超越的历史尺寸事件属于窗口系统/SDL 正常最新尺寸折叠语义；主线程单帧耗时降入毫秒级后不再产生肉眼可见的起步卡顿跳变。
-- 折行宽度区间证书仅对 `TextWrap::wrap` + `TextOverflow::clip`、纯 LTR 常规分析段（`simple_ltr`）且不含软连字符 `U+00AD` 的结果签发；含复杂 BiDi/RTL 混排、软连字符或 `wrap + ellipsis` 高度/行数截断的段落保持默认 `[0, 0)` 不签发区间，按原路径精确重算。
+- 折行宽度区间证书仅对 `TextWrap::wrap` + `TextOverflow::clip`、纯 LTR 常规分析段（`simple_ltr`）且不含软连字符 `U+00AD` 的结果签发；含复杂 BiDi/RTL 混排、软连字符或 `wrap + ellipsis`（包括高度无界、尚未发生截断）的段落保持默认 `[0, 0)` 不签发区间，按原路径精确重算。
 - KDE Plasma 6.8.4（KWin 6.8.4）实机复验见 [§16](#16-kde-plasmakwin交互缩放停顿定位客户端装饰--libdecor-gtk2026-12-10)：同一份 `showcase` 在 KWin 上复发的拖拽停顿不是 §15/§14 的回归，而是**该会话服务端装饰不可用被强制回退到客户端装饰**后，libdecor GTK 插件在主线程同步重绘装饰、被 KWin 交互缩放期间按指针步频下发且等待 ack 的 configure 队列拖住；修复 KWin 装饰配置（Server-side 路径）后无停顿。
 
 ## 16. KDE Plasma（KWin）交互缩放停顿定位：客户端装饰 + libdecor GTK（2026-12-10）

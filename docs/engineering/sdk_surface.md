@@ -18,6 +18,11 @@
 
 ## 2. 三档分类
 
+2026-12-13 文本测量与排版修复（非破坏性，公开签名与默认值不变，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- `Text` / `Label` 与两个内置排版后端统一整行高度边界、硬换行和受约束尺寸，修正小数行高的缓存误命中及省略后超宽。详见[文本布局协议](text_pipeline.md)。
+- HarfBuzz 仅对符合条件的 `wrap + clip` 签发宽度区间。字形图集修复当前行扩宽、局部上传和纹理重建重试，见[文本整形成本](text_shaping_cost.md) §11、§15。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

@@ -6,6 +6,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <string>
 #include <type_traits>
 
@@ -208,4 +209,79 @@ TEST_CASE("deterministic wrap breaks at word boundaries", "[text][header][wrap]"
     const auto cjk = wrap("这是一段没有空格的中文文本用来测试换行行为");
     REQUIRE(cjk.lines.size() >= 3);
     REQUIRE(cjk.lines[0].visible_text.size() == 30); // 10 个汉字 = 30 字节
+}
+
+TEST_CASE(
+    "Deterministic wrap and ellipsis keep exact-fit graphemes",
+    "[text][wrap][ellipsis][regression]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    text::TextLayoutInput input {
+        .text = "abcde",
+        .style = {.font_size = 12, .wrap = text::TextWrap::wrap}
+    };
+    input.constraints.max_width = backend.layout(input).size.get_width();
+    CHECK(backend.layout(input).lines.size() == 1);
+    input.text = "e\u0301👩‍💻abcdef";
+    input.style.max_lines = 1;
+    for (const auto wrap: {text::TextWrap::wrap, text::TextWrap::no_wrap}) {
+        input.style.wrap = wrap;
+        const auto result = backend.layout(input);
+        CHECK(result.lines.front().visible_text == "e\u0301👩‍💻...");
+        CHECK(result.lines.front().text_length == std::string_view("e\u0301👩‍💻").size());
+    }
+}
+
+TEST_CASE(
+    "Deterministic wrapping respects the box without dropping clip lines",
+    "[text][wrap][regression]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    text::TextLayoutInput input {
+        .text = "a\nb\nc",
+        .style = {.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip},
+        .constraints = foundation::NanLayoutConstraints::tight(foundation::NanSize(80, 10)),
+    };
+    const auto result = backend.layout(input);
+    CHECK(result.lines.size() == 3);
+    CHECK(result.size.get_width() == 80);
+    CHECK(result.size.get_height() == 10);
+}
+
+TEST_CASE(
+    "Deterministic line advances agree with caret positions under clipping",
+    "[text][wrap][caret][regression]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    text::TextLayoutInput input {
+        .text = "a",
+        .style =
+            {.font_size = 1, .wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip},
+    };
+    const auto natural = backend.layout(input);
+    CHECK(natural.lines.front().caret_stops.back().x == natural.size.get_width());
+    input.constraints.max_width = 0.25F;
+    const auto clipped = backend.layout(input);
+    CHECK(clipped.overflowed);
+    CHECK(clipped.size.get_width() == 0.25F);
+    CHECK(clipped.lines.front().size.get_width() == natural.size.get_width());
+}
+
+TEST_CASE(
+    "Deterministic ellipsis stays inside the last representable width",
+    "[text][ellipsis][regression]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    const float width = backend.layout({.text = "..."}).size.get_width();
+    const float below = std::nextafter(width, 0.0F);
+    for (const auto wrap: {text::TextWrap::no_wrap, text::TextWrap::wrap}) {
+        text::TextLayoutInput input {
+            .text = "abcd",
+            .style = {.wrap = wrap, .max_lines = 1},
+            .constraints = {.max_width = below}
+        };
+        CHECK(backend.layout(input).lines.front().visible_text.empty());
+        input.text = "abc";
+        CHECK(backend.layout(input).overflowed);
+    }
 }

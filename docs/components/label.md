@@ -53,6 +53,8 @@
 | 解绑 | `unbind_text()`、builder `.unbind_text()` 保留最后值；`text_is_bound()` 查询 |
 | 直接写入 | `set_text()`、Property.set、builder `.text()` 都先解绑；同值不额外 changed |
 | 生命周期 | 退出树或页面 scope 清理后无旧写入；重挂载不自动重新 bind；直接 `bind_text(source)` 的 source 必须活到解绑/控件销毁 |
+| 硬换行 | LF、CRLF 各算一次换行，末尾换行保留空行。`no_wrap` 只显示首行，遇到换行时 `overflowed()` 为真 |
+| 有限高度 | `wrap + ellipsis` 取能完整放下的行数与显式行数上限的较小值，至少保留一行。截断时省略号也放不下则末行为空。单个字素簇比行宽更宽时独占一行、按盒裁剪。`wrap + clip` 保留超出盒高的行 |
 | 输出 | `line_count()` / `overflowed()` 来自当前布局结果，不另外存状态 |
 
 ## 验证与边界
