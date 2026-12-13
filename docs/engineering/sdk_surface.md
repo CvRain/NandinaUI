@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-13 资源运行时行为修复（非破坏性，公开签名、默认值和头文件总数不变）：
+
+- `DirectoryBackend` 区分重复 ID、重复 key 和别名冲突，`SQLiteBackend` 对全零记录 ID 返回
+  `malformed_backend`。管理器移动后原对象的 `domain()` 返回空弱令牌。
+- `TextureCache` 在后台解析前拒绝已换域的请求，跨帧上传时复用已加载的纹理，解码失败不消耗上传名额。
+  详见[资源运行时契约 §8.16](resource_build_and_deployment.md#816-p22d-实施记录2026-10-24)。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：
