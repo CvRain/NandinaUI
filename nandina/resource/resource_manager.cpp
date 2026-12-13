@@ -279,6 +279,10 @@ namespace nandina::resource
     auto ResourceManager::operator=(ResourceManager&&) noexcept -> ResourceManager& = default;
 
     auto ResourceManager::domain() const -> ResourceDomainToken {
+        // 移动后原对象不再持有域；排队中的异步查询仍可核对令牌。
+        if (!impl_) {
+            return {};
+        }
         return ResourceDomainToken {std::weak_ptr<const void> {impl_->domain}};
     }
 

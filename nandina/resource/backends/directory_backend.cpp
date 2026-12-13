@@ -196,14 +196,30 @@ namespace nandina::resource
                     );
                 }
             }
-            if (impl->ids.contains(entry.id) || impl->keys.contains(entry.key)
-                || impl->aliases.contains(entry.key))
-            {
+            if (impl->ids.contains(entry.id)) {
+                return std::unexpected(
+                    ResourceError {
+                        ResourceErrorCode::duplicate_id,
+                        "directory.open",
+                        "duplicate manifest id"
+                    }
+                );
+            }
+            if (impl->aliases.contains(entry.key)) {
+                return std::unexpected(
+                    ResourceError {
+                        ResourceErrorCode::alias_conflict,
+                        "directory.open",
+                        "resource key collides with an alias"
+                    }
+                );
+            }
+            if (impl->keys.contains(entry.key)) {
                 return std::unexpected(
                     ResourceError {
                         ResourceErrorCode::duplicate_key,
                         "directory.open",
-                        "duplicate manifest identity"
+                        "duplicate manifest key"
                     }
                 );
             }
