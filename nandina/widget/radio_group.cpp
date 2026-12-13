@@ -7,6 +7,7 @@
 #include "radio_button.hpp"
 
 #include "../scene/input_event.hpp"
+#include "../scene/scene_tree.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -135,6 +136,17 @@ namespace nandina::widget
 
     void RadioGroup::advance_time(const float dt) {
         focus_.advance_time(dt);
+    }
+
+    void RadioGroup::on_member_focus_leave(const RadioButton* leaving) {
+        const auto* tree = leaving != nullptr ? leaving->get_tree() : nullptr;
+        const auto* next_focus = tree != nullptr ? tree->focused_node() : nullptr;
+        for (const auto* member: members_) {
+            if (member != nullptr && member == next_focus) {
+                return;
+            }
+        }
+        focus_.reset_typeahead();
     }
 
     auto RadioGroup::typeahead_buffer() const -> std::string_view {

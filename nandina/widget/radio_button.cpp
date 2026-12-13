@@ -200,6 +200,12 @@ namespace nandina::widget
     }
 
     auto RadioButton::on_input(scene::InputEvent& event) -> bool {
+        if (event.type() == scene::EventType::focus_leave) {
+            if (const auto group = group_; group != nullptr) {
+                group->on_member_focus_leave(this);
+            }
+            return primitives::Pressable::on_input(event);
+        }
         if (disabled()) {
             return primitives::Pressable::on_input(event);
         }

@@ -614,12 +614,16 @@ namespace nandina::widget
                         return handle_mouse_wheel(static_cast<scene::MouseWheelEvent&>(event));
                     case scene::EventType::key:
                         // Cancel before activation, which may release the entire menu.
-                        if (static_cast<scene::KeyEvent&>(event).is_press_or_repeat()) {
+                        if (static_cast<scene::KeyEvent&>(event).is_press_or_repeat()
+                            && on_cancel_hover_)
+                        {
                             on_cancel_hover_();
                         }
                         return handle_key(static_cast<scene::KeyEvent&>(event));
                     case scene::EventType::text_input:
-                        on_cancel_hover_();
+                        if (on_cancel_hover_) {
+                            on_cancel_hover_();
+                        }
                         return handle_text(static_cast<scene::TextInputEvent&>(event));
                     default:
                         return false;
@@ -806,11 +810,13 @@ namespace nandina::widget
                 const auto local = to_local(event.screen_pos());
                 const int index = hit_index(local.get_y());
                 if (index < 0 || !menu_item_is_focusable(items_[static_cast<std::size_t>(index)])) {
-                    on_cancel_hover_();
+                    if (on_cancel_hover_) {
+                        on_cancel_hover_();
+                    }
                     return false;
                 }
                 const auto& item = items_[static_cast<std::size_t>(index)];
-                if (on_pointer_hover_(index, item.id, event.screen_pos())) {
+                if (!on_pointer_hover_ || on_pointer_hover_(index, item.id, event.screen_pos())) {
                     set_pointer_hover_index(index);
                 }
                 event.accept();
@@ -1045,8 +1051,10 @@ namespace nandina::widget
         );
         surface_->set_on_cancel_hover([this] {
             cancel_pending_submenu_hover();
-            if (parent_menu_ != nullptr) {
-                parent_menu_->cancel_pending_submenu_hover();
+            for (auto* ancestor = parent_menu_; ancestor != nullptr;
+                 ancestor = ancestor->parent_menu_)
+            {
+                ancestor->cancel_pending_submenu_hover();
             }
         });
         surface_->set_on_close_level([this] {
@@ -1353,8 +1361,9 @@ namespace nandina::widget
     }
 
     void DropdownMenu::handle_hover(const std::string_view id) {
-        if (parent_menu_ != nullptr) {
-            parent_menu_->cancel_pending_submenu_hover();
+        for (auto* ancestor = parent_menu_; ancestor != nullptr; ancestor = ancestor->parent_menu_)
+        {
+            ancestor->clear_submenu_safe_state();
         }
         cancel_pending_submenu_hover();
         const auto* item = find_menu_item(surface_->items(), id);
@@ -1429,10 +1438,13 @@ namespace nandina::widget
         const std::string_view id,
         const foundation::NanPoint screen_pos
     ) -> bool {
-        if (parent_menu_ != nullptr) {
-            parent_menu_->cancel_pending_submenu_hover();
+        for (auto* ancestor = parent_menu_; ancestor != nullptr; ancestor = ancestor->parent_menu_)
+        {
+            ancestor->clear_submenu_safe_state();
         }
-        if (submenu_parent_id_ == id) {
+        if (!submenu_parent_id_.empty() && submenu_ != nullptr && submenu_->is_open()
+            && submenu_parent_id_ == id)
+        {
             cancel_pending_submenu_hover();
             submenu_safe_origin_ = screen_pos;
             submenu_safe_last_pos_ = screen_pos;
@@ -1479,7 +1491,9 @@ namespace nandina::widget
             }
             auto* menu = static_cast<DropdownMenu*>(live.get());
             // Input or set_items may have cancelled the pending row before the safe point.
-            if (menu->pending_hover_elapsed_ < kSubmenuSafeGraceSeconds) {
+            if (!menu->is_open() || menu->pending_hover_id_.empty()
+                || menu->pending_hover_elapsed_ < kSubmenuSafeGraceSeconds)
+            {
                 return;
             }
             const auto target_id = std::move(menu->pending_hover_id_);

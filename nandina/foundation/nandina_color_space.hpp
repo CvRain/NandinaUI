@@ -107,7 +107,7 @@ namespace nandina::foundation
         if (result < 0.0F) {
             result += 360.0F;
         }
-        return result == 360.0F ? 0.0F : result;
+        return (result == 0.0F || result == 360.0F) ? 0.0F : result;
     }
 
     [[nodiscard]] inline auto nan_srgb_to_linear_channel(float channel) -> float {

@@ -1678,3 +1678,86 @@ TEST_CASE(
     CHECK_FALSE(harness.menu->is_open());
     CHECK(harness.host->overlay_count() == 0);
 }
+
+TEST_CASE(
+    "dropdown menu clears parent safe-polygon origin after entering submenu and allows empty-id submenu hover",
+    "[dropdown-menu][submenu][pointer][safe-polygon]"
+) {
+    SECTION("returning from submenu to sibling row switches immediately without 280ms stall") {
+        auto sub = item("sub", "Export", widget::MenuItemKind::submenu);
+        sub.children = {
+            item("pdf", "PDF Document"),
+            item("png", "PNG Image"),
+            item("svg", "SVG Vector"),
+        };
+
+        MenuHarness harness(
+            {
+                std::move(sub),
+                item("rename", "Rename"),
+            },
+            foundation::NanPoint(20.0F, 40.0F)
+        );
+        harness.viewport = foundation::NanSize(720.0F, 420.0F);
+        auto* parent_surface = harness.open_and_layout();
+        REQUIRE(parent_surface != nullptr);
+
+        auto* sub_row = parent_surface->get_child(0)->as_control();
+        auto* rename_row = parent_surface->get_child(1)->as_control();
+        REQUIRE(sub_row != nullptr);
+        REQUIRE(rename_row != nullptr);
+
+        const auto sub_bounds = sub_row->global_bounds();
+        const auto origin = foundation::NanPoint(
+            sub_bounds.get_left() + sub_bounds.get_width() * 0.25F,
+            sub_bounds.get_center().get_y()
+        );
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(origin, foundation::NanPoint(1.0F, 0.0F))
+        );
+        harness.layout();
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        // Move into the open submenu so the parent's safe-polygon state must be cleared.
+        auto* sub_surface = harness.surface(1);
+        REQUIRE(sub_surface != nullptr);
+        const auto sub_item_center =
+            sub_surface->get_child(1)->as_control()->global_bounds().get_center();
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(sub_item_center, sub_item_center - origin)
+        );
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        // Move directly back to the right side of the sibling row (inside the old triangle):
+        // must switch immediately instead of stalling in the stale safe-polygon.
+        const auto rename_bounds = rename_row->global_bounds();
+        const auto return_target = foundation::NanPoint(
+            sub_bounds.get_right() - 10.0F,
+            rename_bounds.get_center().get_y()
+        );
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(return_target, return_target - sub_item_center)
+        );
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 1);
+        CHECK(harness.menu->active_index() == 1);
+    }
+
+    SECTION("empty-id submenu item still opens on hover when no submenu is open") {
+        auto sub = item("", "Unnamed Submenu", widget::MenuItemKind::submenu);
+        sub.children = {item("child", "Child")};
+
+        MenuHarness harness({std::move(sub)}, foundation::NanPoint(20.0F, 40.0F));
+        harness.viewport = foundation::NanSize(600.0F, 400.0F);
+        auto* parent_surface = harness.open_and_layout();
+        REQUIRE(parent_surface != nullptr);
+
+        const auto row_center =
+            parent_surface->get_child(0)->as_control()->global_bounds().get_center();
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(row_center, foundation::NanPoint(1.0F, 0.0F))
+        );
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 2);
+    }
+}

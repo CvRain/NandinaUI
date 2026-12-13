@@ -30,7 +30,9 @@ namespace nandina::motion
                 std::lerp(static_cast<long double>(from), static_cast<long double>(to), t)
             );
         }
-        return std::lerp(from, to, t);
+        else {
+            return std::lerp(from, to, t);
+        }
     }
 
     /// 颜色在框架原生 OKLCH 空间插值，色相沿最短弧移动。

@@ -77,6 +77,10 @@ namespace nandina::widget::internal
         return content == nullptr || !has_focusable_descendant(*content);
     }
 
+    auto FocusScope::contains_point(foundation::NanPoint) const -> bool {
+        return false;
+    }
+
     void FocusScope::on_ready() {
         auto* tree = get_tree();
         if (tree == nullptr) {

@@ -115,10 +115,13 @@ namespace nandina::foundation
 
     auto NanPoint::normalized() const -> NanPoint {
         const auto len = std::hypot(static_cast<double>(x_axis), static_cast<double>(y_axis));
-        if (len == 0.0F) {
+        if (len == 0.0) {
             return zero();
         }
-        return NanPoint(this->x_axis / len, this->y_axis / len);
+        return NanPoint(
+            static_cast<float>(static_cast<double>(this->x_axis) / len),
+            static_cast<float>(static_cast<double>(this->y_axis) / len)
+        );
     }
 
     auto NanPoint::lerp(const NanPoint& a, const NanPoint& b, const float t) -> NanPoint {
@@ -138,9 +141,7 @@ namespace nandina::foundation
     }
 
     auto NanPoint::distance(const NanPoint& point) const -> float {
-        return static_cast<float>(std::sqrt(
-            std::pow(this->x_axis - point.x_axis, 2) + std::pow(this->y_axis - point.y_axis, 2)
-        ));
+        return std::hypot(this->x_axis - point.x_axis, this->y_axis - point.y_axis);
     }
 
     // ===============NanSize==============

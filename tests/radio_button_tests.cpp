@@ -687,3 +687,43 @@ TEST_CASE(
     CHECK(beta == nullptr);
     CHECK(group == nullptr);
 }
+
+TEST_CASE(
+    "radio group clears typeahead buffer when focus leaves the group",
+    "[radio][keyboard][typeahead][focus]"
+) {
+    auto group = widget::RadioGroup::create();
+    auto apple = widget::RadioButton::create("Apple", group);
+    auto avocado = widget::RadioButton::create("Avocado", group);
+    auto banana = widget::RadioButton::create("Banana", group);
+    auto outside = widget::RadioButton::create("Outside");
+
+    auto column = widget::Column::create();
+    column->add(apple).add(avocado).add(banana).add(outside);
+
+    scene::NanSceneTree tree;
+    tree.set_root(column);
+    REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 240.0F)) >= 1);
+
+    apple->select();
+    tree.set_focus(apple.get());
+    REQUIRE(tree.focused_node() == apple.get());
+
+    // Intra-group focus transition preserves buffer for multi-character prefix matching.
+    tree.dispatch_text_input(scene::TextInputEvent("a"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == avocado.get());
+    CHECK(group->typeahead_buffer() == "a");
+
+    // Moving focus outside the radio group resets the typeahead buffer immediately.
+    tree.set_focus(outside.get());
+    CHECK(tree.focused_node() == outside.get());
+    CHECK(group->typeahead_buffer().empty());
+
+    // Returning focus starts a fresh prefix instead of appending to stale text.
+    tree.set_focus(apple.get());
+    tree.dispatch_text_input(scene::TextInputEvent("b"));
+    REQUIRE(tree.flush_post_layout_actions());
+    CHECK(tree.focused_node() == banana.get());
+    CHECK(group->typeahead_buffer() == "b");
+}
