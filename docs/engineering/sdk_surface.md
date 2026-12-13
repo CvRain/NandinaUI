@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-13 样式文档解析与应用修复（C++ 签名及默认值不变，维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `theme/style_document.hpp` 对应的解析入口收紧 TOML 输入校验。曾被忽略或隐式转换的未知键、
+  错误类型、越界字面量及未声明色阶引用会报错，旧配置需按诊断路径修正。
+  `StyleDocument::apply` 提交独立规则快照，后续编辑仅在再次成功应用时生效。
+  详见 [文件字段校验与规则快照](design_tokens.md#文件字段校验与规则快照2026-12-13)。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：
