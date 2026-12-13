@@ -34,6 +34,13 @@
   静默切换会停止旧指示条动画。单项文字与整栏禁用均在实例颜色覆盖前应用 `opacity_disabled`。
   标签命中区与语义边界覆盖两端内边距并平分相邻间距，跟随聚焦和禁用配方的度量变化，默认测量与绘制位置不变。
 
+2026-12-13 1.1.0 `AlertDialog` 描述与宽度（源码兼容增量，无新增头文件，仍为 228 个）：
+
+- `theme/visual_state.hpp`、`theme/design_system.hpp` 扩展共享 `DialogRecipe`、`DialogRecipeRule` 和
+  `ResolvedDialogStyle`。描述默认 4 行、`DialogDescriptionOverflow::clip`，行数 0 表示不限。
+- `widget/alert_dialog.hpp` 与 `widget/authoring.hpp` 新增描述行数、溢出、面板目标宽度和宽度上限的实例设置与 builder 简写。
+  清除实例覆盖后恢复配方值。参见 [AlertDialog 配方与布局](../components/alert_dialog.md#配方与布局)。
+
 2026-12-12 Alert 关闭按钮与描述配方、Tooltip 四向定位与折行（PR #21，非破坏性增量，头文件仍为 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `theme/visual_state.hpp`、`theme/design_system.hpp`、`widget/alert.hpp`、`widget/authoring.hpp` 增量扩展。Alert 配方、规则和解析结果追加 `dismiss_focus_ring_color`、`description_max_lines`、`description_overflow`，默认 ring、4 行、裁剪。组件将 `theme::AlertDescriptionOverflow` 映射为 `text::TextOverflow`，保持模块依赖向下。新增 `set_dismiss_label()` / `dismiss_label()` 与构建器 `.dismiss_label()`，默认 `"Dismiss"`。

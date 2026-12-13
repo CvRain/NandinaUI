@@ -14,7 +14,9 @@
 
 #include "design_system.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <mutex>
 
@@ -576,6 +578,8 @@ namespace nandina::theme
                 .title = resolve(system, appearance, recipe.title),
                 .description = resolve(system, appearance, recipe.description),
                 .metrics = resolve(system, appearance, recipe.metrics),
+                .description_max_lines = std::max(0, recipe.description_max_lines),
+                .description_overflow = recipe.description_overflow,
             };
         }
 
@@ -2513,8 +2517,10 @@ namespace nandina::theme
         if (rule.title_font_size)
             style.title.font_size = resolve_scalar(system, appearance, *rule.title_font_size);
         if (rule.metrics_panel_width) {
-            style.metrics.panel_width =
-                resolve_scalar(system, appearance, *rule.metrics_panel_width);
+            const float width = resolve_scalar(system, appearance, *rule.metrics_panel_width);
+            if (std::isfinite(width) && width > 0.0F) {
+                style.metrics.panel_width = width;
+            }
         }
         if (rule.metrics_padding_x) {
             style.metrics.padding_x = resolve_scalar(system, appearance, *rule.metrics_padding_x);
@@ -2533,6 +2539,12 @@ namespace nandina::theme
         if (rule.description_font_size) {
             style.description.font_size =
                 resolve_scalar(system, appearance, *rule.description_font_size);
+        }
+        if (rule.description_max_lines) {
+            style.description_max_lines = std::max(0, *rule.description_max_lines);
+        }
+        if (rule.description_overflow) {
+            style.description_overflow = *rule.description_overflow;
         }
     }
 
