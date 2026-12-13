@@ -24,29 +24,36 @@ TEST_CASE("butter family compiles to a 2D flat warm paper design system", "[them
     const auto families = theme::default_theme_families();
     const auto design = theme::build_family_design_system(families[0]);
 
-    // 2D 扁平纸卡风格 tokens：克制圆角 6/10/14、清晰描边 1.5/2.0。
+    // 2D 扁平纸卡风格 tokens：克制圆角 6/10/14、利落 1px 像素对齐描边。
     REQUIRE(design.tokens.radius.sm == Catch::Approx(6.0F));
     REQUIRE(design.tokens.radius.md == Catch::Approx(10.0F));
     REQUIRE(design.tokens.radius.lg == Catch::Approx(14.0F));
-    REQUIRE(design.tokens.border.thin == Catch::Approx(1.5F));
+    REQUIRE(design.tokens.border.thin == Catch::Approx(1.0F));
     REQUIRE(design.tokens.border.medium == Catch::Approx(2.0F));
 
-    // 三阶扁平纸面层次：亮色下 card > surface > background，暗色下暖炭卡片高于背景。
+    // 扁平纸面层次：亮色下 popover >= card > surface > background；暗色下 muted/popover > card > surface > background。
     REQUIRE(design.light.card.oklch().light > design.light.background.oklch().light + 0.02F);
     REQUIRE(design.light.surface.oklch().light > design.light.background.oklch().light);
+    REQUIRE(design.light.popover.oklch().light >= design.light.card.oklch().light);
     REQUIRE(design.dark.card.oklch().light > design.dark.background.oklch().light + 0.03F);
+    REQUIRE(design.dark.muted.oklch().light > design.dark.card.oklch().light);
     REQUIRE(design.dark.border.alpha() < 1.0F);
 
     // 亮暗中性翻转：暗底更暗、暗文字更亮。
     REQUIRE(design.dark.background.oklch().light < design.light.background.oklch().light);
     REQUIRE(design.dark.foreground.oklch().light > design.light.foreground.oklch().light);
 
-    // 品牌高光：亮色暖琥珀橙 + 深墨字、暗色清透黄油金 + 深炭字（亮/暗均保持高可读深墨前景）。
+    // 品牌高光：亮色焦糖暖琥珀 + 暖白字（且对画布 ≥ 4.5:1 保证 link 可读）、暗色醇润黄油金 + 深炭字，并与 warning 区分。
     REQUIRE(design.dark.primary.oklch().light > design.light.primary.oklch().light);
-    REQUIRE(design.light.primary_foreground.oklch().light < design.light.primary.oklch().light);
+    REQUIRE(design.light.primary_foreground.oklch().light > design.light.primary.oklch().light);
     REQUIRE(design.dark.primary_foreground.oklch().light < design.dark.primary.oklch().light);
+    REQUIRE(
+        foundation::nan_contrast_ratio(design.light.primary, design.light.background)
+        >= foundation::nan_contrast_aa_text
+    );
+    REQUIRE(design.dark.primary != design.dark.warning);
 
-    // 2D 扁平组件配方：outlined 按钮带纸卡底 + 统一细边，tonal 用柔和暖底配正文色，Badge 带细边，Dialog 用暖炭遮罩。
+    // 2D 扁平组件配方：outlined 按钮带纸卡底 + 统一 1px 细边，tonal 用柔和暖底配正文色，Badge 带细边，Dialog 用暖炭遮罩。
     const auto outlined = theme::resolve_button(
         design,
         theme::ColorAppearance::light,
@@ -56,7 +63,7 @@ TEST_CASE("butter family compiles to a 2D flat warm paper design system", "[them
         theme::ButtonVisualState::normal
     );
     REQUIRE(outlined.container.fill == design.light.card);
-    REQUIRE(outlined.container.border_width == Catch::Approx(1.5F));
+    REQUIRE(outlined.container.border_width == Catch::Approx(1.0F));
 
     const auto tonal = theme::resolve_button(
         design,
