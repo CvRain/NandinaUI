@@ -85,7 +85,7 @@ typeahead 文本由容器通过 `sync()` 的 `label` 回调提供，通常是成
 
 | 组件 | 方向键 | Home/End | typeahead | 备注 |
 | --- | --- | --- | --- | --- |
-| `RadioGroup` | ✅ | ✅ | ❌ | 走 `focus_and_selection` 模式；`move_focus()` 是 `step()` 的薄封装，真实按键经 `handle_key()` 处理 Home/End/PageUp/PageDown |
+| `RadioGroup` | ✅ | ✅ | ✅ | 走 `focus_and_selection` 模式；`move_focus()` 是 `step()` 的薄封装，真实按键经 `handle_key()` 处理 Home/End/PageUp/PageDown，文本输入经 `handle_text()` + `RadioButton::on_process(dt)` 转发 `advance_time(dt)` 驱动 typeahead |
 | `Tabs` | ✅ | ✅ | ✅ | 走 `selection_only` 模式，保持「焦点不离开标签条」的既有行为（有意未对齐 ARIA tablist 的焦点跟随） |
 | `Select` 弹出列表 | ✅ | ✅ | ✅ | 走 `selection_only` 模式 |
 | `ToggleGroup` | ✅ | ✅ | ✅ | 走 `focus_only` 模式；方向键只移动焦点，不改变任何成员的 `checked` |
@@ -101,10 +101,6 @@ typeahead 文本由容器通过 `sync()` 的 `label` 回调提供，通常是成
 2. **RTL 方向键极性**：`horizontal` 在 RTL 下应反转左右键。项目已接入 FriBidi，但既有实现
    都未处理，本轮**有意不做**，避免把行为变更混进重构。需要时按 `NanTextDirection`
    传入极性，单独立项。
-3. **`RadioGroup` 尚未接入 typeahead**：Home/End/PageUp/PageDown 已通过
-   `RadioGroup::handle_key()` 接入；`RadioGroup::sync_focus()` 尚未接入成员标签回调
-   （`RadioButton::label()` 已存在）与 `handle_text()`，字母跳转仍未提供
-   （快捷键与输入框冲突的取舍见 §键位）。
 
 ## 相关代码
 

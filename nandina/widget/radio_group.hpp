@@ -14,18 +14,20 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace nandina::scene
 {
     class KeyEvent;
+    class TextInputEvent;
 } // namespace nandina::scene
 
 namespace nandina::widget
 {
     class RadioButton;
 
-    class RadioGroup {
+    class RadioGroup: public std::enable_shared_from_this<RadioGroup> {
     public:
         RadioGroup() = default;
 
@@ -48,6 +50,20 @@ namespace nandina::widget
         /// 键盘导航入口：把方向键 / Home / End / PageUp / PageDown 交给共享漫游设施，
         /// 按 focus_and_selection 模式落地。RadioButton::on_input 转发真实按键。
         [[nodiscard]] auto handle_key(RadioButton* from, const scene::KeyEvent& event) -> bool;
+
+        /// 文本输入（typeahead）：按成员标签前缀移动焦点并同步选中，跳过禁用成员。
+        /// RadioButton::on_input 转发真实文本输入。
+        [[nodiscard]] auto handle_text(RadioButton* from, const scene::TextInputEvent& event)
+            -> bool;
+
+        /// 文本输入（typeahead）便捷入口：以当前聚焦或选中成员为起点按标签前缀匹配并同步选中。
+        [[nodiscard]] auto handle_text(std::string_view text) -> bool;
+
+        /// typeahead 缓冲超时推进（组不是节点，由持焦点的成员在 on_process 里代为转发）。
+        void advance_time(float dt);
+
+        /// 当前 typeahead 缓冲（委托给 RovingFocus；供测试与可访问性读取）。
+        [[nodiscard]] auto typeahead_buffer() const -> std::string_view;
 
         /// 选中索引变化事件（用户或程序触发）。
         [[nodiscard]] auto selection_changed() const -> const reactive::Event<int>&;
