@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-13 Foundation 边界修复（PR #33，公开签名、默认值和头文件总数不变，非法动效输入的校验收紧）：
+
+- `utf8` 在有效码点内部按所在码点定位，畸形字节各占一个边界。`parse_json` 将数字溢出和原始 NUL 作为解析错误返回，保留转义的 `\u0000`。
+- `NanRect` 仅在双方有正面积且重叠时返回交集，退化矩形可绕锚点缩放。`NanPoint` 归一化避免平方溢出或下溢。`NanTransform2D` 求逆保留倒数可表示的微小缩放，零缩放轴仍返回零。
+- `NanColor` 将舍入到 360° 的色相归零，扩大极端 OKLab 分量转 sRGB 时的中间计算范围，色度超出浮点范围时保留色相并饱和到最大有限值。
+- 算术 `Tween` 插值避免端点相减溢出。`Spring` 位置和目标、`Keyframes` 时间必须有限，误用抛出 `std::invalid_argument`。属性重设目标与结束语义见[节点表现契约](node_presentation.md)。
+
 2026-12-13 单选组前缀导航、子菜单轨迹保护与列表交互态（PR #32，非破坏性源码增量，无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/radio_group.hpp` 与 `widget/radio_button.hpp`：`RadioGroup` 继承 `std::enable_shared_from_this<RadioGroup>`（保证回调释放宿主安全），在 `sync_focus()` 接入成员 `label()`，新增 `handle_text(RadioButton*, const scene::TextInputEvent&)`、`handle_text(std::string_view)`、`advance_time(float)` 与 `typeahead_buffer()`；`RadioButton` 在 `on_input` 转发文本输入、焦点移出整组时清空缓冲，并覆写 `on_process(float)` 由持焦点成员推进组内 typeahead 缓冲超时。

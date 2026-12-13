@@ -43,24 +43,21 @@ namespace nandina::motion
     public:
         AnimatedProperty(): AnimatedProperty(T()) {}
 
-        explicit AnimatedProperty(T initial): target_(initial), tween_(std::move(initial)) {
-            if constexpr (std::is_floating_point_v<T>) {
-                spring_member_ = Spring<T>(initial);
-            }
-        }
+        explicit AnimatedProperty(T initial): target_(initial), tween_(std::move(initial)) {}
 
         void set_target(T target) {
-            keyframes_spec_.reset();
             if (target_ == target) {
                 return;
             }
-            target_ = std::move(target);
             if constexpr (std::is_floating_point_v<T>) {
                 if (spring_spec_) {
-                    spring_member_.start(spring_member_.value(), target_, *spring_spec_);
+                    spring_member_.set_target(target);
+                    target_ = target;
                     return;
                 }
             }
+            keyframes_spec_.reset();
+            target_ = std::move(target);
             if (!behavior_ || !behavior_->enabled() || behavior_->duration() == 0.0F) {
                 tween_.reset(target_);
                 return;
@@ -115,13 +112,13 @@ namespace nandina::motion
             requires std::is_floating_point_v<T>
         {
             const T current = value();
+            spring_member_.start(current, target_, spec);
+            if (current == target_) {
+                spring_member_.finish();
+            }
             spring_spec_ = std::move(spec);
             behavior_.reset();
             keyframes_spec_.reset();
-            spring_member_ = Spring<T>(current);
-            if (!(current == target_)) {
-                spring_member_.start(current, target_, *spring_spec_);
-            }
         }
 
         void clear_spring()
@@ -133,12 +130,12 @@ namespace nandina::motion
 
         /// 安装关键帧（与 Behavior/Spring 互斥），并立即从首帧开始播放。
         void set_keyframes(std::vector<Keyframe<T>> keyframes) {
+            keyframes_.start(keyframes);
             keyframes_spec_ = std::move(keyframes);
             behavior_.reset();
             if constexpr (std::is_floating_point_v<T>) {
                 spring_spec_.reset();
             }
-            keyframes_.start(*keyframes_spec_);
             target_ = keyframes_.target();
         }
 

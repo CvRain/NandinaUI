@@ -2,7 +2,7 @@
 // animation/keyframes - keyframe interpolation for copyable values.
 //
 // Keyframes<T> 在若干 (time, value) 关键帧之间按时间插值（复用 tween.hpp 的 lerp，因此
-// 算术类型与 NanColor 都可用）。time 必须严格递增且首帧为 0；当前插值结果缓存在
+// 算术类型与 NanColor 都可用）。time 必须有限、严格递增且首帧为 0；当前插值结果缓存在
 // current_ 中，使 value() 始终能返回稳定引用。
 //
 
@@ -12,6 +12,7 @@
 #include "tween.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <stdexcept>
@@ -56,6 +57,9 @@ namespace nandina::motion
         }
 
         void finish() {
+            if (keyframes_.empty()) {
+                return;
+            }
             elapsed_ = keyframes_.back().time;
             finished_ = true;
             current_ = keyframes_.back().value;
@@ -71,7 +75,7 @@ namespace nandina::motion
 
         /// 末帧值（作为逻辑 target）。
         [[nodiscard]] auto target() const -> const T& {
-            return keyframes_.back().value;
+            return keyframes_.empty() ? current_ : keyframes_.back().value;
         }
 
     private:
@@ -96,8 +100,11 @@ namespace nandina::motion
                 throw std::invalid_argument("first keyframe time must be 0");
             }
             for (std::size_t i = 1; i < keyframes.size(); ++i) {
-                if (!(keyframes[i].time > keyframes[i - 1].time)) {
-                    throw std::invalid_argument("keyframe times must be strictly increasing");
+                if (!std::isfinite(keyframes[i].time) || keyframes[i].time <= keyframes[i - 1].time)
+                {
+                    throw std::invalid_argument(
+                        "keyframe times must be finite and strictly increasing"
+                    );
                 }
             }
         }

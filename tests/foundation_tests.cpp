@@ -2,18 +2,24 @@
 // Foundation-layer UTF-8 tests.
 //
 
+#include <nandina/foundation/geometry.hpp>
 #include <nandina/foundation/json.hpp>
 #include <nandina/foundation/nan_logger.hpp>
+#include <nandina/foundation/transform2d.hpp>
 #include <nandina/foundation/utf8.hpp>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 using namespace nandina;
 
@@ -249,4 +255,77 @@ TEST_CASE("JSON wrapper parses documents and maps errors", "[foundation][json]")
     REQUIRE_FALSE(foundation::parse_json(R"({"a":})").has_value());
     REQUIRE_FALSE(foundation::parse_json(R"({"a":1} trailing)").has_value());
     REQUIRE_FALSE(foundation::parse_json(R"(not json)").has_value());
+}
+
+TEST_CASE(
+    "UTF-8 navigation respects scalar interiors and isolated bytes",
+    "[foundation][utf8][regression]"
+) {
+    namespace utf8 = foundation::utf8;
+    const std::string text = "A🙂\x80\xE2\x82";
+    CHECK(utf8::next_boundary(text, 2) == 5);
+    CHECK(utf8::previous_boundary(text, 4) == 1);
+    for (std::size_t i = 5; i < text.size(); ++i) {
+        CHECK(utf8::clamp_boundary(text, i) == i);
+        CHECK(utf8::previous_boundary(text, i + 1) == i);
+    }
+}
+
+TEST_CASE("JSON number overflow is a parse result", "[foundation][json][regression]") {
+    const auto result = foundation::parse_json("[1e9999]");
+    REQUIRE_FALSE(result.has_value());
+    CHECK_FALSE(result.error().empty());
+}
+
+TEST_CASE("JSON does not stop at a raw NUL", "[foundation][json][regression]") {
+    CHECK_FALSE(foundation::parse_json(std::string_view("[]\0{}", 5)));
+    const auto escaped = foundation::parse_json(R"("\u0000")");
+    REQUIRE(escaped);
+    CHECK(*escaped == std::string(1, '\0'));
+}
+
+TEST_CASE("Rectangle overlap requires two positive areas", "[foundation][geometry][regression]") {
+    const foundation::NanRect box(0, 0, 10, 10);
+    for (const auto other:
+         {foundation::NanRect(2, 3, 2, 6),
+          foundation::NanRect(8, 2, 4, 6),
+          foundation::NanRect(std::numeric_limits<float>::quiet_NaN(), 1, 4, 6)})
+    {
+        CHECK_FALSE(box.intersects(other));
+        CHECK_FALSE(other.intersects(box));
+        CHECK(box.intersected(other).is_empty());
+        CHECK(other.intersected(box).is_empty());
+    }
+}
+
+TEST_CASE(
+    "Scaling collapsed rectangles keeps their coordinates",
+    "[foundation][geometry][regression]"
+) {
+    CHECK(foundation::NanRect::empty().scaled(2) == foundation::NanRect::empty());
+    const foundation::NanRect line(3, 1, 3, 4);
+    CHECK(line.scaled_from(2, foundation::NanPoint(1, 1)) == foundation::NanRect(5, 1, 5, 7));
+}
+
+TEST_CASE(
+    "Finite vector lengths survive extreme magnitudes",
+    "[foundation][geometry][regression]"
+) {
+    for (const float scale: {1e-30F, 1e30F}) {
+        const foundation::NanPoint point(3 * scale, 4 * scale);
+        CHECK(point.length() / scale == Catch::Approx(5.0F));
+        CHECK(point.normalized().get_x() == Catch::Approx(0.6F));
+    }
+    const float high = std::numeric_limits<float>::max();
+    CHECK(foundation::NanPoint(high, high).normalized().get_x() == Catch::Approx(std::sqrt(0.5F)));
+}
+
+TEST_CASE("Small invertible scales preserve both axes", "[foundation][transform][regression]") {
+    const auto transform = foundation::NanTransform2D::from_scale_xy(1e-7F, -1e-7F);
+    const foundation::NanPoint point(3, 4);
+    const auto mapped = transform.transform_point(point);
+    CHECK(transform.inverse_transform_point(mapped).get_x() == Catch::Approx(3.0F));
+    CHECK(transform.inverse().transform_point(mapped).get_y() == Catch::Approx(4.0F));
+    const auto singular = foundation::NanTransform2D::from_scale_xy(0, 2);
+    CHECK(singular.inverse_transform_point(point) == foundation::NanPoint(0, 2));
 }

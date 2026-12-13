@@ -110,11 +110,11 @@ namespace nandina::foundation
     }
 
     auto NanPoint::length() const -> float {
-        return std::sqrt(length_squared());
+        return std::hypot(x_axis, y_axis);
     }
 
     auto NanPoint::normalized() const -> NanPoint {
-        const auto len = length();
+        const auto len = std::hypot(static_cast<double>(x_axis), static_cast<double>(y_axis));
         if (len == 0.0F) {
             return zero();
         }
@@ -482,21 +482,20 @@ namespace nandina::foundation
     }
 
     auto NanRect::intersects(const NanRect& rect) const -> bool {
-        return this->left<rect.right&& this->right> rect.left
-            && this->top<rect.bottom&& this->bottom> rect.top;
+        return is_valid() && rect.is_valid() && left < rect.right && right > rect.left
+            && top < rect.bottom && bottom > rect.top;
     }
 
     auto NanRect::intersected(const NanRect& rect) const -> NanRect {
-        const auto new_left = std::max(this->left, rect.left);
-        const auto new_top = std::max(this->top, rect.top);
-        const auto new_right = std::min(this->right, rect.right);
-        const auto new_bottom = std::min(this->bottom, rect.bottom);
-
-        if (new_left >= new_right || new_top >= new_bottom) {
-            return NanRect(0, 0, 0, 0);
+        if (!intersects(rect)) {
+            return empty();
         }
-
-        return NanRect(new_left, new_top, new_right, new_bottom);
+        return NanRect(
+            std::max(left, rect.left),
+            std::max(top, rect.top),
+            std::min(right, rect.right),
+            std::min(bottom, rect.bottom)
+        );
     }
 
     auto NanRect::united(const NanRect& rect) const -> NanRect {
@@ -525,13 +524,12 @@ namespace nandina::foundation
     }
 
     auto NanRect::scaled_from(const float factor, const NanPoint& anchor) const -> NanRect {
-        const auto new_width = get_width() * factor;
-        const auto new_height = get_height() * factor;
-        const auto ratio_x = (anchor.get_x() - this->left) / get_width();
-        const auto ratio_y = (anchor.get_y() - this->top) / get_height();
-        const auto new_left = anchor.get_x() - new_width * ratio_x;
-        const auto new_top = anchor.get_y() - new_height * ratio_y;
-        return NanRect(new_left, new_top, new_left + new_width, new_top + new_height);
+        return NanRect(
+            std::lerp(anchor.get_x(), left, factor),
+            std::lerp(anchor.get_y(), top, factor),
+            std::lerp(anchor.get_x(), right, factor),
+            std::lerp(anchor.get_y(), bottom, factor)
+        );
     }
 
     auto NanRect::with_origin(const NanPoint& origin) const -> NanRect {
