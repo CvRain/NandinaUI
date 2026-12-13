@@ -17,6 +17,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 using namespace nandina;
@@ -29,11 +30,19 @@ namespace
         int rounded_outlines = 0;
         int text_draws = 0;
         int lines = 0;
+        foundation::NanColor last_outline;
+        std::string last_text;
 
         void begin_frame() override {}
         void end_frame() override {}
-        void set_clip(const foundation::NanRect&) override {}
-        void clear_clip() override {}
+        float clip_height = 0.0F;
+        float last_text_clip_height = 0.0F;
+        void set_clip(const foundation::NanRect& rect) override {
+            clip_height = rect.get_height();
+        }
+        void clear_clip() override {
+            clip_height = 0.0F;
+        }
         void draw_rect(const foundation::NanRect&, const foundation::NanColor&) override {}
         void
         draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
@@ -46,8 +55,9 @@ namespace
             const foundation::NanRect&,
             float,
             float,
-            const foundation::NanColor&
+            const foundation::NanColor& color
         ) override {
+            last_outline = color;
             ++rounded_outlines;
         }
         bool supports_rounded_rect() const override {
@@ -64,11 +74,13 @@ namespace
         void draw_circle(const foundation::NanPoint&, float, const foundation::NanColor&) override {
         }
         void draw_text(
-            std::string_view,
+            std::string_view text,
             const foundation::NanPoint&,
             float,
             const foundation::NanColor&
         ) override {
+            last_text = text;
+            last_text_clip_height = clip_height;
             ++text_draws;
         }
     };
@@ -484,4 +496,151 @@ TEST_CASE("alert is buildable through BuildContext", "[alert][authoring]") {
     auto bare = ui.make<widget::Alert>(theme::AlertTone::success, "已保存").build();
     REQUIRE(bare != nullptr);
     REQUIRE(bare->description().empty());
+}
+
+TEST_CASE("alert paints the resolved dismiss focus ring", "[alert][dismiss][theme][paint]") {
+    theme_test::Manager themes;
+    auto alert = widget::Alert::create();
+    alert->set_title("Saved");
+    alert->set_dismissible(true);
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    tree.set_root(alert);
+    tree.set_focus_hint_always_visible(true);
+    tree.focus_next();
+    const auto check_ring = [&](const foundation::NanColor& expected) {
+        (void)tree.layout_root(foundation::NanSize(320.0F, 120.0F));
+        CHECK(alert->resolved_style().dismiss_focus_ring_color.approx_equals(expected));
+        RecordingDevice device;
+        tree.draw(device);
+        REQUIRE(device.rounded_outlines == 2);
+        CHECK(device.last_outline.approx_equals(expected));
+    };
+    check_ring(themes.design_system().light.ring);
+    auto design = theme::default_design_system();
+    design.components.alert.rules.push_back({
+        .tone = theme::AlertTone::info,
+        .dismiss_focus_ring_color = theme::ThemeColor::token(theme::ColorToken::success),
+    });
+    themes.apply(std::make_shared<const theme::DesignSystem>(design));
+    check_ring(design.light.success);
+    alert->set_override(
+        {.dismiss_focus_ring_color = theme::ThemeColor::token(theme::ColorToken::error)}
+    );
+    check_ring(design.light.error);
+    themes.set_system_appearance(theme::ColorAppearance::dark);
+    check_ring(design.dark.error);
+}
+
+TEST_CASE(
+    "alert description measures and paints the configured lines",
+    "[alert][layout][overflow]"
+) {
+    auto alert = widget::Alert::create();
+    alert->apply_default_text_pipeline(text::TextPipeline {});
+    alert->set_description("one\ntwo\nthree\nfour\nfive");
+    scene::NanSceneTree tree;
+    tree.set_root(alert);
+    const auto style = alert->resolved_style();
+    CHECK(style.description_max_lines == 4);
+    CHECK(style.description_overflow == theme::AlertDescriptionOverflow::clip);
+    const auto check_description = [&](int lines, std::string_view last) {
+        const auto size = alert->measure_layout({.max_width = 160.0F});
+        const float line_height = style.description.font_size * style.description.line_height;
+        CHECK(
+            size.get_height() == Catch::Approx(2 * style.metrics.padding_y + lines * line_height)
+        );
+        (void)tree.layout_root(size);
+        RecordingDevice device;
+        tree.draw(device);
+        CHECK(device.text_draws == lines);
+        CHECK(device.last_text == last);
+    };
+    check_description(4, "four");
+    alert->set_override({.description_max_lines = 2});
+    check_description(2, "two");
+    alert->set_override(
+        {.description_max_lines = 2,
+         .description_overflow = theme::AlertDescriptionOverflow::ellipsis}
+    );
+    check_description(2, "two...");
+    alert->set_override({.description_max_lines = 0});
+    check_description(5, "five");
+}
+
+TEST_CASE("alert dismiss label updates live and survives remount", "[alert][dismiss][semantics]") {
+    auto alert = widget::Alert::create();
+    CHECK(alert->dismiss_label() == "Dismiss");
+    alert->set_title("Saved");
+    alert->set_dismissible(true);
+    scene::NanSceneTree tree;
+    tree.set_root(alert);
+    (void)tree.layout_root(foundation::NanSize(320.0F, 120.0F));
+    const auto check_label = [&](std::string_view expected) {
+        REQUIRE(tree.update_semantics());
+        const auto* node = tree.semantics_tree().find(alert->semantics_id());
+        REQUIRE(node != nullptr);
+        REQUIRE(node->children.size() == 1);
+        CHECK(node->children.front().properties.label == expected);
+    };
+    check_label("Dismiss");
+    alert->set_dismiss_label("关闭提示");
+    check_label("关闭提示");
+    alert->set_dismissible(false);
+    alert->set_dismissible(true);
+    check_label("关闭提示");
+}
+
+TEST_CASE("alert builder forwards the dismiss label", "[alert][authoring][dismiss]") {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto alert =
+        ui.make<widget::Alert>(theme::AlertTone::info, "Saved").dismiss_label("Close").build();
+    CHECK(alert->dismiss_label() == "Close");
+    CHECK_FALSE(alert->dismissible());
+}
+
+TEST_CASE("alert ellipsis uses the height left for the description", "[alert][layout][overflow]") {
+    auto alert = widget::Alert::create();
+    alert->apply_default_text_pipeline(text::TextPipeline {});
+    alert->set_description("one\ntwo\nthree\nfour\nfive");
+    alert->set_override({
+        .description_max_lines = 0,
+        .description_overflow = theme::AlertDescriptionOverflow::ellipsis,
+    });
+    scene::NanSceneTree tree;
+    tree.set_root(alert);
+    const auto style = alert->resolved_style();
+    const float two_lines = 2 * style.description.font_size * style.description.line_height;
+    const float height = 2 * style.metrics.padding_y + two_lines;
+    const auto check = [&](float limit, int draws) {
+        (void)tree.layout_root(foundation::NanSize(160.0F, limit));
+        RecordingDevice device;
+        tree.draw(device);
+        CHECK(device.text_draws == draws);
+        CHECK(device.last_text == "two...");
+    };
+    check(height, 2);
+
+    alert->set_title("Saved");
+    const float stacked =
+        height + style.title.font_size * style.title.line_height + style.metrics.gap;
+    // A fraction of a third line should not increase the measured height.
+    const auto size = alert->measure_layout({.max_width = 160.0F, .max_height = stacked + 1.0F});
+    CHECK(size.get_height() == Catch::Approx(stacked));
+    check(stacked, 3);
+
+    (void)tree.layout_root(foundation::NanSize(160.0F, stacked - two_lines + 8.0F));
+    RecordingDevice partial;
+    tree.draw(partial);
+    CHECK(partial.last_text == "one...");
+    CHECK(partial.last_text_clip_height == Catch::Approx(8.0F));
+
+    (void)tree.layout_root(foundation::NanSize(160.0F, stacked - two_lines));
+    RecordingDevice title_only;
+    tree.draw(title_only);
+    CHECK(title_only.text_draws == 1);
+    CHECK(title_only.last_text == "Saved");
 }
