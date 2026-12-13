@@ -91,6 +91,7 @@ namespace nandina::scene
     private:
         std::vector<Clip> clips_;
         float elapsed_ = 0.0F;
+        bool finished_ = false;
     };
 } // namespace nandina::scene
 

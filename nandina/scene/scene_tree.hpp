@@ -363,6 +363,10 @@ namespace nandina::scene
         std::weak_ptr<NanNode2D> hovered_node_;
         std::weak_ptr<NanNode2D> focused_node_;
         std::weak_ptr<NanNode2D> pointer_capture_;
+        std::uint64_t hover_transition_gen_ = 0;
+        std::uint64_t focus_transition_gen_ = 0;
+        NanNode2D* pending_hover_enter_ = nullptr;
+        NanNode2D* pending_focus_enter_ = nullptr;
         foundation::NanPoint last_mouse_pos_ {};
         bool has_mouse_pos_ = false;
         InputModality input_modality_ = InputModality::unknown;

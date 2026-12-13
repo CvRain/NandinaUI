@@ -1354,12 +1354,14 @@ TEST_CASE("leave handlers may remove the incoming target", "[scene][input][regre
         tree.set_focus(old.get());
         tree.set_focus(next.get());
         CHECK(count(trace, "next:focus_enter") == 0);
+        CHECK(count(trace, "next:focus_leave") == 0);
         CHECK(tree.focused_node() == nullptr);
     }
     SECTION("hover") {
         tree.dispatch_mouse_move(scene::MouseMoveEvent(old->position(), foundation::NanPoint()));
         tree.dispatch_mouse_move(scene::MouseMoveEvent(next->position(), foundation::NanPoint()));
         CHECK(count(trace, "next:hover_enter") == 0);
+        CHECK(count(trace, "next:hover_leave") == 0);
         CHECK(tree.hovered_node() == nullptr);
     }
 }
@@ -1444,4 +1446,35 @@ TEST_CASE("leaving a subtree cannot reclaim input during removal", "[scene][inpu
     }
     CHECK(tree.focused_node() == nullptr);
     CHECK(tree.pointer_capture() == nullptr);
+}
+
+TEST_CASE(
+    "queued root deletion survives focus_leave replacing the root",
+    "[scene][delete][focus][regression]"
+) {
+    class SwapRootOnLeave final: public ProbeNode {
+    public:
+        std::shared_ptr<scene::NanNode2D> replacement;
+        using ProbeNode::ProbeNode;
+        auto on_input(scene::InputEvent& event) -> bool override {
+            if (event.type() == scene::EventType::focus_leave && replacement != nullptr) {
+                auto next = std::move(replacement);
+                get_tree()->set_root(std::move(next));
+            }
+            return false;
+        }
+    };
+    auto old_root = std::make_shared<SwapRootOnLeave>(nullptr, "old", true);
+    auto new_root = std::make_shared<ProbeNode>(nullptr, "new", true);
+    old_root->replacement = new_root;
+
+    scene::NanSceneTree tree;
+    tree.set_root(old_root);
+    tree.set_focus(old_root.get());
+    tree.queue_delete(*old_root);
+    tree.flush_deferred_deletes();
+
+    CHECK_FALSE(old_root->is_inside_tree());
+    CHECK(tree.root() == new_root.get());
+    CHECK(new_root->is_inside_tree());
 }

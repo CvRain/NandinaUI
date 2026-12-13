@@ -65,14 +65,18 @@ namespace nandina::scene
     }
 
     void AnimationGroup::advance(const float dt) {
-        if (!std::isfinite(dt) || dt < 0.0F) {
+        if (finished_ || !std::isfinite(dt) || dt < 0.0F) {
             return;
         }
         elapsed_ += dt;
         for (auto& clip: clips_) {
             if (!clip.started && clip.ready(elapsed_)) {
-                clip.start();
+                // Mark started before invoking start() so reentrant finish() cannot double-start.
                 clip.started = true;
+                clip.start();
+                if (finished_) {
+                    return;
+                }
                 clip.owner->mark_dirty(clip.dirty);
             }
         }
@@ -80,17 +84,25 @@ namespace nandina::scene
             if (!clip.started) {
                 continue;
             }
-            if (clip.tick(dt)) {
+            const bool changed = clip.tick(dt);
+            if (finished_) {
+                return;
+            }
+            if (changed) {
                 clip.owner->mark_dirty(clip.dirty);
             }
         }
     }
 
     void AnimationGroup::finish() {
+        if (finished_) {
+            return;
+        }
+        finished_ = true;
         for (auto& clip: clips_) {
             if (!clip.started) {
-                clip.start();
                 clip.started = true;
+                clip.start();
             }
             clip.finish();
             clip.owner->mark_dirty(clip.dirty);
@@ -98,6 +110,9 @@ namespace nandina::scene
     }
 
     auto AnimationGroup::finished() const -> bool {
+        if (finished_) {
+            return true;
+        }
         for (const auto& clip: clips_) {
             if (!clip.started) {
                 return false;
