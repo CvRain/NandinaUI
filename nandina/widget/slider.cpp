@@ -645,11 +645,14 @@ namespace nandina::widget
         if (const auto callback = on_change_) {
             (*callback)(next);
         }
-        value_changed_.emit(next);
+        value_changed_.emit(value_);
         return true;
     }
 
     auto Slider::adjust_from_wheel(const foundation::NanPoint delta) -> bool {
+        if (!std::isfinite(delta.get_x()) || !std::isfinite(delta.get_y())) {
+            return false;
+        }
         // 斜向滚动只取主轴，避免同一刻度计算两次。
         const float amount =
             std::abs(delta.get_x()) > std::abs(delta.get_y()) ? delta.get_x() : delta.get_y();

@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -125,9 +126,23 @@ namespace nandina::semantics
         std::uint32_t set_size = 0;
 
         /// Convert a zero-based index and count, optionally with a one-based tree level.
-        [[nodiscard]] static auto
-        from_index(std::size_t index, std::size_t count, std::size_t level = 0) noexcept
-            -> CollectionInfo;
+        /// When `count == 0` or `index >= count`, `pos_in_set` and `set_size` are reported as 0.
+        [[nodiscard]] static constexpr auto from_index(
+            const std::size_t index,
+            const std::size_t count,
+            const std::size_t level = 0
+        ) noexcept -> CollectionInfo {
+            constexpr auto max = std::numeric_limits<std::uint32_t>::max();
+            const auto level_u32 = level <= max ? static_cast<std::uint32_t>(level) : 0U;
+            if (count == 0 || index >= count) {
+                return {.level = level_u32, .pos_in_set = 0U, .set_size = 0U};
+            }
+            return {
+                .level = level_u32,
+                .pos_in_set = index < max ? static_cast<std::uint32_t>(index + 1) : 0U,
+                .set_size = count <= max ? static_cast<std::uint32_t>(count) : 0U,
+            };
+        }
 
         [[nodiscard]] constexpr auto operator==(const CollectionInfo&) const noexcept
             -> bool = default;

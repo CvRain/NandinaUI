@@ -174,8 +174,10 @@ namespace nandina::widget
         float fill_width = value_ * world.get_width();
         float left = world.get_left();
         if (indeterminate_) {
-            fill_width =
-                std::clamp(style.indeterminate_segment_fraction, 0.0F, 1.0F) * world.get_width();
+            const float fraction = std::isfinite(style.indeterminate_segment_fraction)
+                ? std::clamp(style.indeterminate_segment_fraction, 0.0F, 1.0F)
+                : 0.0F;
+            fill_width = fraction * world.get_width();
             const float position =
                 reduced_motion_ ? 0.5F : 1.0F - std::abs(2.0F * static_cast<float>(phase_) - 1.0F);
             left += position * (world.get_width() - fill_width);

@@ -749,7 +749,7 @@ TEST_CASE("slider wheel survives owner release during change", "[slider][wheel][
     });
     CHECK(wheel(*slider, 1));
     CHECK(weak.expired());
-    CHECK(emitted == 2);
+    CHECK(emitted == 5);
 }
 
 TEST_CASE("slider keeps the latest text after formatter reentry", "[slider][format][reentry]") {
@@ -902,4 +902,29 @@ TEST_CASE("slider clips long labels to its own bounds", "[slider][format][paint]
     CHECK(device.text_clip->get_left() == slider->global_bounds().get_left());
     CHECK(device.text_clip->get_right() == slider->global_bounds().get_right());
     CHECK_FALSE(device.active_clip.has_value());
+}
+
+TEST_CASE("slider wheel ignores non-finite deltas without poisoning remainder", "[slider][wheel]") {
+    widget::Slider slider("Volume", 5, 0, 10, 1);
+    slider.set_wheel_enabled(true);
+    int changes = 0;
+    slider.set_on_change([&](float) { ++changes; });
+
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    auto send_wheel = [&](float dx, float dy) {
+        scene::MouseWheelEvent event(foundation::NanPoint::zero(), foundation::NanPoint(dx, dy));
+        return slider.on_input(event);
+    };
+    CHECK_FALSE(send_wheel(0.0F, nan));
+    CHECK_FALSE(send_wheel(nan, 1.0F));
+    CHECK_FALSE(send_wheel(0.0F, inf));
+    CHECK_FALSE(send_wheel(0.0F, -inf));
+    CHECK(slider.value() == 5);
+    CHECK(changes == 0);
+
+    // Subsequent valid wheel events still work normally.
+    CHECK(wheel(slider, 1));
+    CHECK(slider.value() == 6);
+    CHECK(changes == 1);
 }

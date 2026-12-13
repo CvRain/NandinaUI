@@ -464,4 +464,16 @@ TEST_CASE(
     tree.process(0.2F);
     CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
     CHECK(draw_fill(tree).get_width() == Catch::Approx(200.0F));
+
+    bar->set_override(
+        {.indeterminate_segment_fraction =
+             theme::ThemeScalar::literal(std::numeric_limits<float>::quiet_NaN())}
+    );
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(std::numeric_limits<float>::quiet_NaN());
+    tree.process(-0.2F);
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+    RecordingDevice nan_device;
+    tree.draw(nan_device);
+    CHECK(nan_device.rounded_rects == 1);
 }

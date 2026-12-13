@@ -71,12 +71,13 @@ namespace nandina::widget
                 : render::ClipStack::Guard {nullptr, false};
             const float text_width = context.logical_to_screen(text.measured_text_width());
             const float text_height = context.logical_to_screen(text.measured_text_height());
+            const float centered_x = (world.get_width() - text_width) * 0.5F;
+            const float centered_y = (world.get_height() - text_height) * 0.5F;
+            const float offset_x = max_width > 0.0F ? std::max(padding, centered_x) : centered_x;
+            const float offset_y = max_width > 0.0F ? std::max(0.0F, centered_y) : centered_y;
             text.draw_at(
                 context,
-                foundation::NanPoint(
-                    world.get_left() + (world.get_width() - text_width) * 0.5F,
-                    world.get_top() + (world.get_height() - text_height) * 0.5F
-                )
+                foundation::NanPoint(world.get_left() + offset_x, world.get_top() + offset_y)
             );
         }
 

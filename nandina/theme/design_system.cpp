@@ -368,7 +368,7 @@ namespace nandina::theme
                 .metrics = resolve(system, appearance, recipe.metrics),
                 .dismiss_focus_ring_color =
                     resolve_color(system, appearance, recipe.dismiss_focus_ring_color),
-                .description_max_lines = recipe.description_max_lines,
+                .description_max_lines = std::max(0, recipe.description_max_lines),
                 .description_overflow = recipe.description_overflow,
             };
         }
@@ -2025,10 +2025,12 @@ namespace nandina::theme
             style.dismiss_focus_ring_color =
                 resolve_color(system, appearance, *rule.dismiss_focus_ring_color);
         }
-        if (rule.description_max_lines)
-            style.description_max_lines = *rule.description_max_lines;
-        if (rule.description_overflow)
+        if (rule.description_max_lines) {
+            style.description_max_lines = std::max(0, *rule.description_max_lines);
+        }
+        if (rule.description_overflow) {
             style.description_overflow = *rule.description_overflow;
+        }
     }
 
     void apply_rule(
