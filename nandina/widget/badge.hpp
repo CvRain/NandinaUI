@@ -26,6 +26,12 @@ namespace nandina::widget
         void set_text(std::string text);
         [[nodiscard]] auto text() const -> std::string_view;
 
+        /// 默认 neutral + filled。变体仅影响配方，语义标签仍取自 text()。
+        void set_tone(theme::BadgeTone tone);
+        [[nodiscard]] auto tone() const noexcept -> theme::BadgeTone;
+        void set_treatment(theme::BadgeTreatment treatment);
+        [[nodiscard]] auto treatment() const noexcept -> theme::BadgeTreatment;
+
         /// 高级接口：以完整 NanTheme 覆盖控件主题（不再跟随系统切换）。
         void set_theme(theme::NanTheme theme);
         /// 当前生效主题视图（tokens + 当前外观 palette），遗留读取兼容。
@@ -40,6 +46,7 @@ namespace nandina::widget
         void apply_font_context(text::FontContext& context) override;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
 
         auto on_draw(render::DrawContext& context) -> void override;
 
@@ -49,11 +56,16 @@ namespace nandina::widget
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
 
     private:
+        void set_variant(theme::BadgeTone tone, theme::BadgeTreatment treatment);
+        void invalidate_style(const theme::ResolvedBadgeStyle& before);
         void apply_metrics();
         void apply_text_style();
 
         primitives::Text text_;
+        theme::BadgeTone tone_ = theme::BadgeTone::neutral;
+        theme::BadgeTreatment treatment_ = theme::BadgeTreatment::filled;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。
+        std::shared_ptr<const theme::DesignSystem> fallback_;
         std::shared_ptr<const theme::DesignSystem> system_;
         theme::ColorAppearance appearance_ = theme::ColorAppearance::light;
         /// theme_ref() 兼容视图（tokens + 当前外观 palette）。
