@@ -5,6 +5,7 @@
 #include "transform2d.hpp"
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace nandina::foundation
@@ -109,11 +110,19 @@ namespace nandina::foundation
     // inverse
     // ---------------------------------------------------------------------------
 
+    namespace
+    {
+        [[nodiscard]] auto inverse_scale(float scale) -> float {
+            // Collapse only axes whose reciprocal cannot be represented.
+            constexpr float minimum = 1.0F / std::numeric_limits<float>::max();
+            return std::abs(scale) <= minimum ? 0.0F : 1.0F / scale;
+        }
+    } // namespace
+
     auto NanTransform2D::inverse() const -> NanTransform2D {
         const auto inv_rot = -rotation_;
-        constexpr auto eps = 0.000001F;
-        const auto inv_sx = (std::abs(scale_.get_x()) < eps) ? 0.0F : 1.0F / scale_.get_x();
-        const auto inv_sy = (std::abs(scale_.get_y()) < eps) ? 0.0F : 1.0F / scale_.get_y();
+        const auto inv_sx = inverse_scale(scale_.get_x());
+        const auto inv_sy = inverse_scale(scale_.get_y());
         const auto inv_scl = NanPoint(inv_sx, inv_sy);
 
         // inv.position = inverse_scale(inverse_rotate(-position))
@@ -162,9 +171,8 @@ namespace nandina::foundation
         const auto ry = sin_r * dx + cos_r * dy;
 
         // inverse scale
-        constexpr auto eps = 0.000001F;
-        const auto inv_sx = (std::abs(scale_.get_x()) < eps) ? 0.0F : 1.0F / scale_.get_x();
-        const auto inv_sy = (std::abs(scale_.get_y()) < eps) ? 0.0F : 1.0F / scale_.get_y();
+        const auto inv_sx = inverse_scale(scale_.get_x());
+        const auto inv_sy = inverse_scale(scale_.get_y());
 
         return NanPoint(rx * inv_sx, ry * inv_sy);
     }

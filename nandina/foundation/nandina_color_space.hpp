@@ -9,6 +9,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 
 namespace nandina::foundation
@@ -106,7 +107,7 @@ namespace nandina::foundation
         if (result < 0.0F) {
             result += 360.0F;
         }
-        return result;
+        return result == 360.0F ? 0.0F : result;
     }
 
     [[nodiscard]] inline auto nan_srgb_to_linear_channel(float channel) -> float {
@@ -163,7 +164,8 @@ namespace nandina::foundation
     template<>
     struct NanColorConverter<NanOklab> {
         [[nodiscard]] static auto to_oklch(const NanOklab& color) -> NanOklch {
-            const auto chroma = std::sqrt(color.a * color.a + color.b * color.b);
+            const auto chroma =
+                std::min(std::hypot(color.a, color.b), std::numeric_limits<float>::max());
             auto hue = 0.0F;
             if (chroma > nan_epsilon) {
                 hue = std::atan2(color.b, color.a) * 180.0F / nan_pi;
@@ -213,20 +215,26 @@ namespace nandina::foundation
         }
 
         [[nodiscard]] static auto from_oklab(const NanOklab& color) -> NanLinearRgb {
-            const auto l_root = color.light + 0.3963377774F * color.a + 0.2158037573F * color.b;
-            const auto m_root = color.light - 0.1055613458F * color.a - 0.0638541728F * color.b;
-            const auto s_root = color.light - 0.0894841775F * color.a - 1.2914855480F * color.b;
-
-            const auto l = l_root * l_root * l_root;
-            const auto m = m_root * m_root * m_root;
-            const auto s = s_root * s_root * s_root;
-
-            return {
-                nan_clamp01(4.0767416621F * l - 3.3077115913F * m + 0.2309699292F * s),
-                nan_clamp01(-1.2684380046F * l + 2.6097574011F * m - 0.3413193965F * s),
-                nan_clamp01(-0.0041960863F * l - 0.7034186147F * m + 1.7076147010F * s),
-                nan_clamp01(color.alpha),
+            // Widen unbounded OKLab axes before cubing, keeping the usual sRGB path in float.
+            const auto convert = [&]<typename T>(T a, T b) -> NanLinearRgb {
+                const auto cube = [](T x) { return x * x * x; };
+                const auto clip = [](T x) {
+                    return static_cast<float>(std::clamp(x, T {0}, T {1}));
+                };
+                const auto l = cube(color.light + 0.3963377774F * a + 0.2158037573F * b);
+                const auto m = cube(color.light - 0.1055613458F * a - 0.0638541728F * b);
+                const auto s = cube(color.light - 0.0894841775F * a - 1.2914855480F * b);
+                return {
+                    clip(4.0767416621F * l - 3.3077115913F * m + 0.2309699292F * s),
+                    clip(-1.2684380046F * l + 2.6097574011F * m - 0.3413193965F * s),
+                    clip(-0.0041960863F * l - 0.7034186147F * m + 1.7076147010F * s),
+                    nan_clamp01(color.alpha),
+                };
             };
+            if (std::max(std::abs(color.a), std::abs(color.b)) > 1.0F) {
+                return convert(static_cast<double>(color.a), static_cast<double>(color.b));
+            }
+            return convert(color.a, color.b);
         }
 
         [[nodiscard]] static auto to_oklch(const NanLinearRgb& color) -> NanOklch {

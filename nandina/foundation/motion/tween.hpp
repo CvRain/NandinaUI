@@ -25,7 +25,12 @@ namespace nandina::motion
     [[nodiscard]] auto lerp(const T& from, const T& to, const float t) -> T
         requires std::is_arithmetic_v<T>
     {
-        return from + (to - from) * t;
+        if constexpr (std::is_integral_v<T>) {
+            return static_cast<T>(
+                std::lerp(static_cast<long double>(from), static_cast<long double>(to), t)
+            );
+        }
+        return std::lerp(from, to, t);
     }
 
     /// 颜色在框架原生 OKLCH 空间插值，色相沿最短弧移动。

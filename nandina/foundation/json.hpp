@@ -19,12 +19,19 @@
 
 namespace nandina::foundation
 {
-    /// Parse a complete JSON document. Syntax errors are returned as `std::expected`
-    /// errors (with the library's byte-positioned message) instead of throwing.
+    /// Parse a complete JSON document. Return syntax and number range errors via `std::expected`
+    /// instead of throwing. Raw NUL bytes are invalid, including after a complete value.
     [[nodiscard]] inline auto parse_json(std::string_view text)
         -> std::expected<nlohmann::json, std::string> {
+        // The JSON lexer treats a raw NUL as EOF, even in a length-delimited view.
+        if (const auto nul = text.find('\0'); nul != std::string_view::npos) {
+            return std::unexpected("unexpected NUL at byte " + std::to_string(nul + 1));
+        }
         try {
             return nlohmann::json::parse(text);
+        }
+        catch (const nlohmann::json::out_of_range& error) {
+            return std::unexpected(std::string(error.what()));
         }
         catch (const nlohmann::json::parse_error& error) {
             return std::unexpected(std::string(error.what()));
