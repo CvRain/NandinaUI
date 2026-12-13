@@ -57,10 +57,12 @@ Popover 有两个单子槽位：
 | 接口 | 说明 |
 | --- | --- |
 | `open()` / `close()` / `toggle()` | 控制展开状态 |
-| `is_open()` | 当前是否处于展开状态 |
+| `is_open()` | 打开时立即为真，开始关闭时立即为假。淡出期间再次打开从当前透明度反向过渡 |
+| `set_transition_duration(seconds)` / `transition_duration()` | 面板淡入、淡出各自的秒数，须有限且非负。默认 `0` 同步开关，构建器可用 `.transition_duration(seconds)` |
+| `reduced_motion` | 开关直接到达终态，开启减少动效时完成在途过渡。离树取消过渡且不触发关闭回调 |
 | `set_dismissible(bool)` | 控制是否允许 Escape 和点击外部关闭，默认 `true` |
 | `set_on_open()` | 从关闭变为打开时调用一次 |
-| `set_on_close()` | 正常关闭完成时调用一次 |
+| `set_on_close()` | 淡出期间保留面板，完成后在下一次处理时卸载并恢复焦点，回调一次。中途重新打开取消本次关闭 |
 
 组件从场景树卸载时会直接释放浮层，不执行用户关闭回调，也不会把焦点恢复到已经离树的触发器。
 
@@ -100,5 +102,4 @@ Popover 节点报告通用容器角色，`value` 为 `expanded` 或 `collapsed`�
 
 ## 已知空白
 
-- 尚未提供打开/关闭动画，也未接入 `reduced_motion`；
 - 树内回退模式不能完整模拟窗口级外部点击。

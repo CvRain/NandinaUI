@@ -8,6 +8,7 @@
 
 #include "../foundation/input.hpp"
 #include "../render/draw_context.hpp"
+#include "../scene/animation_host.hpp"
 #include "../scene/input_event.hpp"
 #include "../scene/overlay_host.hpp"
 #include "../scene/scene_tree.hpp"
@@ -257,19 +258,25 @@ namespace nandina::widget
         if (mount_mode_ == MountMode::unmounted) {
             mount_mode_ = resolve_overlay_host() != nullptr ? MountMode::overlay : MountMode::tree;
         }
+        const auto keep_alive = weak_from_this().lock();
+        const bool reversing = std::exchange(closing_, false);
         open_ = true;
-        if (mount_mode_ == MountMode::overlay) {
+        if (auto layer = overlay_dismiss_layer(); reversing && layer) {
+            start_fade(*layer, Fade::reopen);
+        }
+        else if (mount_mode_ == MountMode::overlay) {
             sync_portal();
         }
         else {
             // 树内回退：内容挂在 Popover 自己的子树里，靠 z 序压过后续兄弟。
             set_visible(true);
             layout_tree_fallback();
+            start_fade(*dismiss_layer_, Fade::enter);
         }
         // 浮层可能还没建起来（触发控件尚未布局，或注入的服务已失效）。此时 open_ 仍为
         // 真，on_process() 会继续重试；用户设置的状态不会被静默吞掉。
-        if (on_open_) {
-            on_open_();
+        if (const auto callback = on_open_) {
+            callback();
         }
         mark_dirty(
             scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics
@@ -281,9 +288,48 @@ namespace nandina::widget
             return;
         }
         open_ = false;
-        close_portal();
-        detach_tree_fallback();
-        finish_close(true);
+        closing_ = true;
+        mark_semantics_dirty();
+        if (const auto layer = overlay_dismiss_layer()) {
+            start_fade(*layer, Fade::exit);
+        }
+        finish_close();
+    }
+
+    void Popover::set_transition_duration(float seconds) {
+        if (!std::isfinite(seconds) || seconds < 0) {
+            throw std::invalid_argument(
+                "popover transition duration must be finite and non-negative"
+            );
+        }
+        transition_duration_ = seconds;
+    }
+
+    auto Popover::transition_duration() const noexcept -> float {
+        return transition_duration_;
+    }
+
+    void Popover::start_fade(internal::DismissLayer& layer, Fade direction) {
+        const bool entering = direction != Fade::exit;
+        auto& fade = layer.fade();
+        const float target = entering ? 1.0F : 0.0F;
+        auto* tree = layer.get_tree();
+        if (tree == nullptr || !is_inside_tree()) {
+            fade.clear_behavior();
+            fade.set_target(target);
+            return;
+        }
+        if (direction == Fade::enter && transition_duration_ > 0) {
+            fade.clear_behavior();
+            fade.set_target(0.0F);
+        }
+        fade.set_behavior(
+            motion::Behavior<float>(
+                transition_duration_,
+                entering ? motion::Easing::ease_out : motion::Easing::ease_in
+            )
+        );
+        tree->animation_host().set_target(layer, fade, target, scene::DirtyFlags::paint);
     }
 
     void Popover::toggle() {
@@ -409,7 +455,7 @@ namespace nandina::widget
 
     auto Popover::z_index_hint() const -> int {
         // 浮层承载时层级由 OverlayLevel 决定；树内回退要靠 z 序压过后续兄弟。
-        return open_ && mount_mode_ != MountMode::overlay ? 1 : 0;
+        return (open_ || closing_) && mount_mode_ != MountMode::overlay ? 1 : 0;
     }
 
     auto Popover::on_input_capture(scene::InputEvent& event) -> bool {
@@ -460,7 +506,17 @@ namespace nandina::widget
         return false;
     }
 
+    void Popover::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (closing_ && manager.reduced_motion()) {
+            finish_close();
+        }
+    }
+
     void Popover::on_process(const float /*dt*/) {
+        if (closing_) {
+            finish_close();
+            return;
+        }
         if (open_ && mount_mode_ == MountMode::overlay) {
             // 触发控件滚动或重排时保持锚定。
             sync_portal();
@@ -471,6 +527,7 @@ namespace nandina::widget
         // 浮层内容不在本子树之下，卸载时必须显式释放，否则会留下指向已消失锚点的孤儿。
         // 这条路径上不回焦点、也不跑用户回调（场景树正在拆）。
         open_ = false;
+        closing_ = false;
         close_portal();
         // 面板是持久成员，Popover 走后它仍会活着：内容槽位必须显式清掉，否则旧内容会
         // 挂在一个已经不可达的面板上。
@@ -621,6 +678,7 @@ namespace nandina::widget
             host->present(dismiss, {.level = level, .block_below = false, .parent = parent_id})
         );
         position_surface(anchor, viewport_size, dismiss);
+        start_fade(*dismiss, Fade::enter);
     }
 
     void Popover::position_surface(
@@ -761,21 +819,36 @@ namespace nandina::widget
         };
     }
 
-    auto Popover::finish_close(const bool notify) -> void {
-        if (notify) {
-            // 焦点恢复：FocusScope 记录了打开前的焦点节点，浮层卸载时会把焦点放回原处；
-            // 这里只在焦点没有落点时兜底到触发控件，避免焦点留在已消失的浮层里。
-            if (auto* tree = get_tree(); tree != nullptr && tree->focused_node() == nullptr) {
-                if (auto anchor = anchor_.lock(); anchor != nullptr && anchor->is_inside_tree()) {
-                    (void)tree->focus_first_within(
-                        *anchor,
-                        scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
-                    );
+    void Popover::finish_close() {
+        if (const auto layer = overlay_dismiss_layer(); layer && layer->fade().is_animating()) {
+            return;
+        }
+        // remove_child needs a safe mutation point. A reopen or exit cancels this close.
+        if (auto* tree = get_tree(); tree && tree->defers_tree_mutation()) {
+            std::weak_ptr<Popover> weak = std::static_pointer_cast<Popover>(shared_from_this());
+            tree->defer_tree_mutation([weak] {
+                if (auto self = weak.lock(); self && self->closing_) {
+                    self->finish_close();
                 }
+            });
+            return;
+        }
+        const auto keep_alive = weak_from_this().lock();
+        closing_ = false;
+        close_portal();
+        detach_tree_fallback();
+        // 焦点恢复：FocusScope 记录了打开前的焦点节点，浮层卸载时会把焦点放回原处；
+        // 这里只在焦点没有落点时兜底到触发控件，避免焦点留在已消失的浮层里。
+        if (auto* tree = get_tree(); tree != nullptr && tree->focused_node() == nullptr) {
+            if (auto anchor = anchor_.lock(); anchor != nullptr && anchor->is_inside_tree()) {
+                (void)tree->focus_first_within(
+                    *anchor,
+                    scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
+                );
             }
-            if (on_close_) {
-                on_close_();
-            }
+        }
+        if (const auto callback = on_close_) {
+            callback();
         }
         mark_dirty(
             scene::DirtyFlags::paint | scene::DirtyFlags::layout | scene::DirtyFlags::semantics

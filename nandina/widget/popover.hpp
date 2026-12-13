@@ -69,6 +69,9 @@ namespace nandina::widget
         void toggle();
         [[nodiscard]] auto is_open() const -> bool;
 
+        /// Seconds for a panel fade. Zero keeps opening and closing synchronous.
+        void set_transition_duration(float seconds);
+        [[nodiscard]] auto transition_duration() const noexcept -> float;
         void set_placement(OverlayPlacement placement);
         [[nodiscard]] auto placement() const -> OverlayPlacement;
         void set_alignment(OverlayAlignment alignment);
@@ -94,6 +97,8 @@ namespace nandina::widget
 
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
 
         /// 树内回退时提升 z 序，使浮层内容压过后续兄弟；浮层承载时由层级顺序决定。
         [[nodiscard]] auto z_index_hint() const -> int override;
@@ -180,9 +185,9 @@ namespace nandina::widget
             const foundation::NanRect& viewport
         ) -> std::pair<foundation::NanSize, foundation::NanRect>;
 
-        /// 关闭收尾：兜底焦点、触发 on_close、标记脏位。`notify` 为 false 时用于
-        /// 控件正在销毁 / 离开场景树的路径，那时既不能回焦点也不该跑用户回调。
-        auto finish_close(bool notify) -> void;
+        enum class Fade { enter, exit, reopen };
+        void start_fade(internal::DismissLayer& layer, Fade direction);
+        void finish_close();
         /// 树内回退时安装 DismissLayer / FocusScope 子树，并摆到锚点下方。
         void layout_tree_fallback();
         /// 同步拆掉树内回退子树（持久成员，必须立刻脱离，不能依赖延迟删除）。
@@ -196,6 +201,8 @@ namespace nandina::widget
         /// 因此内容不会在收起瞬间被销毁，可以再次打开。
         std::shared_ptr<scene::NanControl> content_;
         bool open_ = false;
+        bool closing_ = false;
+        float transition_duration_ = 0.0F;
         OverlayPlacement placement_ = OverlayPlacement::bottom;
         OverlayAlignment alignment_ = OverlayAlignment::start;
         float gap_ = 8.0F;

@@ -50,11 +50,23 @@ namespace nandina::scene
     void AnimationGroup::validate_owner(const NanNode2D& owner) const {
         std::vector<const void*> identities;
         for (const auto& clip: clips_) {
-            if (clip.owner != &owner || clip.identity == nullptr || !clip.ready || !clip.start
-                || !clip.tick || !clip.animating || !clip.finish)
+            // The host already holds the submitting node. Other owners must still be
+            // alive in the same tree before any borrowed property can be touched.
+            if (clip.owner != &owner) {
+                const auto participant = clip.owner_ref.lock();
+                if (!participant || participant.get() != clip.owner
+                    || participant->get_tree() != owner.get_tree())
+                {
+                    throw std::invalid_argument(
+                        "animation clip owner must belong to the host tree"
+                    );
+                }
+            }
+            if (clip.identity == nullptr || !clip.ready || !clip.start || !clip.tick
+                || !clip.animating || !clip.finish)
             {
                 throw std::invalid_argument(
-                    "animation group clips must have the same owner and valid callbacks"
+                    "animation clips require a property identity and valid callbacks"
                 );
             }
             if (std::ranges::find(identities, clip.identity) != identities.end()) {
@@ -62,6 +74,18 @@ namespace nandina::scene
             }
             identities.push_back(clip.identity);
         }
+    }
+
+    auto AnimationGroup::involves(const NanNode& node) const -> bool {
+        return std::ranges::any_of(clips_, [&node](const Clip& clip) {
+            return clip.owner == &node;
+        });
+    }
+
+    auto AnimationGroup::targets(const void* identity) const -> bool {
+        return std::ranges::any_of(clips_, [identity](const Clip& clip) {
+            return clip.identity == identity;
+        });
     }
 
     void AnimationGroup::advance(const float dt) {
