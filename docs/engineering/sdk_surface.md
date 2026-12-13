@@ -18,6 +18,12 @@
 
 ## 2. 三档分类
 
+2026-12-13 排列容器布局修复（PR #26，非破坏性，公开签名与默认值不变，仍为 228 个头文件，178 public / 22 experimental / 28 internal）：
+
+- public `scene/control.hpp`、`widget/{layout,grid,scroll_view}.hpp` 的实现对齐非有限上界、
+  Flex 分配与子项限制、Wrap 换行、Grid 等宽列与行内对齐、单子项占位及滚动视口约束。
+  受影响的几何行为见[布局收敛与文本测量](layout_convergence_and_text_measurement.md) §12。
+
 2026-12-13 Badge 语义变体（PR #25，原调用和指定类型的函数指针兼容，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `theme/visual_state.hpp`、`theme/design_system.hpp` 新增 `BadgeTone`、`BadgeTreatment`。

@@ -236,3 +236,24 @@ Collapsible：`Flex`/`Row`/`Column` 的 `on_measure()` 把容器的**完整主�
   声明了 `.max_width(chrome.content_max)` 的 showcase 页面（`label`、`typography`、`table`、
   `collapsible`、`surface`）内容列宽度按预期收口到 960 px（`anchors`、`home` 保持 0 像素差异）；
   Linux 10 条受影响 CPU+SDF 基线已于 2026-11-26 经维护者实机窗口核验后重采批准，Windows 14 条基线保持未动待 Windows 重采。
+
+## 12. 2026-12-13 排列容器的尺寸与占位修复
+
+- `NanControl` 遵循 `NanLayoutConstraints::constrain` 的上界规则。父级传入的
+  `NaN`、`-inf` 和 `+inf` 均表示无界，百分比回退到内容测量，控件自身的有限上限仍生效。
+- `Row`、`Column` 和 `Flex` 在测量时纳入 `LayoutFlexPolicy::limits`，包括没有伸缩权重的项。
+  策略中的非有限上界按无界处理。纵向分配高度时保留显式宽度。
+  第二遍测量已分完可用主轴空间且各项仍满足排列时的上下限时，排列直接使用分配结果。
+  例如宽 400 的行内，两个等权子项的基准分别为内容宽 100 和固定 0，各得 150 余量，
+  最终宽度为 250 和 150。槽位或百分比上限改变时，按最终内尺寸重新分配，
+  后续项的位置跟随实际分配宽度。
+- 线性布局主轴总量、余量和位置以及 `Wrap` 行内长度与位置用双精度累加，几何输出仍为
+  `float`。十个宽 25.6 的项在宽 256 时恰好一行，宽 255.99 时换行。
+- `Grid` 的自然宽度按最宽单元格乘列数再加列间距计算。没有可见项时自然尺寸为零。
+  列宽确定后按等宽槽位测量，遵守子项宽度上限与 FlexItem 的尺寸限制。
+  行高取同行在最终列宽下的最大测量高度。子项百分比高度沿用
+  测量时的高度上界。`stretch` 只拉伸未显式指定固定或百分比高度的项，仍遵守高度上限。
+- `Padding`、`Center`、`Expanded`、`FlexItem` 和 `ScrollView` 只测量和摆放当前可见且仍属
+  自己的槽位子项。空槽保留容器自身的约束和内边距。滚动范围见[溢出与裁剪契约](overflow_and_clip.md)。
+
+回归用例位于 `tests/layout_convergence_tests.cpp`，使用 `[layout][regression]` 筛选。

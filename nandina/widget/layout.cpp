@@ -13,6 +13,16 @@ namespace nandina::widget
 {
     namespace
     {
+        [[nodiscard]] auto
+        layout_child(const scene::NanControl& parent, const std::weak_ptr<scene::NanControl>& slot)
+            -> std::shared_ptr<scene::NanControl> {
+            auto child = slot.lock();
+            if (!child || child->parent() != &parent || !child->visible()) {
+                return nullptr;
+            }
+            return child;
+        }
+
         template<typename List>
         void prune_expired(List& items) {
             std::erase_if(items, [](const auto& item) { return item.expired(); });
@@ -231,12 +241,12 @@ namespace nandina::widget
 
         void distribute_linear(std::vector<LinearItem>& items, float item_space) {
             constexpr float epsilon = 0.001F;
-            float total = 0.0F;
+            double total = 0.0;
             for (const auto& item: items) {
                 total += item.target;
             }
             if (item_space > total + epsilon) {
-                float free = item_space - total;
+                double free = item_space - total;
                 for (std::size_t iteration = 0; iteration < items.size() && free > epsilon;
                      ++iteration)
                 {
@@ -249,7 +259,7 @@ namespace nandina::widget
                     if (weight <= 0.0F) {
                         break;
                     }
-                    const float before = free;
+                    const double before = free;
                     for (auto& item: items) {
                         if (item.policy.grow <= 0.0F || item.target >= item.max_main - epsilon) {
                             continue;
@@ -262,7 +272,7 @@ namespace nandina::widget
                 }
             }
             else if (item_space + epsilon < total) {
-                float deficit = total - item_space;
+                double deficit = total - item_space;
                 for (std::size_t iteration = 0; iteration < items.size() && deficit > epsilon;
                      ++iteration)
                 {
@@ -275,7 +285,7 @@ namespace nandina::widget
                     if (weight <= 0.0F) {
                         break;
                     }
-                    const float before = deficit;
+                    const double before = deficit;
                     for (auto& item: items) {
                         const float item_weight = item.policy.shrink * item.base;
                         if (item_weight <= 0.0F || item.target <= item.min_main + epsilon) {
@@ -325,20 +335,20 @@ namespace nandina::widget
                 }
                 const auto policy = child->layout_flex_policy();
                 auto item_constraints = child_constraints(constraints);
-                if (tight_stretched_cross && !has_explicit_extent(*child, cross_axis)) {
-                    const float min_cross_lim =
-                        std::max(0.0F, policy_limit(policy.limits, cross_axis, true));
-                    const float max_cross_lim =
-                        std::max(min_cross_lim, policy_limit(policy.limits, cross_axis, false));
-                    const float stretched = std::clamp(cross_max, min_cross_lim, max_cross_lim);
-                    if (axis == LayoutAxis::vertical) {
-                        item_constraints.min_width = stretched;
-                        item_constraints.max_width = stretched;
-                    }
-                    else {
-                        item_constraints.min_height = stretched;
-                        item_constraints.max_height = stretched;
-                    }
+                const float cross_floor = policy_limit(policy.limits, cross_axis, true);
+                const float cross_ceiling = std::max(
+                    cross_floor,
+                    std::min(cross_max, policy_limit(policy.limits, cross_axis, false))
+                );
+                const bool stretch =
+                    tight_stretched_cross && !has_explicit_extent(*child, cross_axis);
+                if (axis == LayoutAxis::vertical) {
+                    item_constraints.min_width = stretch ? cross_ceiling : cross_floor;
+                    item_constraints.max_width = cross_ceiling;
+                }
+                else {
+                    item_constraints.min_height = stretch ? cross_ceiling : cross_floor;
+                    item_constraints.max_height = cross_ceiling;
                 }
                 const auto measured =
                     child->measure_layout_with_basis(item_constraints, measure_basis);
@@ -378,42 +388,28 @@ namespace nandina::widget
                 distribute_linear(items, available_main);
             }
             for (auto& item: items) {
-                const bool needs_pass2 = item.policy.basis.has_value()
+                const bool flex = item.policy.basis.has_value()
                     || (finite_main && (item.policy.grow > 0.0F || item.policy.shrink > 0.0F));
-                if (!needs_pass2) {
+                if (!flex && item.target == main_extent(item.measured, axis)) {
                     continue;
                 }
-                const float min_cross_lim =
-                    std::max(0.0F, policy_limit(item.policy.limits, cross_axis, true));
-                const float max_cross_lim =
-                    std::max(min_cross_lim, policy_limit(item.policy.limits, cross_axis, false));
-                const float stretched_h_cross =
-                    tight_stretched_cross && !has_explicit_extent(*item.child, cross_axis)
-                    ? std::clamp(constraints.max_height, min_cross_lim, max_cross_lim)
-                    : 0.0F;
-                // Tight on the main axis, unchanged cross-axis limits: the child must
-                // resolve its wrapping at the width/height it will actually occupy.
-                const auto tight = axis == LayoutAxis::horizontal
-                    ? foundation::NanLayoutConstraints {
-                          .min_width = item.target,
-                          .max_width = item.target,
-                          .min_height = stretched_h_cross,
-                          .max_height = tight_stretched_cross
-                                  && !has_explicit_extent(*item.child, cross_axis)
-                              ? stretched_h_cross
-                              : constraints.max_height,
-                      }
-                    : foundation::NanLayoutConstraints {
-                          .min_width =
-                              std::isfinite(constraints.max_width) ? constraints.max_width : 0.0F,
-                          .max_width = constraints.max_width,
-                          .min_height = item.target,
-                          .max_height = item.target,
-                      };
+                // Keep the first pass cross-axis limits when assigning the final main extent.
+                auto tight = item.child->last_layout_constraints();
+                if (axis == LayoutAxis::horizontal) {
+                    tight.min_width = tight.max_width = item.target;
+                }
+                else {
+                    tight.min_height = tight.max_height = item.target;
+                    if (flex && std::isfinite(tight.max_width)
+                        && !has_explicit_extent(*item.child, cross_axis))
+                    {
+                        tight.min_width = tight.max_width;
+                    }
+                }
                 item.measured = item.child->measure_layout_with_basis(tight, measure_basis);
             }
 
-            float used_main = gaps;
+            double used_main = gaps;
             float used_cross = 0.0F;
             for (const auto& item: items) {
                 used_main += main_extent(item.measured, axis);
@@ -434,6 +430,8 @@ namespace nandina::widget
             const float available_main = main_extent(container_size, axis);
             const float available_cross = cross_extent(container_size, axis);
             std::vector<LinearItem> items;
+            double measured_main = 0.0;
+            bool fits_limits = true;
             for (auto& ref: refs) {
                 auto child = ref.lock();
                 if (!child || !child->visible()) {
@@ -449,6 +447,11 @@ namespace nandina::widget
                     std::isfinite(own_max_m) ? std::min(policy_min_m, own_max_m) : policy_min_m;
                 const float min_main = std::max(capped_policy_min_m, own_min_m);
                 const float max_main = std::max(min_main, std::min(policy_max_m, own_max_m));
+                const float extent = main_extent(measured, axis);
+                measured_main += extent;
+                if (extent < min_main || extent > max_main) {
+                    fits_limits = false;
+                }
                 const float raw_base = policy.basis.value_or(main_extent(measured, axis));
                 const float base = std::clamp(raw_base, min_main, max_main);
                 items.push_back(
@@ -467,14 +470,24 @@ namespace nandina::widget
                 return;
             }
             const float base_gaps = gap * static_cast<float>(items.size() - 1);
-            distribute_linear(items, std::max(0.0F, available_main - base_gaps));
-            float used_main = base_gaps;
+            // A fitting pass-2 allocation already includes growth/shrinkage. Resetting
+            // only the explicit bases here would redistribute the auto items' shares.
+            const auto item_space = std::max(0.0F, available_main - base_gaps);
+            if (fits_limits && std::abs(measured_main - item_space) <= scene::layout_size_epsilon) {
+                for (auto& item: items) {
+                    item.target = main_extent(item.measured, axis);
+                }
+            }
+            else {
+                distribute_linear(items, item_space);
+            }
+            double used_main = base_gaps;
             for (const auto& item: items) {
                 used_main += item.target;
             }
             const auto effective_gap =
                 distributed_gap(main_alignment, gap, available_main, used_main, items.size());
-            float main_pos = alignment_offset(main_alignment, available_main, used_main);
+            double main_pos = alignment_offset(main_alignment, available_main, used_main);
             const auto cross_axis = perpendicular_axis(axis);
             for (auto& item: items) {
                 const float min_cross =
@@ -516,7 +529,7 @@ namespace nandina::widget
                 std::optional<LayoutAlignment> cross_alignment;
             };
             std::vector<Child> children;
-            float main = 0.0F;
+            double main = 0.0;
             float cross = 0.0F;
         };
 
@@ -793,7 +806,7 @@ namespace nandina::widget
         float used_main = 0.0F;
         float used_cross = 0.0F;
         for (std::size_t i = 0; i < runs.size(); ++i) {
-            used_main = std::max(used_main, runs[i].main);
+            used_main = std::max(used_main, static_cast<float>(runs[i].main));
             if (i > 0) {
                 used_cross += run_gap_;
             }
@@ -840,7 +853,7 @@ namespace nandina::widget
                 run.main,
                 run.children.size()
             );
-            float child_pos = alignment_offset(main_alignment_, available_main, run.main);
+            double child_pos = alignment_offset(main_alignment_, available_main, run.main);
             for (const auto& item: run.children) {
                 const auto& child = item.control;
                 const auto child_size = child->measured_size();
@@ -1166,7 +1179,7 @@ namespace nandina::widget
     }
 
     auto Padding::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return constraints.constrain(
                 foundation::NanSize(insets_.horizontal_sum(), insets_.vertical_sum())
@@ -1183,7 +1196,7 @@ namespace nandina::widget
     }
 
     auto Padding::on_layout() -> void {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return;
         }
@@ -1233,7 +1246,7 @@ namespace nandina::widget
     }
 
     auto Center::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return constraints.constrain(foundation::NanSize::zero());
         }
@@ -1243,7 +1256,7 @@ namespace nandina::widget
     }
 
     auto Center::on_layout() -> void {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return;
         }
@@ -1329,7 +1342,7 @@ namespace nandina::widget
                 )
             );
         }
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return constraints.constrain(foundation::NanSize::zero());
         }
@@ -1337,7 +1350,7 @@ namespace nandina::widget
     }
 
     auto Expanded::on_layout() -> void {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return;
         }
@@ -1385,8 +1398,10 @@ namespace nandina::widget
         }
         policy.limits.min_width = std::max(0.0F, policy.limits.min_width);
         policy.limits.min_height = std::max(0.0F, policy.limits.min_height);
-        policy.limits.max_width = std::max(policy.limits.min_width, policy.limits.max_width);
-        policy.limits.max_height = std::max(policy.limits.min_height, policy.limits.max_height);
+        policy.limits.max_width =
+            std::max(policy.limits.min_width, effective_limit(policy.limits.max_width));
+        policy.limits.max_height =
+            std::max(policy.limits.min_height, effective_limit(policy.limits.max_height));
         policy_ = policy;
         mark_layout_dirty();
         return *this;
@@ -1407,13 +1422,13 @@ namespace nandina::widget
     }
 
     auto FlexItem::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         return child ? child->measure_layout(constraints)
                      : constraints.constrain(foundation::NanSize {});
     }
 
     auto FlexItem::on_layout() -> void {
-        auto child = child_.lock();
+        auto child = layout_child(*this, child_);
         if (!child) {
             return;
         }

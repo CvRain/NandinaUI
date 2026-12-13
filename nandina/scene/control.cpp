@@ -86,7 +86,10 @@ namespace nandina::scene
                 ? std::min(parent_min, resolved_own_max)
                 : parent_min;
             const float minimum = std::max(capped_parent_min, resolved_own_min);
-            const float maximum = std::max(minimum, std::min(parent_max, resolved_own_max));
+            // Match NanLayoutConstraints::constrain for all unbounded maximum markers.
+            const float upper = std::isfinite(parent_max) ? std::min(parent_max, resolved_own_max)
+                                                          : resolved_own_max;
+            const float maximum = std::max(minimum, upper);
             return {
                 .minimum = minimum,
                 .maximum = maximum,

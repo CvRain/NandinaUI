@@ -96,7 +96,7 @@ ctx.world_ = ctx.root_transform_.compose(transform());
 - **只支持轴对齐矩形裁剪**：`ClipStack` 的元素是 `NanRect`，后端对应 scissor，没有圆角、路径或 alpha mask 裁剪。开启 `clip` 的圆角容器裁出来仍是直角矩形。
 - **只有 `visible` / `clip` 两种策略**：没有 `hidden`、`auto`，也没有基于内容的自动滚动。
 - **没有独立的裁剪区 API**：裁剪区恒为 `local_rect()`，容器无法声明「裁到内容区而不是整个矩形」。
-- **滚动建立在 `clip` 之上**：`ScrollView` 用 `set_overflow(clip)` 实现视口，用子节点位置偏移实现滚动，`on_measure` 以宽松约束测量内容高度并记录 `content_size_`，`clamp_offset()` 把偏移限制在 `[0, content - viewport]`。裁剪语义没有被重新发明。
+- **滚动建立在 `clip` 之上**：`ScrollView` 用 `set_overflow(clip)` 实现视口，用子节点位置偏移实现滚动，滚动轴按无界约束测量。纵向视口复用已有正宽度时先按本次宽度上下界夹取，包括零宽紧约束。布局完成时各滚动轴偏移限制在 `[0, max(0, content - viewport)]`。内容隐藏、移除或移到其他父节点后，下一次布局清空内容尺寸和偏移，滚动操作也跳过该子项。
 - **裁剪不改变布局**：它只影响绘制与命中的可见范围，溢出内容依旧参与测量与占位。
 
 ## 相关文档
