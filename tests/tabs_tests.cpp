@@ -1056,4 +1056,15 @@ TEST_CASE("tabs color-only state changes skip layout", "[tabs][layout][color]") 
     tabs->set_disabled(true);
     CHECK_FALSE(tabs->layout_dirty());
     CHECK(tree.layout_root(viewport) == 0);
+
+    // Disabled tabs still report collection pos_in_set/set_size cleanly.
+    tabs->set_disabled(false);
+    tabs->set_tab_disabled(1, true);
+    REQUIRE(tree.update_semantics());
+    const auto* root = tree.semantics_tree().find(tabs->semantics_id());
+    REQUIRE(root != nullptr);
+    REQUIRE(root->children.size() == 2);
+    CHECK(root->children[0].properties.collection == semantics::CollectionInfo {0, 1, 2});
+    CHECK(root->children[1].properties.collection == semantics::CollectionInfo {0, 2, 2});
+    CHECK(root->children[1].properties.state.disabled);
 }

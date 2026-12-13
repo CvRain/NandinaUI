@@ -615,7 +615,7 @@ namespace nandina::widget
         const float tab_height = std::max(0.0F, height());
         float left = 0.0F;
         for (std::size_t i = 0; i < tab_nodes_.size(); ++i) {
-            const float right = tab_right(i);
+            const float right = std::max(left, tab_right(i));
             tab_nodes_[i]->layout_to(foundation::NanRect::from_ltrb(left, 0.0F, right, tab_height));
             left = right;
         }

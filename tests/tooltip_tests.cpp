@@ -846,6 +846,10 @@ TEST_CASE("tooltip rejects invalid bubble limits", "[tooltip][boundary]") {
         tip->set_bubble_max_width(std::numeric_limits<float>::infinity()),
         std::invalid_argument
     );
+    CHECK_THROWS_AS(
+        tip->set_bubble_max_width(std::numeric_limits<float>::quiet_NaN()),
+        std::invalid_argument
+    );
     CHECK_THROWS_AS(tip->set_max_lines(-1), std::invalid_argument);
 }
 

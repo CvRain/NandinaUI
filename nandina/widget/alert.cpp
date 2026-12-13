@@ -294,10 +294,13 @@ namespace nandina::widget
                 }
                 (void)description_text_.measure_layout(text_constraints);
                 description_height = description_text_.height();
-                text_width = std::max(text_width, description_text_.width());
+                if (description_height > 0.0F) {
+                    text_width = std::max(text_width, description_text_.width());
+                }
             }
         }
-        const bool text_stacked = has_title && has_description;
+        const bool description_visible = has_description && description_height > 0.0F;
+        const bool text_stacked = has_title && description_visible;
         const float text_height = title_height + description_height + (text_stacked ? gap : 0.0F);
 
         const float content_height = std::max(
@@ -328,7 +331,7 @@ namespace nandina::widget
                     title_height
                 );
             }
-            if (has_description) {
+            if (description_visible) {
                 const float top =
                     has_title ? column.get_top() + title_height + gap : column.get_top();
                 result.description = foundation::NanRect::from_xywh(
@@ -436,7 +439,7 @@ namespace nandina::widget
                 .font = context.font_from_context ? context.font : text.font(),
                 .wrap = wrap,
                 .overflow = overflow,
-                .max_lines = max_lines,
+                .max_lines = std::max(0, max_lines),
             };
             internal::apply_type_metrics(text_style, type, context.font_from_context);
             if (!text.style().approx_equals(text_style)) {

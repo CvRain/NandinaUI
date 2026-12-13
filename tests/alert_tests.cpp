@@ -643,4 +643,8 @@ TEST_CASE("alert ellipsis uses the height left for the description", "[alert][la
     tree.draw(title_only);
     CHECK(title_only.text_draws == 1);
     CHECK(title_only.last_text == "Saved");
+
+    // Negative description_max_lines is clamped to 0 (unlimited) in theme resolution.
+    alert->set_override({.description_max_lines = -3});
+    CHECK(alert->resolved_style().description_max_lines == 0);
 }

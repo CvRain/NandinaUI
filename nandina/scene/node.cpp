@@ -498,6 +498,9 @@ namespace nandina::scene
     }
 
     auto NanNode::is_tree_ready() const noexcept -> bool {
+        if (tree_ == nullptr) {
+            return false;
+        }
         for (auto* node = this; node != nullptr; node = node->parent()) {
             if (node->ready_state_ != ReadyState::ready) {
                 return false;

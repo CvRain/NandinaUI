@@ -992,6 +992,10 @@ TEST_CASE(
 ) {
     using semantics::CollectionInfo;
     constexpr std::size_t max = std::numeric_limits<std::uint32_t>::max();
+    static_assert(CollectionInfo::from_index(0, 0) == CollectionInfo {0, 0, 0});
+    static_assert(CollectionInfo::from_index(5, 3, 2) == CollectionInfo {2, 0, 0});
+    CHECK(CollectionInfo::from_index(0, 0) == CollectionInfo {0, 0, 0});
+    CHECK(CollectionInfo::from_index(5, 3, 2) == CollectionInfo {2, 0, 0});
     CHECK(CollectionInfo::from_index(max - 1, max, max) == CollectionInfo {max, max, max});
 
     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {

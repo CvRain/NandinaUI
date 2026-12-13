@@ -50,8 +50,10 @@ namespace nandina::widget
         const float target = checked ? 1.0F : 0.0F;
         // 进出树回调仍能访问树。同帧反向也可能已经在目标位置。
         const bool animate = is_tree_ready() && *thumb_position_.value() != target;
-        const float duration =
+        const float raw_duration =
             animate ? resolved_style(visual_state(), checked).thumb_transition_duration : 0.0F;
+        const float duration =
+            std::isfinite(raw_duration) && raw_duration > 0.0F ? raw_duration : 0.0F;
         thumb_position_.set_behavior(motion::Behavior<float> {duration});
         thumb_position_.set(target);
         checked_ = checked;
@@ -69,14 +71,15 @@ namespace nandina::widget
         const auto self = weak_from_this().lock();
         const bool next = !checked_;
         set_checked(next);
-        if (auto callback = on_change_) {
-            callback(next);
+        if (const auto callback = on_change_) {
+            (*callback)(next);
         }
         checked_changed_.emit(checked_);
     }
 
     void Switch::set_on_change(std::function<void(bool)> callback) {
-        on_change_ = std::move(callback);
+        on_change_ =
+            callback ? std::make_shared<std::function<void(bool)>>(std::move(callback)) : nullptr;
     }
 
     auto Switch::checked_changed() const -> const reactive::Event<bool>& {

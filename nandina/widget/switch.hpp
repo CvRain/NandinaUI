@@ -89,7 +89,7 @@ namespace nandina::widget
         bool system_explicit_ = false;
         bool checked_ = false;
         scene::PropertyEndpoint<float> thumb_position_;
-        std::function<void(bool)> on_change_;
+        std::shared_ptr<std::function<void(bool)>> on_change_;
         reactive::Event<bool> checked_changed_;
     };
 } // namespace nandina::widget

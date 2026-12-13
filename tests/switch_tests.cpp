@@ -14,6 +14,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -590,4 +591,32 @@ TEST_CASE(
     CHECK(draw_switch(tree).thumb_left == Catch::Approx(10.0F));
     tree.advance_animations(0.06F);
     CHECK(draw_switch(tree).thumb_left == Catch::Approx(2.0F));
+}
+
+TEST_CASE(
+    "switch sanitizes invalid transition durations and preserves mutable on_change state",
+    "[switch][animation][callback]"
+) {
+    scene::NanSceneTree tree;
+    auto control = widget::Switch::create("Safe");
+    tree.set_root(control);
+    REQUIRE(tree.layout_root(foundation::NanSize(160.0F, 48.0F)) >= 1);
+
+    for (const float invalid:
+         {-0.1F, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()})
+    {
+        control->set_override({.thumb_transition_duration = theme::ThemeScalar::literal(invalid)});
+        const bool next = !control->checked();
+        REQUIRE_NOTHROW(control->set_checked(next));
+        CHECK(control->checked() == next);
+    }
+
+    int last_count = 0;
+    control->set_on_change([calls = 0, &last_count](bool) mutable {
+        ++calls;
+        last_count = calls;
+    });
+    control->toggle();
+    control->toggle();
+    CHECK(last_count == 2);
 }

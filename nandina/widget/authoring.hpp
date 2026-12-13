@@ -27,9 +27,9 @@
 #include "surface.hpp"
 #include "visual_property.hpp"
 
+#include <charconv>
 #include <concepts>
 #include <cstddef>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -545,7 +545,18 @@ namespace nandina::widget::authoring
             if (formatter && callback_lifetime_) {
                 formatter = [lifetime = *callback_lifetime_,
                              fn = std::move(formatter)](float value) {
-                    return lifetime.expired() ? std::format("{:.6g}", value) : fn(value);
+                    if (lifetime.expired()) {
+                        char buffer[32] {};
+                        const auto [end, error] = std::to_chars(
+                            buffer,
+                            buffer + sizeof(buffer),
+                            value,
+                            std::chars_format::general,
+                            6
+                        );
+                        return error == std::errc {} ? std::string(buffer, end) : std::string {};
+                    }
+                    return fn(value);
                 };
             }
             node_->set_value_formatter(std::move(formatter));
