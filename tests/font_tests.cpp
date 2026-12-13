@@ -20,7 +20,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -32,8 +34,10 @@ namespace
     class TextureRecordingDevice final: public render::IRenderDevice {
     public:
         int creates = 0;
+        bool fail_create = false;
         int updates = 0;
         int region_updates = 0;
+        bool fail_upload = false;
         int destroys = 0;
         int draws = 0;
         int text_draws = 0;
@@ -79,6 +83,9 @@ namespace
         create_alpha_texture(int width, int height, std::span<const std::uint8_t> alpha)
             -> render::TextureHandle override {
             REQUIRE(alpha.size() == static_cast<std::size_t>(width * height));
+            if (fail_create) {
+                throw std::runtime_error("texture creation failed");
+            }
             ++creates;
             return {.value = 1};
         }
@@ -104,6 +111,9 @@ namespace
         ) override {
             REQUIRE(alpha.size() == static_cast<std::size_t>(full_width) * full_height);
             ++updates;
+            if (fail_upload) {
+                throw std::runtime_error("region upload failed");
+            }
             ++region_updates;
             last_region = region;
             last_region_full_width = full_width;
@@ -1656,4 +1666,206 @@ TEST_CASE(
         CHECK(utf8_ellipsized.lines[0].visible_text.ends_with("..."));
         CHECK(utf8_ellipsized.lines[0].size.get_width() <= 120.0F + 1.0F);
     }
+}
+
+TEST_CASE(
+    "Wrapped lines fit their measured height exactly",
+    "[text][layout][ellipsis][regression]"
+) {
+    text::HarfBuzzTextLayoutBackend harfbuzz(
+        std::make_shared<text::FreeTypeFontFace>(test_font_path())
+    );
+    const auto check = [](const text::ITextLayoutBackend& backend) {
+        text::TextLayoutInput input {
+            .text = "a\nb\na\nb\na\nb",
+            .style = {
+                .font_size = 11,
+                .line_height = 1.2F,
+                .wrap = text::TextWrap::wrap,
+                .max_lines = 5
+            },
+        };
+        const auto measured = backend.layout(input);
+        REQUIRE(measured.lines.size() == 5);
+        input.constraints.max_height = measured.size.get_height();
+        const auto exact = backend.layout(input);
+        CHECK(exact.lines.size() == 5);
+        CHECK(exact.lines.back().visible_text == "a...");
+        input.constraints.max_height = std::nextafter(input.constraints.max_height, 0.0F);
+        CHECK(backend.layout(input).lines.size() == 4);
+        input.constraints.max_height = std::numeric_limits<float>::max();
+        CHECK(backend.layout(input).lines.size() == 5);
+    };
+    check(text::deterministic_text_layout_backend());
+    check(harfbuzz);
+}
+
+TEST_CASE(
+    "Hard breaks preserve source offsets and empty lines",
+    "[text][layout][wrap][regression]"
+) {
+    text::HarfBuzzTextLayoutBackend harfbuzz(
+        std::make_shared<text::FreeTypeFontFace>(test_font_path())
+    );
+    const auto check = [](const text::ITextLayoutBackend& backend) {
+        text::TextLayoutInput input {.text = "a\r\n\r\nb\n"};
+        const auto single = backend.layout(input);
+        CHECK(single.overflowed);
+        CHECK(single.lines.front().visible_text == "a");
+        input.style.wrap = text::TextWrap::wrap;
+        const auto wrapped = backend.layout(input);
+        CHECK(wrapped.lines.size() == 4);
+        CHECK(wrapped.lines.front().visible_text == "a");
+        CHECK(wrapped.lines.back().text_offset == input.text.size());
+        input.style.max_lines = 2;
+        const auto limited = backend.layout(input);
+        CHECK(limited.overflowed);
+        CHECK(limited.lines.back().visible_text == "...");
+        CHECK(limited.lines.back().text_offset == 3);
+        CHECK(limited.lines.back().text_length == 0);
+    };
+    check(text::deterministic_text_layout_backend());
+    check(harfbuzz);
+}
+
+TEST_CASE(
+    "HarfBuzz certifies only clip wrap intervals",
+    "[text][harfbuzz][wrap-cache][regression]"
+) {
+    text::HarfBuzzTextLayoutBackend backend(
+        std::make_shared<text::FreeTypeFontFace>(bold_test_font_path())
+    );
+    text::TextLayoutInput input {
+        .text = "ab  \nab ab  ",
+        .style = {.wrap = text::TextWrap::wrap},
+        .constraints = {.max_width = 36},
+    };
+    const auto wrapped = backend.layout(input);
+    REQUIRE_FALSE(wrapped.overflowed);
+    CHECK_FALSE(wrapped.has_wrap_width_range());
+    input.style.overflow = text::TextOverflow::clip;
+    const auto clipped = backend.layout(input);
+    REQUIRE(clipped.has_wrap_width_range());
+    for (const float width:
+         {clipped.wrap_width_floor, std::nextafter(clipped.wrap_width_ceiling, 0.0F)})
+    {
+        input.constraints.max_width = width;
+        const auto at_edge = backend.layout(input);
+        REQUIRE(at_edge.lines.size() == clipped.lines.size());
+        for (std::size_t i = 0; i < clipped.lines.size(); ++i) {
+            CHECK(at_edge.lines[i].visible_text == clipped.lines[i].visible_text);
+        }
+    }
+}
+
+TEST_CASE(
+    "GlyphAtlas fits a final glyph by widening the current row",
+    "[text][atlas][growth][regression]"
+) {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    const auto a = face->rasterize(U'a', 24);
+    const auto b = face->rasterize(U'b', 24);
+    const int limit = a.width + 1 + b.width;
+    REQUIRE(std::max(a.height, b.height) <= limit);
+    REQUIRE(a.height + 1 + b.height > limit);
+    text::GlyphAtlas atlas(face, a.width, limit, 1, limit);
+    REQUIRE(atlas.cache(U'a', 24).pixel_bounds.is_valid());
+    const auto& second = atlas.cache(U'b', 24);
+    CHECK(second.pixel_bounds.is_valid());
+    CHECK(second.pixel_bounds.get_right() == limit);
+}
+
+TEST_CASE(
+    "HarfBuzz fits the reshaped ellipsis at the paragraph edge",
+    "[text][harfbuzz][bidi][ellipsis][regression]"
+) {
+    text::HarfBuzzTextLayoutBackend backend(
+        std::make_shared<text::FreeTypeFontFace>(bold_test_font_path()),
+        {std::make_shared<text::FreeTypeFontFace>(rtl_test_font_path())}
+    );
+    const auto check = [&](std::string_view source, float width, bool rtl) {
+        CAPTURE(source, width);
+        const auto result = backend.layout({
+            .text = source,
+            .style = {.font_size = 32},
+            .constraints = {.max_width = width},
+        });
+        REQUIRE(result.overflowed);
+        const auto& line = result.lines.front();
+        CHECK(line.size.get_width() <= width);
+        CHECK(line.right_to_left == rtl);
+        CHECK(line.visible_text.ends_with("..."));
+        REQUIRE(line.glyphs.size() >= 3);
+        const auto& edge = rtl ? line.glyphs.front() : line.glyphs.back();
+        CHECK(edge.cluster == line.text_length);
+    };
+    check("AVAVAVAVAV", 49, false);
+    check("a لسان لسان b", 65, false);
+    check("لسان abc abc", 38, true);
+    check("لسان abc abc", 120, true);
+}
+
+TEST_CASE("GlyphAtlasTexture retries a failed region upload", "[text][atlas][render][regression]") {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    text::GlyphAtlas atlas(face, 64, 64);
+    TextureRecordingDevice device;
+    text::GlyphAtlasTexture texture(device, atlas);
+    (void)atlas.cache(U'a', 24);
+    device.fail_upload = true;
+    REQUIRE_THROWS_AS(texture.sync(), std::runtime_error);
+    CHECK(texture.uploaded_revision() == 0);
+    device.fail_upload = false;
+    texture.sync();
+    CHECK(device.region_updates == 1);
+    CHECK(texture.uploaded_revision() == atlas.revision());
+}
+
+TEST_CASE(
+    "GlyphAtlasTexture can retry a throwing texture rebuild",
+    "[text][atlas][render][regression]"
+) {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    text::GlyphAtlas atlas(face, 4, 4);
+    TextureRecordingDevice device;
+    {
+        text::GlyphAtlasTexture texture(device, atlas);
+        (void)atlas.cache(U'a', 24);
+        device.fail_create = true;
+        REQUIRE_THROWS_AS(texture.sync(), std::runtime_error);
+        device.fail_create = false;
+        texture.sync();
+        CHECK(texture.uploaded_revision() == atlas.revision());
+    }
+    CHECK(device.destroys == device.creates);
+}
+
+TEST_CASE(
+    "Wrapping preserves oversized graphemes until the line limit truncates text",
+    "[text][wrap][ellipsis][regression]"
+) {
+    text::HarfBuzzTextLayoutBackend harfbuzz(
+        std::make_shared<text::FreeTypeFontFace>(bold_test_font_path())
+    );
+    const auto check = [](const text::ITextLayoutBackend& backend) {
+        text::TextLayoutInput input {
+            .text = "ab",
+            .style = {.wrap = text::TextWrap::wrap},
+            .constraints = {.max_width = 1}
+        };
+        const auto wrapped = backend.layout(input);
+        REQUIRE(wrapped.lines.size() == 2);
+        CHECK(wrapped.overflowed);
+        CHECK(wrapped.size.get_width() == 1);
+        CHECK(wrapped.lines.front().visible_text == "a");
+        CHECK(wrapped.lines.back().visible_text == "b");
+        input.style.max_lines = 1;
+        const auto limited = backend.layout(input);
+        REQUIRE(limited.lines.size() == 1);
+        CHECK(limited.lines.front().visible_text.empty());
+        CHECK(limited.lines.front().text_length == 0);
+        REQUIRE(limited.lines.front().caret_stops.size() == 1);
+        CHECK(limited.lines.front().caret_stops.front().source_offset == 0);
+    };
+    check(text::deterministic_text_layout_backend());
+    check(harfbuzz);
 }

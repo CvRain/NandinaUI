@@ -909,26 +909,6 @@ namespace nandina::text
             );
         }
 
-        [[nodiscard]] auto shape_source_line(
-            std::string_view text,
-            std::size_t source_offset,
-            float pixel_size,
-            float line_height,
-            float baseline,
-            bool include_metadata = true
-        ) const -> TextLayoutLine {
-            return shape_bidi_line(
-                text,
-                source_offset,
-                text.size(),
-                pixel_size,
-                line_height,
-                baseline,
-                std::nullopt,
-                include_metadata
-            );
-        }
-
         [[nodiscard]] auto clusters(const TextLayoutLine& line, std::size_t paragraph_end) const
             -> std::vector<ClusterRange> {
             std::vector<ClusterRange> result;
@@ -969,23 +949,6 @@ namespace nandina::text
                 );
             }
             return result;
-        }
-
-        [[nodiscard]] auto fitted_source_length(
-            const TextLayoutLine& line,
-            std::size_t paragraph_end,
-            float width_limit
-        ) const -> std::size_t {
-            float width = 0.0F;
-            std::size_t end = line.text_offset;
-            for (const auto& cluster: clusters(line, paragraph_end)) {
-                if (width + cluster.width > width_limit) {
-                    break;
-                }
-                width += cluster.width;
-                end = cluster.offset + cluster.length;
-            }
-            return end - line.text_offset;
         }
 
         /// 把段落切成若干行（每行一个 ClusterRange）。
@@ -1135,63 +1098,28 @@ namespace nandina::text
         const float baseline = metrics.ascender;
         const bool wrapping = input.style.wrap == TextWrap::wrap;
         const bool wrap_ellipsis = wrapping && input.style.overflow == TextOverflow::ellipsis;
-        const bool height_clamps =
-            wrap_ellipsis && std::isfinite(input.constraints.max_height) && line_height > 0.0F;
-        std::size_t max_lines = 1;
-        if (wrapping) {
-            const std::size_t style_max_lines = input.style.max_lines > 0
-                ? static_cast<std::size_t>(input.style.max_lines)
-                : std::numeric_limits<std::size_t>::max();
-            const std::size_t height_max_lines = height_clamps
-                ? static_cast<std::size_t>(std::max(
-                      1.0F,
-                      std::floor(std::max(0.0F, input.constraints.max_height) / line_height)
-                  ))
-                : std::numeric_limits<std::size_t>::max();
-            max_lines = std::min(style_max_lines, height_max_lines);
-        }
+        const auto max_lines = input.style.max_lines > 0
+            ? static_cast<std::size_t>(input.style.max_lines)
+            : std::numeric_limits<std::size_t>::max();
+        // Compare with the same product used by result.size. Dividing an exact fit back
+        // by a fractional line height can round down to one line too few.
+        const auto fits_lines = [&](std::size_t count) {
+            return count == 1
+                || (wrapping && count <= max_lines
+                    && (!wrap_ellipsis
+                        || line_height * static_cast<float>(count)
+                            <= input.constraints.max_height));
+        };
 
         const auto ellipsize_line = [&](TextLayoutLine& line,
                                         const std::string_view source_slice,
                                         const bool trim_trailing_spaces) {
             const bool rtl = line.right_to_left;
             const std::size_t line_offset = line.text_offset;
-            if (!has_width_limit) {
-                std::size_t keep = source_slice.size();
-                if (trim_trailing_spaces) {
-                    while (keep > 0 && source_slice[keep - 1] == ' ') {
-                        --keep;
-                    }
-                }
-                auto visible = std::string(source_slice.substr(0, keep));
-                visible += "...";
-                line = impl_->shape_bidi_line(
-                    visible,
-                    line_offset,
-                    keep,
-                    font_size,
-                    line_height,
-                    baseline,
-                    rtl
-                );
-                return;
-            }
-            const auto dots =
-                impl_->shape_source_line("...", line_offset, font_size, line_height, baseline);
-            if (dots.size.get_width() <= width_limit) {
-                std::size_t length = impl_->fitted_source_length(
-                    line,
-                    line_offset + source_slice.size(),
-                    width_limit - dots.size.get_width()
-                );
-                if (trim_trailing_spaces) {
-                    while (length > 0 && source_slice[length - 1] == ' ') {
-                        --length;
-                    }
-                }
+            const auto reshape = [&](std::size_t length) {
                 auto visible = std::string(source_slice.substr(0, length));
                 visible += "...";
-                line = impl_->shape_bidi_line(
+                return impl_->shape_bidi_line(
                     visible,
                     line_offset,
                     length,
@@ -1200,8 +1128,21 @@ namespace nandina::text
                     baseline,
                     rtl
                 );
+            };
+            const auto trim = [=](std::size_t length) {
+                while (trim_trailing_spaces && length > 0 && source_slice[length - 1] == ' ') {
+                    --length;
+                }
+                return length;
+            };
+            if (!has_width_limit) {
+                line = reshape(trim(source_slice.size()));
+                return;
             }
-            else {
+
+            auto dots = reshape(0);
+            const float budget = width_limit - dots.size.get_width();
+            if (budget < 0.0F) {
                 line = impl_->shape_bidi_line(
                     {},
                     line_offset,
@@ -1211,14 +1152,37 @@ namespace nandina::text
                     baseline,
                     rtl
                 );
+                return;
             }
+            const auto clusters = impl_->clusters(line, line_offset + source_slice.size());
+            float width = 0.0F;
+            std::size_t fitted = 0;
+            while (fitted < clusters.size() && width + clusters[fitted].width <= budget) {
+                width += clusters[fitted].width;
+                ++fitted;
+            }
+            // Removing a kerning partner or ending an Arabic joining sequence can widen
+            // the retained prefix. Back off by whole source clusters until it actually fits.
+            while (fitted > 0) {
+                const auto& last = clusters[--fitted];
+                const auto length = trim(last.offset + last.length - line_offset);
+                if (length == 0) {
+                    break;
+                }
+                auto candidate = reshape(length);
+                if (candidate.size.get_width() <= width_limit) {
+                    line = std::move(candidate);
+                    return;
+                }
+            }
+            line = std::move(dots);
         };
 
         TextLayoutResult result;
         result.font_size = font_size;
         result.baseline = baseline;
         const bool track_wrap_width_range = wrapping && has_width_limit;
-        bool can_certify_wrap_range = track_wrap_width_range && !height_clamps;
+        bool can_certify_wrap_range = track_wrap_width_range && !wrap_ellipsis;
         float wrap_floor = 0.0F;
         float wrap_ceiling = std::numeric_limits<float>::infinity();
         bool wrapped_truncated = false;
@@ -1227,11 +1191,14 @@ namespace nandina::text
         std::size_t offset = 0;
         bool pending_empty_line = input.text.empty();
         while ((offset < input.text.size() || pending_empty_line)
-               && result.lines.size() < max_lines)
+               && fits_lines(result.lines.size() + 1))
         {
             const auto newline = input.text.find('\n', offset);
-            const auto end = newline != std::string_view::npos ? newline : input.text.size();
-            const auto paragraph = input.text.substr(offset, end - offset);
+            auto paragraph = input.text.substr(offset, newline - offset);
+            if (newline != std::string_view::npos && paragraph.ends_with('\r')) {
+                paragraph.remove_suffix(1);
+            }
+            const auto end = offset + paragraph.size();
             const auto bidi_paragraph = impl_->analyze_bidi(paragraph);
             if (!paragraph.empty()
                 && (!bidi_paragraph.simple_ltr
@@ -1266,7 +1233,7 @@ namespace nandina::text
                     wrap_ceiling
                 );
                 for (std::size_t range_index = 0;
-                     range_index < ranges.size() && result.lines.size() < max_lines;
+                     range_index < ranges.size() && fits_lines(result.lines.size() + 1);
                      ++range_index)
                 {
                     const auto& range = ranges[range_index];
@@ -1286,14 +1253,15 @@ namespace nandina::text
                     if (line.size.get_width() > width_limit) {
                         result.overflowed = true;
                         wrap_ceiling = std::min(wrap_ceiling, line.size.get_width());
-                        if (wrap_ellipsis) {
+                        // An indivisible oversized cluster stays on its own line for clipping.
+                        // Only reshape here if the line grew past the limit after breaking.
+                        if (wrap_ellipsis && range.width <= width_limit) {
                             ellipsize_line(
                                 line,
                                 paragraph.substr(relative_offset, range.length),
                                 true
                             );
                             line_ellipsized = true;
-                            can_certify_wrap_range = false;
                         }
                     }
                     else {
@@ -1301,7 +1269,7 @@ namespace nandina::text
                     }
                     result.lines.push_back(std::move(line));
                     last_line_ellipsized = line_ellipsized;
-                    if (range_index + 1 < ranges.size() && result.lines.size() == max_lines) {
+                    if (range_index + 1 < ranges.size() && !fits_lines(result.lines.size() + 1)) {
                         result.overflowed = true;
                         wrapped_truncated = true;
                     }
@@ -1329,19 +1297,14 @@ namespace nandina::text
                     if (input.style.overflow == TextOverflow::ellipsis) {
                         ellipsize_line(shaped, paragraph, false);
                         line_ellipsized = true;
-                        can_certify_wrap_range = false;
                     }
                 }
                 result.lines.push_back(std::move(shaped));
                 last_line_ellipsized = line_ellipsized;
             }
 
-            pending_empty_line = false;
-            offset = end;
-            if (offset < input.text.size() && input.text[offset] == '\n') {
-                ++offset;
-                pending_empty_line = offset == input.text.size();
-            }
+            offset = newline == std::string_view::npos ? input.text.size() : newline + 1;
+            pending_empty_line = newline != std::string_view::npos && offset == input.text.size();
         }
 
         const bool has_trailing_text = offset < input.text.size() || pending_empty_line;
@@ -1350,7 +1313,6 @@ namespace nandina::text
         {
             auto& last = result.lines.back();
             ellipsize_line(last, input.text.substr(last.text_offset, last.text_length), true);
-            can_certify_wrap_range = false;
         }
 
         float width = 0.0F;

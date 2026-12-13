@@ -35,6 +35,7 @@
 #include <nandina/widget/switch.hpp>
 #include <nandina/widget/text_field.hpp>
 
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -4738,4 +4739,40 @@ TEST_CASE(
     text_node.clear_wrap();
     CHECK_FALSE(text_node.has_wrap_override());
     CHECK(text_node.wrap() == text::TextWrap::no_wrap);
+}
+
+TEST_CASE(
+    "Text rechecks a fractional line height at the ellipsis threshold",
+    "[widget][text][cache][regression]"
+) {
+    widget::primitives::Text node("a\nb\nc\nd\ne\nf");
+    node.set_wrap(text::TextWrap::wrap);
+    REQUIRE(node.line_count() == 6);
+    const float height = node.layout_result().size.get_height();
+    CHECK(node.measured_text_height() == height);
+    const foundation::NanLayoutConstraints below {.max_height = std::nextafter(height, 0.0F)};
+    (void)node.measure_layout(below);
+    CHECK(node.line_count() == 5);
+    CHECK(node.overflowed());
+    CHECK(node.layout_result().lines.back().visible_text == "e...");
+    (void)node.measure_layout({.max_height = height});
+    CHECK(node.line_count() == 6);
+    CHECK_FALSE(node.overflowed());
+}
+
+TEST_CASE(
+    "Wrapped oversized graphemes are clipped to the assigned box",
+    "[widget][text][wrap][clip][regression]"
+) {
+    widget::primitives::Text node("ab");
+    node.set_wrap(text::TextWrap::wrap);
+    (void)node.measure_layout({.max_width = 1});
+    RecordingDevice device;
+    render::DrawContext context(device);
+    node.draw_in(context, foundation::NanRect::from_xywh(8, 2, 1, 60));
+    CHECK(device.texts.size() == 2);
+    REQUIRE(device.clips.size() == 1);
+    CHECK(device.clips.front().get_left() == 8);
+    CHECK(device.clips.front().get_width() == 1);
+    CHECK(context.clip().depth() == 0);
 }
