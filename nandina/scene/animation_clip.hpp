@@ -6,9 +6,11 @@
 #include "frame_scheduler.hpp"
 
 #include <functional>
+#include <memory>
 
 namespace nandina::scene
 {
+    class NanNode;
     class NanNode2D;
 
     struct AnimationClip {
@@ -24,6 +26,8 @@ namespace nandina::scene
         std::function<void()> finish;
         NanNode2D* owner = nullptr;
         DirtyFlags dirty = DirtyFlags::none;
+        /// A clip may wait outside the host before submission.
+        std::weak_ptr<NanNode> owner_ref;
     };
 } // namespace nandina::scene
 

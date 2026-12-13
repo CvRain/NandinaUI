@@ -102,7 +102,7 @@ namespace nandina::scene
             std::function<TickResult(float)> tick;
             std::function<void()> finish;
             DirtyFlags dirty_flags = DirtyFlags::none;
-            std::vector<const void*> conflicts;
+            std::shared_ptr<AnimationGroup> group;
         };
 
         void upsert(
@@ -111,7 +111,7 @@ namespace nandina::scene
             std::function<TickResult(float)> tick,
             std::function<void()> finish,
             DirtyFlags dirty_flags,
-            std::vector<const void*> conflicts = {}
+            std::shared_ptr<AnimationGroup> group = {}
         );
         void cancel_property(const void* identity) noexcept;
 

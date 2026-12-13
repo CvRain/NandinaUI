@@ -65,7 +65,7 @@ namespace nandina::scene
         std::vector<std::function<void()>> pending;
         std::erase_if(tracks_, [&](const Track& track) {
             const auto current = track.owner.lock();
-            if (current.get() == &owner) {
+            if (current.get() == &owner || (track.group && track.group->involves(owner))) {
                 pending.push_back(track.finish);
                 return true;
             }
@@ -135,7 +135,7 @@ namespace nandina::scene
             },
             [shared] { shared->finish(); },
             DirtyFlags::none,
-            conflicts
+            shared
         );
     }
 
@@ -145,7 +145,7 @@ namespace nandina::scene
         std::function<TickResult(float)> tick,
         std::function<void()> finish,
         const DirtyFlags dirty_flags,
-        std::vector<const void*> conflicts
+        std::shared_ptr<AnimationGroup> group
     ) {
         const auto existing =
             std::ranges::find(tracks_, identity, [](const Track& track) { return track.identity; });
@@ -155,7 +155,7 @@ namespace nandina::scene
             existing->tick = std::move(tick);
             existing->finish = std::move(finish);
             existing->dirty_flags |= dirty_flags;
-            existing->conflicts = std::move(conflicts);
+            existing->group = std::move(group);
             return;
         }
         tracks_.push_back(
@@ -166,7 +166,7 @@ namespace nandina::scene
                 .tick = std::move(tick),
                 .finish = std::move(finish),
                 .dirty_flags = dirty_flags,
-                .conflicts = std::move(conflicts),
+                .group = std::move(group),
             }
         );
     }
@@ -182,7 +182,7 @@ namespace nandina::scene
         // Ordinary retargeting keeps its current value; group tracks finish with owner pinned.
         std::vector<Track> pending;
         std::erase_if(tracks_, [&](Track& track) {
-            if (track.identity == identity || std::ranges::contains(track.conflicts, identity)) {
+            if (track.identity == identity || (track.group && track.group->targets(identity))) {
                 pending.push_back(std::move(track));
                 return true;
             }

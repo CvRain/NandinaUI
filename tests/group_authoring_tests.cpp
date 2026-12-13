@@ -532,3 +532,81 @@ TEST_CASE(
         REQUIRE(ctx.tree.animation_host().active_count() == 0);
     }
 }
+
+TEST_CASE("spring opacity settles before the next step and persists", "[authoring][l2]") {
+    AuthoringContext ctx;
+    auto builder = ctx.ui.make<widget::Button>("Spring");
+    auto button = builder.build();
+    ctx.tree.set_root(button);
+    const auto handle = builder.group(sequential(
+        to(widget::visual::opacity, 0.0F, motion::spring(100, 4)),
+        to(widget::visual::translate, foundation::NanPoint(20, 0), linear(1))
+    ));
+    auto opacity = presentation(*button).property(scene::visual::opacity_t {});
+    REQUIRE(handle.play());
+    advance(ctx.tree, 0.3F);
+    CHECK(*opacity.value() < 0);
+    CHECK(button->local_opacity() == 0);
+    CHECK(presentation(*button).translate().get_x() == 0);
+    advance(ctx.tree, 6);
+    advance(ctx.tree, 0.5F);
+    CHECK(presentation(*button).translate().get_x() == Catch::Approx(10));
+    advance(ctx.tree, 0.5F);
+    CHECK(ctx.tree.animation_host().active_count() == 0);
+    opacity.set(1);
+    advance(ctx.tree, 0.3F);
+    CHECK(*opacity.value() > 1);
+    ctx.themes.set_system_reduced_motion(true);
+    REQUIRE(handle.play());
+    CHECK(*opacity.value() == 0);
+    CHECK(ctx.tree.animation_host().active_count() == 0);
+}
+
+TEST_CASE("keyframe groups replay from the first frame and yield to setters", "[authoring][l2]") {
+    AuthoringContext ctx;
+    auto builder = ctx.ui.make<widget::Button>("Frames");
+    auto button = builder.build();
+    ctx.tree.set_root(button);
+    using foundation::NanPoint;
+    const auto handle = builder.group(parallel(
+        keyframes(widget::visual::opacity, {{0, 0.2F}, {0.5F, 1}, {1, 0.4F}}),
+        keyframes(widget::visual::translate, {{0, NanPoint(2, 4)}, {1, NanPoint(10, 12)}}),
+        keyframes(widget::visual::scale, {{0, NanPoint(1, 1)}, {1, NanPoint(2, 2)}})
+    ));
+    auto opacity = presentation(*button).property(scene::visual::opacity_t {});
+    CHECK(*opacity.value() == 1);
+    REQUIRE(handle.play());
+    CHECK(*opacity.value() == 0.2F);
+    CHECK(*opacity.target() == 0.4F);
+    advance(ctx.tree, 0.25F);
+    CHECK(*opacity.value() == Catch::Approx(0.6F));
+    CHECK(presentation(*button).translate() == NanPoint(4, 6));
+    CHECK(presentation(*button).scale() == NanPoint(1.25F, 1.25F));
+    advance(ctx.tree, 0.75F);
+    CHECK(ctx.tree.animation_host().active_count() == 0);
+    opacity.set(0.4F);
+    CHECK(*opacity.value() == 0.4F);
+    REQUIRE(handle.play());
+    CHECK(*opacity.value() == 0.2F);
+    opacity.set(0.8F);
+    CHECK(*opacity.value() == 0.8F);
+    CHECK(presentation(*button).translate() == NanPoint(10, 12));
+    ctx.themes.set_system_reduced_motion(true);
+    REQUIRE(handle.play());
+    CHECK(*opacity.value() == 0.4F);
+    CHECK(ctx.tree.animation_host().active_count() == 0);
+}
+
+TEST_CASE("keyframe declarations reject invalid time and values", "[authoring][l2]") {
+    const auto path = widget::visual::opacity;
+    const float inf = std::numeric_limits<float>::infinity();
+    CHECK_THROWS_AS(keyframes(path, {}), std::invalid_argument);
+    CHECK_THROWS_AS(keyframes(path, {{1, 0}}), std::invalid_argument);
+    CHECK_THROWS_AS(keyframes(path, {{0, 0}, {0, 1}}), std::invalid_argument);
+    CHECK_THROWS_AS(keyframes(path, {{0, 0}, {inf, 1}}), std::invalid_argument);
+    CHECK_THROWS_AS(keyframes(path, {{0, inf}}), std::invalid_argument);
+    CHECK_THROWS_AS(
+        keyframes(widget::visual::translate, {{0, foundation::NanPoint(0, inf)}}),
+        std::invalid_argument
+    );
+}

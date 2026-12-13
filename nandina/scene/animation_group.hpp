@@ -17,6 +17,7 @@
 #include "animation_clip.hpp"
 #include "node2d.hpp"
 
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -40,33 +41,66 @@ namespace nandina::scene
         auto operator=(AnimationGroup&&) -> AnimationGroup& = default;
 
         /// 构造一个「立即触发」的 clip：把 property 动画到 target（安装 behavior）。
-        template<typename T>
+        template<typename T, typename Policy>
+            requires(
+                std::same_as<Policy, motion::Behavior<T>>
+                || (std::floating_point<T> && std::same_as<Policy, motion::SpringSpec>)
+            )
         static auto clip(
             NanNode2D& owner,
             motion::AnimatedProperty<T>& property,
             T target,
-            motion::Behavior<T> behavior,
+            Policy behavior,
             const DirtyFlags dirty
         ) -> Clip {
-            return Clip {
-                .started = false,
-                .identity = static_cast<const void*>(std::addressof(property)),
-                .ready = [](float) { return true; },
-                .start =
-                    [&property, target, behavior = std::move(behavior)]() mutable {
+            return property_clip(
+                owner,
+                property,
+                dirty,
+                [&property, target, behavior = std::move(behavior)]() mutable {
+                    if constexpr (std::same_as<Policy, motion::SpringSpec>) {
+                        property.set_spring(behavior);
+                    }
+                    else {
                         property.set_behavior(std::move(behavior));
-                        property.set_target(std::move(target));
-                    },
+                    }
+                    property.set_target(std::move(target));
+                }
+            );
+        }
+
+        /// Bind delayed policy installation to the same property identity and clock.
+        template<typename T>
+        static auto property_clip(
+            NanNode2D& owner,
+            motion::AnimatedProperty<T>& property,
+            DirtyFlags dirty,
+            std::function<void()> start
+        ) -> Clip {
+            return Clip {
+                .identity = std::addressof(property),
+                .ready = [](float) { return true; },
+                .start = std::move(start),
                 .tick =
                     [&property](const float dt) {
                         const T before = property.value();
                         (void)property.tick(dt);
+                        if (property.keyframes() && !property.is_animating()) {
+                            property.clear_keyframes();
+                        }
                         return !(before == property.value());
                     },
                 .animating = [&property] { return property.is_animating(); },
-                .finish = [&property] { property.finish(); },
+                .finish =
+                    [&property] {
+                        property.finish();
+                        if (property.keyframes()) {
+                            property.clear_keyframes();
+                        }
+                    },
                 .owner = &owner,
                 .dirty = dirty,
+                .owner_ref = owner.weak_from_this(),
             };
         }
 
@@ -89,6 +123,9 @@ namespace nandina::scene
         [[nodiscard]] auto identities() const -> std::vector<const void*>;
 
     private:
+        friend class AnimationHost;
+        [[nodiscard]] auto involves(const NanNode& node) const -> bool;
+        [[nodiscard]] auto targets(const void* identity) const -> bool;
         std::vector<Clip> clips_;
         float elapsed_ = 0.0F;
         bool finished_ = false;

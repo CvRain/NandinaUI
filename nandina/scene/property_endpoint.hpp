@@ -110,20 +110,46 @@ namespace nandina::scene
 
         /// Borrows this endpoint and its value until playback completes. Creating
         /// a clip has no side effects; starting it adopts its persistent policy.
-        [[nodiscard]] auto clip(T target, motion::Behavior<T> behavior) -> AnimationClip {
+        template<typename Policy>
+            requires(
+                std::same_as<Policy, motion::Behavior<T>>
+                || (std::floating_point<T> && std::same_as<Policy, motion::SpringSpec>)
+            )
+        [[nodiscard]] auto clip(T target, Policy policy) -> AnimationClip {
             if (!property_) {
                 throw std::logic_error("cannot create an animation clip without a value");
             }
-            auto result = AnimationGroup::clip(*owner_, *property_, target, behavior, dirty_flags_);
-            result.start =
-                [this, target = std::move(target), behavior = std::move(behavior)]() mutable {
-                    behavior_ = std::move(behavior);
-                    spring_.reset();
-                    // Do not reconcile here: the group is already the sole scheduler.
-                    property_->set_behavior(*behavior_);
-                    property_->set_target(std::move(target));
-                };
+            auto result = AnimationGroup::clip(
+                *owner_,
+                *property_,
+                std::move(target),
+                std::move(policy),
+                dirty_flags_
+            );
+            result.start = [this, start = std::move(result.start)] {
+                // The group is the sole scheduler. Record the policy for future writes.
+                start();
+                behavior_ = property_->behavior();
+                spring_ = property_->spring();
+            };
             return result;
+        }
+
+        /// Keyframes are a one-shot timeline. Leave the endpoint at its final value.
+        [[nodiscard]] auto keyframe_clip(motion::AnimatedProperty<T> timeline) -> AnimationClip {
+            if (!property_ || !timeline.keyframes()) {
+                throw std::logic_error("keyframe clip requires a value and a timeline");
+            }
+            return AnimationGroup::property_clip(
+                *owner_,
+                *property_,
+                dirty_flags_,
+                [this, timeline = std::move(timeline)]() mutable {
+                    behavior_.reset();
+                    spring_.reset();
+                    *property_ = std::move(timeline);
+                }
+            );
         }
 
         void clear() {

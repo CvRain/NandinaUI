@@ -18,6 +18,16 @@
 
 ## 2. 三档分类
 
+2026-12-13 L2 动效组合、组内弹簧/关键帧与 Popover 过渡（PR #38，非破坏性源码 API 增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `scene/animation_{clip,group,host}.hpp`、`scene/property_endpoint.hpp`、`scene/node_presentation.hpp`
+  支持浮点 Spring clip 与同树跨节点组合。参与者离树、属性冲突或减少动效时完成整组。
+- public `widget/animation_authoring.hpp` 支持 `to(visual::opacity, target, motion::spring(...))`
+  和 `keyframes(path, frames)`。关键帧适用于 opacity、translate、scale，声明时校验，播放时从首帧开始。
+  详见 [L2 组合调度](node_presentation.md)。
+- public `widget/popover.hpp` 和 `widget/authoring.hpp` 新增 `Popover::set_transition_duration(float)`、
+  `transition_duration()` 与构建器 `.transition_duration(seconds)`。默认零秒保持同步，减少动效时立即完成。
+
 2026-12-13 physics2d 刚体动力学、空间查询与关节生命周期（PR #35，experimental `physics2d/physics_world2d.hpp`，非破坏性源码 API 增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - `PhysicsBodyDef` 末尾追加 `linear_damping = 0`、`angular_damping = 0`、`gravity_scale = 1`。
