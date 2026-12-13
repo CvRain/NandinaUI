@@ -42,8 +42,8 @@ namespace nandina::widget::internal
         [[nodiscard]] auto style() const noexcept -> const theme::ResolvedDialogStyle&;
 
         void set_text_pipeline(text::TextPipeline pipeline);
-        void apply_default_text_pipeline(const text::TextPipeline& pipeline);
-        void apply_font_context(text::FontContext& context);
+        void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
+        void apply_font_context(text::FontContext& context) override;
 
         auto on_draw(render::DrawContext& context) -> void override;
 

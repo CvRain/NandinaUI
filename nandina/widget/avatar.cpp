@@ -11,15 +11,23 @@
 #include "../theme/theme_manager.hpp"
 #include "primitives/box_painter.hpp"
 
-#include <algorithm>
-#include <cctype>
-#include <cmath>
 #include <utility>
 
 namespace nandina::widget
 {
     namespace
-    {} // namespace
+    {
+        // Unicode White_Space, independent of the process locale.
+        [[nodiscard]] auto is_word_space(char32_t cp) -> bool {
+            return (cp >= U'\t' && cp <= U'\r') || cp == U' ' || cp == 0x85 || cp == 0xA0
+                || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029
+                || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+        }
+
+        [[nodiscard]] auto uppercase_initial(char32_t cp) -> std::string {
+            return foundation::utf8::encode(cp >= U'a' && cp <= U'z' ? cp - U'a' + U'A' : cp);
+        }
+    } // namespace
 
     Avatar::Avatar(std::string name, theme::NanTheme theme): name_(std::move(name)) {
         system_ = theme::design_system_shared_from_theme(theme);
@@ -45,20 +53,46 @@ namespace nandina::widget
         return name_;
     }
 
+    void Avatar::set_initials_mode(const AvatarInitials mode) {
+        if (initials_mode_ == mode) {
+            return;
+        }
+        initials_mode_ = mode;
+        text_.set_text(initials());
+        mark_dirty(scene::DirtyFlags::paint);
+    }
+
+    auto Avatar::initials_mode() const -> AvatarInitials {
+        return initials_mode_;
+    }
+
     auto Avatar::initials() const -> std::string {
-        if (name_.empty()) {
-            return {};
-        }
         const auto decoded = foundation::utf8::decode(name_);
-        if (decoded.empty()) {
-            return {};
+        if (initials_mode_ == AvatarInitials::first) {
+            return decoded.empty() ? std::string {} : uppercase_initial(decoded.front().value);
         }
-        char32_t first = decoded.front().value;
-        // 仅对 ASCII 小写字母转大写；CJK/其它文字按原样保留首个码点。
-        if (first >= U'a' && first <= U'z') {
-            first = static_cast<char32_t>(first - U'a' + U'A');
+
+        std::string result;
+        bool word_start = true;
+        int words = 0;
+        for (const auto& cp: decoded) {
+            if (is_word_space(cp.value)) {
+                word_start = true;
+                continue;
+            }
+            if (!word_start) {
+                continue;
+            }
+            word_start = false;
+            const auto end = foundation::utf8::next_grapheme_boundary(name_, cp.byte_offset);
+            const auto tail = cp.byte_offset + cp.byte_length;
+            result += uppercase_initial(cp.value);
+            result.append(name_, tail, end - tail);
+            if (++words == 2) {
+                break;
+            }
         }
-        return foundation::utf8::encode(first);
+        return result;
     }
 
     void Avatar::set_theme(theme::NanTheme theme) {

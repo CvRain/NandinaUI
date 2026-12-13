@@ -6,6 +6,7 @@
 #define NANDINA_EXPERIMENT_WIDGET_TEXT_AREA_HPP
 
 #include "../reactive/event.hpp"
+#include "../scene/text_input_service.hpp"
 #include "../theme/design_system.hpp"
 #include "../theme/theme.hpp"
 #include "primitives/editable_text.hpp"
@@ -85,6 +86,10 @@ namespace nandina::widget
 
         [[nodiscard]] auto text_input_target() -> scene::ITextInputTarget* override;
         [[nodiscard]] auto text_input_caret_rect() -> foundation::NanRect override;
+
+        /// 会话启动时的输入法提示。密码用途同时掩码显示与语义值，value() 仍返回原文。
+        void set_input_purpose(scene::TextInputPurpose purpose);
+        [[nodiscard]] auto input_purpose() const -> scene::TextInputPurpose;
 
         /// 输入光标外观（形状/闪烁）：委托给内部 `primitives::EditableText`。
         /// 默认 `CaretShape::bar` + 不闪烁，保持历史静态竖线行为。

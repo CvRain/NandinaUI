@@ -16,6 +16,9 @@
 
 namespace nandina::widget
 {
+    /// first 保留首码点；words 取前两个非空词的首字素簇。
+    enum class AvatarInitials { first, words };
+
     class Avatar: public scene::NanControl {
     public:
         explicit Avatar(std::string name = {}, theme::NanTheme theme = theme::default_theme());
@@ -26,6 +29,8 @@ namespace nandina::widget
 
         void set_name(std::string name);
         [[nodiscard]] auto name() const -> std::string_view;
+        void set_initials_mode(AvatarInitials mode);
+        [[nodiscard]] auto initials_mode() const -> AvatarInitials;
         [[nodiscard]] auto initials() const -> std::string;
 
         void set_theme(theme::NanTheme theme);
@@ -50,6 +55,7 @@ namespace nandina::widget
         void apply_text_style();
 
         std::string name_;
+        AvatarInitials initials_mode_ = AvatarInitials::first;
         primitives::Text text_;
         std::shared_ptr<const theme::DesignSystem> system_;
         theme::ColorAppearance appearance_ = theme::ColorAppearance::light;

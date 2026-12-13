@@ -18,6 +18,17 @@
 
 ## 2. 三档分类
 
+2026-12-12 批 H：输入用途、复选框标签与头像缩写（源码兼容的公开 API 增量，无新增头文件，
+维持 228 = 178 public / 22 experimental / 28 internal）。
+
+- `TextArea::set_input_purpose(scene::TextInputPurpose)` / `input_purpose()` 读写内嵌编辑器的用途，默认 `text`。
+  `NodeBuilder::input_purpose(...)` 适用于 `TextArea` 和 `TextField`。密码用途按字素簇掩码显示和已提交的语义值。
+- `Checkbox::set_label_max_lines(int)` / `label_max_lines()` 与 `.label_max_lines(int)` 默认单行（1），
+  0 不限行，负数按 0 处理。默认单行保留配方最小高度，多行模式按指示块与文本较高者测量，指示块对齐首行。
+  多行标签按最终可用宽度折行。宽度为零时只测量和绘制指示块，语义标签保持完整。
+- `AvatarInitials::{first, words}`、`Avatar::set_initials_mode(...)` / `initials_mode()` 与 `.initials_mode(...)`
+  默认保留首码点，可选前两个词各取首字素簇。无障碍标签始终为完整名称。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

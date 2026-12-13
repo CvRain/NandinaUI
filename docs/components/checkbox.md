@@ -44,7 +44,8 @@
 | `Checkbox::create(label, checked = false, theme = default_theme())` | 工厂入口 |
 | `ui.make<Checkbox>(label, checked = false)` | 声明式入口；支持 `.checked(bool)`、`.indeterminate(bool)`、`.disabled(bool)`、`.on_change(...)` 及 `Pressable` 事件 builder |
 | `ui.make<Checkbox>(Signal<bool>& checked, label)` | 双向绑定声明式入口（同步 `set_checked` 与 `checked_changed`） |
-| `set_label(std::string)` / `label()` | 设置或查询右侧单行标签文本 |
+| `set_label(std::string)` / `label()` | 设置或查询右侧完整标签文本 |
+| `set_label_max_lines(int)` / `label_max_lines()` | builder 简写 `.label_max_lines(n)`。默认 1 行，0 不限，负数按 0 处理。大于 1 时最多显示指定行数 |
 | `set_checked(bool)` / `checked()` | 静默设置（不触发事件，**总是清 indeterminate**）或查询勾选态（默认 `false`；indeterminate 时返回 `false`） |
 | `set_indeterminate(bool)` / `indeterminate()` | 静默设置/查询半选态；`true` 时清 `checked`，`false` 清除半选态（原半选回到未选，已勾选时保持不变）；不触发事件 |
 | `toggle()` | 非禁用时按平台/ARIA 惯例转换：indeterminate → checked，checked → unchecked，unchecked → checked；触发一次 `on_change` 与 `checked_changed` |
@@ -77,7 +78,7 @@
 ## 无障碍语义
 
 - `role`：`semantics::Role::checkbox`
-- `label`：当前 `label()`
+- `label`：完整的 `label()`，不受折行和截断影响
 - `state`：`focusable = !disabled()`、`focused`、`disabled`、`checked`（indeterminate 时为 `false`）、`mixed`（indeterminate 时为 `true`；消费方优先看 `mixed`）
 - `actions`：`disabled() ? Action::none : (Action::activate | Action::focus)`；已覆写 `on_semantics_action()` 支持 `Action::activate`
 
@@ -91,11 +92,18 @@
 | --- | --- | --- |
 | `indicator` | 透明底（选中 `primary`）、`input` 边框（`1.0F`）、`radius = 4.0F` | 复选框指示块 |
 | `check` | `primary_foreground` | 选中勾号颜色；实例级可通过 `CheckboxRecipeRule::check_color` 覆盖 |
-| `label` | `foreground`、`TypographyRole::label`（14 px） | 单行标签文本 |
+| `label` | `foreground`、`TypographyRole::label`（14 px） | 标签文本，行数由实例控制 |
 | `focus` | `ring` / 默认 `0.0F`（`focused` 规则设为 `2.0F`） | 围绕整体控件的焦点环 |
-| `metrics` | `box_size = 16.0F`、`gap = spacing_sm`（`8.0F`）、`min_height = 32.0F` | 勾选框边长、间距与最小高度 |
+| `metrics` | `box_size = 16.0F`、`gap = spacing_sm`（`8.0F`）、`min_height = 32.0F` | 勾选框边长、间距与默认单行最小高度 |
+
+默认单行标签按自然文本宽度绘制，指示块与文本在控件内垂直居中。
+行数上限设为 0 或大于 1 时，标签按控件最终宽度扣除 `box_size` 和 `gap` 后的剩余宽度折行，超出行数上限的内容裁剪。
+此时自然高度取指示块与标签文本高度的较大值，再应用父布局约束。
+剩余宽度为零时，跳过标签排版和绘制，按指示块高度测量，保留完整的无障碍标签。
+多行标签的首行中心与指示块中心对齐，较大的指示块最多上移到控件顶边。
 
 `CheckboxRecipeRule` 支持可选选择器 `checked`、`indeterminate` 与交互 `state`（三者各自严格匹配）；默认配方为 `indeterminate = true` 单独提供 `primary` 指示块规则。
+勾选态、半选态或交互状态切换时，指示块边长、间距或实际字号变化会触发重排。仅颜色变化时无需重排。
 
 实例级覆盖示例：
 
@@ -105,9 +113,7 @@
 
 ## 常见坑
 
-<!-- TODO: 补充真实踩过的坑。 -->
-
-- <!-- TODO -->
+- 默认单行模式沿用文本自身的裁剪范围。控件较窄时，长标签可能延伸到控件右侧，覆盖相邻内容。需要按可用宽度折行时可用 `.label_max_lines(0)`。
 
 ## 相关组件
 
@@ -117,5 +123,4 @@
 
 ## 已知空白
 
-- 标签仅支持单行截断。
 - `on_change`/`checked_changed` 仍为二态 bool；三态事件留给后续需要时再扩展。
