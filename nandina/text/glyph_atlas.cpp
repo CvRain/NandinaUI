@@ -186,7 +186,10 @@ namespace nandina::text
         // 先按当前尺寸模拟一次换行，判断现有空间够不够。
         int probe_x = cursor_x_;
         int probe_y = cursor_y_;
-        if (probe_x > 0 && probe_x + width > width_) {
+        // 若换到下一行会超过高度上限，仍可横向扩容，继续使用当前行。
+        if (probe_x > 0 && probe_x + width > width_
+            && probe_y + row_height_ + padding_ + height <= max_dimension_)
+        {
             probe_x = 0;
             probe_y += row_height_ + padding_;
         }
@@ -320,7 +323,7 @@ namespace nandina::text
         // 只上传自上次同步以来被写入的区域。整张图集重传一次是十毫秒量级的
         // 阻塞（转换 + GPU 上传），而一次布局会连续写入许多小字形；按脏矩形传
         // 的代价只跟新增字形的面积成正比。
-        if (const auto region = atlas_.consume_dirty_bounds(); region.is_valid()) {
+        if (const auto region = atlas_.dirty_bounds(); region.is_valid()) {
             device_.update_alpha_texture_region(
                 texture_,
                 atlas_.width(),
@@ -328,16 +331,19 @@ namespace nandina::text
                 region,
                 atlas_.pixels()
             );
+            (void)atlas_.consume_dirty_bounds();
         }
         uploaded_revision_ = atlas_.revision();
     }
 
     void GlyphAtlasTexture::rebuild() {
-        device_.destroy_texture(texture_);
-        texture_ = device_.create_alpha_texture(atlas_.width(), atlas_.height(), atlas_.pixels());
-        if (!texture_) {
+        const auto replacement =
+            device_.create_alpha_texture(atlas_.width(), atlas_.height(), atlas_.pixels());
+        if (!replacement) {
             throw std::runtime_error("Failed to recreate glyph atlas texture");
         }
+        device_.destroy_texture(texture_);
+        texture_ = replacement;
         uploaded_width_ = atlas_.width();
         uploaded_height_ = atlas_.height();
         uploaded_revision_ = atlas_.revision();
