@@ -23,6 +23,7 @@ namespace
 {
     class RecordingDevice final: public render::IRenderDevice {
     public:
+        foundation::NanRect last_rect;
         int rounded_rects = 0;
         int rect_outlines = 0;
 
@@ -35,8 +36,12 @@ namespace
         draw_rect_outline(const foundation::NanRect&, float, const foundation::NanColor&) override {
             ++rect_outlines;
         }
-        void
-        draw_rounded_rect(const foundation::NanRect&, float, const foundation::NanColor&) override {
+        void draw_rounded_rect(
+            const foundation::NanRect& rect,
+            float,
+            const foundation::NanColor&
+        ) override {
+            last_rect = rect;
             ++rounded_rects;
         }
         void draw_line(
@@ -54,6 +59,13 @@ namespace
             const foundation::NanColor&
         ) override {}
     };
+
+    auto draw_fill(scene::NanSceneTree& tree) -> foundation::NanRect {
+        RecordingDevice device;
+        tree.draw(device);
+        REQUIRE(device.rounded_rects == 2);
+        return device.last_rect;
+    }
 } // namespace
 
 TEST_CASE("progress bar resolves track and fill tokens from the recipe", "[progress-bar][theme]") {
@@ -288,4 +300,168 @@ TEST_CASE(
     REQUIRE(bar->value() == Catch::Approx(0.25F));
     progress.set(0.75F);
     REQUIRE(bar->value() == Catch::Approx(0.75F));
+}
+
+TEST_CASE(
+    "indeterminate progress follows the recipe over a round trip",
+    "[progress-bar][animation][theme]"
+) {
+    auto bar = widget::ProgressBar::create(0.8F);
+    CHECK_FALSE(bar->indeterminate());
+    CHECK(bar->resolved_style().indeterminate_segment_fraction == Catch::Approx(0.3F));
+    CHECK(bar->resolved_style().indeterminate_period == Catch::Approx(1.6F));
+
+    bar->set_override({
+        .indeterminate_segment_fraction = theme::ThemeScalar::literal(0.25F),
+        .indeterminate_period = theme::ThemeScalar::literal(2.0F),
+    });
+    bar->set_indeterminate(true);
+    scene::NanSceneTree tree;
+    tree.set_root(bar);
+    const foundation::NanSize viewport(200.0F, 8.0F);
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    const auto initial = draw_fill(tree);
+    CHECK(initial.get_left() == Catch::Approx(0.0F));
+    CHECK(initial.get_width() == Catch::Approx(50.0F));
+    tree.process(0.5F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(75.0F));
+    bar->set_indeterminate(true);
+    tree.process(0.5F);
+    CHECK(draw_fill(tree).get_right() == Catch::Approx(200.0F));
+    tree.process(0.25F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(112.5F));
+    tree.process(4.75F);
+    CHECK(draw_fill(tree) == initial);
+    CHECK_FALSE(bar->layout_dirty());
+    CHECK(tree.layout_root(viewport) == 0);
+}
+
+TEST_CASE(
+    "indeterminate builder preserves bound progress without reporting a percentage",
+    "[progress-bar][authoring][semantics]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope {graph};
+    theme_test::Manager themes;
+    widget::BuildContext ui {graph, scope, themes};
+    auto& progress = ui.signal<float>(0.25F);
+    auto bar = ui.make<widget::ProgressBar>(progress).indeterminate(true).build();
+    REQUIRE(bar->indeterminate());
+    bar->set_label("Upload");
+    scene::NanSceneTree tree;
+    tree.set_root(bar);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 8.0F)) >= 1);
+    REQUIRE(tree.update_semantics());
+    const auto* node = tree.semantics_tree().find(bar->semantics_id());
+    REQUIRE(node != nullptr);
+    CHECK(node->properties.label == "Upload");
+    CHECK(node->properties.value.empty());
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    progress.set(0.75F);
+    CHECK(bar->value() == Catch::Approx(0.75F));
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+    CHECK_FALSE(tree.update_semantics());
+    CHECK(draw_fill(tree).get_width() == Catch::Approx(60.0F));
+
+    bar->set_indeterminate(false);
+    REQUIRE(tree.update_semantics());
+    const auto* restored = tree.semantics_tree().find(bar->semantics_id());
+    REQUIRE(restored != nullptr);
+    CHECK(restored->properties.value == "75%");
+    CHECK(draw_fill(tree).get_width() == Catch::Approx(150.0F));
+}
+
+TEST_CASE(
+    "only visible enabled indeterminate progress requests frame paint",
+    "[progress-bar][animation][lifecycle]"
+) {
+    auto bar = widget::ProgressBar::create();
+    auto parent = widget::Column::create();
+    parent->add(bar);
+    scene::NanSceneTree tree;
+    tree.set_root(parent);
+    const auto requests_paint = [&] {
+        bar->clear_dirty(scene::DirtyFlags::paint);
+        tree.process(0.2F);
+        return bar->is_dirty(scene::DirtyFlags::paint);
+    };
+    CHECK_FALSE(requests_paint());
+    bar->set_indeterminate(true);
+    CHECK(requests_paint());
+    bar->set_disabled(true);
+    CHECK_FALSE(requests_paint());
+    bar->set_disabled(false);
+    bar->set_visible(false);
+    CHECK_FALSE(requests_paint());
+    bar->set_visible(true);
+    parent->set_visible(false);
+    CHECK_FALSE(requests_paint());
+    parent->set_visible(true);
+    CHECK(requests_paint());
+    bar->set_indeterminate(false);
+    CHECK_FALSE(requests_paint());
+    bar->set_indeterminate(true);
+    tree.set_root(nullptr);
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    bar->on_process(0.2F);
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+}
+
+TEST_CASE(
+    "reduced motion centers indeterminate progress and preserves its phase",
+    "[progress-bar][reduced-motion]"
+) {
+    theme_test::Manager themes;
+    scene::NanSceneTree tree;
+    tree.set_theme_manager(themes);
+    auto bar = widget::ProgressBar::create();
+    bar->set_indeterminate(true);
+    tree.set_root(bar);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 8.0F)) >= 1);
+    tree.process(0.2F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(35.0F));
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    themes.set_motion_preference(theme::MotionPreference::reduced);
+    CHECK(bar->is_dirty(scene::DirtyFlags::paint));
+    CHECK_FALSE(bar->layout_dirty());
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(70.0F));
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(0.4F);
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+    themes.set_motion_preference(theme::MotionPreference::full);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(35.0F));
+    tree.process(0.2F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(70.0F));
+
+    themes.set_motion_preference(theme::MotionPreference::reduced);
+    auto second = widget::ProgressBar::create();
+    second->set_indeterminate(true);
+    tree.set_root(second);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 8.0F)) >= 1);
+    tree.process(0.4F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(70.0F));
+    tree.clear_theme_manager();
+    tree.process(0.2F);
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(35.0F));
+}
+
+TEST_CASE(
+    "stationary indeterminate recipes avoid frame paint",
+    "[progress-bar][animation][override]"
+) {
+    auto bar = widget::ProgressBar::create();
+    bar->set_indeterminate(true);
+    scene::NanSceneTree tree;
+    tree.set_root(bar);
+    REQUIRE(tree.layout_root(foundation::NanSize(200.0F, 8.0F)) >= 1);
+    bar->set_override({.indeterminate_period = theme::ThemeScalar::literal(0.0F)});
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(0.2F);
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+    CHECK(draw_fill(tree).get_left() == Catch::Approx(0.0F));
+    bar->set_override({.indeterminate_segment_fraction = theme::ThemeScalar::literal(1.5F)});
+    bar->clear_dirty(scene::DirtyFlags::paint);
+    tree.process(0.2F);
+    CHECK_FALSE(bar->is_dirty(scene::DirtyFlags::paint));
+    CHECK(draw_fill(tree).get_width() == Catch::Approx(200.0F));
 }
