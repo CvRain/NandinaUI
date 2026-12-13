@@ -624,3 +624,29 @@ TEST_CASE(
     CHECK(observed == "checkbox-safe");
     CHECK(event_seen);
 }
+
+TEST_CASE(
+    "multiline checkbox arranged at its natural measured width does not spuriously wrap",
+    "[checkbox][layout][multiline]"
+) {
+    for (const char* label: {"Accept ok", "Enable dark theme"}) {
+        auto column = widget::Column::create();
+        auto checkbox = widget::Checkbox::create(label);
+        checkbox->set_label_max_lines(0);
+        column->add(checkbox);
+
+        scene::NanSceneTree tree;
+        tree.set_root(column);
+        REQUIRE(tree.layout_root(foundation::NanSize(300.0F, 200.0F)) >= 1);
+
+        const auto style = checkbox->resolved_style();
+        const float single_line_height =
+            std::max(style.metrics.box_size, style.label.font_size * style.label.line_height);
+        CHECK(checkbox->height() == Catch::Approx(single_line_height));
+
+        OutlineRecordingDevice device;
+        tree.draw(device);
+        REQUIRE(device.label_y.size() == 1);
+        CHECK(device.label == label);
+    }
+}

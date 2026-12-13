@@ -100,6 +100,8 @@ namespace nandina::widget
         float measured_box_size_ = 0;
         float measured_gap_ = 0;
         float measured_font_size_ = 0;
+        float measured_width_ = 0;
+        float measured_height_ = 0;
         int label_max_lines_ = 1;
         bool checked_ = false;
         bool indeterminate_ = false;

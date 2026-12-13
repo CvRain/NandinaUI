@@ -558,7 +558,10 @@ TEST_CASE(
         SDL_free(displays);
     }
 
-    if (other_display != 0) {
+    const char* video_driver = SDL_GetCurrentVideoDriver();
+    const bool supports_window_positioning =
+        video_driver == nullptr || std::string_view(video_driver) != "wayland";
+    if (other_display != 0 && supports_window_positioning) {
         SDL_Rect initial_usable {};
         SDL_Rect other_usable {};
         if (SDL_GetDisplayUsableBounds(initial_display, &initial_usable)

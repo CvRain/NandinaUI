@@ -14,6 +14,7 @@
 
 #include "design_system.hpp"
 
+#include "../foundation/composition.hpp"
 #include "../foundation/contrast.hpp"
 
 #include <array>
@@ -249,8 +250,18 @@ namespace nandina::theme
         [[nodiscard]] auto
         badge_outline(NanColor accent, NanColor fill, const NanColorScheme& palette) -> NanColor {
             constexpr float minimum = foundation::nan_contrast_aa_large_text;
-            if (foundation::nan_contrast_ratio(accent, fill) >= minimum
-                && foundation::nan_contrast_ratio(accent, palette.surface) >= minimum)
+            const auto resolved_fill = fill.alpha() < 1.0F && palette.surface.alpha() >= 1.0F
+                ? foundation::nan_composite_over(fill, palette.surface)
+                : fill;
+            const auto accent_over_fill = accent.alpha() < 1.0F && resolved_fill.alpha() >= 1.0F
+                ? foundation::nan_composite_over(accent, resolved_fill)
+                : accent;
+            const auto accent_over_surface =
+                accent.alpha() < 1.0F && palette.surface.alpha() >= 1.0F
+                ? foundation::nan_composite_over(accent, palette.surface)
+                : accent;
+            if (foundation::nan_contrast_ratio(accent_over_fill, resolved_fill) >= minimum
+                && foundation::nan_contrast_ratio(accent_over_surface, palette.surface) >= minimum)
             {
                 return accent;
             }
@@ -4388,9 +4399,7 @@ namespace nandina::theme
                             .treatment = BadgeTreatment::outlined,
                         },
                         BadgeRecipeRule {
-                            .container_fill = ThemeColor::token(ColorToken::secondary),
                             .container_border_width = ThemeScalar::token(ScalarToken::border_thin),
-                            .label_color = ThemeColor::token(ColorToken::secondary_foreground),
                             .treatment = BadgeTreatment::outlined,
                         },
                     },

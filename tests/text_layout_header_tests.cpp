@@ -285,3 +285,45 @@ TEST_CASE(
         CHECK(backend.layout(input).overflowed);
     }
 }
+
+TEST_CASE(
+    "Deterministic backend treats non-finite or negative wrap bounds as unbounded",
+    "[text][wrap][regression]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float neg_inf = -std::numeric_limits<float>::infinity();
+
+    // Non-finite max_height must not collapse wrap+ellipsis to 1 line.
+    for (const float mh: {nan, neg_inf}) {
+        const auto res = backend.layout({
+            .text = "line1\nline2\nline3",
+            .style =
+                {
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 0,
+                },
+            .constraints = {.max_width = 200.0F, .max_height = mh},
+        });
+        REQUIRE(res.lines.size() == 3);
+        CHECK_FALSE(res.overflowed);
+    }
+
+    // Non-finite or negative max_width must not wrap 1 grapheme per line or drop text.
+    for (const float mw: {nan, neg_inf, -10.0F}) {
+        const auto res = backend.layout({
+            .text = "hello world",
+            .style =
+                {
+                    .wrap = text::TextWrap::wrap,
+                    .overflow = text::TextOverflow::ellipsis,
+                    .max_lines = 1,
+                },
+            .constraints = {.max_width = mw},
+        });
+        REQUIRE(res.lines.size() == 1);
+        CHECK(res.lines.front().visible_text == "hello world");
+        CHECK_FALSE(res.overflowed);
+    }
+}

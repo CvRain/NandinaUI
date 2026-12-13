@@ -534,16 +534,16 @@ namespace nandina::app::detail
         // DXIL，失败回落 SPIR-V；macOS 用 Metal；Linux 用 Vulkan/SPIR-V），避免 Windows 强绑
         // Vulkan 触发跨屏缩放 `VK_ERROR_DEVICE_LOST` 或无 Vulkan ICD 时丢失 SDF。无窗口表面（如
         // dummy 驱动）上 `ClaimWindow` 失败则退回默认 2D 渲染器。
-#if defined(_WIN32)
+    #if defined(_WIN32)
         gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, nullptr);
         if (gpu_device_ == nullptr) {
             gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
         }
-#elif defined(__APPLE__)
-        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_METAL, false, nullptr);
-#else
+    #elif defined(__APPLE__)
+        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL, false, nullptr);
+    #else
         gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan");
-#endif
+    #endif
         if (gpu_device_ != nullptr) {
             if (SDL_ClaimWindowForGPUDevice(gpu_device_, window_)) {
                 gpu_swapchain_claimed_ = true;
@@ -855,6 +855,7 @@ namespace nandina::app::detail
             );
             return;
         }
+    #if defined(_WIN32)
         // Windows 跨屏 DPI 切换时，首次 `SDL_SetWindowSize` 可能在 `GetDpiForWindow` / 非客户区
         // 边框尚未同步前按旧 DPI 计算外框，导致客户区出现 ±(新旧边框差) 像素偏差（实测 100%↔200%
         // 偏差 ±10×32 px）。若同步后客户区未达目标，再补调一次即可按新 DPI 精确收敛。
@@ -863,6 +864,7 @@ namespace nandina::app::detail
         {
             (void)SDL_SetWindowSize(window_, width, height);
         }
+    #endif
     }
 
     void SdlPlatformWindow::ensure_window_visible() {

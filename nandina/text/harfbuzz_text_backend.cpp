@@ -1106,7 +1106,7 @@ namespace nandina::text
         const auto fits_lines = [&](std::size_t count) {
             return count == 1
                 || (wrapping && count <= max_lines
-                    && (!wrap_ellipsis
+                    && (!wrap_ellipsis || !std::isfinite(input.constraints.max_height)
                         || line_height * static_cast<float>(count)
                             <= input.constraints.max_height));
         };
@@ -1194,7 +1194,9 @@ namespace nandina::text
                && fits_lines(result.lines.size() + 1))
         {
             const auto newline = input.text.find('\n', offset);
-            auto paragraph = input.text.substr(offset, newline - offset);
+            const auto paragraph_len =
+                newline == std::string_view::npos ? std::string_view::npos : newline - offset;
+            auto paragraph = input.text.substr(offset, paragraph_len);
             if (newline != std::string_view::npos && paragraph.ends_with('\r')) {
                 paragraph.remove_suffix(1);
             }

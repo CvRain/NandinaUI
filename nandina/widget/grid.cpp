@@ -32,6 +32,11 @@ namespace nandina::widget
             return result;
         }
 
+        [[nodiscard]] auto effective_limit(const float value) -> float {
+            return std::isfinite(value) && value >= 0.0F ? value
+                                                         : std::numeric_limits<float>::infinity();
+        }
+
         [[nodiscard]] auto cell_constraints(
             const scene::NanControl& child,
             float min_width,
@@ -39,10 +44,13 @@ namespace nandina::widget
             float max_height
         ) -> foundation::NanLayoutConstraints {
             auto limits = child.layout_flex_policy().limits;
-            limits.max_width = std::min(max_width, limits.max_width);
-            limits.min_width = std::min(limits.max_width, std::max(min_width, limits.min_width));
-            limits.max_height = std::min(max_height, limits.max_height);
-            limits.min_height = std::min(limits.min_height, limits.max_height);
+            const float safe_max_w = effective_limit(max_width);
+            const float safe_max_h = effective_limit(max_height);
+            limits.max_width = std::min(safe_max_w, effective_limit(limits.max_width));
+            limits.min_width =
+                std::min(limits.max_width, std::max(0.0F, std::max(min_width, limits.min_width)));
+            limits.max_height = std::min(safe_max_h, effective_limit(limits.max_height));
+            limits.min_height = std::min(std::max(0.0F, limits.min_height), limits.max_height);
             return limits;
         }
 
@@ -143,6 +151,7 @@ namespace nandina::widget
 
     auto Grid::on_measure(const foundation::NanLayoutConstraints constraints)
         -> foundation::NanSize {
+        last_measure_max_height_ = effective_limit(constraints.max_height);
         const auto children = collect_controls(*this);
         if (children.empty()) {
             return constraints.constrain(foundation::NanSize::zero());
@@ -163,8 +172,9 @@ namespace nandina::widget
                 std::max(0.0F, constraints.max_width - total_column_gap) / count;
             float widest = 0.0F;
             for (const auto& child: children) {
-                const auto measured = child->measure_layout(
-                    cell_constraints(*child, 0.0F, cell_limit, constraints.max_height)
+                const auto measured = child->measure_layout_with_basis(
+                    cell_constraints(*child, 0.0F, cell_limit, last_measure_max_height_),
+                    foundation::NanSize(cell_limit, last_measure_max_height_)
                 );
                 widest = std::max(widest, measured.get_width());
             }
@@ -178,8 +188,9 @@ namespace nandina::widget
         std::vector<float> row_heights(static_cast<std::size_t>(row_count), 0.0F);
         for (int i = 0; i < total_children; ++i) {
             const auto& child = children[static_cast<std::size_t>(i)];
-            const auto measured = child->measure_layout(
-                cell_constraints(*child, cell_width, cell_width, constraints.max_height)
+            const auto measured = child->measure_layout_with_basis(
+                cell_constraints(*child, cell_width, cell_width, last_measure_max_height_),
+                foundation::NanSize(cell_width, last_measure_max_height_)
             );
             auto& height = row_heights[static_cast<std::size_t>(i / columns_)];
             height = std::max(height, measured.get_height());
@@ -208,19 +219,16 @@ namespace nandina::widget
         const float cell_width = available_width / static_cast<float>(columns_);
 
         // Measure to get row heights
+        const float height_basis = last_measure_max_height_;
+        const foundation::NanSize cell_basis(cell_width, height_basis);
         std::vector<float> row_heights(static_cast<std::size_t>(row_count), 0.0F);
         for (int i = 0; i < total_children; ++i) {
             const int row = i / columns_;
             auto& child = children[static_cast<std::size_t>(i)];
             // Keep the measure pass height bound: a content-sized grid may be
             // shorter than the basis used for its children's percentages.
-            const auto limits = cell_constraints(
-                *child,
-                cell_width,
-                cell_width,
-                child->last_layout_constraints().max_height
-            );
-            const auto measured = child->measure_layout(limits);
+            const auto limits = cell_constraints(*child, cell_width, cell_width, height_basis);
+            const auto measured = child->measure_layout_with_basis(limits, cell_basis);
             row_heights[static_cast<std::size_t>(row)] =
                 std::max(row_heights[static_cast<std::size_t>(row)], measured.get_height());
         }
@@ -242,9 +250,9 @@ namespace nandina::widget
                     && !std::holds_alternative<scene::LogicalLength>(height_spec)
                     && !std::holds_alternative<scene::PercentLength>(height_spec))
                 {
-                    auto limits = child->last_layout_constraints();
+                    auto limits = cell_constraints(*child, cell_width, cell_width, height_basis);
                     limits.min_height = std::min(row_height, limits.max_height);
-                    measured = child->measure_layout(limits);
+                    measured = child->measure_layout_with_basis(limits, cell_basis);
                 }
 
                 const float child_y =

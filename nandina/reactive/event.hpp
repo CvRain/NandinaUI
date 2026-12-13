@@ -68,9 +68,10 @@ namespace nandina::reactive
             std::weak_ptr<State> state = state_;
             Subscription token {[state, weak = std::weak_ptr(entry)] {
                 if (auto locked = state.lock()) {
-                    auto current = weak.lock();
-                    current->connected = false;
-                    std::erase(locked->handlers, current);
+                    if (auto current = weak.lock()) {
+                        current->connected = false;
+                        std::erase(locked->handlers, current);
+                    }
                 }
             }};
             token.owner_ = state;

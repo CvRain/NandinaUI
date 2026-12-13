@@ -60,8 +60,8 @@ namespace nandina::app::detail
         [[nodiscard]] auto query_windows_preferences() -> SystemPreferencesSnapshot {
             const auto percent = read_text_scale_percent();
             return {
-                .text_scale = percent.has_value() ? text_scale_from_percent(*percent)
-                                                  : std::nullopt,
+                .text_scale =
+                    percent.has_value() ? text_scale_from_percent(*percent) : std::nullopt,
                 .reduced_motion = read_reduced_motion(),
             };
         }
