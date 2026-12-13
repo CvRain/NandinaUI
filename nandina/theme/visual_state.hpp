@@ -182,6 +182,22 @@ namespace nandina::theme
         ellipsis,
     };
 
+    /// 静态徽章的语义色，默认 neutral 沿用 secondary。
+    enum class BadgeTone : std::uint8_t {
+        neutral,
+        primary,
+        danger,
+        success,
+        warning,
+        info,
+    };
+
+    /// filled 用底色表达语义，outlined 用描边表达语义。
+    enum class BadgeTreatment : std::uint8_t {
+        filled,
+        outlined,
+    };
+
     /** Button 交互状态。 */
     enum class ButtonVisualState : std::uint8_t {
         normal,

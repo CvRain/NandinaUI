@@ -812,7 +812,7 @@ namespace nandina::theme
         std::optional<ThemeScalar> thumb_transition_duration;
     };
 
-    /** Badge 规则：无选择器（纯展示），覆盖容器 / 文本 / 度量字段。 */
+    /** Badge 规则：未指定的选择器匹配任意值。 */
     using BadgeRecipeRule = struct BadgeRecipeRule {
         std::optional<ThemeColor> container_fill;
         std::optional<ThemeColor> container_border;
@@ -823,6 +823,8 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_height;
         std::optional<ThemeScalar> metrics_min_height;
         std::optional<ThemeScalar> metrics_padding_x;
+        std::optional<BadgeTone> tone;
+        std::optional<BadgeTreatment> treatment;
     };
 
     /** Card 规则：无选择器（纯容器），覆盖容器 / 阴影 / 度量字段。 */
@@ -2102,6 +2104,13 @@ namespace nandina::theme
 
     [[nodiscard]] auto resolve_badge(const DesignSystem& system, ColorAppearance appearance)
         -> ResolvedBadgeStyle;
+
+    [[nodiscard]] auto resolve_badge(
+        const DesignSystem& system,
+        ColorAppearance appearance,
+        BadgeTone tone,
+        BadgeTreatment treatment = BadgeTreatment::filled
+    ) -> ResolvedBadgeStyle;
 
     [[nodiscard]] auto resolve_card(const DesignSystem& system, ColorAppearance appearance)
         -> ResolvedCardStyle;

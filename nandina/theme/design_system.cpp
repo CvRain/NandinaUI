@@ -8,15 +8,18 @@
  *   3. 输出为片段组合的解析结果（ResolvedButtonStyle 等）。
  *
  * 遗留 NanStyle 规则经 ThemeManager::merge_style 转为配方规则，追加在配方书尾部，
- * 因此仍然生效（后匹配者胜）。tone / treatment / size / state 的语义全部来自
- * default_design_system() 的 base + rules。
+ * 因此仍然生效（后匹配者胜）。Badge 的非中性语义色对由 badge_accent 映射，
+ * 配方规则可覆盖各字段。
  */
 
 #include "design_system.hpp"
 
+#include "../foundation/contrast.hpp"
+
 #include <array>
 #include <cstddef>
 #include <mutex>
+#include <utility>
 
 namespace nandina::theme
 {
@@ -222,6 +225,40 @@ namespace nandina::theme
             scale_alpha(style.track.border, alpha);
             scale_alpha(style.thumb.fill, alpha);
             scale_alpha(style.label.color, alpha);
+        }
+
+        [[nodiscard]] auto badge_accent(const NanColorScheme& palette, BadgeTone tone)
+            -> std::pair<NanColor, NanColor> {
+            switch (tone) {
+                case BadgeTone::primary:
+                    return {palette.primary, palette.primary_foreground};
+                case BadgeTone::danger:
+                    return {palette.error, palette.error_foreground};
+                case BadgeTone::success:
+                    return {palette.success, palette.success_foreground};
+                case BadgeTone::warning:
+                    return {palette.warning, palette.warning_foreground};
+                case BadgeTone::info:
+                    return {palette.info, palette.info_foreground};
+                case BadgeTone::neutral:
+                    return {palette.secondary, palette.secondary_foreground};
+            }
+            std::unreachable();
+        }
+
+        [[nodiscard]] auto
+        badge_outline(NanColor accent, NanColor fill, const NanColorScheme& palette) -> NanColor {
+            constexpr float minimum = foundation::nan_contrast_aa_large_text;
+            if (foundation::nan_contrast_ratio(accent, fill) >= minimum
+                && foundation::nan_contrast_ratio(accent, palette.surface) >= minimum)
+            {
+                return accent;
+            }
+            // 只向中性文字色插值明度，避免绿色、黄色随中性色的色相旋转。
+            auto color = accent.oklch();
+            color.light =
+                foundation::nan_lerp(color.light, palette.secondary_foreground.oklch().light, 0.5F);
+            return NanColor::from(color);
         }
 
         /** BadgeRecipe → 解析后的片段组合（纯展示，无状态变换）。 */
@@ -1061,14 +1098,43 @@ namespace nandina::theme
         return style;
     }
 
-    /**
-     * 解析 Badge 配方（纯展示：base → 规则列表，后匹配者胜，无状态变换）。
-     */
     auto resolve_badge(const DesignSystem& system, const ColorAppearance appearance)
         -> ResolvedBadgeStyle {
+        return resolve_badge(system, appearance, BadgeTone::neutral, BadgeTreatment::filled);
+    }
+
+    /** 解析 Badge 配方：按序覆盖同时匹配语义色与处理方式的规则。 */
+    auto resolve_badge(
+        const DesignSystem& system,
+        const ColorAppearance appearance,
+        const BadgeTone tone,
+        const BadgeTreatment treatment
+    ) -> ResolvedBadgeStyle {
         auto style = resolve_recipe(system, appearance, system.components.badge.base);
+        const auto& palette = system.palette(appearance);
+        const bool semantic = tone != BadgeTone::neutral;
+        if (semantic && treatment == BadgeTreatment::filled) {
+            const auto [accent, label] = badge_accent(palette, tone);
+            style.container.fill = accent;
+            style.container.border = accent;
+            style.label.color = label;
+        }
+        bool use_default_outline = semantic && treatment == BadgeTreatment::outlined;
         for (const auto& rule: system.components.badge.rules) {
+            if ((rule.tone && *rule.tone != tone)
+                || (rule.treatment && *rule.treatment != treatment))
+            {
+                continue;
+            }
+            if (rule.container_border) {
+                use_default_outline = false;
+            }
             apply_rule(system, appearance, style, rule);
+        }
+        // 在家族底色确定后计算默认描边，保留主题和实例指定的边框色。
+        if (use_default_outline) {
+            style.container.border =
+                badge_outline(badge_accent(palette, tone).first, style.container.fill, palette);
         }
         return style;
     }
@@ -4315,7 +4381,19 @@ namespace nandina::theme
                 },
                 .badge = BadgeRecipes {
                     .base = default_badge_recipe(),
-                    .rules = {},
+                    .rules = {
+                        BadgeRecipeRule {
+                            .container_border = ThemeColor::token(ColorToken::border),
+                            .tone = BadgeTone::neutral,
+                            .treatment = BadgeTreatment::outlined,
+                        },
+                        BadgeRecipeRule {
+                            .container_fill = ThemeColor::token(ColorToken::secondary),
+                            .container_border_width = ThemeScalar::token(ScalarToken::border_thin),
+                            .label_color = ThemeColor::token(ColorToken::secondary_foreground),
+                            .treatment = BadgeTreatment::outlined,
+                        },
+                    },
                 },
                 .card = CardRecipes {
                     .base = default_card_recipe(),

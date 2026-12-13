@@ -18,6 +18,15 @@
 
 ## 2. 三档分类
 
+2026-12-13 Badge 语义变体（PR #25，原调用和指定类型的函数指针兼容，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `theme/visual_state.hpp`、`theme/design_system.hpp` 新增 `BadgeTone`、`BadgeTreatment`。
+  `BadgeRecipeRule` 末尾追加可选选择器 `tone`、`treatment`，保留原位置聚合初始化。
+  `resolve_badge` 保留两参数签名和默认外观，新增接受 `tone`、`treatment`（默认 `filled`）的重载。
+  原类型的函数指针可直接赋值。用 `auto` 取重载函数地址时需显式指定签名。
+- public `widget/badge.hpp`、`widget/authoring.hpp` 增量提供 `set_tone()` / `tone()`、
+  `set_treatment()` / `treatment()` 与对应的 NodeBuilder 简写。规则与颜色映射见[设计令牌](design_tokens.md#badge-语义变体)。
+
 2026-12-13 输入用途、复选框多行标签与头像多词缩写（PR #24，源码兼容的公开 API 增量，无新增头文件，维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - `TextArea::set_input_purpose(scene::TextInputPurpose)` / `input_purpose()` 读写内嵌编辑器的用途，默认 `text`。

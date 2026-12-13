@@ -294,6 +294,76 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "badge variants retain readable text and surface separation",
+    "[theme][palette][contrast][badge]"
+) {
+    using theme::BadgeTone;
+    using theme::BadgeTreatment;
+    const auto check = [](std::string_view family, const theme::DesignSystem& design) {
+        for (auto appearance: {theme::ColorAppearance::light, theme::ColorAppearance::dark}) {
+            const auto& p = design.palette(appearance);
+            CAPTURE(family, appearance);
+            // 保留旧默认配方，包括 Butter 纸卡细边。旧 secondary 的分离度门槛见上例。
+            const auto original = theme::resolve_badge(design, appearance);
+            CHECK(original.container.fill == p.secondary);
+            CHECK(original.label.color == p.secondary_foreground);
+            CHECK(original.container.border_width == (family == "butter" ? 1.0F : 0.0F));
+            CHECK(
+                original.container.border
+                == (family == "butter" ? p.border : p.secondary.with_alpha(0.0F))
+            );
+            CHECK(
+                contrast_of(original.label.color, original.container.fill)
+                >= foundation::nan_contrast_aa_text
+            );
+
+            const auto danger = theme::resolve_badge(design, appearance, BadgeTone::danger);
+            const auto outline = theme::resolve_badge(
+                design,
+                appearance,
+                BadgeTone::danger,
+                BadgeTreatment::outlined
+            );
+            CHECK(outline.container.border.oklch().hue == p.error.oklch().hue);
+            CHECK(outline.container.border_width == design.tokens.border.thin);
+            if (family == "fluent") {
+                CHECK(danger.container.fill == p.error.mix(p.warning, 0.12F));
+                CHECK(outline.container.fill == p.secondary.mix(p.secondary_foreground, 0.05F));
+            }
+
+            const auto check_variant = [&](BadgeTone tone, BadgeTreatment treatment) {
+                CAPTURE(tone, treatment);
+                const auto style = theme::resolve_badge(design, appearance, tone, treatment);
+                const auto fill = composite_over(style.container.fill, p.surface);
+                CHECK(contrast_of(style.label.color, fill) >= foundation::nan_contrast_aa_text);
+                CHECK(foundation::nan_contrast_ratio(fill, p.surface) >= 1.25F);
+                if (treatment == BadgeTreatment::outlined && tone != BadgeTone::neutral) {
+                    constexpr auto minimum = foundation::nan_contrast_aa_large_text;
+                    CHECK(style.container.border_width > 0.0F);
+                    CHECK(contrast_of(style.container.border, fill) >= minimum);
+                    CHECK(contrast_of(style.container.border, p.surface) >= minimum);
+                }
+            };
+            check_variant(BadgeTone::neutral, BadgeTreatment::outlined);
+            for (auto tone:
+                 {BadgeTone::primary,
+                  BadgeTone::danger,
+                  BadgeTone::success,
+                  BadgeTone::warning,
+                  BadgeTone::info})
+            {
+                check_variant(tone, BadgeTreatment::filled);
+                check_variant(tone, BadgeTreatment::outlined);
+            }
+        }
+    };
+    check("default", theme::default_design_system());
+    for (const auto& family: theme::default_theme_families()) {
+        check(family.name, theme::build_family_design_system(family));
+    }
+}
+
+TEST_CASE(
     "default and built-in theme families pass the contrast diagnostics profile",
     "[theme][palette][contrast]"
 ) {
