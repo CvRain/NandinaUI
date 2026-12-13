@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-13 Foundation 边界修复（公开签名、默认值和头文件总数不变，非法动效输入的校验收紧）：
+
+- `utf8` 在有效码点内部按所在码点定位，畸形字节各占一个边界。`parse_json` 将数字溢出和原始 NUL 作为解析错误返回，保留转义的 `\u0000`。
+- `NanRect` 仅在双方有正面积且重叠时返回交集，退化矩形可绕锚点缩放。`NanPoint` 归一化避免平方溢出或下溢。`NanTransform2D` 求逆保留倒数可表示的微小缩放，零缩放轴仍返回零。
+- `NanColor` 将舍入到 360° 的色相归零，扩大极端 OKLab 分量转 sRGB 时的中间计算范围，色度超出浮点范围时保留色相并饱和到最大有限值。
+- 算术 `Tween` 插值避免端点相减溢出。`Spring` 位置和目标、`Keyframes` 时间必须有限，误用抛出 `std::invalid_argument`。属性重设目标与结束语义见[节点表现契约](node_presentation.md)。
+
 2026-12-12 1.0 前开发者体验收口（无新增头文件，头文件分类维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/{button,checkbox,switch,toggle,badge,chip,radio_button,slider}.hpp` 与 `widget/builtin_component_traits.hpp`：

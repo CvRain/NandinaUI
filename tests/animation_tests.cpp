@@ -2139,3 +2139,101 @@ TEST_CASE(
     tree.advance_animations(1.0F);
     REQUIRE(*radius_now() == Catch::Approx(base).margin(0.01F));
 }
+
+TEST_CASE("Arithmetic tweens stay between finite endpoints", "[animation][tween][regression]") {
+    motion::Tween<unsigned> descending;
+    descending.start(10U, 2U, 1.0F);
+    CHECK(descending.tick(0.5F) == 6U);
+
+    motion::Tween<float> wide;
+    const auto high = std::numeric_limits<float>::max();
+    wide.start(-high, high, 1.0F);
+    CHECK(wide.tick(0.5F) == 0.0F);
+}
+
+TEST_CASE(
+    "Spring rejects nonfinite positions before changing state",
+    "[animation][spring][regression]"
+) {
+    motion::Spring<float> spring(3.0F);
+    const float inf = std::numeric_limits<float>::infinity();
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    CHECK_THROWS_AS(motion::Spring<float>(nan), std::invalid_argument);
+    CHECK_THROWS_AS(spring.start(inf, 1.0F, {}), std::invalid_argument);
+    CHECK_THROWS_AS(spring.start(0.0F, nan, {}), std::invalid_argument);
+    CHECK_THROWS_AS(spring.set_target(inf), std::invalid_argument);
+    CHECK(spring.is_finished());
+    CHECK(spring.value() == 3.0F);
+
+    motion::AnimatedProperty<float> property(2.0F);
+    property.set_spring({});
+    property.set_target(5.0F);
+    CHECK_THROWS_AS(property.set_target(nan), std::invalid_argument);
+    CHECK(property.target() == 5.0F);
+    property.finish();
+    CHECK(property.value() == 5.0F);
+}
+
+TEST_CASE(
+    "Spring properties keep velocity on retarget",
+    "[animation][property][spring][regression]"
+) {
+    const motion::SpringSpec spec(100.0F, 20.0F);
+    motion::AnimatedProperty<float> property(0.0F);
+    property.set_spring(spec);
+    property.set_target(10.0F);
+    motion::Spring<float> reference;
+    reference.start(0.0F, 10.0F, spec);
+    REQUIRE(property.tick(0.1F) == reference.tick(0.1F));
+    property.set_target(20.0F);
+    reference.set_target(20.0F);
+    CHECK(property.tick(0.1F) == Catch::Approx(reference.tick(0.1F)));
+}
+
+TEST_CASE(
+    "Repeating the keyframe target preserves playback",
+    "[animation][property][keyframes][regression]"
+) {
+    motion::AnimatedProperty<float> property(0.0F);
+    property.set_keyframes({{0, 0}, {1, 10}});
+    REQUIRE(property.tick(0.5F) == 5.0F);
+    property.set_target(10.0F);
+    CHECK(property.value() == 5.0F);
+    CHECK(property.is_animating());
+    property.finish();
+    CHECK(property.value() == property.target());
+    CHECK_FALSE(property.is_animating());
+}
+
+TEST_CASE(
+    "Rejected keyframes preserve the current transition",
+    "[animation][property][keyframes][regression]"
+) {
+    motion::AnimatedProperty<float> property(2.0F);
+    property.set_behavior(motion::Behavior<float>(1.0F));
+    property.set_target(8.0F);
+    REQUIRE_THROWS_AS(property.set_keyframes({}), std::invalid_argument);
+    CHECK_FALSE(property.keyframes());
+    CHECK(property.is_animating());
+    CHECK(property.tick(0.5F) == 5.0F);
+}
+
+TEST_CASE("Keyframe timelines require finite end times", "[animation][keyframes][regression]") {
+    motion::Keyframes<float> frames;
+    CHECK_THROWS_AS(
+        frames.start({{0, 0}, {std::numeric_limits<float>::infinity(), 1}}),
+        std::invalid_argument
+    );
+}
+
+TEST_CASE("Idle keyframes expose their initial target", "[animation][keyframes][regression]") {
+    motion::Keyframes<float> frames;
+    CHECK(frames.target() == frames.value());
+}
+
+TEST_CASE("Finishing idle keyframes is idempotent", "[animation][keyframes][regression]") {
+    motion::Keyframes<float> frames;
+    frames.finish();
+    CHECK(frames.is_finished());
+    CHECK(frames.value() == 0.0F);
+}

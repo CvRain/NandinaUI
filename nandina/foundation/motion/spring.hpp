@@ -80,9 +80,11 @@ namespace nandina::motion
     public:
         Spring() = default;
 
-        explicit Spring(const T value): position_(value), target_(value) {}
+        explicit Spring(const T value): position_(checked_position(value)), target_(value) {}
 
         void start(const T from, const T to, const SpringSpec spec) {
+            checked_position(from);
+            checked_position(to);
             position_ = from;
             velocity_ = T {};
             target_ = to;
@@ -92,7 +94,7 @@ namespace nandina::motion
 
         /// 中途换目标：保留当前位置与速度，仅改变目标（连续 retarget）。
         void set_target(const T to) {
-            target_ = to;
+            target_ = checked_position(to);
             finished_ = false;
         }
 
@@ -167,6 +169,13 @@ namespace nandina::motion
         }
 
     private:
+        static auto checked_position(T value) -> T {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("spring position must be finite");
+            }
+            return value;
+        }
+
         static constexpr float settle_epsilon_ = 0.001F;
         static constexpr float velocity_epsilon_ = 0.001F;
 
