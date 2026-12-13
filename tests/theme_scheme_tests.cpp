@@ -935,3 +935,78 @@ TEST_CASE(
     CHECK_FALSE(theme::describe(result.error()).empty());
     CHECK(manager.catalog().version() == version);
 }
+
+TEST_CASE(
+    "style imports isolate pending edits until a successful apply",
+    "[theme][scheme][import][regression]"
+) {
+    theme::ThemeManager manager;
+    auto doc = theme::parse_style_document("[[styles.button]]\nradius = 12");
+    REQUIRE(doc);
+    REQUIRE(doc->apply(manager));
+    const auto applied_radius = [&] {
+        const auto button = theme::resolve_button(
+            manager.design_system(),
+            manager.appearance(),
+            theme::ButtonTone::primary,
+            theme::ButtonTreatment::filled,
+            theme::ButtonSize::medium,
+            theme::ButtonVisualState::normal
+        );
+        return button.container.radius;
+    };
+    REQUIRE(applied_radius() == 12.0F);
+    doc->style->add_button_rule({.radius = theme::ThemeScalar::literal(27.0F)});
+    SECTION("a rejected import cannot leak edits through a later snapshot rebuild") {
+        doc->active_theme = "missing";
+        REQUIRE_FALSE(doc->apply(manager));
+        manager.set_text_scaling(1.25F);
+        CHECK(applied_radius() == 12.0F);
+    }
+    SECTION("reapplying a modified rules-only document publishes its new rules") {
+        const auto revision = manager.revision();
+        REQUIRE(doc->apply(manager));
+        CHECK(manager.revision() == revision + 1);
+        CHECK(applied_radius() == 27.0F);
+    }
+}
+
+TEST_CASE("family member errors identify the input slot", "[theme][scheme][import][regression]") {
+    const auto doc =
+        theme::parse_style_document("[theme_families.pair]\nlight='default'\ndark='missing'");
+    REQUIRE(doc);
+    theme::ThemeManager manager;
+    const auto result = doc->apply(manager);
+    REQUIRE_FALSE(result);
+    CHECK(result.error().contains("theme_families.pair.dark"));
+}
+
+TEST_CASE(
+    "style import errors identify aliases and selection keys",
+    "[theme][scheme][import][regression]"
+) {
+    const auto check_error = [](const std::string& source, const std::string& path) {
+        CAPTURE(path);
+        const auto doc = theme::parse_style_document(source);
+        REQUIRE(doc);
+        theme::ThemeManager manager;
+        const auto result = doc->apply(manager);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().contains(path));
+    };
+    check_error("active_theme = 'missing'", "active_theme");
+    check_error("active_family = 'missing'", "active_family");
+    const std::string alias(128, 'a');
+    check_error("[themes." + alias + "]", "themes." + alias);
+    check_error(
+        "[theme_families." + alias + "]\nlight='default'\ndark='default'",
+        "theme_families." + alias
+    );
+    // Both aliases fit individually, but their combined member ID exceeds the limit.
+    const std::string name(60, 'b');
+    check_error(
+        "[themes." + name + "]\n[theme_families." + name + "]\nlight='" + name
+            + "'\ndark='default'",
+        "theme_families." + name + ".light"
+    );
+}
