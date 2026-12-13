@@ -74,16 +74,18 @@ namespace nandina::widget
         if (disabled()) {
             return;
         }
+        const auto self = weak_from_this().lock();
+        const auto group = group_;
         const bool previous = checked_;
-        if (group_) {
-            group_->select(this);
+        if (group) {
+            group->select(this);
         }
         else if (!checked_) {
             set_checked(true);
         }
         if (checked_ && !previous) {
-            if (on_change_) {
-                on_change_(true);
+            if (auto callback = on_change_) {
+                callback(true);
             }
             checked_changed_.emit(true);
         }
@@ -201,16 +203,32 @@ namespace nandina::widget
         if (disabled()) {
             return primitives::Pressable::on_input(event);
         }
-        if (event.type() == scene::EventType::key && group_) {
-            auto& key = static_cast<scene::KeyEvent&>(event);
-            // 方向键 / Home / End / PageUp / PageDown 统一交给 RadioGroup 的共享漫游入口；
-            // 非导航键返回 false，继续走 Pressable（Enter / Space 激活）。
-            if (key.is_press_or_repeat() && group_->handle_key(this, key)) {
-                event.accept();
-                return true;
+        if (const auto group = group_; group != nullptr) {
+            if (event.type() == scene::EventType::key) {
+                auto& key = static_cast<scene::KeyEvent&>(event);
+                // 方向键 / Home / End / PageUp / PageDown 统一交给 RadioGroup 的共享漫游入口；
+                // 非导航键返回 false，继续走 Pressable（Enter / Space 激活）。
+                if (key.is_press_or_repeat() && group->handle_key(this, key)) {
+                    event.accept();
+                    return true;
+                }
+            }
+            else if (event.type() == scene::EventType::text_input) {
+                if (group->handle_text(this, static_cast<scene::TextInputEvent&>(event))) {
+                    event.accept();
+                    return true;
+                }
             }
         }
         return primitives::Pressable::on_input(event);
+    }
+
+    void RadioButton::on_process(const float dt) {
+        // 组不是场景节点，没有自己的 dt 来源。焦点在场景树里是排他的，因此由持焦点的
+        // 成员代为推进组的 typeahead 时钟，每帧恰好一次。
+        if (group_ && focused()) {
+            group_->advance_time(dt);
+        }
     }
 
     void RadioButton::on_draw(render::DrawContext& context) {

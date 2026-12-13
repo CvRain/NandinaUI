@@ -56,14 +56,16 @@ namespace nandina::widget
             const RowId id,
             const ItemState state
         ) -> ItemHost::ItemRequest {
-            const bool view_focused =
-                view.get_tree() != nullptr && view.get_tree()->focused_node() == &view;
+            const bool view_disabled = view.disabled();
+            const bool view_focused = !view_disabled && view.get_tree() != nullptr
+                && view.get_tree()->focused_node() == &view;
             std::weak_ptr<scene::NanNode> weak_view = view.weak_from_this();
             ItemHost::ItemSemantics semantics {
                 .role = semantics::Role::list_item,
                 .selected = state.selected,
                 .focused = view_focused && state.current,
-                .actions = semantics::Action::activate,
+                .disabled = view_disabled,
+                .actions = view_disabled ? semantics::Action::none : semantics::Action::activate,
                 .collection = semantics::CollectionInfo::from_index(row, model.row_count()),
                 .on_action = [weak_view = std::move(weak_view),
                               id](const semantics::ActionRequest& request) -> bool {
@@ -75,7 +77,7 @@ namespace nandina::widget
                         return false;
                     }
                     auto* list = static_cast<ListView*>(owner.get());
-                    if (!list->display_row_for(id).has_value()) {
+                    if (list->disabled() || !list->display_row_for(id).has_value()) {
                         return false;
                     }
                     if (auto* tree = list->get_tree()) {
@@ -342,6 +344,25 @@ namespace nandina::widget
         }
     }
 
+    void ListView::set_disabled(const bool disabled) {
+        if (disabled_ == disabled) {
+            return;
+        }
+        disabled_ = disabled;
+        if (disabled_) {
+            hovered_row_.reset();
+            if (auto* tree = get_tree(); tree != nullptr && tree->focused_node() == this) {
+                tree->set_focus(nullptr);
+            }
+        }
+        mark_dirty(scene::DirtyFlags::semantics);
+        refresh_item_states();
+    }
+
+    auto ListView::disabled() const noexcept -> bool {
+        return disabled_;
+    }
+
     auto ListView::has_pending_notifications() const noexcept -> bool {
         return pending_reset_ || !pending_ranges_.empty() || pending_scheduled_
             || pending_window_sync_;
@@ -442,6 +463,7 @@ namespace nandina::widget
         pending_window_sync_ = false;
         ordered_rows_.clear();
         row_index_.clear();
+        hovered_row_.reset();
         if (model_ == nullptr) {
             visible_first_ = 0;
             visible_end_ = 0;
@@ -506,10 +528,69 @@ namespace nandina::widget
         return ItemState {
             .selected = selection_.contains(row),
             .current = current_row_.has_value() && *current_row_ == row,
-            .hovered = false,
-            .enabled = true,
+            .hovered = !disabled_ && hovered_row_.has_value() && *hovered_row_ == row,
+            .enabled = !disabled_,
             .theme_revision = ui_.theme_manager().revision(),
         };
+    }
+
+    void ListView::set_hovered_row(std::optional<RowId> row) {
+        if (disabled_) {
+            row.reset();
+        }
+        if (hovered_row_ == row) {
+            return;
+        }
+        const auto previous = hovered_row_;
+        hovered_row_ = row;
+        refresh_hovered_rows(previous, hovered_row_);
+    }
+
+    void ListView::refresh_hovered_rows(
+        const std::optional<RowId> previous,
+        const std::optional<RowId> current
+    ) {
+        if (model_ == nullptr || delegate_ == nullptr || pending_reset_ || visible_window_empty()) {
+            return;
+        }
+        const std::size_t end = std::min(visible_end_, model_->row_count());
+        std::vector<ItemHost::ItemRequest> requests;
+        requests.reserve(2);
+        const auto append = [&](const std::optional<RowId> candidate) {
+            if (!candidate.has_value()) {
+                return;
+            }
+            const auto found = row_index_.find(*candidate);
+            if (found == row_index_.end() || found->second < visible_first_ || found->second >= end)
+            {
+                return;
+            }
+            requests.push_back(make_request(
+                *this,
+                *model_,
+                delegate_,
+                found->second,
+                *candidate,
+                item_state_for(*candidate)
+            ));
+        };
+        append(previous);
+        append(current);
+        if (!requests.empty()) {
+            host_->update_items(requests);
+        }
+    }
+
+    void ListView::clear_hover_if_outside_window() {
+        if (!hovered_row_.has_value()) {
+            return;
+        }
+        const auto found = row_index_.find(*hovered_row_);
+        if (found == row_index_.end() || found->second < visible_first_
+            || found->second >= visible_end_)
+        {
+            hovered_row_.reset();
+        }
     }
 
     void ListView::refresh_item_states() {
@@ -534,7 +615,7 @@ namespace nandina::widget
     }
 
     auto ListView::row_at(const foundation::NanPoint local) const -> std::optional<RowId> {
-        if (model_ == nullptr) {
+        if (model_ == nullptr || !(local.get_x() >= 0.0F && local.get_x() <= width())) {
             return std::nullopt;
         }
         const auto row = make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
@@ -664,6 +745,7 @@ namespace nandina::widget
         const auto window = math.visible_window(scroll_offset_);
         visible_first_ = window.first;
         visible_end_ = window.end;
+        clear_hover_if_outside_window();
         materialize_rows();
         window_position();
         mark_layout_dirty();
@@ -765,15 +847,21 @@ namespace nandina::widget
     // ─── 布局 / 输入 / 生命周期 ─────────────────────────────────────────────
 
     auto ListView::is_focusable() const -> bool {
-        return true;
+        return !disabled_;
     }
 
     auto ListView::semantics_properties() const -> semantics::Properties {
-        const bool focused_now = get_tree() != nullptr && get_tree()->focused_node() == this;
+        const bool focused_now =
+            !disabled_ && get_tree() != nullptr && get_tree()->focused_node() == this;
         return {
             .role = semantics::Role::list,
-            .state = {.focusable = true, .focused = focused_now},
-            .actions = semantics::Action::focus,
+            .state =
+                {
+                    .focusable = !disabled_,
+                    .focused = focused_now,
+                    .disabled = disabled_,
+                },
+            .actions = disabled_ ? semantics::Action::none : semantics::Action::focus,
         };
     }
 
@@ -839,6 +927,18 @@ namespace nandina::widget
             refresh_item_states();
             return false;
         }
+        if (event.type() == scene::EventType::mouse_leave) {
+            set_hovered_row(std::nullopt);
+            return false;
+        }
+        if (disabled_) {
+            return false;
+        }
+        if (event.type() == scene::EventType::mouse_move) {
+            auto& mouse = static_cast<scene::MouseMoveEvent&>(event);
+            set_hovered_row(row_at(to_local(mouse.screen_pos())));
+            return false;
+        }
         if (event.type() == scene::EventType::mouse_button) {
             auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
             if (mouse.button() != scene::MouseButtonEvent::Button::left || !mouse.is_pressed()) {
@@ -879,6 +979,7 @@ namespace nandina::widget
             if (scroll_offset_ == before) {
                 return false;
             }
+            set_hovered_row(row_at(to_local(wheel.screen_pos())));
             event.accept();
             return true;
         }
@@ -909,6 +1010,7 @@ namespace nandina::widget
         pending_reset_ = false;
         pending_ranges_.clear();
         pending_window_sync_ = false;
+        hovered_row_.reset();
         if (host_) {
             host_->release_scopes();
         }

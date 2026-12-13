@@ -68,6 +68,7 @@ namespace nandina::widget
         void on_theme_changed(const theme::ThemeManager& manager) override;
 
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_process(float dt) override;
         auto on_draw(render::DrawContext& context) -> void override;
 
     protected:

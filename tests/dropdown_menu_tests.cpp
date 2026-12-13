@@ -1449,3 +1449,232 @@ TEST_CASE(
     REQUIRE(header_node != nullptr);
     REQUIRE(header_node->position().get_y() >= 0.0F);
 }
+
+TEST_CASE(
+    "dropdown menu submenu safe-polygon defers diagonal crossing and commits on exit or timeout",
+    "[dropdown-menu][submenu][pointer][safe-polygon]"
+) {
+    auto sub_a = item("sub-a", "Export", widget::MenuItemKind::submenu);
+    sub_a.children = {
+        item("pdf", "PDF Document"),
+        item("png", "PNG Image"),
+        item("svg", "SVG Vector"),
+        item("webp", "WebP Image"),
+    };
+    auto sub_b = item("sub-b", "Share", widget::MenuItemKind::submenu);
+    sub_b.children = {item("link", "Copy Link")};
+
+    MenuHarness harness(
+        {
+            item("open", "Open"),
+            std::move(sub_a),
+            item("rename", "Rename"),
+            std::move(sub_b),
+            item("sep", "", widget::MenuItemKind::separator),
+        },
+        foundation::NanPoint(20.0F, 40.0F)
+    );
+    harness.viewport = foundation::NanSize(720.0F, 420.0F);
+    auto* parent_surface = harness.open_and_layout();
+    REQUIRE(parent_surface != nullptr);
+
+    auto* sub_a_row = parent_surface->get_child(1)->as_control();
+    auto* rename_row = parent_surface->get_child(2)->as_control();
+    auto* sub_b_row = parent_surface->get_child(3)->as_control();
+    REQUIRE(sub_a_row != nullptr);
+    REQUIRE(rename_row != nullptr);
+    REQUIRE(sub_b_row != nullptr);
+
+    // 1. Hovering a submenu row opens it immediately.
+    const auto sub_a_bounds = sub_a_row->global_bounds();
+    const auto origin = foundation::NanPoint(
+        sub_a_bounds.get_left() + sub_a_bounds.get_width() * 0.25F,
+        sub_a_bounds.get_center().get_y()
+    );
+    harness.tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(origin, foundation::NanPoint(1.0F, 0.0F))
+    );
+    harness.layout();
+    REQUIRE(harness.host->overlay_count() == 2);
+    auto* sub_panel = harness.panel(1);
+    auto* sub_surface = harness.surface(1);
+    REQUIRE(sub_panel != nullptr);
+    REQUIRE(sub_surface != nullptr);
+    REQUIRE(sub_panel->global_bounds().get_left() > origin.get_x());
+
+    // 2. Diagonal move across "Rename" toward the open submenu stays inside the safe triangle:
+    //    submenu remains open during the grace window.
+    const auto rename_bounds = rename_row->global_bounds();
+    const auto diagonal =
+        foundation::NanPoint(sub_a_bounds.get_right() - 10.0F, rename_bounds.get_center().get_y());
+    harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(diagonal, diagonal - origin));
+    harness.tree.process(0.10F);
+    CHECK(harness.host->overlay_count() == 2);
+    CHECK(harness.menu->active_index() == 1);
+
+    SECTION("resting on a separator cancels the previous pending row") {
+        const auto separator =
+            parent_surface->get_child(4)->as_control()->global_bounds().get_center();
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(separator, separator - diagonal));
+        harness.tree.process(0.5F);
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 2);
+        CHECK(harness.menu->active_index() == 1);
+    }
+    SECTION("keyboard navigation supersedes pointer intent") {
+        harness.tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::down, scene::KeyEvent::Action::press)
+        );
+        harness.tree.process(0.5F);
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 2);
+        CHECK(harness.menu->active_index() == 1);
+    }
+    SECTION("pointer navigation") {
+        // 3. Entering the submenu cancels the pending close; further ticks keep the submenu open.
+        const auto sub_item_center =
+            sub_surface->get_child(2)->as_control()->global_bounds().get_center();
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(sub_item_center, sub_item_center - diagonal)
+        );
+        harness.tree.process(0.50F);
+        CHECK(harness.host->overlay_count() == 2);
+
+        // 4. Return to Export, cross diagonally into Rename, then stop: grace timeout commits close.
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(origin, origin - sub_item_center));
+        harness.layout();
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(diagonal, diagonal - origin));
+        harness.tree.process(0.10F);
+        CHECK(harness.host->overlay_count() == 2);
+        harness.tree.process(0.25F);
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 1);
+        CHECK(harness.menu->active_index() == 2);
+
+        // 5. Re-open Export, then move straight vertically down to Rename (outside triangle):
+        //    closes immediately without waiting for timeout.
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(origin, foundation::NanPoint(0.0F, -1.0F))
+        );
+        harness.layout();
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        const auto straight_down =
+            foundation::NanPoint(origin.get_x(), rename_bounds.get_center().get_y());
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(straight_down, straight_down - origin)
+        );
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 1);
+        CHECK(harness.menu->active_index() == 2);
+
+        // 5b. Re-open Export, cross diagonally into Rename, then backtrack away from submenu:
+        //     reversing direction cancels safe-polygon protection immediately.
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(origin, origin - straight_down));
+        harness.layout();
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(diagonal, diagonal - origin));
+        CHECK(harness.host->overlay_count() == 2);
+        const auto backtrack =
+            foundation::NanPoint(diagonal.get_x() - 24.0F, rename_bounds.get_center().get_y());
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(backtrack, backtrack - diagonal));
+        harness.layout();
+        CHECK(harness.host->overlay_count() == 1);
+        CHECK(harness.menu->active_index() == 2);
+
+        // 6. Re-open Export, cross diagonally into Share (inside triangle), then wait for timeout:
+        //    switches cleanly to Share's submenu.
+        harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(origin, origin - straight_down));
+        harness.layout();
+        REQUIRE(harness.host->overlay_count() == 2);
+
+        const auto sub_b_bounds = sub_b_row->global_bounds();
+        const auto diagonal_to_b = foundation::NanPoint(
+            sub_b_bounds.get_right() - 8.0F,
+            sub_b_bounds.get_center().get_y()
+        );
+        harness.tree.dispatch_mouse_move(
+            scene::MouseMoveEvent(diagonal_to_b, diagonal_to_b - origin)
+        );
+        harness.tree.process(0.10F);
+        CHECK(harness.menu->active_index() == 1);
+        CHECK(harness.host->overlay_count() == 2);
+        harness.tree.process(0.25F);
+        harness.layout();
+        CHECK(harness.menu->active_index() == 3);
+        REQUIRE(harness.host->overlay_count() == 2);
+        auto* switched_surface = harness.surface(1);
+        REQUIRE(switched_surface != nullptr);
+        CHECK(switched_surface->child_count() == 1);
+    }
+}
+
+TEST_CASE(
+    "dropdown menu submenu safe-polygon supports left-flipped submenus and immediate clicks",
+    "[dropdown-menu][submenu][pointer][safe-polygon]"
+) {
+    auto sub = item("sub", "More", widget::MenuItemKind::submenu);
+    sub.children = {
+        item("one", "First Option"),
+        item("two", "Second Option"),
+        item("three", "Third Option"),
+        item("four", "Fourth Option"),
+    };
+
+    // Place trigger near the right viewport edge so the submenu flips to the left side.
+    MenuHarness harness(
+        {
+            std::move(sub),
+            item("below", "Below Item"),
+        },
+        foundation::NanPoint(540.0F, 40.0F)
+    );
+    harness.viewport = foundation::NanSize(620.0F, 400.0F);
+    std::vector<std::string> selected;
+    harness.menu->set_on_select([&](const std::string_view id) { selected.emplace_back(id); });
+    auto* parent_surface = harness.open_and_layout();
+    REQUIRE(parent_surface != nullptr);
+
+    auto* sub_row = parent_surface->get_child(0)->as_control();
+    auto* below_row = parent_surface->get_child(1)->as_control();
+    REQUIRE(sub_row != nullptr);
+    REQUIRE(below_row != nullptr);
+
+    const auto sub_bounds = sub_row->global_bounds();
+    const auto origin = foundation::NanPoint(
+        sub_bounds.get_right() - sub_bounds.get_width() * 0.25F,
+        sub_bounds.get_center().get_y()
+    );
+    harness.tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(origin, foundation::NanPoint(-1.0F, 0.0F))
+    );
+    harness.layout();
+    REQUIRE(harness.host->overlay_count() == 2);
+    auto* sub_panel = harness.panel(1);
+    REQUIRE(sub_panel != nullptr);
+    REQUIRE(sub_panel->global_bounds().get_right() < origin.get_x());
+
+    // Diagonal move toward left-side submenu across "Below Item" stays protected.
+    const auto below_bounds = below_row->global_bounds();
+    const auto diagonal_left =
+        foundation::NanPoint(sub_bounds.get_left() + 8.0F, below_bounds.get_center().get_y());
+    harness.tree.dispatch_mouse_move(scene::MouseMoveEvent(diagonal_left, diagonal_left - origin));
+    harness.tree.process(0.10F);
+    CHECK(harness.host->overlay_count() == 2);
+    CHECK(harness.menu->active_index() == 0);
+
+    // Clicking "Below Item" while inside the safe triangle activates immediately without waiting.
+    harness.tree.dispatch_mouse_button(
+        scene::MouseButtonEvent(
+            scene::MouseButtonEvent::Button::left,
+            scene::MouseButtonEvent::Action::press,
+            diagonal_left
+        )
+    );
+    CHECK(selected == std::vector<std::string> {"below"});
+    CHECK_FALSE(harness.menu->is_open());
+    CHECK(harness.host->overlay_count() == 0);
+}
