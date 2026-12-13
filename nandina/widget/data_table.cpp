@@ -486,8 +486,8 @@ namespace nandina::widget
         add_child(header_);
         add_child(host_);
         sort_callback_sub_ = sort_requested_.subscribe([this](const SortRequest& request) {
-            if (user_sort_callback_) {
-                user_sort_callback_(request);
+            if (auto callback = user_sort_callback_) {
+                callback(request);
             }
         });
         selection_sub_ = selection_.changed().subscribe([this] {
@@ -714,11 +714,11 @@ namespace nandina::widget
     }
 
     void DataTable::on_model_data_changed(const RowRange range) {
-        if (!traversal_phase()) {
-            apply_data_changes({range});
+        if (pending_reset_) {
             return;
         }
-        if (pending_reset_) {
+        if (!traversal_phase()) {
+            apply_data_changes({range});
             return;
         }
         merge_range(pending_ranges_, range);
@@ -791,7 +791,7 @@ namespace nandina::widget
                 display_order_.resize(model_->row_count());
                 std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
             }
-            sync_derived();
+            sync_derived(true);
             if (external) {
                 emit_sort_request(std::nullopt, reason);
             }
@@ -816,7 +816,7 @@ namespace nandina::widget
             }
             if (!model_) {
                 sort_ = *sort;
-                sync_derived();
+                sync_derived(true);
                 sort_changed_.emit();
                 return true;
             }
@@ -837,7 +837,7 @@ namespace nandina::widget
             );
             sort_ = *sort;
             display_order_ = std::move(order);
-            sync_derived();
+            sync_derived(true);
             sort_changed_.emit();
             return true;
         }
@@ -849,7 +849,7 @@ namespace nandina::widget
             display_order_.resize(model_->row_count());
             std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
         }
-        sync_derived();
+        sync_derived(true);
         emit_sort_request(*sort_, reason);
         sort_changed_.emit();
         return true;
@@ -1208,7 +1208,7 @@ namespace nandina::widget
     }
 
     auto DataTable::contains_cell(const CellId& cell) const -> bool {
-        if (!display_row_for_row_.contains(cell.row)) {
+        if (pending_reset_ || !display_row_for_row_.contains(cell.row)) {
             return false;
         }
         return std::ranges::any_of(visible_columns_, [this, &cell](const std::size_t index) {
@@ -1307,7 +1307,7 @@ namespace nandina::widget
                 display_order_.resize(model_->row_count());
                 std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
                 apply_sort_to_display();
-                sync_derived();
+                sync_derived(true);
                 return;
             }
         }
@@ -1379,7 +1379,7 @@ namespace nandina::widget
         }
     }
 
-    void DataTable::sync_derived() {
+    void DataTable::sync_derived(const bool reveal_selection) {
         display_row_for_row_.clear();
         display_row_for_row_.reserve(display_order_.size());
         for (std::size_t display_row = 0; display_row < display_order_.size(); ++display_row) {
@@ -1412,6 +1412,22 @@ namespace nandina::widget
             }
         }
         sync_navigation();
+        if (reveal_selection) {
+            auto row = navigation_.scroll_to_index();
+            if (!row && !selection_.selected().empty()) {
+                row = display_row_for(selection_.selected().front().row);
+            }
+            if (row) {
+                const auto viewport = body_viewport_height();
+                if (viewport > 0.0F) {
+                    const auto window = make_uniform_row_window(row_height_, viewport, row_count());
+                    scroll_offset_ = *window.reveal_offset(*row, scroll_offset_);
+                }
+                else {
+                    pending_scroll_row_ = row;
+                }
+            }
+        }
         refresh_window();
         if (header_) {
             std::vector<const DataTableColumn*> visible;
@@ -1454,7 +1470,7 @@ namespace nandina::widget
         display_order_.resize(model_->row_count());
         std::iota(display_order_.begin(), display_order_.end(), std::size_t {0});
         apply_sort_to_display();
-        sync_derived();
+        sync_derived(sort_.has_value());
     }
 
     auto DataTable::column_widths(const float available_width) const -> std::vector<float> {
@@ -1772,8 +1788,8 @@ namespace nandina::widget
                 return false;
             }
             navigation_.set_current(ModelIndex {.row = visible_first_, .column = 0});
-            selection_.apply(SelectionOp::replace, *seed, unit_extent(*seed));
             scroll_to_row(visible_first_);
+            selection_.apply(SelectionOp::replace, *seed, unit_extent(*seed));
             return true;
         }
         bool moved = false;
@@ -1814,8 +1830,8 @@ namespace nandina::widget
         if (!target.has_value()) {
             return false;
         }
-        focus_cell(*target, key_event.modifiers().shift);
         scroll_to_row(current->row);
+        focus_cell(*target, key_event.modifiers().shift);
         return true;
     }
 
@@ -1891,6 +1907,9 @@ namespace nandina::widget
     }
 
     void DataTable::refresh_window() {
+        if (pending_reset_) {
+            return;
+        }
         if (visible_columns_.empty()) {
             pending_scroll_row_.reset();
         }

@@ -1071,3 +1071,214 @@ TEST_CASE(
     CHECK(harness.view == nullptr);
     CHECK(observed == "tree-safe");
 }
+
+TEST_CASE("TreeView keeps the view alive through callbacks", "[tree-view][lifecycle][regression]") {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    std::weak_ptr weak = harness.view;
+    const auto release = [&] {
+        harness.view.reset();
+        REQUIRE_FALSE(weak.expired());
+    };
+
+    SECTION("select") {
+        harness.view->set_on_selection_changed(release);
+        harness.view->select(row_id(3));
+    }
+    SECTION("clear") {
+        harness.view->select(row_id(1));
+        harness.view->set_on_selection_changed(release);
+        harness.view->clear_selection();
+    }
+    SECTION("reset") {
+        harness.view->select(row_id(1));
+        harness.view->set_on_selection_changed(release);
+        model.reset({});
+    }
+    SECTION("activation") {
+        harness.view->select(row_id(1));
+        harness.view->set_on_activated([&](widget::RowId) { release(); });
+        scene::KeyEvent key(foundation::LogicalKey::enter, scene::KeyEvent::Action::press, {});
+        static_cast<scene::NanNode&>(*harness.view).on_input(key);
+    }
+    SECTION("expand") {
+        harness.view->set_on_expansion_changed(release);
+        harness.view->expand(row_id(1));
+    }
+    SECTION("expand all") {
+        harness.view->set_on_expansion_changed(release);
+        harness.view->expand_all();
+    }
+    SECTION("collapse all") {
+        harness.view->expand_all();
+        harness.view->set_on_expansion_changed(release);
+        harness.view->collapse_all();
+    }
+    CHECK(weak.expired());
+}
+
+TEST_CASE(
+    "TreeView finishes a shrinking reset when selection notification throws",
+    "[tree-view][selection][model][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_roots(20);
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    REQUIRE(harness.view->select(row_id(20)));
+    harness.view->set_on_selection_changed([] { throw std::runtime_error("selection failed"); });
+
+    CHECK_THROWS_AS(model.reset_roots(1), std::runtime_error);
+    CHECK(harness.view->scroll_offset() == 0.0F);
+    CHECK(harness.view->row_count() == 1);
+    CHECK(harness.view->item_count() == 1);
+    CHECK(harness.view->row_node(row_id(1)) != nullptr);
+    harness.view->set_on_selection_changed({});
+    REQUIRE(harness.view->select(row_id(1)));
+    harness.view->clear_selection();
+    CHECK_FALSE(harness.delegate->states.at(1).selected);
+}
+
+TEST_CASE(
+    "TreeView Home starts at the first row without a current row",
+    "[tree-view][keyboard][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_roots(20);
+    auto harness = make_harness(fixture, model, widget::SelectionMode::single);
+    auto tree = mount(harness.view);
+    harness.view->set_scroll_offset(harness.view->maximum_scroll_offset());
+    tree->set_focus(harness.view.get());
+
+    press_key(*tree, foundation::LogicalKey::home);
+    CHECK(harness.view->selection().contains(row_id(1)));
+    CHECK(harness.view->scroll_offset() == 0.0F);
+}
+
+TEST_CASE("TreeView keeps the nested selection in view", "[tree-view][selection][regression]") {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_roots(20);
+    auto harness = make_harness(fixture, model, widget::SelectionMode::single);
+    auto tree = mount(harness.view);
+    harness.view->set_on_selection_changed([&] {
+        if (harness.view->selection().contains(row_id(1))) {
+            harness.view->select(row_id(20));
+        }
+    });
+
+    SECTION("programmatic") {
+        REQUIRE(harness.view->select(row_id(1)));
+    }
+    SECTION("keyboard") {
+        tree->set_focus(harness.view.get());
+        press_key(*tree, foundation::LogicalKey::down);
+    }
+    SECTION("pointer") {
+        click_at(*tree, *harness.view, 30.0F, 16.0F);
+    }
+    CHECK(harness.view->selection().contains(row_id(20)));
+    CHECK(harness.view->row_node(row_id(20)) != nullptr);
+}
+
+TEST_CASE(
+    "TreeView rejects removed identities while reset is pending",
+    "[tree-view][model][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset_roots(1);
+        CHECK_FALSE(harness.view->select(row_id(2)));
+        CHECK(harness.view->selection().selected().empty());
+    }
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(harness.view->select(row_id(1)));
+}
+
+TEST_CASE(
+    "TreeView waits for a deferred reset before scrolling old display rows",
+    "[tree-view][virtualization][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_roots(20);
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset_roots(1);
+    }
+    CHECK_NOTHROW(harness.view->set_scroll_offset(32.0F));
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(harness.view->scroll_offset() == 0.0F);
+    CHECK(harness.view->item_count() == 1);
+}
+
+TEST_CASE(
+    "TreeView commits ancestor expansion if selection notification throws",
+    "[tree-view][expansion][selection][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    harness.view->set_on_selection_changed([] { throw std::runtime_error("selection failed"); });
+    CHECK_THROWS_AS(harness.view->select(row_id(3)), std::runtime_error);
+    CHECK(harness.view->is_expanded(row_id(2)));
+    CHECK(harness.view->row_node(row_id(3)) != nullptr);
+}
+
+TEST_CASE(
+    "TreeView exposes rebuilt rows during reset selection callbacks",
+    "[tree-view][model][selection][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    REQUIRE(harness.view->select(row_id(3)));
+    harness.view->set_on_selection_changed([&] {
+        if (harness.view->selection().selected().empty()) {
+            CHECK(harness.view->display_row_for(row_id(5)) == 0);
+            harness.view->select(row_id(5));
+        }
+    });
+
+    REQUIRE_NOTHROW(model.reset({{.id = row_id(5), .name = "B", .parent_index = std::nullopt}}));
+    CHECK(harness.view->item_count() == 1);
+    CHECK(harness.delegate->states.at(5).current);
+}
+
+TEST_CASE(
+    "TreeView defers content updates behind a pending reset",
+    "[tree-view][model][regression]"
+) {
+    Fixture fixture;
+    TestTreeModel model;
+    model.reset_standard();
+    auto harness = make_harness(fixture, model);
+    auto tree = mount(harness.view);
+    auto* node = static_cast<widget::Label*>(harness.view->row_node(row_id(1)));
+    REQUIRE(node != nullptr);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({{.id = row_id(1), .name = "updated", .parent_index = std::nullopt}});
+    }
+    model.change({0, 1});
+    CHECK(node->text() == "A");
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    node = static_cast<widget::Label*>(harness.view->row_node(row_id(1)));
+    REQUIRE(node != nullptr);
+    CHECK(node->text() == "updated");
+}

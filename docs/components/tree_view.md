@@ -71,6 +71,9 @@
 - 选择变更：`selection_changed()`（`const reactive::Event<>&`）与 `set_on_selection_changed(...)`。
 - 行激活：`activated()`（`const reactive::Event<RowId>&`）与 `set_on_activated(...)`。
 
+遍历期间收到模型重置通知后，`select()` 暂时返回 `false`，待布局同步新行序后再选择。
+重置引发的选择回调若抛出异常，视图会先按新模型更新滚动范围和可见行，再向调用方抛出异常。
+
 <!-- TODO: 补充事件订阅示例。 -->
 
 ## 键盘与指针行为
@@ -82,7 +85,8 @@
 | Space | 非 repeat 按下且当前行可见时切换当前行选中态 |
 | Left | 当前行已展开则折叠；否则若存在可见父节点则将当前行移至父节点（单选模式同步选中） |
 | Right | 当前行有子节点且已折叠则展开；已展开则移至首个子节点（单选模式同步选中） |
-| Up / Down / Home / End / PageUp / PageDown | 在可见展开行序列中移动并滚入视口；单选模式同步选中，多选模式仅移动游标 |
+| Home / End | 即使尚无当前行，也移至首行或末行并滚入视口。单选模式同步选中，多选模式仅移动游标 |
+| Up / Down / PageUp / PageDown | 在可见展开行序列中移动并滚入视口；单选模式同步选中，多选模式仅移动游标 |
 | 指针左键 | 点击展开槽位（有子节点）切换展开态且不改选择；点击行主体按普通 / `Ctrl` / `Shift` 更新选择 |
 | 滚轮 | 按 `wheel_step`（默认 `40.0F`）纵向滚动 |
 | disabled 时 | 无内置 `disabled` 状态 |

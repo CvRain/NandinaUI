@@ -752,3 +752,139 @@ TEST_CASE(
     CHECK(harness.list == nullptr);
     CHECK(observed == "list-safe");
 }
+
+TEST_CASE("ListView keeps the view alive through callbacks", "[list-view][lifecycle][regression]") {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 3);
+    std::weak_ptr weak = harness.list;
+    const auto release = [&] {
+        harness.list.reset();
+        REQUIRE_FALSE(weak.expired());
+    };
+
+    SECTION("select") {
+        harness.list->set_on_selection_changed(release);
+        harness.list->select(row_id(3));
+    }
+    SECTION("clear") {
+        harness.list->select(row_id(1));
+        harness.list->set_on_selection_changed(release);
+        harness.list->clear_selection();
+    }
+    SECTION("reset") {
+        harness.list->select(row_id(1));
+        harness.list->set_on_selection_changed(release);
+        model.reset({}, 1);
+    }
+    SECTION("activation") {
+        harness.list->select(row_id(1));
+        harness.list->set_on_activated([&](widget::RowId) { release(); });
+        scene::KeyEvent key(foundation::LogicalKey::enter, scene::KeyEvent::Action::press, {});
+        static_cast<scene::NanNode&>(*harness.list).on_input(key);
+    }
+    CHECK(weak.expired());
+}
+
+TEST_CASE(
+    "ListView finishes a shrinking reset when selection notification throws",
+    "[list-view][selection][model][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 20);
+    auto tree = mount(harness.list);
+    REQUIRE(harness.list->select(row_id(20)));
+    harness.list->set_on_selection_changed([] { throw std::runtime_error("selection failed"); });
+
+    CHECK_THROWS_AS(model.reset({"only"}, 1), std::runtime_error);
+    CHECK(harness.list->scroll_offset() == 0.0F);
+    CHECK(harness.list->row_count() == 1);
+    CHECK(harness.list->item_count() == 1);
+    CHECK(harness.list->row_node(row_id(1)) != nullptr);
+    harness.list->set_on_selection_changed({});
+    REQUIRE(harness.list->select(row_id(1)));
+    harness.list->clear_selection();
+    CHECK_FALSE(harness.delegate->states.at(1).selected);
+}
+
+TEST_CASE(
+    "ListView Home starts at the first row without a current row",
+    "[list-view][keyboard][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 20, widget::SelectionMode::single);
+    auto tree = mount(harness.list);
+    harness.list->set_scroll_offset(harness.list->maximum_scroll_offset());
+    tree->set_focus(harness.list.get());
+
+    press_key(*tree, foundation::LogicalKey::home);
+    CHECK(harness.list->selection().contains(row_id(1)));
+    CHECK(harness.list->scroll_offset() == 0.0F);
+}
+
+TEST_CASE("ListView keeps the nested selection in view", "[list-view][selection][regression]") {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 20, widget::SelectionMode::single);
+    auto tree = mount(harness.list);
+    harness.list->set_on_selection_changed([&] {
+        if (harness.list->selection().contains(row_id(1))) {
+            harness.list->select(row_id(20));
+        }
+    });
+
+    SECTION("programmatic") {
+        REQUIRE(harness.list->select(row_id(1)));
+    }
+    SECTION("keyboard") {
+        tree->set_focus(harness.list.get());
+        press_key(*tree, foundation::LogicalKey::down);
+    }
+    SECTION("pointer") {
+        click_node(*tree, *harness.list->row_node(row_id(1)));
+    }
+    CHECK(harness.list->selection().contains(row_id(20)));
+    CHECK(harness.list->row_node(row_id(20)) != nullptr);
+}
+
+TEST_CASE(
+    "ListView rejects removed identities while reset is pending",
+    "[list-view][model][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 3);
+    auto tree = mount(harness.list);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({"only"}, 1);
+        CHECK_FALSE(harness.list->select(row_id(2)));
+        CHECK(harness.list->selection().selected().empty());
+    }
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    CHECK(harness.list->select(row_id(1)));
+}
+
+TEST_CASE(
+    "ListView defers content updates behind a pending reset",
+    "[list-view][model][regression]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 3);
+    auto tree = mount(harness.list);
+    auto* node = static_cast<widget::Label*>(harness.list->row_node(row_id(2)));
+    REQUIRE(node != nullptr);
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::process);
+        model.reset({"updated"}, 2);
+    }
+    model.change({0, 1});
+    CHECK(node->text() == "n1");
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+    node = static_cast<widget::Label*>(harness.list->row_node(row_id(2)));
+    REQUIRE(node != nullptr);
+    CHECK(node->text() == "updated");
+}
