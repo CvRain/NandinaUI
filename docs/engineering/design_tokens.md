@@ -61,6 +61,35 @@ NanTokens（尺度）
 
 默认主题与内置主题族（含 `butter` 暖奶油/可可黏土卡片）的对比度与层级门槛由 `tests/theme_palette_contrast_tests.cpp` 与 `default_contrast_profile()` 固化：正文与各表面文字 ≥ 4.5:1、焦点环与语义信号色 ≥ 3:1、徽章/选中态/边框相对表面具备清晰区分度。改默认色值前先跑它。
 
+### Badge 语义变体
+
+`BadgeTone` 与 `BadgeTreatment` 分别选择语义和画法。默认 `neutral + filled` 直接沿用
+`default_badge_recipe()`，包括透明边框。`badge_accent` 从当前色板取得非中性的语义色对，
+`components.badge.rules` 按顺序覆盖字段。两个选择器都匹配时才应用规则，省略的选择器
+匹配任意值。家族规则排在框架规则后，
+实例 `set_override` 与 Button、Alert 一样直接覆盖指定字段，不参与规则筛选。
+
+| tone | filled 底色 / 文字 | outlined 描边基色 |
+| --- | --- | --- |
+| neutral | secondary / secondary_foreground | border |
+| primary | primary / primary_foreground | primary |
+| danger | error / error_foreground | error |
+| success | success / success_foreground | success |
+| warning | warning / warning_foreground | warning |
+| info | info / info_foreground | info |
+
+`outlined` 保留 `secondary` 底和 `secondary_foreground` 文字，以 `border_thin` 描边表达语义。
+非中性描边基色与最终配方底色、`surface` 的对比度均达 3∶1 时直接使用。
+任一低于 3∶1 时，将基色的 OKLCH 明度向 `secondary_foreground` 插值 50%，
+保留色相、彩度和透明度。主题规则或实例显式设置的 `container_border` 优先。
+内置家族亮暗外观的两侧对比度由 `theme_palette_contrast_tests` 验证。
+自定义色板、透明色和实例覆盖需按实际背景检查对比度。
+
+Butter 的 1 px 纸卡边框仅用于 `filled`。
+Fluent 的 `danger + filled` 底色在 `error` 中混入 12% `warning`，使深色字达到 4.5∶1。
+Fluent 的 `outlined` 底色在 `secondary` 中混入 5% `secondary_foreground`，使浅色下
+与 `surface` 的分离度达到 1.25∶1。原有 Fluent 浅色 `neutral + filled` 保留 1.192∶1 的旧配色。
+
 ## 令牌的引用形式
 
 配方字段不是裸值，而是「token 或字面量」的声明：
@@ -189,7 +218,6 @@ token 引用、`$palettes.*` 仍是参考色阶取值，匹配失败立即报错
 
 - `TypographyRoles`（`label_sm/md/lg`）已在默认快照中填充；P4.6 Step 2b 已把语义 role 表纳入 `NanTypeScale::roles`（C++ 主题可覆盖），并让 **Label 默认使用 body role（16 px / 1.5）**。默认组件配方已改为引用语义 role 尺寸 token（`ScalarToken::typography_role_*`）并给文本槽位带上 role；**2026-11-12 收口**后默认配方消费 role 的 leading/weight/斜体（`TypeStyle::role` → `ResolvedTypeStyle` → 统一文本桥；手工构造路径经 `widget::internal::apply_type_metrics()`），因此覆盖 role 表会同步改变组件字号与文字度量，显式样式上下文字体与组件级显式 weight/slant 仍优先。文件主题可通过 `[themes.<name>.roles.<role>]` 覆盖 role 表（size/leading/weight/slant）；双平台各 8 条页面 golden 已随收口重批（label/typography 0 像素差异）。见 [排版尺度与单位](typography_scale.md)。
 - 内置默认字体族 `families/default-ui` 只注册了一个 face（Caskaydia Cove Regular，`nandina/assets/default_font/default-ui.ttf`）；**P4.7 合成回退（2026-11-10）** 在缺 face 时按请求重量分级合成加粗、按 italic/oblique 请求做约 12° 倾斜，并用 HarfBuzz synthetic bold 同步 advance，因此 `set_font_weight()` / `set_font_slant()` 现在在默认字体下可见差异（Medium 较轻、Bold 较重、Italic 倾斜）；真实多 face 资源仍属后续增强。字体管线不变量另见 [合成字重/斜体回退](font_synthesis.md)；P4.6 的 Tailwind 字号尺度复用同一角色层。
-- `tone` / `treatment` 这类平铺语义变体目前只有 Button 具备；其余控件以 `state`（Checkbox、Switch、RadioButton 另有 `checked`）为主。
 - 遗留 `NanStyle` 只支持 Button 与 TextField 两类规则，且只剩文件导入入口；没有公开的编程式 `set_style()`。
 - 组件内部继续走虚函数主题广播；应用已有 `ui.theme_state()` 的有效外观/revision 只读响应式投影，方案身份/目录/选择的独立观察通道仍待第 4 步。
 - `motion` token 与 `reduced_motion` 偏好已存在，但动画侧尚未接入：浮层（Dialog / Tooltip / Select 弹层）目前没有打开/关闭过渡，缓动曲线也未与 token 对齐。这是明确的后续项，参考素材已归档在 skill 的上游仓库（transitions.dev）。

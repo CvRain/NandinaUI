@@ -16,12 +16,11 @@
 
 namespace nandina::widget
 {
-    namespace
-    {} // namespace
-
-    Badge::Badge(std::string text, theme::NanTheme theme): text_(std::move(text)) {
-        system_ = theme::design_system_shared_from_theme(theme);
-        theme_view_ = theme;
+    Badge::Badge(std::string text, theme::NanTheme theme):
+        text_(std::move(text)),
+        fallback_(theme::design_system_shared_from_theme(theme)),
+        system_(fallback_),
+        theme_view_(std::move(theme)) {
         apply_metrics();
     }
 
@@ -40,6 +39,47 @@ namespace nandina::widget
         return text_.text();
     }
 
+    void Badge::set_tone(theme::BadgeTone tone) {
+        set_variant(tone, treatment_);
+    }
+
+    auto Badge::tone() const noexcept -> theme::BadgeTone {
+        return tone_;
+    }
+
+    void Badge::set_treatment(theme::BadgeTreatment treatment) {
+        set_variant(tone_, treatment);
+    }
+
+    auto Badge::treatment() const noexcept -> theme::BadgeTreatment {
+        return treatment_;
+    }
+
+    void Badge::set_variant(theme::BadgeTone tone, theme::BadgeTreatment treatment) {
+        if (tone_ == tone && treatment_ == treatment) {
+            return;
+        }
+        const auto before = resolved_style();
+        tone_ = tone;
+        treatment_ = treatment;
+        invalidate_style(before);
+    }
+
+    void Badge::invalidate_style(const theme::ResolvedBadgeStyle& before) {
+        const auto after = resolved_style();
+        if (before.metrics.height != after.metrics.height
+            || before.metrics.min_height != after.metrics.min_height
+            || before.metrics.padding_x != after.metrics.padding_x
+            || before.label.font_size != after.label.font_size)
+        {
+            apply_metrics();
+            mark_layout_dirty();
+        }
+        else {
+            mark_paint_dirty();
+        }
+    }
+
     void Badge::set_theme(theme::NanTheme theme) {
         system_ = theme::design_system_shared_from_theme(theme);
         system_explicit_ = true;
@@ -53,13 +93,13 @@ namespace nandina::widget
     }
 
     void Badge::set_override(theme::BadgeRecipeRule rule) {
+        const auto before = resolved_style();
         override_ = std::move(rule);
-        apply_metrics();
-        mark_layout_dirty();
+        invalidate_style(before);
     }
 
     auto Badge::resolved_style() const -> theme::ResolvedBadgeStyle {
-        auto style = theme::resolve_badge(*system_, appearance_);
+        auto style = theme::resolve_badge(*system_, appearance_, tone_, treatment_);
         if (override_) {
             theme::apply_rule(*system_, appearance_, style, *override_);
         }
@@ -100,6 +140,17 @@ namespace nandina::widget
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
         }
         apply_metrics();
+        mark_layout_dirty();
+    }
+
+    void Badge::on_theme_context_removed() {
+        if (system_explicit_ || system_ == fallback_) {
+            return;
+        }
+        system_ = fallback_;
+        appearance_ = theme::ColorAppearance::light;
+        theme_view_ = theme::NanTheme {system_->tokens, system_->light};
+        // clear_theme_manager() 也在析构时调用，文本测量留给下一轮布局。
         mark_layout_dirty();
     }
 
