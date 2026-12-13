@@ -32,10 +32,13 @@ namespace nandina::scene
             }
             const auto owner = found->owner.lock();
             auto* node = owner != nullptr ? owner->as_node2d() : nullptr;
-            if (node == nullptr || node->get_tree() != tree_) {
+            const auto group_pins = found->group ? found->group->lock_participants()
+                                                 : std::vector<std::shared_ptr<NanNode>> {};
+            const bool group_invalid = found->group && !found->group->participants_alive_in(tree_);
+            if (node == nullptr || node->get_tree() != tree_ || group_invalid) {
                 auto track = std::move(*found);
                 tracks_.erase(found);
-                if (owner != nullptr) {
+                if (owner != nullptr || !group_pins.empty()) {
                     track.finish();
                 }
                 continue;
@@ -62,17 +65,22 @@ namespace nandina::scene
     void AnimationHost::cancel_owner(const NanNode& owner) {
         // Detach all matching tracks before finish callbacks can re-enter cancellation.
         const auto keep_alive = owner.weak_from_this().lock();
-        std::vector<std::function<void()>> pending;
-        std::erase_if(tracks_, [&](const Track& track) {
+        std::vector<Track> pending;
+        std::erase_if(tracks_, [&](Track& track) {
             const auto current = track.owner.lock();
             if (current.get() == &owner || (track.group && track.group->involves(owner))) {
-                pending.push_back(track.finish);
+                pending.push_back(std::move(track));
                 return true;
             }
             return current == nullptr;
         });
-        for (const auto& finish: pending) {
-            finish();
+        for (const auto& track: pending) {
+            const auto primary = track.owner.lock();
+            const auto group_pins = track.group ? track.group->lock_participants()
+                                                : std::vector<std::shared_ptr<NanNode>> {};
+            if (primary != nullptr || !group_pins.empty()) {
+                track.finish();
+            }
         }
     }
 
@@ -81,12 +89,16 @@ namespace nandina::scene
         auto pending = std::exchange(tracks_, {});
         for (const auto& track: pending) {
             const auto owner = track.owner.lock();
+            const auto group_pins = track.group ? track.group->lock_participants()
+                                                : std::vector<std::shared_ptr<NanNode>> {};
             auto* node = owner != nullptr ? owner->as_node2d() : nullptr;
-            if (node == nullptr) {
+            if (node == nullptr && group_pins.empty()) {
                 continue;
             }
             track.finish();
-            node->mark_dirty(track.dirty_flags);
+            if (node != nullptr) {
+                node->mark_dirty(track.dirty_flags);
+            }
         }
     }
 
@@ -103,18 +115,20 @@ namespace nandina::scene
             throw std::logic_error("animation owner must be managed by shared_ptr");
         }
         group.validate_owner(owner);
+        group.bind_hosted(keep_alive);
+        const auto participants = group.lock_participants();
         const auto conflicts = group.identities();
         for (const auto* identity: conflicts) {
             cancel_conflicting(identity);
         }
-        if (reduced_motion()) {
+        if (!group.participants_alive_in(tree_) || reduced_motion()) {
             group.finish();
             return;
         }
         // Start ready clips now so an all-zero-duration parallel group is complete
         // at submission, while delayed/sequential groups retain frame scheduling.
         group.advance(0.0F);
-        if (owner.get_tree() != tree_ || reduced_motion()) {
+        if (!group.participants_alive_in(tree_) || reduced_motion()) {
             group.finish();
             return;
         }
@@ -190,7 +204,10 @@ namespace nandina::scene
         });
         for (const auto& track: pending) {
             if (track.identity != identity) {
-                if (const auto keep_alive = track.owner.lock(); keep_alive != nullptr) {
+                const auto keep_alive = track.owner.lock();
+                const auto group_pins = track.group ? track.group->lock_participants()
+                                                    : std::vector<std::shared_ptr<NanNode>> {};
+                if (keep_alive != nullptr || !group_pins.empty()) {
                     track.finish();
                 }
             }

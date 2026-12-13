@@ -10,6 +10,9 @@
 namespace nandina::widget::internal
 {
     auto DismissLayer::contains_point(const foundation::NanPoint local_point) const -> bool {
+        if (!interactive_) {
+            return false;
+        }
         if (!pointer_passthrough_outside_) {
             return scene::NanControl::contains_point(local_point);
         }
@@ -47,6 +50,16 @@ namespace nandina::widget::internal
     }
 
     auto DismissLayer::on_input_capture(scene::InputEvent& event) -> bool {
+        if (!interactive_) {
+            if (event.type() == scene::EventType::mouse_button
+                || event.type() == scene::EventType::mouse_move
+                || event.type() == scene::EventType::mouse_wheel)
+            {
+                event.accept();
+                return true;
+            }
+            return false;
+        }
         if (event.type() == scene::EventType::mouse_button) {
             auto& pointer = static_cast<scene::MouseButtonEvent&>(event);
             if (pointer.is_pressed() && pointer.button() == scene::MouseButtonEvent::Button::left) {

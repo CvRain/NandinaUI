@@ -41,32 +41,39 @@ namespace nandina::scene
         auto operator=(AnimationGroup&&) -> AnimationGroup& = default;
 
         /// 构造一个「立即触发」的 clip：把 property 动画到 target（安装 behavior）。
-        template<typename T, typename Policy>
-            requires(
-                std::same_as<Policy, motion::Behavior<T>>
-                || (std::floating_point<T> && std::same_as<Policy, motion::SpringSpec>)
-            )
+        template<typename T>
         static auto clip(
             NanNode2D& owner,
             motion::AnimatedProperty<T>& property,
             T target,
-            Policy behavior,
+            motion::Behavior<T> behavior,
             const DirtyFlags dirty
         ) -> Clip {
             return property_clip(
                 owner,
                 property,
                 dirty,
-                [&property, target, behavior = std::move(behavior)]() mutable {
-                    if constexpr (std::same_as<Policy, motion::SpringSpec>) {
-                        property.set_spring(behavior);
-                    }
-                    else {
-                        property.set_behavior(std::move(behavior));
-                    }
+                [&property, target = std::move(target), behavior = std::move(behavior)]() mutable {
+                    property.set_behavior(std::move(behavior));
                     property.set_target(std::move(target));
                 }
             );
+        }
+
+        /// 构造一个弹簧 clip（仅浮点属性支持弹簧）。
+        template<typename T>
+            requires std::floating_point<T>
+        static auto clip(
+            NanNode2D& owner,
+            motion::AnimatedProperty<T>& property,
+            T target,
+            motion::SpringSpec spec,
+            const DirtyFlags dirty
+        ) -> Clip {
+            return property_clip(owner, property, dirty, [&property, target, spec]() mutable {
+                property.set_spring(spec);
+                property.set_target(target);
+            });
         }
 
         /// Bind delayed policy installation to the same property identity and clock.
@@ -124,11 +131,15 @@ namespace nandina::scene
 
     private:
         friend class AnimationHost;
+        void bind_hosted(const std::shared_ptr<NanNode>& primary);
+        [[nodiscard]] auto lock_participants() const -> std::vector<std::shared_ptr<NanNode>>;
+        [[nodiscard]] auto participants_alive_in(const NanSceneTree* tree) const -> bool;
         [[nodiscard]] auto involves(const NanNode& node) const -> bool;
         [[nodiscard]] auto targets(const void* identity) const -> bool;
         std::vector<Clip> clips_;
         float elapsed_ = 0.0F;
         bool finished_ = false;
+        bool hosted_ = false;
     };
 } // namespace nandina::scene
 

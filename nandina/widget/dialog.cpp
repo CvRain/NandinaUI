@@ -363,10 +363,10 @@ namespace nandina::widget
         if (tree == nullptr) {
             return;
         }
-        if (previous) {
+        if (auto* target = previous ? previous->as_node2d() : nullptr; target != nullptr) {
             // restore reason itself does not decide the hint; the recent modality does.
             tree->set_focus(
-                previous->as_node2d(),
+                target,
                 scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
             );
         }

@@ -3,6 +3,7 @@
 #ifndef NANDINA_WIDGET_ANIMATION_AUTHORING_HPP
 #define NANDINA_WIDGET_ANIMATION_AUTHORING_HPP
 
+#include "../foundation/motion/keyframes.hpp"
 #include "../foundation/motion/spec.hpp"
 #include "../scene/animation_group.hpp"
 #include "../scene/animation_host.hpp"
@@ -39,20 +40,19 @@ namespace nandina::widget::authoring
         using Value = property::value_t<Path>;
         using Field = typename Path::field_type;
 
-        template<typename Spec>
-            requires(
-                std::same_as<Spec, motion::TweenSpec>
-                || (std::floating_point<Value> && std::same_as<Spec, motion::SpringSpec>)
-            )
-        NanAnimationStep(Value target, Spec spec) {
+        NanAnimationStep(Value target, motion::TweenSpec spec) {
             target = scene::visual::validated_target(Field {}, std::move(target));
             make_clip_ = [target, spec](scene::NodePresentation& part) {
-                if constexpr (std::same_as<Spec, motion::TweenSpec>) {
-                    return part.property(Field {}).clip(target, spec.template behavior<Value>());
-                }
-                else {
-                    return part.property(Field {}).clip(target, spec);
-                }
+                return part.property(Field {}).clip(target, spec.template behavior<Value>());
+            };
+        }
+
+        template<typename U = Value>
+            requires std::floating_point<U>
+        NanAnimationStep(Value target, motion::SpringSpec spec) {
+            target = scene::visual::validated_target(Field {}, std::move(target));
+            make_clip_ = [target, spec](scene::NodePresentation& part) {
+                return part.property(Field {}).clip(target, spec);
             };
         }
 
@@ -69,10 +69,11 @@ namespace nandina::widget::authoring
                 }
                 frame.value = scene::visual::validated_target(Field {}, frame.value);
             }
-            motion::AnimatedProperty<Value> timeline;
-            timeline.set_keyframes(std::move(frames));
-            make_clip_ = [timeline = std::move(timeline)](scene::NodePresentation& part) {
-                return part.property(Field {}).keyframe_clip(timeline);
+            // Validate monotonic timeline structure eagerly at declaration time.
+            motion::Keyframes<Value> validator;
+            validator.start(frames);
+            make_clip_ = [frames = std::move(frames)](scene::NodePresentation& part) {
+                return part.property(Field {}).keyframe_clip(frames);
             };
         }
 

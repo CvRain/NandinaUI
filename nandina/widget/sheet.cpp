@@ -1092,9 +1092,9 @@ namespace nandina::widget
         if (tree == nullptr) {
             return;
         }
-        if (previous) {
+        if (auto* target = previous ? previous->as_node2d() : nullptr; target != nullptr) {
             tree->set_focus(
-                previous->as_node2d(),
+                target,
                 scene::FocusRequestContext {.reason = scene::FocusRequestReason::restore}
             );
         }

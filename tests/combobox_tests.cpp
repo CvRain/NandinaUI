@@ -1395,3 +1395,34 @@ TEST_CASE("combobox survives owner release in on_close", "[combobox][callback][r
     combo->close();
     CHECK(weak.expired());
 }
+
+TEST_CASE(
+    "combobox clearing text clears selection even with empty-label items and deferred refresh stays weak",
+    "[combobox][mutation][regression]"
+) {
+    SECTION("empty text clears selected_id before matching empty-label item") {
+        ComboboxHarness harness({item("blank", ""), item("alpha", "Alpha")});
+        REQUIRE(harness.open_and_layout() != nullptr);
+        harness.combo->set_selected_id("blank");
+        CHECK(harness.combo->selected_id() == "blank");
+        harness.combo->set_text("");
+        CHECK(harness.combo->selected_id().empty());
+    }
+
+    SECTION("deferred refresh_filter does not retain destroyed combobox") {
+        ComboboxHarness harness;
+        REQUIRE(harness.open_and_layout() != nullptr);
+        std::weak_ptr<widget::Combobox> weak = harness.combo;
+        {
+            auto phase = harness.tree.enter_phase(scene::FramePhase::process);
+            harness.combo->set_items({item("one", "One")});
+            harness.combo->set_items({item("two", "Two")});
+        }
+        harness.combo->close();
+        REQUIRE(harness.combo->parent() != nullptr);
+        (void)harness.combo->parent()->remove_child(*harness.combo);
+        harness.combo.reset();
+        CHECK(weak.expired());
+        harness.tree.flush_tree_mutations();
+    }
+}

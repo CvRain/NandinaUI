@@ -2562,3 +2562,67 @@ TEST_CASE("cross-node groups share one track and finish on either exit", "[anima
     REQUIRE(host.active_count() == 0);
     CHECK(first->a.value() == 10);
 }
+
+TEST_CASE(
+    "cross-node group handles secondary participant detach during start and validates opacity keyframes",
+    "[animation][l2][regression]"
+) {
+    SECTION("secondary detach and release during start does not dangle") {
+        scene::NanSceneTree tree;
+        auto root = std::make_shared<scene::NanControl>();
+        auto first = std::make_shared<GroupProbe>();
+        auto second = std::make_shared<GroupProbe>();
+        root->add_child(first);
+        root->add_child(second);
+        tree.set_root(root);
+
+        const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+        auto clip_a =
+            scene::AnimationGroup::clip(*first, first->a, 10.0F, linear, scene::DirtyFlags::paint);
+        auto clip_b = scene::AnimationGroup::clip(
+            *second,
+            second->a,
+            20.0F,
+            linear,
+            scene::DirtyFlags::paint
+        );
+        std::weak_ptr<GroupProbe> second_weak = second;
+        clip_a.start = [&, start = clip_a.start]() mutable {
+            start();
+            if (second != nullptr && second->is_inside_tree()) {
+                (void)root->remove_child(*second);
+                second.reset();
+            }
+        };
+
+        tree.animation_host().run(*first, scene::AnimationGroup::parallel({clip_a, clip_b}));
+        CHECK(second_weak.expired());
+        CHECK(tree.animation_host().active_count() == 0);
+        CHECK(first->a.value() == Catch::Approx(10.0F));
+    }
+
+    SECTION("node presentation opacity keyframe_clip validates and clamps") {
+        scene::NanSceneTree tree;
+        auto node = std::make_shared<scene::NanControl>();
+        tree.set_root(node);
+        auto opacity = node->visual_part(scene::visual::node).property(scene::visual::opacity_t {});
+
+        CHECK_THROWS_AS(
+            opacity.keyframe_clip({{0.0F, std::numeric_limits<float>::quiet_NaN()}}),
+            std::invalid_argument
+        );
+        CHECK_THROWS_AS(
+            opacity.keyframe_clip({{0.0F, 0.5F}, {std::numeric_limits<float>::infinity(), 1.0F}}),
+            std::invalid_argument
+        );
+
+        auto clip = opacity.keyframe_clip({{0.0F, -0.5F}, {1.0F, 2.5F}});
+        tree.animation_host().run(*node, scene::AnimationGroup::parallel({std::move(clip)}));
+        CHECK(node->local_opacity() == Catch::Approx(0.0F));
+        advance(tree, 0.5F);
+        CHECK(node->local_opacity() == Catch::Approx(0.5F));
+        advance(tree, 0.5F);
+        CHECK(node->local_opacity() == Catch::Approx(1.0F));
+        CHECK(tree.animation_host().active_count() == 0);
+    }
+}

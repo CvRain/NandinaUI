@@ -227,6 +227,7 @@ namespace nandina::widget
         bool disabled_ = false;
         /// 打开后需要把焦点交还查询框；首次尝试可能早于浮层托管完成。
         bool focus_restore_pending_ = false;
+        bool results_refresh_pending_ = false;
 
         std::function<void(std::string_view)> on_select_;
         reactive::Event<std::string> item_selected_;

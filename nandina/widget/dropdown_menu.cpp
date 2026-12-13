@@ -458,8 +458,41 @@ namespace nandina::widget
                 items_ = std::move(items);
                 row_tops_.clear();
                 row_bottoms_.clear();
-                rebuild_nodes();
                 scroll_.reset();
+                if (auto* tree = get_tree(); tree && tree->defers_tree_mutation()) {
+                    sync_roving();
+                    focus_.set_active_index(first_focusable());
+                    hovered_ = -1;
+                    reveal_pending_ = true;
+                    if (!rebuild_nodes_pending_) {
+                        rebuild_nodes_pending_ = true;
+                        std::weak_ptr<scene::NanNode> weak = weak_from_this();
+                        tree->defer_tree_mutation([weak] {
+                            auto node = weak.lock();
+                            if (node == nullptr) {
+                                return;
+                            }
+                            auto* self = static_cast<MenuSurface*>(node.get());
+                            if (!self->rebuild_nodes_pending_) {
+                                return;
+                            }
+                            self->rebuild_nodes_pending_ = false;
+                            self->rebuild_nodes();
+                            self->reset_highlight();
+                            self->mark_dirty(
+                                scene::DirtyFlags::paint | scene::DirtyFlags::layout
+                                | scene::DirtyFlags::semantics
+                            );
+                        });
+                    }
+                    mark_dirty(
+                        scene::DirtyFlags::paint | scene::DirtyFlags::layout
+                        | scene::DirtyFlags::semantics
+                    );
+                    return;
+                }
+                rebuild_nodes_pending_ = false;
+                rebuild_nodes();
                 reset_highlight();
                 mark_dirty(
                     scene::DirtyFlags::paint | scene::DirtyFlags::layout
@@ -501,6 +534,9 @@ namespace nandina::widget
 
             [[nodiscard]] auto item_control(const std::string_view id) const
                 -> std::shared_ptr<scene::NanControl> {
+                if (rebuild_nodes_pending_) {
+                    return nullptr;
+                }
                 for (std::size_t index = 0; index < items_.size(); ++index) {
                     if (items_[index].id == id && index < item_nodes_.size()) {
                         return item_nodes_[index];
@@ -511,7 +547,11 @@ namespace nandina::widget
 
             /// 勾选 / 禁用被外部改动后把展示重新同步到节点（不重建节点，不做布局变化）。
             void refresh_item_states() {
-                for (std::size_t i = 0; i < item_nodes_.size(); ++i) {
+                if (rebuild_nodes_pending_) {
+                    return;
+                }
+                const auto count = std::min(item_nodes_.size(), items_.size());
+                for (std::size_t i = 0; i < count; ++i) {
                     item_nodes_[i]->sync(items_[i]);
                 }
                 mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
@@ -997,6 +1037,7 @@ namespace nandina::widget
             std::vector<float> row_bottoms_;
             internal::PopupScrollState scroll_;
             bool reveal_pending_ = false;
+            bool rebuild_nodes_pending_ = false;
             RovingFocus focus_;
             int hovered_ = -1;
             bool focused_ = false;
@@ -1097,13 +1138,6 @@ namespace nandina::widget
 
     void DropdownMenu::set_items(std::vector<MenuItem> items) {
         clear_submenu_safe_state();
-        if (auto* tree = surface_->get_tree(); tree && tree->defers_tree_mutation()) {
-            auto self = std::static_pointer_cast<DropdownMenu>(shared_from_this());
-            tree->defer_tree_mutation([self, items = std::move(items)]() mutable {
-                self->set_items(std::move(items));
-            });
-            return;
-        }
         if (submenu_ != nullptr) {
             submenu_->close();
         }
@@ -1687,7 +1721,7 @@ namespace nandina::widget
         if (!popover_->is_open()) {
             return;
         }
-        auto* tree = get_tree();
+        auto* tree = get_tree() != nullptr ? get_tree() : surface_->get_tree();
         if (tree != nullptr && tree->phase() != scene::FramePhase::idle) {
             // 任何帧阶段内的浮层重建都必须排到安全提交点：输入派发期间，整条冒泡路径
             // 被 `_bubble_input` 用 shared_ptr 钉住（防止回调销毁路径上的节点），此时

@@ -1741,10 +1741,22 @@ namespace nandina::widget
 
     void CommandPalette::refresh_results() {
         if (auto* tree = surface_->get_tree(); tree && tree->defers_tree_mutation()) {
-            auto self = std::static_pointer_cast<CommandPalette>(shared_from_this());
-            tree->defer_tree_mutation([self] { self->refresh_results(); });
+            if (!results_refresh_pending_) {
+                if (auto self_shared = weak_from_this().lock()) {
+                    results_refresh_pending_ = true;
+                    std::weak_ptr<CommandPalette> weak =
+                        std::static_pointer_cast<CommandPalette>(self_shared);
+                    tree->defer_tree_mutation([weak] {
+                        if (auto self = weak.lock(); self && self->results_refresh_pending_) {
+                            self->results_refresh_pending_ = false;
+                            self->refresh_results();
+                        }
+                    });
+                }
+            }
             return;
         }
+        results_refresh_pending_ = false;
         results_.clear();
         const std::string_view needle = text_field_->value();
 

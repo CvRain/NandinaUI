@@ -858,3 +858,74 @@ TEST_CASE(
     }
     CHECK(weak.expired());
 }
+
+TEST_CASE(
+    "popover transitions stay non-blocking during close, fade in after process mount, and do not flash on content swap",
+    "[popover][l2][regression]"
+) {
+    SECTION("fading-out popover lets trigger click pass through and reopen") {
+        PopoverHarness h;
+        h.layout();
+        h.popover->set_transition_duration(1.0F);
+        h.popover->open();
+        h.tree.advance_animations(1.0F);
+        h.popover->close();
+        REQUIRE_FALSE(h.popover->is_open());
+        REQUIRE(h.host->overlay_count() == 1);
+        h.tree.advance_animations(0.4F);
+
+        const auto trigger_center = h.trigger->global_bounds().get_center();
+        h.tree.dispatch_mouse_button(
+            scene::MouseButtonEvent(
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::press,
+                trigger_center
+            )
+        );
+        h.tree.dispatch_mouse_button(
+            scene::MouseButtonEvent(
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::release,
+                trigger_center
+            )
+        );
+        CHECK(h.popover->is_open());
+        CHECK(h.host->overlay_count() == 1);
+    }
+
+    SECTION("open before first layout fades in once mounted during flush") {
+        PopoverHarness h;
+        h.popover->set_transition_duration(1.0F);
+        h.popover->open();
+        REQUIRE(h.host->overlay_count() == 0);
+
+        h.layout();
+        {
+            auto phase = h.tree.enter_phase(scene::FramePhase::process);
+            h.tree.process(0.0F);
+        }
+        h.tree.flush_tree_mutations();
+
+        auto* layer = overlay_root(*h.host);
+        REQUIRE(layer != nullptr);
+        CHECK(layer->local_opacity() == Catch::Approx(0.0F));
+        CHECK(h.tree.animation_host().active_count() == 1);
+        h.tree.advance_animations(0.5F);
+        CHECK(layer->local_opacity() == Catch::Approx(0.75F));
+    }
+
+    SECTION("set_content while open does not flash from zero opacity") {
+        PopoverHarness h;
+        h.layout();
+        h.popover->set_transition_duration(1.0F);
+        h.popover->open();
+        h.tree.advance_animations(1.0F);
+
+        auto replacement = widget::Label::create(h.graph, "Updated");
+        h.popover->set_content(replacement);
+        auto* layer = overlay_root(*h.host);
+        REQUIRE(layer != nullptr);
+        CHECK(layer->local_opacity() == Catch::Approx(1.0F));
+        CHECK(h.tree.animation_host().active_count() == 0);
+    }
+}

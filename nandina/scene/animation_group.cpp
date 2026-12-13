@@ -50,6 +50,9 @@ namespace nandina::scene
     void AnimationGroup::validate_owner(const NanNode2D& owner) const {
         std::vector<const void*> identities;
         for (const auto& clip: clips_) {
+            if (clip.owner == nullptr) {
+                throw std::invalid_argument("animation clip owner must not be null");
+            }
             // The host already holds the submitting node. Other owners must still be
             // alive in the same tree before any borrowed property can be touched.
             if (clip.owner != &owner) {
@@ -60,6 +63,11 @@ namespace nandina::scene
                     throw std::invalid_argument(
                         "animation clip owner must belong to the host tree"
                     );
+                }
+            }
+            else if (!clip.owner_ref.expired()) {
+                if (const auto self = clip.owner_ref.lock(); self.get() != &owner) {
+                    throw std::invalid_argument("animation clip owner reference mismatch");
                 }
             }
             if (clip.identity == nullptr || !clip.ready || !clip.start || !clip.tick
@@ -76,8 +84,46 @@ namespace nandina::scene
         }
     }
 
+    void AnimationGroup::bind_hosted(const std::shared_ptr<NanNode>& primary) {
+        hosted_ = true;
+        for (auto& clip: clips_) {
+            if (clip.owner == primary.get() && clip.owner_ref.expired()) {
+                clip.owner_ref = primary;
+            }
+        }
+    }
+
+    auto AnimationGroup::lock_participants() const -> std::vector<std::shared_ptr<NanNode>> {
+        std::vector<std::shared_ptr<NanNode>> locked;
+        locked.reserve(clips_.size());
+        for (const auto& clip: clips_) {
+            if (auto participant = clip.owner_ref.lock()) {
+                locked.push_back(std::move(participant));
+            }
+        }
+        return locked;
+    }
+
+    auto AnimationGroup::participants_alive_in(const NanSceneTree* tree) const -> bool {
+        if (tree == nullptr) {
+            return false;
+        }
+        for (const auto& clip: clips_) {
+            const auto participant = clip.owner_ref.lock();
+            if (!participant || participant.get() != clip.owner || participant->get_tree() != tree)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     auto AnimationGroup::involves(const NanNode& node) const -> bool {
-        return std::ranges::any_of(clips_, [&node](const Clip& clip) {
+        return std::ranges::any_of(clips_, [this, &node](const Clip& clip) {
+            if (hosted_) {
+                const auto participant = clip.owner_ref.lock();
+                return participant != nullptr && participant.get() == &node;
+            }
             return clip.owner == &node;
         });
     }
@@ -92,8 +138,16 @@ namespace nandina::scene
         if (finished_ || !std::isfinite(dt) || dt < 0.0F) {
             return;
         }
+        const auto pinned =
+            hosted_ ? lock_participants() : std::vector<std::shared_ptr<NanNode>> {};
         elapsed_ += dt;
         for (auto& clip: clips_) {
+            if (hosted_) {
+                const auto live = clip.owner_ref.lock();
+                if (!live) {
+                    continue;
+                }
+            }
             if (!clip.started && clip.ready(elapsed_)) {
                 // Mark started before invoking start() so reentrant finish() cannot double-start.
                 clip.started = true;
@@ -107,6 +161,12 @@ namespace nandina::scene
         for (auto& clip: clips_) {
             if (!clip.started) {
                 continue;
+            }
+            if (hosted_) {
+                const auto live = clip.owner_ref.lock();
+                if (!live) {
+                    continue;
+                }
             }
             const bool changed = clip.tick(dt);
             if (finished_) {
@@ -123,7 +183,15 @@ namespace nandina::scene
             return;
         }
         finished_ = true;
+        const auto pinned =
+            hosted_ ? lock_participants() : std::vector<std::shared_ptr<NanNode>> {};
         for (auto& clip: clips_) {
+            if (hosted_) {
+                const auto live = clip.owner_ref.lock();
+                if (!live) {
+                    continue;
+                }
+            }
             if (!clip.started) {
                 clip.started = true;
                 clip.start();
@@ -138,6 +206,12 @@ namespace nandina::scene
             return true;
         }
         for (const auto& clip: clips_) {
+            if (hosted_) {
+                const auto live = clip.owner_ref.lock();
+                if (!live) {
+                    continue;
+                }
+            }
             if (!clip.started) {
                 return false;
             }
