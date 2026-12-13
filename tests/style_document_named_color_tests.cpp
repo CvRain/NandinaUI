@@ -656,3 +656,184 @@ foreground = "Red")toml",
         );
     }
 }
+
+namespace
+{
+    void check_parse_error(const std::string& source, std::string_view path) {
+        CAPTURE(source, path);
+        const auto result = theme::parse_style_document(source, "custom.toml");
+        CHECK_FALSE(result.has_value());
+        if (!result) {
+            CAPTURE(result.error());
+            CHECK(result.error().contains("custom.toml"));
+            CHECK(result.error().contains(path));
+        }
+    }
+} // namespace
+
+TEST_CASE("style metrics reject invalid numbers at the input field", "[theme][toml][regression]") {
+    for (const auto value: {"nan", "inf", "-inf", "1e100", "-0.5", "-1e-100", "true"}) {
+        check_parse_error(
+            std::string("themes.a.tokens.radius.md = ") + value,
+            "themes.a.tokens.radius.md"
+        );
+        check_parse_error(
+            std::string("themes.a.tokens.border.thin = ") + value,
+            "themes.a.tokens.border.thin"
+        );
+        check_parse_error(
+            std::string("[[styles.button]]\nradius = ") + value,
+            "styles.button[0].radius"
+        );
+        check_parse_error(
+            std::string("[[styles.text_field]]\nfont_size = ") + value,
+            "styles.text_field[0].font_size"
+        );
+    }
+    check_parse_error("themes.a.tokens.spacing.md = -1", "themes.a.tokens.spacing.md");
+    check_parse_error(
+        "themes.a.tokens.opacity.disabled = 1.00000001",
+        "themes.a.tokens.opacity.disabled"
+    );
+    check_parse_error("[[styles.button]]\nfont_size = 0", "styles.button[0].font_size");
+    check_parse_error(
+        "[[styles.text_field]]\nborder_width = -1",
+        "styles.text_field[0].border_width"
+    );
+    REQUIRE(theme::parse_style_document(R"(
+themes.a.tokens.radius.md = 0
+themes.a.tokens.opacity.disabled = 1
+[[styles.button]]
+border_width = 0
+font_size = 12.5
+[[styles.text_field]]
+radius = 0
+font_size = '$tokens.typography.role.body'
+)"));
+}
+
+TEST_CASE("style scalar and selector errors locate the failing rule", "[theme][toml][regression]") {
+    check_parse_error(
+        "[[styles.button]]\nheight = 20\n[[styles.button]]\ntone = 'bad'",
+        "styles.button[1].tone"
+    );
+    check_parse_error("[[styles.text_field]]\nstate = 2", "styles.text_field[0].state");
+    check_parse_error(
+        "[[styles.button]]\npadding_x = '$tokens.spacing.XL'",
+        "styles.button[0].padding_x"
+    );
+    check_parse_error(
+        "[[styles.text_field]]\nheight = 20\n[[styles.text_field]]\nradius = '$tokens.missing'",
+        "styles.text_field[1].radius"
+    );
+    check_parse_error(
+        "themes.a.tokens.radius.sm = '$tokens.radius.sm'",
+        "themes.a.tokens.radius.sm"
+    );
+}
+
+TEST_CASE("style tables reject misspelled fields and wrong shapes", "[theme][toml][regression]") {
+    for (const auto path:
+         {"active_theme",
+          "active_family",
+          "appearance",
+          "active_theem",
+          "themes",
+          "themes.a",
+          "themes.a.palette",
+          "themes.a.palette.primray",
+          "themes.a.roles",
+          "themes.a.roles.body.weigth",
+          "themes.a.tokens",
+          "themes.a.tokens.radius",
+          "themes.a.tokens.radius.large",
+          "themes.a.token",
+          "themes.a.tokens.other",
+          "palettes.a.primary",
+          "palettes.a.unknown",
+          "styles",
+          "styles.button",
+          "styles.text_field",
+          "styles.unknown",
+          "theme_families",
+          "fonts.family"})
+    {
+        check_parse_error(std::string(path) + " = 1", path);
+    }
+    check_parse_error("styles.button = [{radius=1}, 2]", "styles.button[1]");
+    check_parse_error("[[styles.button]]\nraduis = 1", "styles.button[0].raduis");
+    check_parse_error(
+        "[[styles.text_field]]\nplacehoder = 'White'",
+        "styles.text_field[0].placehoder"
+    );
+    check_parse_error("[theme_families.pair]", "theme_families.pair.light");
+    check_parse_error(
+        "[theme_families.pair]\nlight = 'default'\ndark = false",
+        "theme_families.pair.dark"
+    );
+    check_parse_error(reference_source("'White'") + "501 = 'Red'", "palettes.brand.primary.501");
+}
+
+TEST_CASE(
+    "file colors require declared scales and finite numeric components",
+    "[theme][toml][regression]"
+) {
+    check_parse_error(
+        reference_source("'White'") + "[themes.a.palette]\nprimary = '$palettes.brand.neutral.50'",
+        "themes.a.palette.primary"
+    );
+    check_parse_error(
+        "[palettes.brand]\n[themes.a.palette]\nprimary = '$palettes.brand.primary.50'",
+        "themes.a.palette.primary"
+    );
+    check_parse_error(
+        "[[styles.button]]\nforeground = [0.5, nan, 20]",
+        "styles.button[0].foreground"
+    );
+    check_parse_error(
+        "[[styles.text_field]]\nselection = [0.4, 0, inf]",
+        "styles.text_field[0].selection"
+    );
+    check_parse_error("themes.a.palette.primary = [true, 0, 20]", "themes.a.palette.primary");
+    check_parse_error(reference_source("[nan, 0, 0]"), "palettes.brand.primary.50");
+}
+
+TEST_CASE(
+    "font declarations reject coercion and narrowing with indexed paths",
+    "[theme][toml][regression]"
+) {
+    for (const auto value: {"true", "500.0", "0", "1001"}) {
+        check_parse_error(
+            std::string("themes.a.roles.body.weight = ") + value,
+            "themes.a.roles.body.weight"
+        );
+    }
+    const std::string family = "[[fonts.family]]\nname = 'families/ui'\n";
+    const std::string faces = "faces = [{resource = 'fonts/a'}, {resource = 'fonts/b', ";
+    for (const auto value: {"-1", "4294967296", "1.0", "true"}) {
+        check_parse_error(
+            family + faces + "face_index = " + value + "}]",
+            "fonts.family[0].faces[1].face_index"
+        );
+    }
+    for (const auto value: {"0", "1001", "true", "'heavy'"}) {
+        check_parse_error(
+            family + faces + "weight = " + value + "}]",
+            "fonts.family[0].faces[1].weight"
+        );
+    }
+    check_parse_error(family + faces + "slant = 1}]", "fonts.family[0].faces[1].slant");
+    check_parse_error(
+        family + "default = 1\nfaces = [{resource='fonts/a'}]",
+        "fonts.family[0].default"
+    );
+    check_parse_error(
+        family + "fallbacks = ['Bad Key']\nfaces = [{resource='fonts/a'}]",
+        "fonts.family[0].fallbacks[0]"
+    );
+    check_parse_error(family + "faces = []", "fonts.family[0].faces");
+    const auto valid =
+        theme::parse_style_document(family + faces + "face_index = 4294967295, weight = 1000}]");
+    REQUIRE(valid);
+    CHECK(valid->font_families.front().faces.back().face_index == 4294967295U);
+}
