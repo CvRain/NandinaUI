@@ -755,12 +755,62 @@ TEST_CASE("text area read_only rule only matches read-only instances", "[text-ar
 }
 
 TEST_CASE(
+    "text area purpose refreshes mounted text and semantics",
+    "[text-area][purpose][password]"
+) {
+    auto area = widget::TextArea::create("e\u0301中");
+    CHECK(area->input_purpose() == scene::TextInputPurpose::text);
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    const foundation::NanSize viewport(200, 120);
+    REQUIRE(tree.layout_root(viewport) >= 1);
+    REQUIRE(tree.update_semantics());
+
+    const auto check_display = [&](std::string_view expected) {
+        // Layout itself invalidates semantics. Check the purpose notification first.
+        CHECK(tree.update_semantics());
+        const auto* node = tree.semantics_tree().find(area->semantics_id());
+        REQUIRE(node != nullptr);
+        CHECK(node->properties.value == expected);
+        CHECK(area->is_dirty(scene::DirtyFlags::paint));
+        CHECK(tree.layout_root(viewport) >= 1);
+        RecordingDevice device;
+        tree.draw(device);
+        REQUIRE(device.texts.size() == 1);
+        CHECK(device.texts.front().text == expected);
+    };
+    area->clear_dirty(scene::DirtyFlags::paint);
+    area->set_input_purpose(scene::TextInputPurpose::password);
+    CHECK(area->input_purpose() == scene::TextInputPurpose::password);
+    CHECK(area->value() == "e\u0301中");
+    check_display("••");
+    (void)tree.update_semantics(); // Consume the layout pass before checking a repeated write.
+
+    area->set_input_purpose(scene::TextInputPurpose::password);
+    CHECK(tree.layout_root(viewport) == 0);
+    CHECK_FALSE(tree.update_semantics());
+    area->set_input_purpose(scene::TextInputPurpose::text);
+    check_display("e\u0301中");
+}
+
+TEST_CASE("input purpose builder forwards to both editors", "[text-area][purpose][authoring]") {
+    const auto area = widget::authoring::make<widget::TextArea>()
+                          .input_purpose(scene::TextInputPurpose::email)
+                          .build();
+    CHECK(area->input_purpose() == scene::TextInputPurpose::email);
+    const auto field = widget::authoring::make<widget::TextField>("", "")
+                           .input_purpose(scene::TextInputPurpose::number)
+                           .build();
+    CHECK(field->editable_text().text_input_purpose() == scene::TextInputPurpose::number);
+}
+
+TEST_CASE(
     "text area masks a password purpose set through its EditableText",
     "[text-area][password][semantics]"
 ) {
     const std::string bullet = "\xE2\x80\xA2";
     auto area = std::make_shared<widget::TextArea>("secret");
-    // TextArea has no facade purpose setter, but exposes EditableText; semantics must still mask.
+    // Direct edits through EditableText must also update the facade.
     area->editable_text().set_text_input_purpose(scene::TextInputPurpose::password);
 
     scene::NanSceneTree tree;
@@ -774,6 +824,7 @@ TEST_CASE(
 
     // The mounted facade must repaint/relayout when the masking state changes: `edit_` is a
     // detached member, so its own layout dirty flag cannot bubble into the scene tree.
+    CHECK(area->input_purpose() == scene::TextInputPurpose::password);
     area->editable_text().set_text_input_purpose(scene::TextInputPurpose::text);
     CHECK(tree.layout_root(foundation::NanSize(200.0F, 160.0F)) >= 1);
     REQUIRE(tree.update_semantics());

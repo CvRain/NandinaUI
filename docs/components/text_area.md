@@ -39,6 +39,7 @@
 | `static create(std::string value = {}, theme::NanTheme theme = theme::default_theme())` | <!-- TODO --> |
 | `set_value(std::string)` / `value() -> std::string_view` | <!-- TODO --> |
 | `set_placeholder(std::string)` / `placeholder() -> std::string_view` | <!-- TODO --> |
+| `set_input_purpose(scene::TextInputPurpose)` / `input_purpose()` | 声明或查询输入会话用途。支持 `text`（默认）、`password`、`email`、`number`，builder 简写为 `.input_purpose(...)` |
 | `set_read_only(bool)` / `read_only() -> bool` | <!-- TODO --> |
 | `set_disabled(bool)` / `disabled() -> bool` | <!-- TODO --> |
 | `set_rows(int)` / `rows() -> int` | <!-- TODO --> |
@@ -80,16 +81,22 @@
 
 | 输入 | 行为 |
 | --- | --- |
-| Tab | <!-- TODO --> |
-| Enter / Space | <!-- TODO --> |
-| Escape | <!-- TODO --> |
-| 方向键 | <!-- TODO --> |
-| 指针 | <!-- TODO --> |
-| disabled 时 | <!-- TODO --> |
+| Tab | 启用时可聚焦，只读时仍可选择和复制 |
+| Enter / Space | 可编辑时 Enter 插入换行，空格通过文本输入写入 |
+| Escape | 控件没有专用快捷动作 |
+| 方向键 | 按视觉行移动插入符，配合 Shift 扩展选区 |
+| 指针 | 左键定位，拖拽选区，滚轮垂直滚动 |
+| disabled 时 | 释放焦点并忽略编辑输入 |
+
+输入会话开始时传递用途和多行提示。`email`、`number` 不限制可输入的字符。
+切换到 `password` 时立即刷新布局、绘制和无障碍语义，按字素簇显示 `•`（U+2022）。
+`value()`、选区与剪贴板仍使用原文。
 
 ## 无障碍语义
 
-<!-- TODO: role / label / value / state / action 各是什么，以及调用方需要提供什么。 -->
+- `role` 为 `semantics::Role::text_field`，`label` 取自 `placeholder()`。
+- `value` 只包含已提交的文本。密码用途下每个字素簇对应一个 `•`，IME 预编辑内容不进入语义值。
+- 状态包括 `focusable`、`focused`、`disabled` 和 `read_only`。启用时支持 `focus`，可编辑时还支持 `set_value`。
 
 ## 主题与覆盖
 
@@ -143,4 +150,3 @@
 
 - <!-- TODO: 语义 role：`semantics::Role` 枚举没有多行文本成员，当前沿用 `Role::text_field`。 -->
 - <!-- TODO: 未绘制滚动条，`TextAreaRecipe` 也没有 scrollbar 字段。 -->
-- IME 组合文本已由 `EditableText` 的视觉文本 inline 绘制（P3.3b1）；`TextArea` 尚未暴露输入用途 facade，但通过 `editable_text().set_text_input_purpose(TextInputPurpose::password)` 设置的密码 purpose 会同时掩码视觉文本与无障碍 `value`。

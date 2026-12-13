@@ -12,12 +12,14 @@
 #include "../scene/anchor_canvas.hpp"
 #include "../scene/control.hpp"
 #include "../scene/node_ref.hpp"
+#include "../scene/text_input_service.hpp"
 #include "../text/text_layout.hpp"
 #include "../theme/nan_style.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/visual_state.hpp"
 #include "animation_authoring.hpp"
 #include "aspect_ratio.hpp"
+#include "avatar.hpp"
 #include "grid.hpp"
 #include "image.hpp"
 #include "layout.hpp"
@@ -358,10 +360,24 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto label_max_lines(int lines) -> NodeBuilder&
+            requires requires(Node& node) { node.set_label_max_lines(lines); }
+        {
+            node_->set_label_max_lines(lines);
+            return *this;
+        }
+
         auto indeterminate(bool indeterminate) -> NodeBuilder&
             requires requires(Node& node) { node.set_indeterminate(indeterminate); }
         {
             node_->set_indeterminate(indeterminate);
+            return *this;
+        }
+
+        auto initials_mode(AvatarInitials mode) -> NodeBuilder&
+            requires requires(Node& node) { node.set_initials_mode(mode); }
+        {
+            node_->set_initials_mode(mode);
             return *this;
         }
 
@@ -749,6 +765,13 @@ namespace nandina::widget::authoring
             requires requires(Node& node) { node.set_placeholder(std::move(value)); }
         {
             node_->set_placeholder(std::move(value));
+            return *this;
+        }
+
+        auto input_purpose(scene::TextInputPurpose purpose) -> NodeBuilder&
+            requires requires(Node& node) { node.set_input_purpose(purpose); }
+        {
+            node_->set_input_purpose(purpose);
             return *this;
         }
 
