@@ -639,8 +639,13 @@ namespace nandina::scene
 
     void NanNode::_propagate_theme_motion_changed(const theme::ThemeManager& manager) {
         on_theme_motion_changed(manager);
-        for (auto& child: children_) {
-            child->_propagate_theme_motion_changed(manager);
+        // Snapshot children before walking so callbacks (e.g. Popover finish_close) that detach
+        // overlays or siblings cannot invalidate iteration over children_.
+        const auto snapshot = children_;
+        for (const auto& child: snapshot) {
+            if (child != nullptr && child->tree_ != nullptr) {
+                child->_propagate_theme_motion_changed(manager);
+            }
         }
     }
 

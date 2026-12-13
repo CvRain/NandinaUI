@@ -202,6 +202,8 @@ namespace nandina::widget
         std::shared_ptr<scene::NanControl> content_;
         bool open_ = false;
         bool closing_ = false;
+        bool pending_enter_fade_ = false;
+        bool suppress_enter_fade_ = false;
         float transition_duration_ = 0.0F;
         OverlayPlacement placement_ = OverlayPlacement::bottom;
         OverlayAlignment alignment_ = OverlayAlignment::start;

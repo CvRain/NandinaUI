@@ -1802,3 +1802,24 @@ TEST_CASE(
     menu->close();
     CHECK(weak.expired());
 }
+
+TEST_CASE(
+    "dropdown menu deferred set_items reflects model immediately and cannot overwrite later sync update",
+    "[dropdown-menu][mutation][regression]"
+) {
+    MenuHarness harness;
+    REQUIRE(harness.open_and_layout() != nullptr);
+    {
+        auto phase = harness.tree.enter_phase(scene::FramePhase::process);
+        harness.menu->set_items({item("stale", "Stale")});
+        CHECK(harness.menu->item_count() == 1);
+        CHECK(harness.menu->items()[0].id == "stale");
+    }
+    harness.menu->close();
+    harness.menu->set_items({item("fresh-a", "Fresh A"), item("fresh-b", "Fresh B")});
+    harness.tree.flush_tree_mutations();
+
+    REQUIRE(harness.menu->item_count() == 2);
+    CHECK(harness.menu->items()[0].id == "fresh-a");
+    CHECK(harness.menu->items()[1].id == "fresh-b");
+}

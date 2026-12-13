@@ -259,20 +259,41 @@ namespace nandina::widget
         if (mount_mode_ == MountMode::unmounted) {
             mount_mode_ = resolve_overlay_host() != nullptr ? MountMode::overlay : MountMode::tree;
         }
-        const auto keep_alive = weak_from_this().lock();
+        pending_enter_fade_ = false;
         const bool reversing = std::exchange(closing_, false);
         open_ = true;
-        if (auto layer = overlay_dismiss_layer(); reversing && layer) {
+        const auto layer = overlay_dismiss_layer();
+        const bool can_reverse = reversing && layer != nullptr && layer->is_inside_tree()
+            && content_ != nullptr
+            && (mount_mode_ != MountMode::overlay
+                || (portal_handle_ != nullptr && portal_handle_->mounted()));
+        if (can_reverse) {
+            layer->set_interactive(true);
             start_fade(*layer, Fade::reopen);
-        }
-        else if (mount_mode_ == MountMode::overlay) {
-            sync_portal();
+            if (mount_mode_ == MountMode::overlay) {
+                sync_portal();
+            }
+            else {
+                layout_tree_fallback();
+            }
         }
         else {
-            // 树内回退：内容挂在 Popover 自己的子树里，靠 z 序压过后续兄弟。
-            set_visible(true);
-            layout_tree_fallback();
-            start_fade(*dismiss_layer_, Fade::enter);
+            if (reversing) {
+                close_portal();
+                detach_tree_fallback();
+            }
+            if (mount_mode_ == MountMode::overlay) {
+                sync_portal();
+            }
+            else {
+                // 树内回退：内容挂在 Popover 自己的子树里，靠 z 序压过后续兄弟。
+                set_visible(true);
+                layout_tree_fallback();
+                if (dismiss_layer_ != nullptr) {
+                    dismiss_layer_->set_interactive(true);
+                    start_fade(*dismiss_layer_, Fade::enter);
+                }
+            }
         }
         // 浮层可能还没建起来（触发控件尚未布局，或注入的服务已失效）。此时 open_ 仍为
         // 真，on_process() 会继续重试；用户设置的状态不会被静默吞掉。
@@ -290,10 +311,21 @@ namespace nandina::widget
         }
         const auto keep_alive = weak_from_this().lock();
         open_ = false;
+        pending_enter_fade_ = false;
         closing_ = true;
         mark_semantics_dirty();
         if (const auto layer = overlay_dismiss_layer()) {
             start_fade(*layer, Fade::exit);
+            if (layer->fade().is_animating()) {
+                layer->set_interactive(false);
+                if (auto* tree = get_tree(); tree != nullptr) {
+                    if (auto* focused = tree->focused_node();
+                        focused != nullptr && layer->is_ancestor_of(*focused))
+                    {
+                        tree->set_focus(nullptr);
+                    }
+                }
+            }
         }
         finish_close();
     }
@@ -315,12 +347,55 @@ namespace nandina::widget
         const bool entering = direction != Fade::exit;
         auto& fade = layer.fade();
         const float target = entering ? 1.0F : 0.0F;
+        if (direction == Fade::enter && suppress_enter_fade_) {
+            pending_enter_fade_ = false;
+            fade.clear_behavior();
+            fade.set_target(1.0F);
+            return;
+        }
         auto* tree = layer.get_tree();
-        if (tree == nullptr || !is_inside_tree()) {
+        if (tree == nullptr) {
+            if (direction == Fade::enter && transition_duration_ > 0.0F && is_inside_tree()) {
+                if (auto* host_tree = get_tree();
+                    host_tree != nullptr && host_tree->defers_tree_mutation())
+                {
+                    if (auto self_shared = weak_from_this().lock()) {
+                        if (auto layer_shared = layer.weak_from_this().lock()) {
+                            fade.clear_behavior();
+                            fade.set_target(0.0F);
+                            pending_enter_fade_ = true;
+                            std::weak_ptr<Popover> self_weak =
+                                std::static_pointer_cast<Popover>(self_shared);
+                            std::weak_ptr<internal::DismissLayer> layer_weak =
+                                std::static_pointer_cast<internal::DismissLayer>(layer_shared);
+                            host_tree->defer_tree_mutation([self_weak, layer_weak] {
+                                auto self = self_weak.lock();
+                                auto live_layer = layer_weak.lock();
+                                if (self == nullptr || live_layer == nullptr
+                                    || !self->pending_enter_fade_ || !self->open_ || self->closing_)
+                                {
+                                    return;
+                                }
+                                self->pending_enter_fade_ = false;
+                                if (self->overlay_dismiss_layer() == live_layer) {
+                                    self->start_fade(*live_layer, Fade::enter);
+                                }
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
             fade.clear_behavior();
             fade.set_target(target);
             return;
         }
+        if (!is_inside_tree()) {
+            fade.clear_behavior();
+            fade.set_target(target);
+            return;
+        }
+        pending_enter_fade_ = false;
         if (direction == Fade::enter && transition_duration_ > 0) {
             fade.clear_behavior();
             fade.set_target(0.0F);
@@ -530,6 +605,7 @@ namespace nandina::widget
         // 这条路径上不回焦点、也不跑用户回调（场景树正在拆）。
         open_ = false;
         closing_ = false;
+        pending_enter_fade_ = false;
         close_portal();
         // 面板是持久成员，Popover 走后它仍会活着：内容槽位必须显式清掉，否则旧内容会
         // 挂在一个已经不可达的面板上。
@@ -777,6 +853,14 @@ namespace nandina::widget
             return;
         }
         // 内容 / 主题变化后重建浮层：内容换了节点，就地改样式只会漏掉尺寸变化。
+        const bool previous = std::exchange(suppress_enter_fade_, true);
+        struct SuppressGuard {
+            bool& flag;
+            bool previous_value;
+            ~SuppressGuard() {
+                flag = previous_value;
+            }
+        } guard {suppress_enter_fade_, previous};
         close_portal();
         sync_portal();
     }
@@ -827,12 +911,14 @@ namespace nandina::widget
         }
         // remove_child needs a safe mutation point. A reopen or exit cancels this close.
         if (auto* tree = get_tree(); tree && tree->defers_tree_mutation()) {
-            std::weak_ptr<Popover> weak = std::static_pointer_cast<Popover>(shared_from_this());
-            tree->defer_tree_mutation([weak] {
-                if (auto self = weak.lock(); self && self->closing_) {
-                    self->finish_close();
-                }
-            });
+            if (auto self_shared = weak_from_this().lock()) {
+                std::weak_ptr<Popover> weak = std::static_pointer_cast<Popover>(self_shared);
+                tree->defer_tree_mutation([weak] {
+                    if (auto self = weak.lock(); self && self->closing_) {
+                        self->finish_close();
+                    }
+                });
+            }
             return;
         }
         const auto keep_alive = weak_from_this().lock();
@@ -921,7 +1007,7 @@ namespace nandina::widget
         // 触发控件始终铺满 Popover 自己的矩形：Popover 是它在布局里的"占位"。
         trigger->layout_to(local_rect());
 
-        if (!open_ || mount_mode_ == MountMode::overlay || dismiss_layer_ == nullptr
+        if ((!open_ && !closing_) || mount_mode_ == MountMode::overlay || dismiss_layer_ == nullptr
             || dismiss_layer_->parent() != this)
         {
             return;

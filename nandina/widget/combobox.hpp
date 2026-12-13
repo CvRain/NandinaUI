@@ -220,6 +220,7 @@ namespace nandina::widget
         /// 标记本轮 `popover_->open()` 由 Combobox 自身发起，避免 `handle_opened()` 重复刷新或
         /// 覆盖 `Up`/`Down` 打开时预设的首/末项高亮。
         bool opening_programmatically_ = false;
+        bool filter_refresh_pending_ = false;
 
         float max_list_height_ = 320.0F;
         std::function<void(std::string_view, std::string_view)> on_change_;

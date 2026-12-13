@@ -4,14 +4,15 @@
 #define NANDINA_SCENE_NODE_PRESENTATION_HPP
 
 #include "../foundation/geometry.hpp"
-#include "../foundation/motion/animated_property.hpp"
 #include "../foundation/motion/behavior.hpp"
+#include "../foundation/motion/keyframes.hpp"
 #include "../foundation/motion/spring.hpp"
 #include "animation_clip.hpp"
 #include "visual_property.hpp"
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace nandina::scene
 {
@@ -49,7 +50,7 @@ namespace nandina::scene
             [[nodiscard]] auto clip(float opacity, motion::Behavior<float> behavior)
                 -> AnimationClip;
             [[nodiscard]] auto clip(float opacity, motion::SpringSpec spec) -> AnimationClip;
-            [[nodiscard]] auto keyframe_clip(motion::AnimatedProperty<float> timeline)
+            [[nodiscard]] auto keyframe_clip(std::vector<motion::Keyframe<float>> frames)
                 -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const float*;
             [[nodiscard]] auto target() const noexcept -> const float*;
@@ -67,7 +68,8 @@ namespace nandina::scene
             clip(foundation::NanPoint translate, motion::Behavior<foundation::NanPoint> behavior)
                 -> AnimationClip;
             [[nodiscard]] auto
-            keyframe_clip(motion::AnimatedProperty<foundation::NanPoint> timeline) -> AnimationClip;
+            keyframe_clip(std::vector<motion::Keyframe<foundation::NanPoint>> frames)
+                -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const foundation::NanPoint*;
             [[nodiscard]] auto target() const noexcept -> const foundation::NanPoint*;
 
@@ -84,7 +86,8 @@ namespace nandina::scene
             clip(foundation::NanPoint scale, motion::Behavior<foundation::NanPoint> behavior)
                 -> AnimationClip;
             [[nodiscard]] auto
-            keyframe_clip(motion::AnimatedProperty<foundation::NanPoint> timeline) -> AnimationClip;
+            keyframe_clip(std::vector<motion::Keyframe<foundation::NanPoint>> frames)
+                -> AnimationClip;
             [[nodiscard]] auto value() const noexcept -> const foundation::NanPoint*;
             [[nodiscard]] auto target() const noexcept -> const foundation::NanPoint*;
 

@@ -1229,10 +1229,21 @@ namespace nandina::widget
 
     void Combobox::refresh_filter() {
         if (auto* tree = surface_->get_tree(); tree && tree->defers_tree_mutation()) {
-            auto self = std::static_pointer_cast<Combobox>(shared_from_this());
-            tree->defer_tree_mutation([self] { self->refresh_filter(); });
+            if (!filter_refresh_pending_) {
+                if (auto self_shared = weak_from_this().lock()) {
+                    filter_refresh_pending_ = true;
+                    std::weak_ptr<Combobox> weak = std::static_pointer_cast<Combobox>(self_shared);
+                    tree->defer_tree_mutation([weak] {
+                        if (auto self = weak.lock(); self && self->filter_refresh_pending_) {
+                            self->filter_refresh_pending_ = false;
+                            self->refresh_filter();
+                        }
+                    });
+                }
+            }
             return;
         }
+        filter_refresh_pending_ = false;
         // 仅当用户主动编辑或程序化 `set_text()` 时按当前文本筛选；若当前只显示已提交的选中项
         // 标签，打开列表时应展示全部候选项，避免已有选中值把其余选项全部藏掉。
         const bool apply_query =
@@ -1380,16 +1391,16 @@ namespace nandina::widget
 
     auto Combobox::sync_selected_from_text() -> bool {
         const auto value = text_field_->value();
+        if (value.empty()) {
+            selected_id_.clear();
+            return false;
+        }
         // 同名候选项按已选 id 消歧，原选项失效时回退到首个文本匹配项。
         if (!selected_id_.empty()) {
             const auto* selected = find_menu_item(items_, selected_id_);
             if (selected && menu_item_is_activatable(*selected) && selected->label == value) {
                 return true;
             }
-        }
-        if (value.empty()) {
-            selected_id_.clear();
-            return false;
         }
         for (const auto& item: items_) {
             if (menu_item_is_activatable(item) && item.label == value) {

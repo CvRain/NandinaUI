@@ -99,6 +99,11 @@ namespace nandina::widget::internal
             pointer_passthrough_outside_ = enabled;
         }
 
+        /// False disables hit-testing and dismissal while a closing fade runs.
+        void set_interactive(bool enabled) noexcept {
+            interactive_ = enabled;
+        }
+
         [[nodiscard]] auto contains_point(foundation::NanPoint local_point) const -> bool override;
 
         [[nodiscard]] auto fade() noexcept -> motion::AnimatedProperty<float>& {
@@ -122,6 +127,7 @@ namespace nandina::widget::internal
         std::weak_ptr<scene::NanControl> content_;
         bool content_centered_ = false;
         bool pointer_passthrough_outside_ = false;
+        bool interactive_ = true;
         /// 锚定浮层显式给出的内容屏幕矩形；未设置时用 content 的 global_bounds。
         std::optional<foundation::NanRect> hit_bounds_;
         std::optional<theme::ResolvedBoxStyle> scrim_;

@@ -4,6 +4,9 @@
 #include "property_endpoint.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <stdexcept>
 #include <utility>
 
 namespace nandina::scene
@@ -66,9 +69,33 @@ namespace nandina::scene
         );
     }
 
-    auto NodePresentation::OpacityProperty::keyframe_clip(motion::AnimatedProperty<float> timeline)
+    namespace
+    {
+        template<typename Field, typename Value>
+        [[nodiscard]] auto validate_keyframe_sequence(std::vector<motion::Keyframe<Value>> frames)
+            -> std::vector<motion::Keyframe<Value>> {
+            for (auto& frame: frames) {
+                if (!std::isfinite(frame.time)) {
+                    throw std::invalid_argument("keyframe time must be finite");
+                }
+                if constexpr (std::same_as<Field, visual::translate_t>) {
+                    if (!std::isfinite(frame.value.get_x()) || !std::isfinite(frame.value.get_y()))
+                    {
+                        throw std::invalid_argument("translation keyframe must be finite");
+                    }
+                }
+                frame.value = visual::validated_target(Field {}, frame.value);
+            }
+            return frames;
+        }
+    } // namespace
+
+    auto
+    NodePresentation::OpacityProperty::keyframe_clip(std::vector<motion::Keyframe<float>> frames)
         -> AnimationClip {
-        return presentation_->impl_->opacity.keyframe_clip(std::move(timeline));
+        return presentation_->impl_->opacity.keyframe_clip(
+            validate_keyframe_sequence<visual::opacity_t>(std::move(frames))
+        );
     }
 
     auto NodePresentation::OpacityProperty::value() const noexcept -> const float* {
@@ -105,9 +132,11 @@ namespace nandina::scene
     }
 
     auto NodePresentation::TranslateProperty::keyframe_clip(
-        motion::AnimatedProperty<foundation::NanPoint> timeline
+        std::vector<motion::Keyframe<foundation::NanPoint>> frames
     ) -> AnimationClip {
-        return presentation_->impl_->translate.keyframe_clip(std::move(timeline));
+        return presentation_->impl_->translate.keyframe_clip(
+            validate_keyframe_sequence<visual::translate_t>(std::move(frames))
+        );
     }
 
     auto NodePresentation::TranslateProperty::value() const noexcept
@@ -143,9 +172,11 @@ namespace nandina::scene
     }
 
     auto NodePresentation::ScaleProperty::keyframe_clip(
-        motion::AnimatedProperty<foundation::NanPoint> timeline
+        std::vector<motion::Keyframe<foundation::NanPoint>> frames
     ) -> AnimationClip {
-        return presentation_->impl_->scale.keyframe_clip(std::move(timeline));
+        return presentation_->impl_->scale.keyframe_clip(
+            validate_keyframe_sequence<visual::scale_t>(std::move(frames))
+        );
     }
 
     auto NodePresentation::ScaleProperty::value() const noexcept -> const foundation::NanPoint* {
