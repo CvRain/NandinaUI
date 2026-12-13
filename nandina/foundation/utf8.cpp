@@ -96,21 +96,13 @@ namespace nandina::foundation::utf8
     }
 
     auto next_boundary(const std::string_view text, std::size_t offset) -> std::size_t {
-        offset = std::min(offset, text.size());
-        return std::min(text.size(), offset + valid_sequence_length(text, offset));
+        offset = clamp_boundary(text, offset);
+        return offset + valid_sequence_length(text, offset);
     }
 
     auto previous_boundary(const std::string_view text, std::size_t offset) -> std::size_t {
         offset = std::min(offset, text.size());
-        if (offset == 0) {
-            return 0;
-        }
-
-        auto candidate = offset - 1;
-        while (candidate > 0 && is_continuation(byte_at(text, candidate))) {
-            --candidate;
-        }
-        return next_boundary(text, candidate) == offset ? candidate : offset - 1;
+        return offset == 0 ? 0 : clamp_boundary(text, offset - 1);
     }
 
     auto clamp_boundary(const std::string_view text, std::size_t offset) -> std::size_t {
@@ -118,10 +110,12 @@ namespace nandina::foundation::utf8
         if (offset == text.size() || offset == 0 || !is_continuation(byte_at(text, offset))) {
             return offset;
         }
-        while (offset > 0 && is_continuation(byte_at(text, offset))) {
-            --offset;
+        // 仅有效序列内部需要回退。孤立续字节按 decode() 的规则各占一个边界。
+        auto start = offset;
+        while (start > 0 && offset - start < 3 && is_continuation(byte_at(text, start))) {
+            --start;
         }
-        return offset;
+        return start + valid_sequence_length(text, start) > offset ? start : offset;
     }
 
     auto codepoint_count(const std::string_view text) -> std::size_t {

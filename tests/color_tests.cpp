@@ -7,6 +7,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+#include <limits>
+
 using namespace nandina;
 using foundation::NanColor;
 using foundation::NanHexRgb;
@@ -76,4 +79,39 @@ TEST_CASE("NanColor::from_rgb and from_oklch match the generic factories", "[fou
     REQUIRE(oklch.oklch().light == Catch::Approx(0.7F));
     REQUIRE(oklch.oklch().chroma == Catch::Approx(0.1F));
     REQUIRE(oklch.oklch().hue == Catch::Approx(40.0F));
+}
+
+TEST_CASE(
+    "A small negative hue wraps inside the half-open range",
+    "[foundation][color][regression]"
+) {
+    const auto hue = NanColor::from_oklch(0.6F, 0.1F, -1e-6F).oklch().hue;
+    CHECK(hue >= 0.0F);
+    CHECK(hue < 360.0F);
+}
+
+TEST_CASE(
+    "Large finite OKLab axes clip to a finite sRGB color",
+    "[foundation][color][regression]"
+) {
+    const auto color = NanColor::from(foundation::NanOklab {0.5F, 1e20F, 0.0F});
+    CHECK(color.oklch().chroma == Catch::Approx(1e20F));
+    const auto rgb = color.to<NanRgb>();
+    CHECK(rgb.red == Catch::Approx(1.0F));
+    CHECK(rgb.green == 0.0F);
+    CHECK(rgb.blue == 0.0F);
+}
+
+TEST_CASE(
+    "OKLab chroma saturates when both axes reach the float limit",
+    "[foundation][color][regression]"
+) {
+    const auto high = std::numeric_limits<float>::max();
+    const auto color = NanColor::from(foundation::NanOklab {0.5F, high, high});
+    CHECK(color.oklch().chroma == high);
+    CHECK(color.oklch().hue == Catch::Approx(45.0F));
+    const auto rgb = color.to<NanRgb>();
+    CHECK(std::isfinite(rgb.red));
+    CHECK(std::isfinite(rgb.green));
+    CHECK(std::isfinite(rgb.blue));
 }
