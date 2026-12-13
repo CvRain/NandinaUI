@@ -7,6 +7,7 @@
 #include "radio_button.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace nandina::widget
 {
@@ -15,10 +16,13 @@ namespace nandina::widget
     }
 
     void RadioGroup::register_radio(RadioButton* radio) {
-        if (radio == nullptr || std::ranges::find(members_, radio) != members_.end()) {
+        if (radio == nullptr || radio->group().get() != this
+            || std::ranges::find(members_, radio) != members_.end())
+        {
             return;
         }
         members_.push_back(radio);
+        sync_collection();
         sync_focus();
     }
 
@@ -26,7 +30,12 @@ namespace nandina::widget
         if (radio == selected_) {
             selected_ = nullptr;
         }
-        std::erase(members_, radio);
+        if (std::erase(members_, radio) == 0) {
+            return;
+        }
+        radio->collection_ = {};
+        radio->mark_semantics_dirty();
+        sync_collection();
         sync_focus();
     }
 
@@ -110,6 +119,14 @@ namespace nandina::widget
 
     auto RadioGroup::selection_changed() const -> const reactive::Event<int>& {
         return selection_changed_;
+    }
+
+    void RadioGroup::sync_collection() {
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            auto* member = members_[i];
+            member->collection_ = semantics::CollectionInfo::from_index(i, members_.size());
+            member->mark_semantics_dirty();
+        }
     }
 
     void RadioGroup::sync_focus() {

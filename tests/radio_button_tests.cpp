@@ -243,6 +243,69 @@ TEST_CASE("radio group arrow keys move focus and selection", "[radio][keyboard]"
     REQUIRE(tree.focused_node() == c.get());
 }
 
+TEST_CASE(
+    "radio membership updates mounted peers in registration order",
+    "[radio][semantics][collection]"
+) {
+    auto group = widget::RadioGroup::create();
+    auto first = widget::RadioButton::create("First", group);
+    first->set_disabled(true);
+    auto radio = widget::RadioButton::create("Second");
+    scene::NanSceneTree tree;
+    tree.set_root(radio);
+    const auto check = [&](semantics::CollectionInfo expected) {
+        REQUIRE(tree.update_semantics());
+        const auto* node = tree.semantics_tree().find(radio->semantics_id());
+        REQUIRE(node != nullptr);
+        CHECK(node->properties.collection == expected);
+    };
+    check({});
+    radio->set_group(group);
+    check({0, 2, 2});
+    auto third = widget::RadioButton::create("Third", group);
+    check({0, 2, 3});
+    first.reset();
+    check({0, 1, 2});
+    radio->set_group(nullptr);
+    check({});
+    CHECK(third->resolved_semantics_properties().collection == semantics::CollectionInfo {0, 1, 1});
+}
+
+TEST_CASE("direct registration respects radio ownership", "[radio][semantics][collection]") {
+    auto radio = widget::RadioButton::create("Second");
+    auto other = widget::RadioGroup::create();
+    scene::NanSceneTree tree;
+    tree.set_root(radio);
+    const auto check = [&](semantics::CollectionInfo expected) {
+        (void)tree.update_semantics();
+        const auto* node = tree.semantics_tree().find(radio->semantics_id());
+        REQUIRE(node != nullptr);
+        CHECK(node->properties.collection == expected);
+    };
+
+    SECTION("a standalone radio stays standalone after the group is destroyed") {
+        other->register_radio(radio.get());
+        check({});
+        other.reset();
+        CHECK(radio->group() == nullptr);
+        check({});
+    }
+
+    SECTION("a foreign group cannot overwrite or clear the owner's numbering") {
+        auto owner = widget::RadioGroup::create();
+        auto first = widget::RadioButton::create("First", owner);
+        radio->set_group(owner);
+        radio->select();
+        check({0, 2, 2});
+        other->register_radio(radio.get());
+        check({0, 2, 2});
+        other->unregister_radio(radio.get());
+        CHECK(radio->group() == owner);
+        CHECK(owner->selected_index() == 1);
+        check({0, 2, 2});
+    }
+}
+
 TEST_CASE("radio button exposes radio semantics with checked state", "[radio][semantics]") {
     auto radio = widget::RadioButton::create("System");
     scene::NanSceneTree tree;

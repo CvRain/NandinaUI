@@ -4,8 +4,23 @@
 
 #include "semantics.hpp"
 
+#include <limits>
+
 namespace nandina::semantics
 {
+
+    auto CollectionInfo::from_index(
+        const std::size_t index,
+        const std::size_t count,
+        const std::size_t level
+    ) noexcept -> CollectionInfo {
+        constexpr auto max = std::numeric_limits<std::uint32_t>::max();
+        return {
+            .level = level <= max ? static_cast<std::uint32_t>(level) : 0U,
+            .pos_in_set = index < max ? static_cast<std::uint32_t>(index + 1) : 0U,
+            .set_size = count <= max ? static_cast<std::uint32_t>(count) : 0U,
+        };
+    }
 
     auto Node::find(const SemanticsId target) const noexcept -> const Node* {
         if (id == target) {

@@ -31,7 +31,7 @@ namespace nandina::widget
 
         [[nodiscard]] static auto create() -> std::shared_ptr<RadioGroup>;
 
-        /// 成员注册（RadioButton 构造/析构时调用，保持注册顺序 = 视觉顺序）。
+        /// 由 RadioButton 自动维护。仅接受 group() 指向本组的注册，切换组请用 set_group()。
         void register_radio(RadioButton* radio);
         void unregister_radio(RadioButton* radio);
 
@@ -55,6 +55,7 @@ namespace nandina::widget
     private:
         [[nodiscard]] auto index_of(const RadioButton* radio) const -> int;
         void sync_focus();
+        void sync_collection();
         /// 把 RovingFocus 的 Intent 映射回成员：选中跟随 + 控件焦点移动（含重入守卫）。
         [[nodiscard]] auto apply_intent(const std::optional<RovingFocus::Intent>& intent) -> bool;
 

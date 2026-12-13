@@ -26,6 +26,20 @@
 - public `app/nan_window.hpp`：移除公开的无参 `NanWindow::use_router()`（收口为私有 `create_router()`，内部 `NanApplication::run_page()` 改为走 `use_routes()`），窗口公开挂载面清晰收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`。
 - public `widget/layout.hpp`：在 `Column`/`Row`/`Flex`/`Wrap`/`Stack` 补充 `.add()`（类型化、链式返回容器自身）与底层 `NanNode::add_child()`（通用场景树原语、返回子节点，同样触发布局脏标记）的分工说明与布局一致性回归测试。
 
+2026-12-12 无障碍集合元数据（PR #20，集合 API 为非破坏性增量，直接注册行为收紧，无新增头文件，维持 228 = 178 public / 22 experimental / 28 internal）：
+
+- public `semantics/semantics.hpp` 新增可按值比较的 `semantics::CollectionInfo`，在
+  `Properties` 末尾追加 `collection`。三个 `std::uint32_t` 字段 `level`、`pos_in_set`、
+  `set_size` 默认均为 0（不适用或未知）。层级和位置从 1 开始。
+  `CollectionInfo::from_index(index, count, level = 0)` 接收从 0 开始的下标、总数和可选的
+  从 1 开始的层级。超出 `uint32_t` 范围的字段单独置 0，其他字段保留。
+  `merge_descendants` 保留当前节点自己的集合信息。源码集成方应重新编译。
+- `ListView` 按完整模型计数，`TreeView` 按同父兄弟计数并报告层级，`Tabs` 按标签顺序，
+  `RadioButton` 按组内注册顺序。菜单按面板独立计数，`Combobox` 和 `CommandPalette`
+  按过滤结果计数。禁用项参与计数，标题和分隔线跳过。语义角色、状态与动作保持原样。
+- `RadioGroup::register_radio()` 只接受 `group()` 指向本组的按钮。原先直接注册独立按钮
+  或跨组注册的调用需改用 `RadioButton::set_group()` 指定所属组。
+
 2026-12-12 ProgressBar 不定长模式与 Switch 滑块过渡（PR #19，非破坏性源码增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
 
 - public `widget/progress_bar.hpp` 新增 `set_indeterminate(bool)` / `indeterminate()`，默认关闭，复用 `NodeBuilder::indeterminate(bool)`。不定长时保留数值、语义值为空，减弱动效时显示居中静态段。
