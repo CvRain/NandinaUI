@@ -54,16 +54,18 @@ namespace nandina::reactive
             requires std::invocable<Fn>
         auto computed(Fn&& fn) -> Computed<std::invoke_result_t<Fn>>& {
             auto* c = make_computed(*graph_, std::forward<Fn>(fn));
-            computeds_.push_back([c] { c->dispose(); });
+            computeds_.add(*c);
             return *c;
         }
 
         template<typename Fn>
             requires std::invocable<Fn>
         auto effect(Fn&& fn) -> Effect& {
-            auto* e = make_effect(*graph_, std::forward<Fn>(fn));
-            effects_.push_back(e);
-            return *e;
+            return *detail::ScopedReactors::install_effect(
+                *graph_,
+                std::forward<Fn>(fn),
+                &effects_
+            );
         }
 
         template<typename... Args, typename Handler>
@@ -113,11 +115,11 @@ namespace nandina::reactive
         }
 
         [[nodiscard]] auto computed_count() const -> std::size_t {
-            return computeds_.size();
+            return computeds_.count();
         }
 
         [[nodiscard]] auto effect_count() const -> std::size_t {
-            return effects_.size();
+            return effects_.count();
         }
 
         [[nodiscard]] auto subscription_count() const -> std::size_t {
@@ -129,15 +131,8 @@ namespace nandina::reactive
             // 先断开外部事件，避免后续资源拆除期间再次进入当前作用域。
             subscriptions_.clear();
 
-            for (auto* e: effects_) {
-                e->dispose();
-            }
-            effects_.clear();
-
-            for (auto& dispose: computeds_) {
-                dispose();
-            }
-            computeds_.clear();
+            effects_.clear(*graph_);
+            computeds_.clear(*graph_);
 
             // 服务释放外部观察，必须在它们可能引用的 scope 信号销毁之前。
             owned_services_.clear();
@@ -184,8 +179,8 @@ namespace nandina::reactive
         Graph* graph_;
         std::shared_ptr<void> lifetime_;
         std::vector<std::unique_ptr<SignalHolderBase>> signals_;
-        std::vector<std::function<void()>> computeds_;
-        std::vector<Effect*> effects_;
+        detail::ScopedReactors computeds_;
+        detail::ScopedReactors effects_;
         std::vector<Subscription> subscriptions_;
         std::vector<OwnedService> owned_services_;
     };
