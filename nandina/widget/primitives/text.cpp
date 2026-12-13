@@ -554,11 +554,11 @@ namespace nandina::widget::primitives
     }
 
     auto Text::measured_text_height() const -> float {
-        float height = 0.0F;
+        double height = 0.0;
         for (const auto& line: layout_.lines) {
             height += line.size.get_height();
         }
-        return height;
+        return static_cast<float>(height);
     }
 
     auto Text::laid_out_font_size() const -> float {
@@ -745,21 +745,22 @@ namespace nandina::widget::primitives
             : style_.vertical_align == text::TextVerticalAlign::bottom ? vertical_slack
                                                                        : 0.0F;
 
-        auto clip = style_.overflow == text::TextOverflow::clip
-            ? ctx.clip().push(
-                  foundation::NanRect::from_xywh(
-                      rect.get_left(),
-                      rect.get_top(),
-                      // 测量 advance 之外允许字形墨迹悬垂 1~2px，否则最后一个字形的
-                      // 右侧墨迹会被裁掉（见 text::glyph_overhang_allowance）。
-                      rect.get_width()
-                          + ctx.logical_to_screen(
-                              text::glyph_overhang_allowance(layout_.font_size)
-                          ),
-                      rect.get_height()
-                  )
-              )
-            : render::ClipStack::Guard {nullptr, false};
+        const bool clip = style_.overflow == text::TextOverflow::clip;
+        const bool oversized = align_to_box && style_.wrap == text::TextWrap::wrap
+            && layout_.overflowed
+            && ctx.logical_to_screen(measured_text_width()) > rect.get_width();
+        // 普通 clip 留出字形墨迹悬垂余量。省略模式下独占一行的超宽簇严格裁到盒内。
+        const float allowance =
+            clip ? ctx.logical_to_screen(text::glyph_overhang_allowance(layout_.font_size)) : 0.0F;
+        auto clip_guard = clip || oversized ? ctx.clip().push(
+                                                  foundation::NanRect::from_xywh(
+                                                      rect.get_left(),
+                                                      rect.get_top(),
+                                                      rect.get_width() + allowance,
+                                                      rect.get_height()
+                                                  )
+                                              )
+                                            : render::ClipStack::Guard {nullptr, false};
 
         const auto draw_color = color.with_alpha(color.alpha() * ctx.opacity());
         const auto position = foundation::NanPoint(rect.get_left(), rect.get_top() + offset_y);
@@ -1016,11 +1017,13 @@ namespace nandina::widget::primitives
     Text::store_metrics_cache(const text::TextLayoutInput& input, text::TextLayoutResult result)
         -> std::size_t {
         float natural_width = 0.0F;
-        float natural_height = 0.0F;
+        // 逐行累加 float 会在整行高度边界误命中，累加后再舍入到布局精度。
+        double height = 0.0;
         for (const auto& line: result.lines) {
             natural_width = std::max(natural_width, line.size.get_width());
-            natural_height += line.size.get_height();
+            height += line.size.get_height();
         }
+        const float natural_height = static_cast<float>(height);
         const auto newline_count = static_cast<std::size_t>(std::ranges::count(input.text, '\n'));
         const bool height_sensitive = input.style.wrap == text::TextWrap::wrap
             && input.style.overflow == text::TextOverflow::ellipsis;
