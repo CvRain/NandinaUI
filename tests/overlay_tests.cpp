@@ -1,9 +1,11 @@
+#include <nandina/scene/node_ref.hpp>
 #include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/widget/internal/dismiss_layer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -374,4 +376,105 @@ TEST_CASE("host teardown closes nested overlays with the teardown reason", "[ove
     REQUIRE_FALSE(child_handle.mounted());
     REQUIRE(parent_handle.close_reason() == scene::OverlayCloseReason::host_teardown);
     REQUIRE(child_handle.close_reason() == scene::OverlayCloseReason::host_teardown);
+}
+
+TEST_CASE("nested overlay handles transfer parent identity", "[overlay][nested][regression]") {
+    auto host = scene::OverlayHost::create();
+    auto parent = host->present(std::make_shared<scene::NanControl>());
+    auto child = host->present(std::make_shared<scene::NanControl>(), {.parent = parent.id()});
+    scene::OverlayHandle moved(std::move(child));
+    CHECK(moved.parent_id() == parent.id());
+    scene::OverlayHandle assigned;
+    assigned = std::move(moved);
+    CHECK(assigned.parent_id() == parent.id());
+    assigned = host->present(std::make_shared<scene::NanControl>());
+    CHECK(assigned.parent_id() == 0);
+}
+
+TEST_CASE("failed presentation leaves no blocking entry", "[overlay][contract][regression]") {
+    auto host = scene::OverlayHost::create();
+    auto root = std::make_shared<scene::NanControl>();
+    scene::NanSceneTree tree;
+    SECTION("the root of another tree") {
+        tree.set_root(root);
+    }
+    SECTION("an anchored control") {
+        scene::NodeRef<scene::NanControl> ref(root);
+        root->set_anchors({.left = ref.parent.anchor.left});
+    }
+    CHECK_THROWS_AS(
+        host->present(root, {.level = scene::OverlayLevel::modal, .block_below = true}),
+        std::logic_error
+    );
+    CHECK(host->overlay_count() == 0);
+    CHECK(root->z_index() == 0);
+    auto popup = host->present(std::make_shared<scene::NanControl>());
+    CHECK(host->layer_at(1)->input_mode() == scene::LayerInputMode::pass);
+}
+
+TEST_CASE(
+    "closing before deferred attachment leaves no portal",
+    "[overlay][lifetime][regression]"
+) {
+    auto host = scene::OverlayHost::create();
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    auto overlay = std::make_shared<scene::NanControl>();
+    {
+        auto phase = tree.enter_phase(scene::FramePhase::process);
+        auto handle = host->present(overlay);
+        handle.close();
+    }
+    tree.flush_tree_mutations();
+    CHECK(overlay->parent() == nullptr);
+    CHECK_FALSE(overlay->is_inside_tree());
+}
+
+TEST_CASE("parent close includes children opened during exit", "[overlay][nested][regression]") {
+    class ExitControl final: public scene::NanControl {
+    public:
+        std::function<void()> on_exit;
+        void on_exit_tree() override {
+            NanControl::on_exit_tree();
+            on_exit();
+        }
+    };
+    auto host = scene::OverlayHost::create();
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    auto parent = host->present(std::make_shared<scene::NanControl>());
+    auto exiting = std::make_shared<ExitControl>();
+    auto child = host->present(exiting, {.parent = parent.id()});
+    scene::OverlayHandle added;
+    exiting->on_exit = [&] {
+        added = host->present(std::make_shared<scene::NanControl>(), {.parent = parent.id()});
+    };
+    parent.close();
+    CHECK_FALSE(added.mounted());
+    CHECK(added.close_reason() == scene::OverlayCloseReason::parent);
+    CHECK(host->overlay_count() == 0);
+}
+
+TEST_CASE(
+    "removing the host during close exits the overlay once",
+    "[overlay][lifetime][regression]"
+) {
+    class ExitControl final: public scene::NanControl {
+    public:
+        int exits = 0;
+        void on_exit_tree() override {
+            NanControl::on_exit_tree();
+            if (++exits == 1) {
+                get_tree()->set_root(nullptr);
+            }
+        }
+    };
+    auto host = scene::OverlayHost::create();
+    scene::NanSceneTree tree;
+    tree.set_root(host);
+    auto overlay = std::make_shared<ExitControl>();
+    auto handle = host->present(overlay);
+    handle.close();
+    CHECK(overlay->exits == 1);
+    CHECK_FALSE(host->is_inside_tree());
 }

@@ -31,6 +31,11 @@ namespace nandina::scene
             return length.has_value() && uses_percent(*length);
         }
 
+        [[nodiscard]] auto needs_extent(AnchorLine line, bool horizontal) -> bool {
+            return horizontal ? line == AnchorLine::right || line == AnchorLine::horizontal_center
+                              : line == AnchorLine::bottom || line == AnchorLine::vertical_center;
+        }
+
         [[nodiscard]] auto is_tight_axis(float minimum, float maximum) -> bool {
             return std::isfinite(maximum) && maximum >= 0.0F
                 && std::abs(minimum - maximum) <= foundation::nan_epsilon;
@@ -206,19 +211,22 @@ namespace nandina::scene
             }
             const auto& spec = node->anchors();
             const auto& sizing = node->size_spec();
+            for (const auto& target: spec.targets()) {
+                if (target && needs_extent(target->line, horizontal)
+                    && (target->parent || target->identity->node.lock().get() == this))
+                {
+                    return true;
+                }
+            }
             if (horizontal) {
-                if ((spec.right && spec.right->parent)
-                    || (spec.horizontal_center && spec.horizontal_center->parent)
-                    || uses_percent(sizing.width) || uses_percent(sizing.min_width)
+                if (uses_percent(sizing.width) || uses_percent(sizing.min_width)
                     || uses_percent(sizing.max_width))
                 {
                     return true;
                 }
             }
             else {
-                if ((spec.bottom && spec.bottom->parent)
-                    || (spec.vertical_center && spec.vertical_center->parent)
-                    || uses_percent(sizing.height) || uses_percent(sizing.min_height)
+                if (uses_percent(sizing.height) || uses_percent(sizing.min_height)
                     || uses_percent(sizing.max_height))
                 {
                     return true;
@@ -497,6 +505,18 @@ namespace nandina::scene
                 if (resolved != this) {
                     dependencies.insert(indices.at(resolved));
                 }
+                else if (axis_x.mode == AxisMode::content && needs_extent(target->line, true)) {
+                    fail(
+                        *nodes[i],
+                        "parent right or horizontal_center anchor requires a definite canvas width"
+                    );
+                }
+                else if (axis_y.mode == AxisMode::content && needs_extent(target->line, false)) {
+                    fail(
+                        *nodes[i],
+                        "parent bottom or vertical_center anchor requires a definite canvas height"
+                    );
+                }
             }
             pending[i] = dependencies.size();
             for (const auto dependency: dependencies) {
@@ -547,15 +567,6 @@ namespace nandina::scene
             const auto& spec = *specs[i];
             const auto& sizing = node.size_spec();
             if (axis_x.mode == AxisMode::content) {
-                if ((spec.right && resolve_target(node, *spec.right) == this)
-                    || (spec.horizontal_center
-                        && resolve_target(node, *spec.horizontal_center) == this))
-                {
-                    fail(
-                        node,
-                        "parent right or horizontal_center anchor requires a definite canvas width"
-                    );
-                }
                 if (uses_percent(sizing.width) || uses_percent(sizing.min_width)
                     || uses_percent(sizing.max_width))
                 {
@@ -563,15 +574,6 @@ namespace nandina::scene
                 }
             }
             if (axis_y.mode == AxisMode::content) {
-                if ((spec.bottom && resolve_target(node, *spec.bottom) == this)
-                    || (spec.vertical_center
-                        && resolve_target(node, *spec.vertical_center) == this))
-                {
-                    fail(
-                        node,
-                        "parent bottom or vertical_center anchor requires a definite canvas height"
-                    );
-                }
                 if (uses_percent(sizing.height) || uses_percent(sizing.min_height)
                     || uses_percent(sizing.max_height))
                 {

@@ -1293,3 +1293,155 @@ TEST_CASE("deferred add_child preserves insertion order on flush", "[scene][muta
     CHECK(root->get_child(1)->name() == "second");
     CHECK(root->get_child(2)->name() == "third");
 }
+
+TEST_CASE("removing the input subtree releases all targets", "[scene][input][regression]") {
+    class RemovingNode final: public ProbeNode {
+    public:
+        using ProbeNode::ProbeNode;
+        auto on_input(scene::InputEvent& event) -> bool override {
+            if (event.type() == scene::EventType::key) {
+                parent()->parent()->remove_and_delete(*parent());
+                return true;
+            }
+            return ProbeNode::on_input(event);
+        }
+    };
+    std::vector<std::string> trace;
+    auto root = std::make_shared<ProbeNode>(nullptr, "root");
+    auto branch = std::make_shared<ProbeNode>(nullptr, "branch");
+    auto child = std::make_shared<RemovingNode>(&trace, "child", true);
+    branch->add_child(child);
+    root->add_child(branch);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    tree.set_focus(child.get());
+    tree.dispatch_mouse_move(scene::MouseMoveEvent(foundation::NanPoint(), foundation::NanPoint()));
+    REQUIRE(tree.hovered_node() == child.get());
+    tree.set_pointer_capture(child.get());
+    tree.dispatch_key(
+        scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+    );
+    CHECK(tree.focused_node() == nullptr);
+    CHECK(tree.hovered_node() == nullptr);
+    CHECK(tree.pointer_capture() == nullptr);
+    tree.dispatch_text_input(scene::TextInputEvent {"late"});
+    CHECK(count(trace, "child:text:late") == 0);
+}
+
+TEST_CASE("leave handlers may remove the incoming target", "[scene][input][regression]") {
+    class LeaveNode final: public ProbeNode {
+    public:
+        using ProbeNode::ProbeNode;
+        auto on_input(scene::InputEvent& event) -> bool override {
+            if (event.type() == scene::EventType::focus_leave
+                || event.type() == scene::EventType::mouse_leave)
+            {
+                parent()->remove_and_delete(*parent()->get_child(1));
+            }
+            return false;
+        }
+    };
+    std::vector<std::string> trace;
+    auto root = std::make_shared<ProbeNode>(nullptr, "root");
+    auto old = std::make_shared<LeaveNode>(nullptr, "old", true);
+    auto next = std::make_shared<ProbeNode>(&trace, "next", true);
+    next->set_position(foundation::NanPoint(50, 50));
+    root->add_child(old);
+    root->add_child(next);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    SECTION("focus") {
+        tree.set_focus(old.get());
+        tree.set_focus(next.get());
+        CHECK(count(trace, "next:focus_enter") == 0);
+        CHECK(tree.focused_node() == nullptr);
+    }
+    SECTION("hover") {
+        tree.dispatch_mouse_move(scene::MouseMoveEvent(old->position(), foundation::NanPoint()));
+        tree.dispatch_mouse_move(scene::MouseMoveEvent(next->position(), foundation::NanPoint()));
+        CHECK(count(trace, "next:hover_enter") == 0);
+        CHECK(tree.hovered_node() == nullptr);
+    }
+}
+
+TEST_CASE(
+    "semantic actions pin their source through self removal",
+    "[scene][semantics][regression]"
+) {
+    class ActionNode final: public scene::NanControl {
+    public:
+        auto on_semantics_action(const semantics::ActionRequest&) -> bool override {
+            const auto self = weak_from_this();
+            parent()->remove_and_delete(*this);
+            return !self.expired();
+        }
+    };
+    auto root = std::make_shared<scene::NanControl>();
+    auto node = std::make_shared<ActionNode>();
+    node->set_semantics_override(
+        {.role = semantics::Role::button, .actions = semantics::Action::activate}
+    );
+    const auto id = node->semantics_id();
+    root->add_child(std::move(node));
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    CHECK(tree.perform_semantics_action(id, {semantics::Action::activate}));
+    CHECK_FALSE(tree.perform_semantics_action(id, {semantics::Action::activate}));
+}
+
+TEST_CASE(
+    "queued removal does not follow a node into another tree",
+    "[scene][delete][regression]"
+) {
+    scene::NanSceneTree first;
+    scene::NanSceneTree second;
+    auto source = std::make_shared<scene::NanControl>();
+    auto target = std::make_shared<scene::NanControl>();
+    auto child = std::make_shared<scene::NanControl>();
+    source->add_child(child);
+    first.set_root(source);
+    second.set_root(target);
+    first.queue_delete(*child);
+    target->reparent(child);
+    first.flush_deferred_deletes();
+    CHECK(child->get_tree() == &second);
+}
+
+TEST_CASE("queued root deletion releases pointer capture", "[scene][delete][regression]") {
+    auto root = std::make_shared<ProbeNode>(nullptr, "root");
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    tree.set_pointer_capture(root.get());
+    tree.queue_delete(*root);
+    tree.flush_deferred_deletes();
+    CHECK(tree.pointer_capture() == nullptr);
+}
+
+TEST_CASE("leaving a subtree cannot reclaim input during removal", "[scene][input][regression]") {
+    class LeavingNode final: public ProbeNode {
+    public:
+        using ProbeNode::ProbeNode;
+        auto on_input(scene::InputEvent& event) -> bool override {
+            if (event.type() == scene::EventType::focus_leave) {
+                get_tree()->set_focus(this);
+                get_tree()->set_pointer_capture(this);
+            }
+            return false;
+        }
+    };
+    auto root = std::make_shared<ProbeNode>(nullptr, "root");
+    auto child = std::make_shared<LeavingNode>(nullptr, "child", true);
+    root->add_child(child);
+    scene::NanSceneTree tree;
+    tree.set_root(root);
+    tree.set_focus(child.get());
+    REQUIRE(tree.focused_node() == child.get());
+    SECTION("child") {
+        root->remove_and_delete(*child);
+    }
+    SECTION("whole tree") {
+        tree.set_root(nullptr);
+    }
+    CHECK(tree.focused_node() == nullptr);
+    CHECK(tree.pointer_capture() == nullptr);
+}

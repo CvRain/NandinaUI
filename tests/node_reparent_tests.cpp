@@ -219,3 +219,22 @@ TEST_CASE("reparent validates the destination before detaching", "[scene][tree][
     REQUIRE(button->parent() == source.get());
     REQUIRE(source->child_count() == 1);
 }
+
+TEST_CASE(
+    "moving a subtree refreshes cached descendant positions",
+    "[scene][tree][reparent][regression]"
+) {
+    auto source = std::make_shared<scene::NanNode2D>();
+    auto target = std::make_shared<scene::NanNode2D>();
+    auto branch = std::make_shared<scene::NanNode2D>();
+    auto leaf = std::make_shared<scene::NanNode2D>();
+    source->set_position(foundation::NanPoint(10.0F, 0.0F));
+    target->set_position(foundation::NanPoint(20.0F, 0.0F));
+    branch->add_child(leaf);
+    source->add_child(branch);
+    REQUIRE(leaf->global_position() == source->position());
+    (void)source->remove_child(*branch);
+    CHECK(leaf->global_position() == foundation::NanPoint());
+    target->reparent(branch);
+    CHECK(leaf->global_position() == target->position());
+}

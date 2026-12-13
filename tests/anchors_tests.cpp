@@ -569,3 +569,30 @@ TEST_CASE(
     );
     // Skip layout_to, or bypass its transform invalidation -> warmed geometry remains stale.
 }
+
+TEST_CASE("content sizing follows the target anchor line", "[anchors][content-size][regression]") {
+    auto canvas = std::make_shared<Canvas>();
+    auto child = item();
+    Ref ref(child);
+    canvas->add(child);
+    const auto loose = foundation::NanLayoutConstraints::loose();
+
+    SECTION("near edges can depend on the canvas extent") {
+        child->set_anchors({.left = ref.parent.anchor.right});
+        CHECK_THROWS_AS(canvas->measure_layout(loose), std::logic_error);
+        child->set_anchors({.top = ref.parent.anchor.vertical_center});
+        CHECK_THROWS_AS(canvas->measure_layout(loose), std::logic_error);
+    }
+    SECTION("an offset from the origin needs no canvas extent") {
+        child->set_anchors(
+            {.right = ref.parent.anchor.left + 60.0F,
+             .vertical_center = ref.parent.anchor.top + 20.0F}
+        );
+        CHECK(canvas->measure_layout(loose) == foundation::NanSize(60.0F, 30.0F));
+    }
+    SECTION("a cyclic batch leaves the previous anchors intact") {
+        const std::array updates {Canvas::Update {child, {.top = ref.parent.anchor.bottom}}};
+        CHECK_THROWS_AS(canvas->set_child_anchors(updates), std::logic_error);
+        CHECK(child->anchors().empty());
+    }
+}
