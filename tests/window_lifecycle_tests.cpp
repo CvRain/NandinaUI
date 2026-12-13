@@ -26,8 +26,10 @@
     #include <SDL3/SDL.h>
 #endif
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string_view>
@@ -459,6 +461,140 @@ TEST_CASE(
         }
     }
         #endif
+    #endif
+}
+
+TEST_CASE(
+    "SDL platform window uses native GPU driver and preserves logical size across mixed-DPI displays",
+    "[app][window][high-dpi][gpu]"
+) {
+    #ifdef NANDINA_SKIP_WINDOW_TESTS
+    SKIP("window tests are disabled because no native display is available");
+    #else
+    app::detail::SdlPlatformWindow platform;
+    const app::WindowConfig config {
+        .title = "high-dpi mixed monitor test",
+        .width = 480,
+        .height = 320,
+        .target_fps = 0,
+        .vsync = false,
+        .high_dpi = true,
+        .backend = app::WindowBackend::sdl3,
+    };
+    if (!platform.create(config)) {
+        SKIP("window tests are unavailable because the native display cannot be opened");
+    }
+
+    SDL_Window* sdl_win = platform.native_window();
+    SDL_Renderer* sdl_renderer = platform.native_renderer();
+    REQUIRE(sdl_win != nullptr);
+    REQUIRE(sdl_renderer != nullptr);
+
+    // When a GPU renderer is active, verify the platform selected the native GPU driver rather
+    // than hardcoding Linux's Vulkan driver on Windows.
+    auto* gpu = static_cast<SDL_GPUDevice*>(SDL_GetPointerProperty(
+        SDL_GetRendererProperties(sdl_renderer),
+        SDL_PROP_RENDERER_GPU_DEVICE_POINTER,
+        nullptr
+    ));
+        #if defined(_WIN32)
+    if (gpu != nullptr) {
+        const char* driver = SDL_GetGPUDeviceDriver(gpu);
+        REQUIRE(driver != nullptr);
+        CHECK((std::string_view(driver) == "direct3d12" || std::string_view(driver) == "vulkan"));
+    }
+        #else
+    (void)gpu;
+        #endif
+
+    app::FrameInput input {};
+    platform.poll_input(input);
+    const auto initial_logical = platform.screen_size();
+    CHECK(initial_logical.get_width() == Catch::Approx(480.0F).margin(1.0F));
+    CHECK(initial_logical.get_height() == Catch::Approx(320.0F).margin(1.0F));
+
+    // Maximize and restore must preserve the author/restored logical size without drift.
+    if (SDL_MaximizeWindow(sdl_win)) {
+        (void)SDL_SyncWindow(sdl_win);
+        for (int step = 0; step < 3; ++step) {
+            input.events.clear();
+            platform.poll_input(input);
+            SDL_Delay(20);
+        }
+        REQUIRE(SDL_RestoreWindow(sdl_win));
+        (void)SDL_SyncWindow(sdl_win);
+        for (int step = 0; step < 3; ++step) {
+            input.events.clear();
+            platform.poll_input(input);
+            SDL_Delay(20);
+        }
+        const auto after_restore = platform.screen_size();
+        CHECK(after_restore.get_width() == Catch::Approx(480.0F).margin(1.0F));
+        CHECK(after_restore.get_height() == Catch::Approx(320.0F).margin(1.0F));
+    }
+
+    // On real mixed-DPI multi-monitor desktops, round-trip the window across two different-scale
+    // displays and verify logical size does not drift or explode.
+    int display_count = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&display_count);
+    const SDL_DisplayID initial_display = SDL_GetDisplayForWindow(sdl_win);
+    const float initial_scale = platform.display_scale();
+    SDL_DisplayID other_display = 0;
+    float other_scale = initial_scale;
+    if (displays != nullptr) {
+        for (int i = 0; i < display_count; ++i) {
+            if (displays[i] == initial_display) {
+                continue;
+            }
+            const float candidate_scale = SDL_GetDisplayContentScale(displays[i]);
+            if (std::isfinite(candidate_scale) && candidate_scale > 0.0F
+                && std::abs(candidate_scale - initial_scale) > 0.05F)
+            {
+                other_display = displays[i];
+                other_scale = candidate_scale;
+                break;
+            }
+        }
+        SDL_free(displays);
+    }
+
+    if (other_display != 0) {
+        SDL_Rect initial_usable {};
+        SDL_Rect other_usable {};
+        if (SDL_GetDisplayUsableBounds(initial_display, &initial_usable)
+            && SDL_GetDisplayUsableBounds(other_display, &other_usable))
+        {
+            for (int round = 0; round < 2; ++round) {
+                REQUIRE(SDL_SetWindowPosition(sdl_win, other_usable.x + 120, other_usable.y + 120));
+                (void)SDL_SyncWindow(sdl_win);
+                for (int step = 0; step < 5; ++step) {
+                    input.events.clear();
+                    platform.poll_input(input);
+                    SDL_Delay(25);
+                }
+                CHECK(platform.display_scale() == Catch::Approx(other_scale).margin(0.01F));
+                const auto on_other = platform.screen_size();
+                CHECK(on_other.get_width() == Catch::Approx(480.0F).margin(1.0F));
+                CHECK(on_other.get_height() == Catch::Approx(320.0F).margin(1.0F));
+
+                REQUIRE(
+                    SDL_SetWindowPosition(sdl_win, initial_usable.x + 120, initial_usable.y + 120)
+                );
+                (void)SDL_SyncWindow(sdl_win);
+                for (int step = 0; step < 5; ++step) {
+                    input.events.clear();
+                    platform.poll_input(input);
+                    SDL_Delay(25);
+                }
+                CHECK(platform.display_scale() == Catch::Approx(initial_scale).margin(0.01F));
+                const auto back_initial = platform.screen_size();
+                CHECK(back_initial.get_width() == Catch::Approx(480.0F).margin(1.0F));
+                CHECK(back_initial.get_height() == Catch::Approx(320.0F).margin(1.0F));
+            }
+        }
+    }
+
+    platform.destroy();
     #endif
 }
 #endif
