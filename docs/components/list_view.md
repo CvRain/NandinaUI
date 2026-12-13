@@ -66,6 +66,9 @@
 - 选择变更：`selection_changed()`（`const reactive::Event<>&`）与 `set_on_selection_changed(...)`。
 - 行激活：`activated()`（`const reactive::Event<RowId>&`）与 `set_on_activated(...)`。
 
+遍历期间收到模型重置通知后，`select()` 暂时返回 `false`，待布局同步新行序后再选择。
+重置引发的选择回调若抛出异常，视图会先按新模型更新滚动范围和可见行，再向调用方抛出异常。
+
 <!-- TODO: 补充 `ui.connect(...)` 订阅与模型更新示例。 -->
 
 ## 键盘与指针行为
@@ -75,7 +78,8 @@
 | Tab | 控件本身可聚焦（`is_focusable() == true`） |
 | Enter | 非 repeat 按下且存在当前行时触发 `activated()` |
 | Space | 非 repeat 按下且存在当前行时切换当前行选中态（`selection_.toggle()`） |
-| Up / Down / Home / End / PageUp / PageDown | 移动当前行并滚动入视口；`SelectionMode::single` 同步选中，`multiple` 仅移动焦点游标 |
+| Home / End | 即使尚无当前行，也移至首行或末行并滚入视口；`SelectionMode::single` 同步选中，`multiple` 仅移动游标 |
+| Up / Down / PageUp / PageDown | 移动当前行并滚动入视口；`SelectionMode::single` 同步选中，`multiple` 仅移动焦点游标 |
 | 指针移动 / 离开 | 追踪悬停行并仅对受影响行向 delegate 传入 `ItemState::hovered`（不触发节点重建）；移出控件、滚动脱离视口、模型重置或禁用时清理 |
 | 指针左键 | 聚焦列表并设置当前行；普通点击独占选中，`Ctrl+Click`（多选模式）切换，`Shift+Click` 范围选中 |
 | 滚轮 | 按 `wheel_step`（默认 `40.0F`）纵向滚动并同步指针下悬停行；仅当偏移实际变化时消费事件 |

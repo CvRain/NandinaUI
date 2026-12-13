@@ -114,7 +114,8 @@ protected:
 - `selection()` 是按 `CellId` 的身份选择；`selection_changed()` / `set_on_selection_changed()`
   直接转发选择变更事件；`current`/`anchor` 不是第二个选择事实。
 - `apply_selection()`、`set_current_cell()` 只接受当前模型中存在的可见单元格身份；未知身份返回
-  `false` 且不改状态。
+  `false` 且不改状态。遍历期间收到模型重置通知后，指定单元格的操作在新行序同步前也返回 `false`。
+- 排序或清除排序后，优先将当前单元格滚入视口。没有当前格时，定位到首个选中格。两者都没有时只夹取偏移。
 - `scroll_to_row()` 让显示序行进入视口；`set_scroll_offset()` 自动夹取到合法范围。
 
 `std::hash<RowId/ColumnId/CellId>` 可直接用于 `unordered_map`/`unordered_set`。它只保证
