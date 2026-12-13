@@ -7,7 +7,7 @@
 //   - current_reader_: 当前正在执行的 Reactor, 用于自动建立依赖边;
 //   - pending_:        待执行的 effect 队列;
 //   - batch/deferred:  显式 batch 与应用 tick 延迟域只入队, 在边界统一 flush;
-//   - reactors_:       Graph 持有的 Computed/Effect (unique_ptr), 统一释放。
+//   - reactors_:       Graph 持有的 Computed/Effect (执行期间临时共享), 统一释放。
 //
 // 设计要点 (与 v2 一致):
 //   - 无全局状态: 所有调度状态挂在 Graph 上, 多实例彼此独立, 单测天然隔离。
@@ -24,6 +24,7 @@
 #define NANDINA_EXPERIMENT_REACTIVE_GRAPH_HPP
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <unordered_set>
 #include <vector>
@@ -32,6 +33,12 @@ namespace nandina::reactive
 {
 
     class Graph;
+    namespace detail
+    {
+        class ScopedReactors;
+    }
+    template<typename T>
+    class Computed;
 
     /// 响应者状态。
     enum class ReactorState : std::uint8_t {
@@ -75,6 +82,16 @@ namespace nandina::reactive
         std::vector<Source*> sources;
         bool in_queue = false; ///< 是否已在 pending 队列中 (去重)。
         bool disposed = false; ///< 是否已被 dispose。
+
+    private:
+        friend class Graph;
+        friend class detail::ScopedReactors;
+        template<typename T>
+        friend class Computed;
+
+        std::weak_ptr<Reactor> self_;
+        std::vector<Reactor*>* scope_ = nullptr;
+        bool propagated_ = false; // 刷新失败后缓存仍脏，但下一次写入需要重新传播。
     };
 
     /// 响应式调度图。所有 signal / computed / effect 必须依附于一个 Graph 实例。
@@ -102,7 +119,8 @@ namespace nandina::reactive
         public:
             ReadScope(Graph& graph, Reactor* reactor):
                 graph_(&graph),
-                previous_(graph.begin_read(reactor)) {}
+                previous_(graph.begin_read(reactor)),
+                active_(reactor ? reactor->self_.lock() : nullptr) {}
 
             ~ReadScope() {
                 graph_->end_read(previous_);
@@ -114,6 +132,7 @@ namespace nandina::reactive
         private:
             Graph* graph_;
             Reactor* previous_;
+            std::shared_ptr<Reactor> active_;
         };
 
         Graph() = default;
@@ -183,20 +202,24 @@ namespace nandina::reactive
         }
 
     private:
+        template<typename T>
+        friend class Computed;
+        void rearm_after_failure();
         void begin_deferred_effects();
         void end_deferred_effects(bool flush_pending);
 
         std::uint64_t next_id_ = 1;
         Reactor* current_reader_ = nullptr;
-        std::vector<Reactor*> pending_;
-        std::vector<Reactor*> next_pending_;
+        std::deque<Reactor*> pending_;
+        std::deque<Reactor*> next_pending_;
         std::unordered_set<Reactor*> ran_in_flush_;
         std::uint32_t batch_depth_ = 0;
         std::uint32_t deferred_effect_depth_ = 0;
         bool flushing_ = false;
+        bool flush_requested_ = false;
         bool tearing_down_ = false;
         /// Graph 持有的 Computed/Effect。Signal 由调用方持有, 不在此列。
-        std::vector<std::unique_ptr<Reactor>> reactors_;
+        std::vector<std::shared_ptr<Reactor>> reactors_;
     };
 
 } // namespace nandina::reactive

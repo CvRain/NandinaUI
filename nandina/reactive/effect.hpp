@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -74,23 +75,61 @@ namespace nandina::reactive
         std::function<void()> fn_;
     };
 
+    namespace detail
+    {
+        // 作用域只登记句柄。显式 dispose 和作用域清理共用 Graph 的摘除路径。
+        class ScopedReactors {
+        public:
+            void add(Reactor& reactor) {
+                entries_.push_back(&reactor);
+                reactor.scope_ = &entries_;
+            }
+
+            void clear(Graph& graph) {
+                while (!entries_.empty()) {
+                    graph.dispose_reactor(entries_.front());
+                }
+            }
+
+            [[nodiscard]] auto count() const noexcept -> std::size_t {
+                return entries_.size();
+            }
+
+            static auto
+            install_effect(Graph& graph, std::function<void()> fn, ScopedReactors* scope)
+                -> Effect* {
+                auto* effect = static_cast<Effect*>(
+                    graph.adopt(std::make_unique<Effect>(graph, std::move(fn)))
+                );
+                // 首次执行前登记。回调内 clear() 后只保活到工厂检查完返回句柄。
+                auto active = effect->self_.lock();
+                try {
+                    if (scope) {
+                        scope->add(*effect);
+                    }
+                    graph.run_effect_once(*effect);
+                }
+                catch (...) {
+                    graph.dispose_reactor(effect);
+                    throw;
+                }
+                if (effect->disposed) {
+                    throw std::logic_error("effect disposed during initialization");
+                }
+                return effect;
+            }
+
+        private:
+            std::vector<Reactor*> entries_;
+        };
+
+    } // namespace detail
+
     /// 创建并立即执行一个 effect。fn 内对 signal/computed 的读取建立依赖。
     template<typename Fn>
         requires std::invocable<Fn>
     auto make_effect(Graph& graph, Fn&& fn) -> Effect* {
-        auto owned = std::make_unique<Effect>(graph, std::function<void()>(std::forward<Fn>(fn)));
-        // adopt 转移所有权并返回 Graph 持有的稳定地址。
-        auto* raw = static_cast<Effect*>(graph.adopt(std::move(owned)));
-        try {
-            graph.run_effect_once(*raw); // 立即执行一次, 建立初始依赖。
-        }
-        catch (...) {
-            // The caller's scope cannot own the effect until this factory returns.
-            // Roll back subscriptions and pending entries when initial execution fails.
-            graph.dispose_reactor(raw);
-            throw;
-        }
-        return raw;
+        return detail::ScopedReactors::install_effect(graph, std::forward<Fn>(fn), nullptr);
     }
 
     /// 一组 effect 的生命周期容器。析构时整体 dispose, 对应组件卸载清理。
@@ -111,27 +150,22 @@ namespace nandina::reactive
         template<typename Fn>
             requires std::invocable<Fn>
         auto add(Fn&& fn) -> Effect* {
-            auto* e = make_effect(*graph_, std::forward<Fn>(fn));
-            effects_.push_back(e);
-            return e;
+            return detail::ScopedReactors::install_effect(*graph_, std::forward<Fn>(fn), &effects_);
         }
 
         /// dispose 作用域内全部 effect (保留容器, 可继续 add)。
         void clear() {
-            for (auto* e: effects_) {
-                e->dispose();
-            }
-            effects_.clear();
+            effects_.clear(*graph_);
         }
 
         /// 当前持有的 effect 数量。
         [[nodiscard]] auto count() const -> std::size_t {
-            return effects_.size();
+            return effects_.count();
         }
 
     private:
         Graph* graph_;
-        std::vector<Effect*> effects_;
+        detail::ScopedReactors effects_;
     };
 
 } // namespace nandina::reactive

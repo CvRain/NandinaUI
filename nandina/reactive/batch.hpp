@@ -6,7 +6,7 @@
 // batch(g, fn) 在一个批处理作用域内执行 fn(): 作用域内对 signal 的多次 set 只标记
 // 失效、不立即触发 effect; 作用域退出 (最外层) 时统一 flush 一次, 把每个受影响的
 // effect 合并为单次执行。支持嵌套; 若外层还有应用 tick 延迟域, 则留到其 reactive phase。
-// 即使 fn 抛异常, endBatch 也保证被调用 (RAII guard), 不会卡在批量模式。
+// 即使 fn 抛异常, end_batch 也保证被调用, 不会卡在批量模式。
 //
 
 #ifndef NANDINA_EXPERIMENT_REACTIVE_BATCH_HPP
@@ -24,20 +24,20 @@ namespace nandina::reactive
     template<typename Fn>
         requires std::invocable<Fn>
     void batch(Graph& graph, Fn&& fn) {
-        struct Guard {
-            Graph& g;
-            explicit Guard(Graph& graph_ref): g(graph_ref) {
-                g.begin_batch();
+        graph.begin_batch();
+        try {
+            std::forward<Fn>(fn)();
+        }
+        catch (...) {
+            try {
+                graph.end_batch();
             }
-            ~Guard() {
-                g.end_batch();
+            catch (...) {
+                // 异常退出仍提交已写入的值；刷新也失败时优先报告批体异常。
             }
-            Guard(const Guard&) = delete;
-            auto operator=(const Guard&) -> Guard& = delete;
-            Guard(Guard&&) = delete;
-            auto operator=(Guard&&) -> Guard& = delete;
-        } guard {graph};
-        std::forward<Fn>(fn)();
+            throw;
+        }
+        graph.end_batch();
     }
 
 } // namespace nandina::reactive
