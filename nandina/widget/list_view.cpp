@@ -249,16 +249,17 @@ namespace nandina::widget
 
     auto ListView::select(const RowId row) -> bool {
         const auto keep_alive = weak_from_this().lock();
-        if (pending_reset_ || !row_index_.contains(row)) {
+        if (pending_reset_) {
+            return false;
+        }
+        const auto found = row_index_.find(row);
+        if (found == row_index_.end()) {
             return false;
         }
         current_row_ = row;
+        scroll_to_row(found->second);
         // 返回“身份有效”，与 DataTable 程序化入口一致；合法但已选中仍是 true。
         (void)selection_.select(row);
-        // The callback may have replaced the model or selected a different row.
-        if (current_row_ == row && !pending_reset_) {
-            scroll_to_row(row_index_.at(row));
-        }
         refresh_item_states();
         return true;
     }
@@ -749,6 +750,9 @@ namespace nandina::widget
     }
 
     void ListView::refresh_window() {
+        if (pending_reset_) {
+            return;
+        }
         const auto math =
             make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
         scroll_offset_ = clamped_offset(scroll_offset_);
@@ -962,8 +966,15 @@ namespace nandina::widget
             if (auto* tree = get_tree()) {
                 tree->set_focus(this);
             }
+            if (disabled_ || pending_reset_) {
+                return false;
+            }
+            const auto found = row_index_.find(*row);
+            if (found == row_index_.end()) {
+                return false;
+            }
             current_row_ = *row;
-            scroll_to_row(row_index_.at(*row));
+            scroll_to_row(found->second);
             const auto mods = mouse.modifiers();
             if (mods.shift) {
                 const auto anchor = selection_.anchor().value_or(*row);

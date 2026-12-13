@@ -1120,3 +1120,59 @@ TEST_CASE(
     REQUIRE(node != nullptr);
     CHECK(node->text() == "updated");
 }
+
+TEST_CASE(
+    "ListView waits for a deferred reset before scrolling and survives focus_leave mutation on click",
+    "[list-view][model][focus][regression]"
+) {
+    SECTION("deferred reset blocks premature refresh_window on scroll") {
+        Fixture fixture;
+        TestModel model;
+        auto harness = make_harness(fixture, model, 20);
+        auto tree = mount(harness.list);
+        {
+            auto phase = tree->enter_phase(scene::FramePhase::process);
+            model.reset({"only"}, 100);
+        }
+        CHECK_NOTHROW(harness.list->set_scroll_offset(32.0F));
+        (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+        CHECK(harness.list->scroll_offset() == 0.0F);
+        CHECK(harness.list->item_count() == 1);
+        CHECK(harness.list->row_node(row_id(100)) != nullptr);
+    }
+
+    SECTION("click survives focus_leave shrinking the model or disabling the list") {
+        class MutateOnBlur final: public scene::NanControl {
+        public:
+            std::function<void()> on_blur;
+            [[nodiscard]] auto is_focusable() const -> bool override {
+                return true;
+            }
+            auto on_input(scene::InputEvent& event) -> bool override {
+                if (event.type() == scene::EventType::focus_leave && on_blur) {
+                    on_blur();
+                }
+                return false;
+            }
+        };
+
+        Fixture fixture;
+        TestModel model;
+        auto harness = make_harness(fixture, model, 5);
+        auto blur_node = std::make_shared<MutateOnBlur>();
+        auto root = widget::Column::create();
+        root->add(blur_node).add(harness.list);
+        scene::NanSceneTree tree;
+        tree.set_root(root);
+        (void)tree.layout_root(foundation::NanSize(400.0F, 300.0F));
+
+        auto* row3 = harness.list->row_node(row_id(3));
+        REQUIRE(row3 != nullptr);
+        tree.set_focus(blur_node.get());
+        blur_node->on_blur = [&] { model.reset({"only"}, 100); };
+
+        CHECK_NOTHROW(click_node(tree, *row3));
+        CHECK(harness.list->selection().selected().empty());
+        CHECK(harness.list->row_node(row_id(100)) != nullptr);
+    }
+}

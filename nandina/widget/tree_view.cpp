@@ -115,11 +115,11 @@ namespace nandina::widget
 
         class ScopedSelectionRefresh {
         public:
-            explicit ScopedSelectionRefresh(bool& flag): flag_(flag) {
-                flag_ = true;
-            }
+            explicit ScopedSelectionRefresh(bool& flag):
+                flag_(flag),
+                previous_(std::exchange(flag, true)) {}
             ~ScopedSelectionRefresh() {
-                flag_ = false;
+                flag_ = previous_;
             }
 
             ScopedSelectionRefresh(const ScopedSelectionRefresh&) = delete;
@@ -129,6 +129,7 @@ namespace nandina::widget
 
         private:
             bool& flag_;
+            bool previous_;
         };
     } // namespace
 
@@ -341,6 +342,9 @@ namespace nandina::widget
 
     void TreeView::expand_all() {
         const auto keep_alive = weak_from_this().lock();
+        if (pending_reset_) {
+            return;
+        }
         bool changed = false;
         for (const auto& [row, model_row]: node_rows_) {
             (void)model_row;
@@ -363,7 +367,7 @@ namespace nandina::widget
 
     void TreeView::collapse_all() {
         const auto keep_alive = weak_from_this().lock();
-        if (expanded_.empty()) {
+        if (pending_reset_ || expanded_.empty()) {
             return;
         }
         expanded_.clear();
@@ -414,9 +418,13 @@ namespace nandina::widget
                 schedule_structure_sync();
             }
             else {
+                pending_select_row_.reset();
                 rebuild_visible_rows();
                 refresh_window();
             }
+        }
+        else {
+            pending_select_row_.reset();
         }
         if (const auto display = display_row_for(row)) {
             scroll_to_row(*display);
@@ -461,6 +469,7 @@ namespace nandina::widget
 
     void TreeView::set_scroll_offset(const float offset) {
         pending_scroll_row_.reset();
+        pending_select_row_.reset();
         const float clamped = clamped_offset(offset);
         if (clamped == scroll_offset_) {
             return;
@@ -475,6 +484,7 @@ namespace nandina::widget
     }
 
     void TreeView::scroll_to_row(const std::size_t display_row) {
+        pending_select_row_.reset();
         if (display_row >= visible_rows_.size()) {
             pending_scroll_row_.reset();
             return;
@@ -626,9 +636,9 @@ namespace nandina::widget
             if (host_) {
                 host_->reset_items();
             }
+            mark_layout_dirty();
             ScopedSelectionRefresh refresh {updating_selection_};
             (void)selection_.retain(std::vector<RowId> {});
-            mark_layout_dirty();
             return;
         }
         rebuild_node_index();
@@ -768,7 +778,7 @@ namespace nandina::widget
     }
 
     auto TreeView::contains_node(const RowId row) const -> bool {
-        return node_rows_.contains(row);
+        return !pending_reset_ && node_rows_.contains(row);
     }
 
     auto TreeView::row_has_children(const RowId row) const -> bool {
@@ -1259,10 +1269,13 @@ namespace nandina::widget
             if (auto* tree = get_tree()) {
                 tree->set_focus(this);
             }
-            const auto& visible = visible_rows_[*display];
-            current_row_ = visible.row;
+            if (pending_reset_ || *display >= visible_rows_.size()) {
+                return false;
+            }
+            const RowId clicked_row = visible_rows_[*display].row;
+            current_row_ = clicked_row;
             if (expander_at(local, *display)) {
-                (void)toggle_expanded(visible.row);
+                (void)toggle_expanded(clicked_row);
                 event.accept();
                 return true;
             }
@@ -1270,18 +1283,18 @@ namespace nandina::widget
             const auto mods = mouse.modifiers();
             const auto order = visible_order();
             if (mods.shift) {
-                const auto anchor = selection_.anchor().value_or(visible.row);
+                const auto anchor = selection_.anchor().value_or(clicked_row);
                 // 折叠后锚点可能落在不可见子树中：回退到本次点击行，避免 shift 操作
                 // 因 select_range 找不到键而变成 no-op。
                 const bool anchor_visible = std::ranges::find(order, anchor) != order.end();
                 (void)selection_
-                    .select_range(order, anchor_visible ? anchor : visible.row, visible.row);
+                    .select_range(order, anchor_visible ? anchor : clicked_row, clicked_row);
             }
             else if (mods.ctrl && selection_.mode() != SelectionMode::single) {
-                (void)selection_.toggle(visible.row);
+                (void)selection_.toggle(clicked_row);
             }
             else {
-                (void)selection_.select_range(order, visible.row, visible.row);
+                (void)selection_.select_range(order, clicked_row, clicked_row);
             }
             refresh_item_states();
             event.accept();
