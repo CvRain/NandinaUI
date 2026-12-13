@@ -62,7 +62,7 @@ namespace nandina::reactive
     }
 
     void Graph::dispose_reactor(Reactor* reactor) {
-        if (reactor == nullptr || reactor->disposed) {
+        if (tearing_down_ || reactor == nullptr || reactor->disposed) {
             return;
         }
         reactor->disposed = true;

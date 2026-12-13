@@ -168,7 +168,11 @@ namespace nandina::app::detail
     }
 
     void SdlTextInputService::set_window_scale(const float window_scale) noexcept {
-        window_scale_ = std::isfinite(window_scale) && window_scale > 0.0F ? window_scale : 1.0F;
+        const float next = std::isfinite(window_scale) && window_scale > 0.0F ? window_scale : 1.0F;
+        if (next != window_scale_) {
+            window_scale_ = next;
+            last_sent_rect_.reset();
+        }
     }
 
     void SdlTextInputService::dispatch(const scene::TextInputPlatformEvent& event) {

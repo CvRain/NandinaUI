@@ -308,7 +308,7 @@ namespace nandina::widget
         measured_gap_ = style.metrics.gap;
         measured_font_size_ = style.label.font_size;
         const auto text_size = measure_label(style, constraints.max_width, constraints.max_height);
-        return constraints.constrain(
+        const auto measured = constraints.constrain(
             foundation::NanSize(
                 style.metrics.box_size + style.metrics.gap + text_size.get_width(),
                 std::max(
@@ -317,6 +317,9 @@ namespace nandina::widget
                 )
             )
         );
+        measured_width_ = measured.get_width();
+        measured_height_ = measured.get_height();
+        return measured;
     }
 
     auto
@@ -331,8 +334,12 @@ namespace nandina::widget
     }
 
     void Checkbox::on_layout() {
-        // Aspect ratio and parent arrangement can narrow the measured label.
-        if (label_max_lines_ != 1) {
+        // Aspect ratio and parent arrangement can narrow or clip the measured label.
+        // Skip re-measuring when arranged at the exact measured width (and non-tighter height)
+        // so subtracting box_size + gap back out cannot lose 1 ULP and spuriously wrap.
+        if (label_max_lines_ != 1
+            && (std::abs(width() - measured_width_) > 1e-3F || height() + 1e-3F < measured_height_))
+        {
             (void)measure_label(resolved_style(), width(), height());
         }
         NanControl::on_layout();

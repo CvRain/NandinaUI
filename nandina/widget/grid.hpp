@@ -14,6 +14,7 @@
 #include "layout.hpp"
 
 #include <cstddef>
+#include <limits>
 #include <memory>
 
 namespace nandina::widget
@@ -63,6 +64,7 @@ namespace nandina::widget
         float column_gap_ = 0.0F;
         float row_gap_ = 0.0F;
         LayoutAlignment cross_alignment_ = LayoutAlignment::start;
+        float last_measure_max_height_ = std::numeric_limits<float>::infinity();
     };
 
 } // namespace nandina::widget

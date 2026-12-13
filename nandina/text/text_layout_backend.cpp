@@ -92,7 +92,10 @@ namespace nandina::text
                 TextLayoutResult result;
                 result.font_size = input.style.font_size;
 
-                const bool has_width_constraint = std::isfinite(input.constraints.max_width);
+                const bool has_width_limit = std::isfinite(input.constraints.max_width)
+                    && input.constraints.max_width >= 0.0F;
+                const float width_limit = has_width_limit ? input.constraints.max_width
+                                                          : std::numeric_limits<float>::infinity();
                 result.baseline = result.font_size;
 
                 if (input.style.wrap == TextWrap::wrap) {
@@ -106,6 +109,7 @@ namespace nandina::text
                     const auto fits_lines = [&](std::size_t count) {
                         return count <= style_max_lines
                             && (!ellipsis || count == 1
+                                || !std::isfinite(input.constraints.max_height)
                                 || line_height * static_cast<float>(count)
                                     <= input.constraints.max_height);
                     };
@@ -119,11 +123,10 @@ namespace nandina::text
                         std::size_t line_end = offset;
                         std::size_t graphemes = 0;
 
-                        while (line_end < input.text.size()
-                               && newline_bytes(input.text, line_end) == 0
-                               && (graphemes == 0
-                                   || estimated_width(graphemes + 1, result.font_size)
-                                       <= input.constraints.max_width))
+                        while (
+                            line_end < input.text.size() && newline_bytes(input.text, line_end) == 0
+                            && (graphemes == 0
+                                || estimated_width(graphemes + 1, result.font_size) <= width_limit))
                         {
                             line_end = next_grapheme_boundary(input.text, line_end);
                             ++graphemes;
@@ -150,15 +153,14 @@ namespace nandina::text
 
                         auto kept = input.text.substr(line_offset, line_end - line_offset);
                         const float raw_width = estimated_text_width(kept, result.font_size);
-                        const bool too_wide = raw_width > input.constraints.max_width;
+                        const bool too_wide = has_width_limit && raw_width > width_limit;
                         const bool truncated = (offset < input.text.size() || pending_empty_line)
                             && !fits_lines(result.lines.size() + 2);
                         result.overflowed = result.overflowed || too_wide || truncated;
                         // 单簇超宽仍可独占一行；只有截去后文才需要末行省略。
                         const bool elide = ellipsis && truncated;
-                        auto visible = elide
-                            ? ellipsize(kept, result.font_size, input.constraints.max_width, true)
-                            : std::string(kept);
+                        auto visible = elide ? ellipsize(kept, result.font_size, width_limit, true)
+                                             : std::string(kept);
                         const float line_width =
                             elide ? estimated_text_width(visible, result.font_size) : raw_width;
                         result.lines.push_back(
@@ -195,11 +197,10 @@ namespace nandina::text
                 }
                 const float unconstrained_width =
                     estimated_text_width(single_source, input.style.font_size);
-                const bool too_wide = has_width_constraint && input.constraints.max_width >= 0.0F
-                    && unconstrained_width > input.constraints.max_width;
+                const bool too_wide = has_width_limit && unconstrained_width > width_limit;
                 result.overflowed = result.overflowed || too_wide;
                 auto laid_out_text = too_wide && input.style.overflow == TextOverflow::ellipsis
-                    ? ellipsize(single_source, result.font_size, input.constraints.max_width, false)
+                    ? ellipsize(single_source, result.font_size, width_limit, false)
                     : std::string(single_source);
 
                 const float line_width = estimated_text_width(laid_out_text, result.font_size);

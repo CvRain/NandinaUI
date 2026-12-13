@@ -3,6 +3,7 @@
 // Theme / Badge tests.
 //
 
+#include <nandina/foundation/contrast.hpp>
 #include <nandina/render/render_device.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/theme/theme_manager.hpp>
@@ -442,4 +443,29 @@ TEST_CASE("badge paints a rounded pill container plus text", "[badge][paint]") {
     tree.draw(dev);
     REQUIRE(dev.rounded_rects == 1);
     REQUIRE(dev.text_calls == 1);
+}
+
+TEST_CASE(
+    "badge outlined recipe composites translucent fill over surface and respects base",
+    "[badge][theme][contrast]"
+) {
+    auto design = theme::default_design_system();
+    // Transparent outlined fill composites over light surface when checking outline contrast.
+    design.components.badge.rules.push_back(
+        theme::BadgeRecipeRule {
+            .container_fill = theme::ThemeColor::transparent(theme::ColorToken::surface),
+            .treatment = theme::BadgeTreatment::outlined,
+        }
+    );
+    const auto style = theme::resolve_badge(
+        design,
+        theme::ColorAppearance::light,
+        theme::BadgeTone::warning,
+        theme::BadgeTreatment::outlined
+    );
+    const auto& surface = design.light.surface;
+    CHECK(
+        foundation::nan_contrast_ratio(style.container.border, surface)
+        >= foundation::nan_contrast_aa_large_text
+    );
 }

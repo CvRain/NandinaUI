@@ -335,7 +335,8 @@ namespace nandina::widget
                 }
                 const auto policy = child->layout_flex_policy();
                 auto item_constraints = child_constraints(constraints);
-                const float cross_floor = policy_limit(policy.limits, cross_axis, true);
+                const float cross_floor =
+                    std::max(0.0F, policy_limit(policy.limits, cross_axis, true));
                 const float cross_ceiling = std::max(
                     cross_floor,
                     std::min(cross_max, policy_limit(policy.limits, cross_axis, false))

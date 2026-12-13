@@ -1236,3 +1236,48 @@ TEST_CASE(
     REQUIRE(property.set(1));
     REQUIRE(property.get() == 2);
 }
+
+TEST_CASE(
+    "computed cleans deferred flush on throw and rejects disposed reads during flush",
+    "[reactive][computed][regression]"
+) {
+    Graph graph;
+
+    // 1. Throwing after writing a signal drains pending effects and clears flush_requested_.
+    Signal<int> side(graph, 0);
+    int seen = 0;
+    auto* watcher = make_effect(graph, [&] { seen = side.get(); });
+    (void)watcher;
+    REQUIRE(seen == 0);
+
+    auto* throwing = make_computed(graph, [&]() -> int {
+        side.set(42);
+        throw std::runtime_error("boom");
+    });
+    REQUIRE_THROWS_AS((void)throwing->get(), std::runtime_error);
+    CHECK_FALSE(graph.has_pending_effects());
+    CHECK(seen == 42);
+
+    // 2. Disposed computed throws if read during its own deferred flush.
+    Signal<int> trigger(graph, 0);
+    Computed<int>* target = nullptr;
+    bool read_threw = false;
+    auto* disposer = make_effect(graph, [&] {
+        if (trigger.get() == 1 && target != nullptr) {
+            target->dispose();
+            try {
+                (void)target->get();
+            }
+            catch (const std::logic_error&) {
+                read_threw = true;
+            }
+        }
+    });
+    (void)disposer;
+    target = make_computed(graph, [&]() -> int {
+        trigger.set(1);
+        return 9;
+    });
+    REQUIRE_THROWS_AS((void)target->get(), std::logic_error);
+    CHECK(read_threw);
+}

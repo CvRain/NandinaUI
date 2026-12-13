@@ -55,6 +55,12 @@ namespace nandina::reactive
 
         /// 读取派生值; 若依赖已变化则重算。在追踪上下文中自动注册依赖。
         [[nodiscard]] auto get() -> const T& {
+            if (computing_) {
+                throw std::logic_error("recursive computed read");
+            }
+            if (disposed) {
+                throw std::logic_error("computed disposed during evaluation");
+            }
             graph_->track(source_);
             return peek();
         }
@@ -63,6 +69,9 @@ namespace nandina::reactive
         [[nodiscard]] auto peek() -> const T& {
             if (computing_) {
                 throw std::logic_error("recursive computed read");
+            }
+            if (disposed) {
+                throw std::logic_error("computed disposed during evaluation");
             }
             if (state == ReactorState::dirty) {
                 recompute();
@@ -106,6 +115,15 @@ namespace nandina::reactive
             catch (...) {
                 computing_ = false;
                 state = ReactorState::dirty;
+                if (graph_->flush_requested_ && !graph_->current_reader_) {
+                    try {
+                        graph_->flush();
+                    }
+                    catch (...) {
+                        // Keep the original compute exception as primary while draining pending
+                        // effects from signals already written before the failure.
+                    }
+                }
                 throw;
             }
             computing_ = false;
