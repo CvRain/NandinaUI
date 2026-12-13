@@ -253,6 +253,14 @@ namespace nandina::widget
         return disabled_ ? nullptr : &edit_;
     }
 
+    void TextArea::set_input_purpose(const scene::TextInputPurpose purpose) {
+        edit_.set_text_input_purpose(purpose);
+    }
+
+    auto TextArea::input_purpose() const -> scene::TextInputPurpose {
+        return edit_.text_input_purpose();
+    }
+
     void TextArea::set_caret_style(const CaretStyle style) {
         edit_.set_caret_style(style);
         mark_paint_dirty();

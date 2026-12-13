@@ -34,6 +34,10 @@ namespace nandina::widget
 
         void set_label(std::string label);
         [[nodiscard]] auto label() const -> std::string_view;
+        /// 默认 1 行；0 不限，负数按 0 处理。多行模式按可用宽度折行。
+        void set_label_max_lines(int lines);
+        [[nodiscard]] auto label_max_lines() const -> int;
+
         void set_checked(bool checked);
         [[nodiscard]] auto checked() const -> bool;
         /// 程序化设置半选态（静默、不触发事件）；true 时清 checked，false 时清除半选态（原半选回到 unchecked，已勾选保持不变）。
@@ -65,6 +69,7 @@ namespace nandina::widget
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
+        void on_layout() override;
         void on_click() override;
         void on_pressable_state_changed() override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
@@ -76,7 +81,11 @@ namespace nandina::widget
         [[nodiscard]] auto resolved_style(theme::CheckboxVisualState state) const
             -> theme::ResolvedCheckboxStyle;
         void apply_metrics();
-        void apply_text_style();
+        void invalidate_state();
+        void apply_text_style(const theme::ResolvedCheckboxStyle& style);
+        [[nodiscard]] auto
+        measure_label(const theme::ResolvedCheckboxStyle& style, float width, float height)
+            -> foundation::NanSize;
 
         primitives::Text text_;
         /// 解析用的设计系统快照（树内 = ThemeManager 的有效快照；detached = 回退）。
@@ -88,6 +97,10 @@ namespace nandina::widget
         std::optional<theme::CheckboxRecipeRule> override_;
         /// set_theme(NanTheme) 整份覆盖后不再跟随系统切换。
         bool system_explicit_ = false;
+        float measured_box_size_ = 0;
+        float measured_gap_ = 0;
+        float measured_font_size_ = 0;
+        int label_max_lines_ = 1;
         bool checked_ = false;
         bool indeterminate_ = false;
         std::function<void(bool)> on_change_;

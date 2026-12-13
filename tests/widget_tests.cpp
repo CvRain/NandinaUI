@@ -3332,7 +3332,8 @@ TEST_CASE(
     render::DrawContext context(dev);
     widget::primitives::Text text("abcdef", backend);
     text.set_align(theme::TextAlign::center);
-    text.measure_layout(foundation::NanLayoutConstraints::loose());
+    const auto natural = text.measure_layout(foundation::NanLayoutConstraints::loose());
+    REQUIRE(natural.get_width() == Catch::Approx(42.0F));
 
     // 指派一个比文本宽得多的矩形。
     text.layout_to(foundation::NanRect::from_xywh(0.0F, 0.0F, 200.0F, 18.0F));

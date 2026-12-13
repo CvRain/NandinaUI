@@ -12,13 +12,17 @@
 #include "primitives/focus_ring_painter.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace nandina::widget
 {
     namespace
-    {} // namespace
+    {
+        [[nodiscard]] auto label_width(float width, const theme::ResolvedControlMetrics& metrics)
+            -> float {
+            return std::max(0.0F, width - metrics.box_size - metrics.gap);
+        }
+    } // namespace
 
     Checkbox::Checkbox(std::string label, const bool checked, theme::NanTheme theme):
         text_(std::move(label)),
@@ -44,6 +48,20 @@ namespace nandina::widget
         return text_.text();
     }
 
+    void Checkbox::set_label_max_lines(const int lines) {
+        const int limit = std::max(0, lines);
+        if (label_max_lines_ == limit) {
+            return;
+        }
+        label_max_lines_ = limit;
+        apply_metrics();
+        mark_layout_dirty();
+    }
+
+    auto Checkbox::label_max_lines() const -> int {
+        return label_max_lines_;
+    }
+
     void Checkbox::set_checked(const bool checked) {
         if (checked_ == checked && !indeterminate_) {
             return;
@@ -52,7 +70,7 @@ namespace nandina::widget
         // mixed value so checked/indeterminate can never both be true.
         checked_ = checked;
         indeterminate_ = false;
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        invalidate_state();
     }
 
     auto Checkbox::checked() const -> bool {
@@ -67,7 +85,7 @@ namespace nandina::widget
         if (indeterminate) {
             checked_ = false;
         }
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        invalidate_state();
     }
 
     auto Checkbox::indeterminate() const -> bool {
@@ -83,9 +101,7 @@ namespace nandina::widget
         // owner-release callback cannot invalidate the event emission below.
         const auto self = weak_from_this().lock();
         const bool next = indeterminate_ ? true : !checked_;
-        checked_ = next;
-        indeterminate_ = false;
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        set_checked(next);
         if (auto callback = on_change_) {
             callback(next);
         }
@@ -188,7 +204,21 @@ namespace nandina::widget
         const auto style = resolved_style();
         const auto world = render::world_bounds_from_local(context.world_transform(), local_rect());
         const float box_size = context.logical_to_screen(style.metrics.box_size);
-        const float box_top = world.get_top() + (world.get_height() - box_size) * 0.5F;
+        const bool show_label = label_max_lines_ == 1 || label_width(width(), style.metrics) > 0;
+        if (show_label) {
+            apply_text_style(style);
+        }
+        const float text_height =
+            show_label ? context.logical_to_screen(text_.measured_text_height()) : 0.0F;
+        const float text_top =
+            world.get_top() + std::max(0.0F, world.get_height() - text_height) * 0.5F;
+        float box_top = world.get_top() + (world.get_height() - box_size) * 0.5F;
+        const auto& lines = text_.layout_result().lines;
+        if (show_label && lines.size() > 1) {
+            // Center on the first line without lifting a tall indicator above the control.
+            const float first_height = context.logical_to_screen(lines.front().size.get_height());
+            box_top = std::max(world.get_top(), text_top + (first_height - box_size) * 0.5F);
+        }
         const auto box =
             foundation::NanRect::from_xywh(world.get_left(), box_top, box_size, box_size);
         const float opacity = context.opacity();
@@ -236,13 +266,27 @@ namespace nandina::widget
             }
         }
 
-        apply_text_style();
-        const float text_height = context.logical_to_screen(text_.measured_text_height());
-        const auto text_position = foundation::NanPoint(
-            box.get_right() + context.logical_to_screen(style.metrics.gap),
-            world.get_top() + (world.get_height() - text_height) * 0.5F
-        );
-        text_.draw_at(context, text_position);
+        const float text_left = box.get_right() + context.logical_to_screen(style.metrics.gap);
+        if (label_max_lines_ == 1) {
+            text_.draw_at(
+                context,
+                foundation::NanPoint(
+                    text_left,
+                    world.get_top() + (world.get_height() - text_height) * 0.5F
+                )
+            );
+        }
+        else if (show_label) {
+            text_.draw_in(
+                context,
+                foundation::NanRect::from_xywh(
+                    text_left,
+                    text_top,
+                    std::max(0.0F, world.get_right() - text_left),
+                    std::min(text_height, world.get_height())
+                )
+            );
+        }
 
         if (focused() && !disabled() && primitives::focus_hint_visible(*this)) {
             // 焦点环按 focused 状态独立解析：hovered / pressed / dragging 只决定控件的
@@ -260,24 +304,38 @@ namespace nandina::widget
 
     auto Checkbox::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
         const auto style = resolved_style();
-        apply_text_style();
-        const float text_width = std::isfinite(constraints.max_width)
-            ? std::max(0.0F, constraints.max_width - style.metrics.box_size - style.metrics.gap)
-            : constraints.max_width;
-        const auto text_size = text_.measure_layout(
-            foundation::NanLayoutConstraints {
-                .min_width = 0.0F,
-                .max_width = text_width,
-                .min_height = 0.0F,
-                .max_height = constraints.max_height,
-            }
-        );
+        measured_box_size_ = style.metrics.box_size;
+        measured_gap_ = style.metrics.gap;
+        measured_font_size_ = style.label.font_size;
+        const auto text_size = measure_label(style, constraints.max_width, constraints.max_height);
         return constraints.constrain(
             foundation::NanSize(
                 style.metrics.box_size + style.metrics.gap + text_size.get_width(),
-                std::max(style.metrics.min_height, text_size.get_height())
+                std::max(
+                    label_max_lines_ == 1 ? style.metrics.min_height : style.metrics.box_size,
+                    text_size.get_height()
+                )
             )
         );
+    }
+
+    auto
+    Checkbox::measure_label(const theme::ResolvedCheckboxStyle& style, float width, float height)
+        -> foundation::NanSize {
+        const float available = label_width(width, style.metrics);
+        if (label_max_lines_ != 1 && available == 0.0F) {
+            return foundation::NanSize();
+        }
+        apply_text_style(style);
+        return text_.measure_layout({.max_width = available, .max_height = height});
+    }
+
+    void Checkbox::on_layout() {
+        // Aspect ratio and parent arrangement can narrow the measured label.
+        if (label_max_lines_ != 1) {
+            (void)measure_label(resolved_style(), width(), height());
+        }
+        NanControl::on_layout();
     }
 
     void Checkbox::on_click() {
@@ -285,7 +343,22 @@ namespace nandina::widget
     }
 
     void Checkbox::on_pressable_state_changed() {
-        mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+        invalidate_state();
+    }
+
+    void Checkbox::invalidate_state() {
+        const auto style = resolved_style();
+        const bool font_changed = !resolved_style_context().font_size_from_context
+            && style.label.font_size != measured_font_size_;
+        if (style.metrics.box_size != measured_box_size_ || style.metrics.gap != measured_gap_
+            || font_changed)
+        {
+            mark_layout_dirty();
+        }
+        else {
+            mark_paint_dirty();
+        }
+        mark_semantics_dirty();
     }
 
     auto Checkbox::semantics_properties() const -> semantics::Properties {
@@ -314,26 +387,18 @@ namespace nandina::widget
     }
 
     void Checkbox::apply_metrics() {
-        apply_text_style();
-        const auto style = resolved_style();
-        (void)text_.measure_layout(foundation::NanLayoutConstraints::loose());
-        set_size(
-            foundation::NanSize(
-                style.metrics.box_size + style.metrics.gap + text_.width(),
-                std::max(style.metrics.min_height, text_.height())
-            )
-        );
+        set_size(Checkbox::on_measure(foundation::NanLayoutConstraints::loose()));
     }
 
-    void Checkbox::apply_text_style() {
-        const auto style = resolved_style();
+    void Checkbox::apply_text_style(const theme::ResolvedCheckboxStyle& style) {
         const auto& context = resolved_style_context();
         text::TextStyle text_style {
             .color = context.text_color_from_context ? context.text_color : style.label.color,
             .font_size = context.font_size_from_context ? context.font_size : style.label.font_size,
             .font = context.font_from_context ? context.font : text_.font(),
+            .wrap = label_max_lines_ == 1 ? text::TextWrap::no_wrap : text::TextWrap::wrap,
             .overflow = text::TextOverflow::clip,
-            .max_lines = 1,
+            .max_lines = label_max_lines_,
         };
         internal::apply_type_metrics(text_style, style.label, context.font_from_context);
         if (!text_.style().approx_equals(text_style)) {

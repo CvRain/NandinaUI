@@ -24,7 +24,11 @@
 
 ## 外观与变体
 
-无独立语义变体或视觉状态枚举；固定为圆形正方形容器（默认 `box_size = 40.0F`、`radius = radius_full`），居中显示 `initials()` 提取的首个 UTF-8 码点（ASCII 小写字母自动转大写）。
+圆形容器（默认 `box_size = 40.0F`、`radius = radius_full`）居中显示 `initials()`。
+`AvatarInitials::first`（默认）取名称的首个 UTF-8 码点，保留原有前导空白行为。
+`AvatarInitials::words` 按 Unicode 空白分词，跳过连续空白，取前两个词各自的首字素簇。
+例如 `ada lovelace` 显示 `AL`，单词名只取一个字素簇，空名或纯空白名显示空字符串。
+两种模式都只把 ASCII 小写字母转为大写。
 
 ## 公开 API
 
@@ -33,9 +37,10 @@
 | 成员 | 说明 |
 | --- | --- |
 | `Avatar::create(name = {}, theme = default_theme())` | 工厂入口 |
-| `ui.make<Avatar>(name)` | 声明式入口（`ComponentTraits<Avatar>` 要求传入 `name`） |
+| `ui.make<Avatar>(name = {})` | 声明式入口，支持 `.initials_mode(AvatarInitials::words)` |
 | `set_name(std::string)` / `name()` | 设置或查询完整名称（同时作为无障碍 `label`） |
-| `initials()` | 返回提取的单个首字符（ASCII `a-z` 转大写，汉字等非 ASCII 原样保留） |
+| `set_initials_mode(AvatarInitials)` / `initials_mode()` | 切换或查询缩写模式，切换后立即重绘 |
+| `initials()` | 根据当前模式返回缩写，`words` 保留组合字符与 emoji 字素簇 |
 | `set_theme(NanTheme)` / `theme_ref()` / `set_override(AvatarRecipeRule)` / `resolved_style()` | 主题、实例覆盖与解析样式 |
 | `set_text_pipeline(...)` / `apply_default_text_pipeline(...)` / `apply_font_context(...)` | 文本布局管线配置 |
 
@@ -67,7 +72,7 @@
 | 配方字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `container` | `fill = muted`，无边框，`radius = radius_full`（`9999.0F`） | 圆形底板 |
-| `label` | `muted_foreground`、`TypographyRole::label`（14 px） | 居中首字符 |
+| `label` | `muted_foreground`、`TypographyRole::label`（14 px） | 居中缩写 |
 | `metrics.box_size` | `40.0F` | 固定正方形边长 |
 
 实例级覆盖示例：
@@ -89,5 +94,5 @@
 
 ## 已知空白
 
-- 当前仅为首字符圆形占位，不支持直接加载图片头像。
-- `initials()` 仅提取单个首个 UTF-8 码点（不提取多词首字母缩写，也不对非 ASCII 字母做大小写折叠）。
+- 当前仅为文字圆形占位，不支持直接加载图片头像。
+- 非 ASCII 字母保留原有大小写。
