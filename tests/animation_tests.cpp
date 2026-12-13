@@ -2139,3 +2139,166 @@ TEST_CASE(
     tree.advance_animations(1.0F);
     REQUIRE(*radius_now() == Catch::Approx(base).margin(0.01F));
 }
+
+TEST_CASE(
+    "invalid frame deltas preserve property and stagger clocks",
+    "[animation][host][group][regression]"
+) {
+    using Group = scene::AnimationGroup;
+    const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+    const auto paint = scene::DirtyFlags::paint;
+    scene::NanSceneTree tree;
+    auto probe = std::make_shared<GroupProbe>();
+    tree.set_root(probe);
+    probe->c.set_behavior(linear);
+    tree.animation_host().set_target(*probe, probe->c, 1.0F, paint);
+    tree.animation_host().run(
+        *probe,
+        Group::stagger(
+            {Group::clip(*probe, probe->a, 1.0F, linear, paint),
+             Group::clip(*probe, probe->b, 1.0F, linear, paint)},
+            0.5F
+        )
+    );
+    SECTION("negative") {
+        advance(tree, -1.0F);
+    }
+    SECTION("NaN") {
+        advance(tree, std::numeric_limits<float>::quiet_NaN());
+    }
+    SECTION("infinity") {
+        advance(tree, std::numeric_limits<float>::infinity());
+    }
+    CHECK(probe->c.value() == 0.0F);
+    CHECK(probe->b.target() == 0.0F);
+    advance(tree, 0.5F);
+    CHECK(probe->b.target() == 1.0F);
+    CHECK(probe->c.value() == 0.5F);
+}
+
+TEST_CASE("zero dt does not start the next sequential clip", "[animation][group][regression]") {
+    using Group = scene::AnimationGroup;
+    const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+    const auto paint = scene::DirtyFlags::paint;
+    scene::NanSceneTree tree;
+    auto probe = std::make_shared<GroupProbe>();
+    tree.set_root(probe);
+    tree.animation_host().run(
+        *probe,
+        Group::sequential(
+            {Group::clip(*probe, probe->a, 1.0F, linear, paint),
+             Group::clip(*probe, probe->b, 1.0F, linear, paint)}
+        )
+    );
+    advance(tree, 1.0F);
+    advance(tree, 0.0F);
+    CHECK(probe->b.target() == 0.0F);
+    advance(tree, 0.5F);
+    CHECK(probe->b.value() == 0.5F);
+}
+
+TEST_CASE(
+    "a clip detaching its owner at startup finishes the group",
+    "[animation][group][regression]"
+) {
+    using Group = scene::AnimationGroup;
+    scene::NanSceneTree tree;
+    auto root = std::make_shared<scene::NanControl>();
+    auto probe = std::make_shared<GroupProbe>();
+    root->add_child(probe);
+    tree.set_root(root);
+    auto clip = Group::clip(
+        *probe,
+        probe->a,
+        1.0F,
+        motion::Behavior<float>(1.0F),
+        scene::DirtyFlags::paint
+    );
+    clip.start = [&, start = clip.start] {
+        start();
+        root->remove_and_delete(*probe);
+    };
+    tree.animation_host().run(*probe, Group::parallel({clip}));
+    CHECK(tree.animation_host().active_count() == 0);
+    CHECK(probe->a.value() == 1.0F);
+}
+
+TEST_CASE("a standalone stagger ignores invalid elapsed time", "[animation][group][regression]") {
+    GroupProbe probe;
+    using Group = scene::AnimationGroup;
+    const motion::Behavior<float> linear(1.0F, motion::Easing::linear);
+    const auto paint = scene::DirtyFlags::paint;
+    auto group = Group::stagger(
+        {Group::clip(probe, probe.a, 1.0F, linear, paint),
+         Group::clip(probe, probe.b, 1.0F, linear, paint)},
+        0.5F
+    );
+    group.advance(std::numeric_limits<float>::quiet_NaN());
+    group.advance(0.5F);
+    CHECK(probe.b.target() == 1.0F);
+}
+
+TEST_CASE(
+    "finishing a group may detach its owner",
+    "[animation][group][reduced-motion][regression]"
+) {
+    scene::NanSceneTree tree;
+    theme_test::Manager themes;
+    tree.set_theme_manager(themes);
+    auto root = std::make_shared<scene::NanControl>();
+    auto probe = std::make_shared<GroupProbe>();
+    root->add_child(probe);
+    tree.set_root(root);
+    auto clip = scene::AnimationGroup::clip(
+        *probe,
+        probe->a,
+        1.0F,
+        motion::Behavior<float>(1.0F),
+        scene::DirtyFlags::paint
+    );
+    int finishes = 0;
+    clip.finish = [&, finish = clip.finish] {
+        finish();
+        if (++finishes == 1) {
+            root->remove_and_delete(*probe);
+        }
+    };
+    tree.animation_host().run(*probe, scene::AnimationGroup::parallel({clip}));
+    SECTION("reduced motion") {
+        themes.set_system_reduced_motion(true);
+    }
+    SECTION("explicit cancellation") {
+        tree.animation_host().cancel_owner(*probe);
+    }
+    SECTION("property takeover") {
+        tree.animation_host().set_target(*probe, probe->a, 2.0F, scene::DirtyFlags::paint);
+        CHECK(probe->a.value() == 2.0F);
+    }
+    CHECK(finishes == 1);
+    CHECK_FALSE(probe->is_inside_tree());
+    CHECK(tree.animation_host().active_count() == 0);
+}
+
+TEST_CASE("a running clip may remove the scene root", "[animation][group][regression]") {
+    scene::NanSceneTree tree;
+    auto probe = std::make_shared<GroupProbe>();
+    tree.set_root(probe);
+    auto clip = scene::AnimationGroup::clip(
+        *probe,
+        probe->a,
+        1.0F,
+        motion::Behavior<float>(1.0F),
+        scene::DirtyFlags::paint
+    );
+    clip.tick = [&, tick = clip.tick](float dt) {
+        const bool changed = tick(dt);
+        if (dt > 0.0F) {
+            tree.set_root(nullptr);
+        }
+        return changed;
+    };
+    tree.animation_host().run(*probe, scene::AnimationGroup::parallel({clip}));
+    advance(tree, 0.5F);
+    CHECK(tree.animation_host().active_count() == 0);
+    CHECK(probe->a.value() == 1.0F);
+}

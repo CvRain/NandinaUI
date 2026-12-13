@@ -169,6 +169,7 @@ auto page = ui.anchor_canvas()
 画布两轴各自独立判定为**确定尺寸轴（definite）**或**非循环内容轴（content）**：
 - **确定尺寸轴**：显式逻辑像素、有界父约束下的 `fill`/`percent(...)`，或父容器施加的紧约束（`min == max` 且有限，如窗口根、`Expanded`/`FlexItem`、`Stack`、`Resizable`、`AspectRatio`、交叉轴 `stretch`）。该轴上六条父锚线、双边跨度与子项百分比均相对画布尺寸可用。
 - **非循环内容轴**：画布在该轴保持默认 `content` 且父约束非紧时，若所有直接子项在该轴均不引用画布远端/中心父锚线（X 轴 `parent.right`/`parent.horizontal_center`；Y 轴 `parent.bottom`/`parent.vertical_center`），且不在该轴声明 `PercentLength`（主尺寸及 `min`/`max`），求解器从原点（`parent.left == 0` / `parent.top == 0`）与同级兄弟关系求出子项矩形，以 `max(0, child_far_edge)` 包络并经当前轴约束钳制后作为画布测量尺寸。
+  按表达式右侧的目标锚线判断依赖。例如 `left = parent.right` 需要确定宽度，`right = parent.left + 60` 可按内容求解。批量更新遵循相同规则。
 - **循环与无界拒绝**：在非紧且无父容器指派承诺的轴上引用远端/中心父锚线或子项百分比，或在无界父轴（`+inf`，如 `ScrollView` 滚动轴）上为画布自身声明 `fill`/`percent(...)`，均确定性抛错，绝不读取上一帧尺寸，也不静默塌陷为 `0`。
 - **预排（pre-layout）保护**：离树组装（`Column::add`、`Card::set_child`、`Expanded::set_child` 等）与入树 `on_ready()` 触发的容器 `loose()` 自重排期间，未决的父分配轴或尚未完成绑定的前向 `NodeRef` 不提前抛错，画布保持 `layout_dirty()` 并在真实布局周期求解。
 隐藏节点仍参与锚定求解，隐藏只影响绘制/命中，因此隐藏目标不会使引用悄悄失效。

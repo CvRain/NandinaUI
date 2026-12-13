@@ -148,6 +148,9 @@ namespace nandina::scene
         }
 
         child->parent_ = weak_from_this();
+        if (auto* spatial = child->as_node2d()) {
+            spatial->mark_dirty(DirtyFlags::transform | DirtyFlags::paint);
+        }
         auto* raw = child.get();
         children_.insert(
             children_.begin() + static_cast<std::ptrdiff_t>(std::min(index, children_.size())),
@@ -286,11 +289,19 @@ namespace nandina::scene
         }
         for (auto it = children_.begin(); it != children_.end(); ++it) {
             if (it->get() == &child) {
-                // Exit tree before removing.
+                // Exit callbacks may remove this parent or append siblings. Keep the
+                // parent link for leave events, but unlink the slot before callbacks.
+                auto keep_alive = weak_from_this().lock();
+                auto result = std::move(*it);
+                children_.erase(it);
                 if (tree_) {
+                    tree_->_release_subtree_input(child);
                     child._propagate_exit_tree();
                 }
                 child.parent_.reset();
+                if (auto* spatial = child.as_node2d()) {
+                    spatial->mark_dirty(DirtyFlags::transform | DirtyFlags::paint);
+                }
                 // 即将立即销毁的节点（remove_and_delete）跳过离树样式重算：否则整棵
                 // 子树会逐个重解析 ResolvedStyleContext 并再回调一次
                 // on_style_context_changed()。框架自身不设置 StyleContext；只有作者覆盖
@@ -298,8 +309,6 @@ namespace nandina::scene
                 if (resolve_detached_style) {
                     child._resolve_style_context(nullptr);
                 }
-                auto result = std::move(*it);
-                children_.erase(it);
                 if (auto* control = as_control(); control != nullptr) {
                     control->mark_layout_dirty();
                 }
@@ -568,7 +577,7 @@ namespace nandina::scene
     }
 
     void NanNode::_propagate_exit_tree() {
-        ready_state_ = ReadyState::pending;
+        ready_state_ = ReadyState::exiting;
         if (tree_ != nullptr) {
             tree_->animation_host().cancel_owner(*this);
         }
@@ -578,6 +587,7 @@ namespace nandina::scene
             child->_propagate_exit_tree();
         }
         tree_ = nullptr;
+        ready_state_ = ReadyState::pending;
     }
 
     void NanNode::_propagate_process(const float dt) {
