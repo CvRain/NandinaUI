@@ -618,12 +618,12 @@ namespace nandina::widget
         if (model_ == nullptr || !(local.get_x() >= 0.0F && local.get_x() <= width())) {
             return std::nullopt;
         }
-        const auto row = make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
-                             .hit_row(
-                                 local.get_y(),
-                                 scroll_offset_,
-                                 internal::RowWindow {visible_first_, visible_end_}
-                             );
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
+        const auto window = pending_window_sync_
+            ? math.visible_window(scroll_offset_)
+            : internal::RowWindow {visible_first_, visible_end_};
+        const auto row = math.hit_row(local.get_y(), scroll_offset_, window);
         if (pending_reset_ || !row.has_value() || *row >= model_->row_count()) {
             return std::nullopt;
         }

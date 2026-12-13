@@ -23,6 +23,9 @@ namespace nandina::resource
         }
         [[nodiscard]] auto record_id(sqlite3_stmt* row) -> std::optional<ResourceId> {
             ResourceId::Bytes bytes {};
+            if (sqlite3_column_type(row, 0) != SQLITE_BLOB) {
+                return std::nullopt;
+            }
             const auto* blob = sqlite3_column_blob(row, 0);
             if (!blob || sqlite3_column_bytes(row, 0) != static_cast<int>(bytes.size())) {
                 return std::nullopt;

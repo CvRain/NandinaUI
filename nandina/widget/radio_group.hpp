@@ -69,7 +69,10 @@ namespace nandina::widget
         [[nodiscard]] auto selection_changed() const -> const reactive::Event<int>&;
 
     private:
+        friend class RadioButton;
+
         [[nodiscard]] auto index_of(const RadioButton* radio) const -> int;
+        void on_member_focus_leave(const RadioButton* leaving);
         void sync_focus();
         void sync_collection();
         /// 把 RovingFocus 的 Intent 映射回成员：选中跟随 + 控件焦点移动（含重入守卫）。

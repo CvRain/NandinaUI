@@ -952,3 +952,35 @@ TEST_CASE(
     harness.list->set_disabled(false);
     CHECK(label->color_token() == theme::ColorToken::accent_foreground);
 }
+
+TEST_CASE(
+    "ListView wheel scrolling inside FramePhase::input resolves hover against the scrolled window",
+    "[list-view][hover][input-phase]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 40);
+    auto tree = mount(harness.list);
+
+    auto* row2 = harness.list->row_node(row_id(2));
+    REQUIRE(row2 != nullptr);
+    const auto wheel_pos = row2->global_bounds().get_center();
+    tree->dispatch_mouse_move(scene::MouseMoveEvent(wheel_pos, foundation::NanPoint(1.0F, 0.0F)));
+    REQUIRE(harness.delegate->states.at(2).hovered);
+
+    {
+        auto phase = tree->enter_phase(scene::FramePhase::input);
+        // Wheel scroll far enough to move completely past the previously materialized window.
+        tree->dispatch_mouse_wheel(
+            scene::MouseWheelEvent(wheel_pos, foundation::NanPoint(0.0F, -12.0F))
+        );
+    }
+    REQUIRE(tree->flush_post_layout_actions());
+    (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+
+    // scroll_offset = 12 * 40 = 480; wheel_pos.y = 48 -> content y = 528 -> display row 16 (row_id 17).
+    REQUIRE(harness.list->row_node(row_id(2)) == nullptr);
+    REQUIRE(harness.list->row_node(row_id(17)) != nullptr);
+    CHECK(harness.delegate->states.at(17).hovered);
+    CHECK_FALSE(harness.delegate->states.at(2).hovered);
+}
