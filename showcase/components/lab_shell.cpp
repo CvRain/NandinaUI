@@ -43,22 +43,22 @@ namespace nandina::showcase
 
         constexpr std::array kKnownFamilies {
             FamilyOption {
-                .label = "Default · 默认",
+                .label = "Nandina Default",
                 .light_id = "nandina:default/light",
                 .dark_id = "nandina:default/dark",
             },
             FamilyOption {
-                .label = "Butter · 暖色纸卡",
+                .label = "Nandina Butter",
                 .light_id = "nandina:butter/light",
                 .dark_id = "nandina:butter/dark",
             },
             FamilyOption {
-                .label = "Fluent · 现代桌面",
+                .label = "Microsoft Fluent design",
                 .light_id = "nandina:fluent/light",
                 .dark_id = "nandina:fluent/dark",
             },
             FamilyOption {
-                .label = "Material · 材质系统",
+                .label = "Google Material design",
                 .light_id = "nandina:material/light",
                 .dark_id = "nandina:material/dark",
             },
@@ -75,21 +75,37 @@ namespace nandina::showcase
         }
 
         [[nodiscard]] auto find_active_family_index(
-            const theme::ThemeManager& manager,
+            const theme::ThemeSelection& selection,
             const std::vector<FamilyOption>& families
         ) -> int {
-            const auto* pair = std::get_if<theme::AppearanceThemeSelection>(&manager.selection());
-            if (pair == nullptr) {
-                return 0;
+            auto match_scheme = [&families](const theme::ThemeSchemeId& id) -> int {
+                for (std::size_t i = 0; i < families.size(); ++i) {
+                    const auto light = theme::ThemeSchemeId::parse(families[i].light_id);
+                    const auto dark = theme::ThemeSchemeId::parse(families[i].dark_id);
+                    if ((light && *light == id) || (dark && *dark == id)) {
+                        return static_cast<int>(i);
+                    }
+                }
+                return -1;
+            };
+            if (const auto* pair = std::get_if<theme::AppearanceThemeSelection>(&selection);
+                pair != nullptr)
+            {
+                if (const int idx = match_scheme(pair->light); idx >= 0) {
+                    return idx;
+                }
+                return match_scheme(pair->dark);
             }
-            for (std::size_t i = 0; i < families.size(); ++i) {
-                if (const auto parsed = theme::ThemeSchemeId::parse(families[i].light_id);
-                    parsed && *parsed == pair->light)
+            if (const auto* fixed = std::get_if<theme::FixedThemeSelection>(&selection);
+                fixed != nullptr)
+            {
+                if (const auto* id = std::get_if<theme::ThemeSchemeId>(&fixed->source);
+                    id != nullptr)
                 {
-                    return static_cast<int>(i);
+                    return match_scheme(*id);
                 }
             }
-            return 0;
+            return -1;
         }
     } // namespace
 
@@ -188,8 +204,13 @@ namespace nandina::showcase
         }
 
         theme::ThemeManager* manager = &themes;
+        auto& theme_state = ui.theme_state();
         if (available_families.size() > 1) {
-            const int initial_index = find_active_family_index(themes, available_families);
+            auto& theme_selection = ui.theme_selection();
+            auto& active_family_index = ui.computed([&theme_selection, available_families]() {
+                return find_active_family_index(theme_selection.get(), available_families);
+            });
+            const int initial_index = active_family_index.get();
             auto family_select =
                 ui.make<widget::Select>(family_labels)
                     .width(widget::authoring::fill)
@@ -214,15 +235,20 @@ namespace nandina::showcase
                             {
                                 pref = pair->preference;
                             }
-                            (void)manager->select(
-                                theme::AppearanceThemeSelection {*light_id, *dark_id, pref}
+                            const auto& _ = manager->select(
+                                theme::AppearanceThemeSelection {
+                                    .light = *light_id,
+                                    .dark = *dark_id,
+                                    .preference = pref,
+                                }
                             );
                         });
-                    });
+                    })
+                    .build();
+            ui.bind(family_select, &widget::Select::set_selected_index, active_family_index);
             dock.children(std::move(family_select));
         }
 
-        auto& theme_state = ui.theme_state();
         auto& dark_now = ui.computed([&theme_state]() {
             return theme_state.get().appearance == theme::ColorAppearance::dark;
         });
@@ -238,7 +264,7 @@ namespace nandina::showcase
                     auto next = *pair;
                     next.preference =
                         dark ? theme::ThemePreference::dark : theme::ThemePreference::light;
-                    (void)manager->select(std::move(next));
+                    const auto& _ = manager->select(std::move(next));
                 }
                 else if (const auto control = weak.lock()) {
                     control->set_checked(manager->appearance() == theme::ColorAppearance::dark);
@@ -247,14 +273,20 @@ namespace nandina::showcase
         );
         ui.bind(dark_switch, &widget::Switch::set_checked, dark_now);
 
+        auto& reduced_now = ui.computed([&theme_state, manager]() {
+            (void)theme_state.get().revision;
+            return theme_state.valid() && manager->system_preferences().reduced_motion;
+        });
         auto motion_switch =
-            ui.make<widget::Switch>("减弱动效", themes.system_preferences().reduced_motion)
+            ui.make<widget::Switch>("减弱动效", reduced_now.get())
                 .configure([](widget::Switch& sw) { sw.set_name("lab-shell-reduced-motion"); })
                 .on_change([manager](const bool reduced) {
                     auto prefs = manager->system_preferences();
                     prefs.reduced_motion = reduced;
                     manager->set_system_preferences(prefs);
-                });
+                })
+                .build();
+        ui.bind(motion_switch, &widget::Switch::set_checked, reduced_now);
 
         dock.children(dark_switch, std::move(motion_switch));
 
