@@ -4,13 +4,13 @@ Dialog 展示需要用户立即处理、并且应当暂时阻断页面其余操�
 
 它负责四件事：铺满视口的遮罩、居中的面板、对下层输入的阻断，以及打开期间的焦点限制与关闭后的焦点恢复。这些能力由统一浮层设施提供，因此面板不会被 `ScrollView`、`Card` 之类的裁剪容器截断。
 
-> 组件本身属于 recommended；`set_header()` / `set_footer()` 是较新的命名槽位，alpha 阶段仍可能细化。
+> 本组件属于 `public` 公开 API；`set_header()` / `set_footer()` 为命名槽位入口。
 
 ## 不适合使用它的场景
 
-- 只是提示一段信息、不需要用户确认：用页内 `Label` 或后续的 `Alert`；
-- 需要持续显示、用户可以继续操作页面其他部分：用 `Card` 或后续的 `Sheet`；
-- 需要把浮层锚在某个控件旁边：用 `Tooltip`，或后续的 `Popover`。
+- 只是提示一段信息、不需要用户确认：用页内 [`Label`](label.md) 或 [`Alert`](alert.md)；
+- 需要持续显示、或从边缘滑出的面板：用 [`Card`](card.md) 或 [`Sheet`](sheet.md)；
+- 需要把浮层锚在某个控件旁边：用 [`Tooltip`](tooltip.md) 或 [`Popover`](popover.md)。
 
 ## 最小示例
 

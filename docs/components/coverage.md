@@ -8,8 +8,8 @@
 ## 现状
 
 - 公开组件：**46**（有 `ComponentTraits`、可供应用直接使用）
-- 已建文档：**46 / 46**（`✅` 完整正文 **17** 个 + `🟡` 符号与默认值已核对提纲 **29** 个，`—` 待建 **0** 个；其中 `PointerArea` 与 `GestureArea` 共用一篇，实际组件文档文件 **45** 篇；`Surface` 作为布局原语另有提纲，不计入组件数）
-- 下一步：按下方顺序为 29 篇 `🟡` 提纲手写叙述性正文，并按模板核对清单逐篇升级为 `✅`。
+- 已建文档：**46 / 46**（`✅` 完整正文 **9** 个 + `🟡` 符号与默认值已核对提纲 **37** 个，`—` 待建 **0** 个；其中 `PointerArea` 与 `GestureArea` 共用一篇，实际组件文档文件 **45** 篇；`Surface` 作为布局原语另有提纲，不计入组件数）
+- 下一步：按下方顺序为 37 篇 `🟡` 提纲手写叙述性正文（清理残留 `<!-- TODO -->` 占位符），并按模板核对清单逐篇升级为 `✅`。
 
 > 计数口径：`公开组件` 只统计 `nandina/widget/builtin_component_traits.hpp` 中有 `ComponentTraits`
 > 特化的类型，它与 `showcase/component_catalog.hpp` 的编译期目录一一对应（该目录带
@@ -46,9 +46,9 @@
 
 | 组件 | 文档 | 优先级 |
 | --- | --- | --- |
-| `Button` | ✅ [button.md](button.md) | 高 |
+| `Button` | 🟡 [button.md](button.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 高 |
 | `TextField` | 🟡 [text_field.md](text_field.md)（接口/输入会话/语义/配方已核对，正文待写） | 高 |
-| `TextArea` | ✅ [text_area.md](text_area.md) | 高 |
+| `TextArea` | 🟡 [text_area.md](text_area.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 高 |
 | `Select` | 🟡 [select.md](select.md)（接口/浮层/键盘/配方已核对，正文待写） | 高 |
 | `Card` | 🟡 [card.md](card.md)（接口/内容边距已核对，正文待写） | 高 |
 | `Collapsible` | 🟡 [collapsible.md](collapsible.md)（P4.2c API/状态/语义已核对，正文待写） | 中 |
@@ -66,7 +66,7 @@
 | `Spinner` | ✅ [spinner.md](spinner.md) | 中 |
 | `Skeleton` | ✅ [skeleton.md](skeleton.md) | 中 |
 | `EmptyState` | ✅ [empty_state.md](empty_state.md) | 中 |
-| `Alert` | ✅ [alert.md](alert.md) | 中 |
+| `Alert` | 🟡 [alert.md](alert.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 中 |
 | `Slider` | ✅ [slider.md](slider.md) | 中 |
 | `Dialog` | ✅ [dialog.md](dialog.md) | 中 |
 | `Sheet` | 🟡 [sheet.md](sheet.md)（批 8 四边停靠/槽位/模态接口已核对，正文待写） | 中 |
@@ -78,8 +78,8 @@
 | `AlertDialog` | 🟡 [alert_dialog.md](alert_dialog.md)（框架与符号表已核对，正文待写） | 高 |
 | `Combobox` | 🟡 [combobox.md](combobox.md)（接口/筛选/键盘/语义/配方已核对，正文待写） | 高 |
 | `Tabs` | 🟡 [tabs.md](tabs.md)（接口/漫游键盘/语义/配方已核对，正文待写） | 中 |
-| `Breadcrumb` | ✅ [breadcrumb.md](breadcrumb.md) | 中 |
-| `Pagination` | ✅ [pagination.md](pagination.md) | 中 |
+| `Breadcrumb` | 🟡 [breadcrumb.md](breadcrumb.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 中 |
+| `Pagination` | 🟡 [pagination.md](pagination.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 中 |
 | `Tooltip` | 🟡 [tooltip.md](tooltip.md)（接口/悬停延时/浮层定位/配方已核对，正文待写） | 中 |
 | `ProgressBar` | 🟡 [progress_bar.md](progress_bar.md)（接口/夹取/语义/配方已核对，正文待写） | 中 |
 | `Divider` | 🟡 [divider.md](divider.md)（接口/线型/语义/配方已核对，正文待写） | 中 |
@@ -87,9 +87,9 @@
 | `Avatar` | 🟡 [avatar.md](avatar.md)（接口/首字符提取/语义/配方已核对，正文待写） | 中 |
 | `Image` | 🟡 [image.md](image.md)（接口/cover 锚点已核对，正文待写） | 中 |
 | `RadioButton` | 🟡 [radio_button.md](radio_button.md)（`RadioButton`/`RadioGroup` 接口/漫游/配方已核对，正文待写） | 中 |
-| `Toggle` | ✅ [toggle.md](toggle.md) | 高 |
-| `ToggleGroup` | ✅ [toggle_group.md](toggle_group.md) | 高 |
-| `ButtonGroup` | ✅ [button_group.md](button_group.md) | 高 |
+| `Toggle` | 🟡 [toggle.md](toggle.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 高 |
+| `ToggleGroup` | 🟡 [toggle_group.md](toggle_group.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 高 |
+| `ButtonGroup` | 🟡 [button_group.md](button_group.md)（模板与符号已建，仍含 `TODO` 占位，正文待补） | 高 |
 | `PointerArea` | ✅ [pointer_and_gesture_areas.md](pointer_and_gesture_areas.md) | 中 |
 | `GestureArea` | ✅ [pointer_and_gesture_areas.md](pointer_and_gesture_areas.md) | 中 |
 
@@ -98,11 +98,11 @@
 
 ## 建议顺序
 
-1. **高优先级正文 + `Tabs`**（最高频，尚需补齐手写正文）：`TextField`、`Select`、`Card`、`Badge`、
-   `Switch`、`Checkbox`、`ContextMenu`、`Combobox`、`Label`，以及表格中标为中优先级、但使用
-   频率同样很高的 `Tabs`；
+1. **高优先级正文 + `Tabs`**（最高频，尚需补齐手写正文）：`Button`、`TextField`、`TextArea`、`Select`、
+   `Card`、`Badge`、`Switch`、`Checkbox`、`ContextMenu`、`Combobox`、`Label`、`Toggle`、`ToggleGroup`、
+   `ButtonGroup`，以及表格中标为中优先级、但使用频率同样很高的 `Tabs`；
 2. 中优先级按实际被示例程序用到的顺序补；
-3. 每补一个组件文档，同步更新本文件的 ✅ 与 `README.md` 索引表。
+3. 每补一个组件文档，确认文档内不再残留 `<!-- TODO -->` 占位后，同步更新本文件的 ✅ 与 `README.md` 索引表。
 
 ## 待办
 
@@ -110,5 +110,8 @@
       的组件在索引表中均有链接；`Dialog` 补上表内链接，`PointerArea` / `GestureArea` 共用一篇并在
       表下引用；`AlertDialog` 已从索引的"计划补充"移入已落地清单）
 - [x] 16 篇高/中优先级组件提纲建库并同步两处索引（2026-12-03 复核：46 / 46 均有文档，
-      `README` 主表全部为链接，本看板计数与 `🟡` 状态一致；正文仍待人工手写）
+      `README` 主表全部为链接）
+- [x] 2026-12-14 逐文件复核 `<!-- TODO -->` 占位符：将 `Button`、`TextArea`、`Alert`、`Breadcrumb`、
+      `Pagination`、`Toggle`、`ToggleGroup`、`ButtonGroup` 8 篇残留模板占位的文档从 `✅` 校正回 `🟡`，
+      当前真实进度为 **9 ✅ + 37 🟡**
 - [ ] 决定是否新增面向"深入使用"的独立文档区（用于放不属于开发手册的内容）

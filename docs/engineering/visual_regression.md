@@ -225,13 +225,15 @@ Linux 图不能当 Windows/macOS 的预期。跨平台只比较**结构性**结�
 逐图元 trace 调用序列），像素基线各平台独立维护，容差也各自设定（Linux 当前为逐通道 ±3、
 变更像素比例 ≤0.1%）。
 
-**当前状态**：
+**当前状态（2026-12-14 同步 `manifest.toml`）**：
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux | **18 条 approved（2026-11-29 批准 image/input_focus）** | 1200×800、30 帧、SDF+CPU：覆盖 home/anchors/label/typography/image/input_focus/table/collapsible/surface 全部 9 页（两次采集全部逐字节一致；CI `visual-golden` 阻断其中全部 9 条 CPU 基线） |
-| Windows | **14 条 approved（2026-11-13 B2b 新增 Surface/Card）** | 1200×800、30 帧、SDF+CPU，SDF 桌面会话 + CPU 路径（GPU 设备 + SDF off）；B2a/B2b 新页经维护者审阅。历史：2026-10-21/22 首批 6 条（CPU 3 + SDF 3，DXIL 产物），含 shadow/clip 断言；2026-11-12 B1 重批；2026-11-13 B2a 新增 table/collapsible |
+| Linux | **26 条 approved（2026-12-10 S2-E 切至 13 页；2026-12-14 Butter `theme_motion` 重批）** | 1200×800、30 帧、SDF+CPU：覆盖 Stage 2 官方组件实验室全部 13 页（`overview`/`foundations`/`actions`/`inputs`/`display`/`feedback`/`data_views`/`navigation`/`overlays`/`dialogs`/`layout`/`interaction`/`theme_motion`；两次采集全部逐字节一致；CI `visual-golden` 阻断其中全部 13 条 CPU 基线） |
+| Windows | **0 条 approved（待 Stage 4 真机重拍）** | Stage 2 S2-E 已清除旧 9 页时期的历史 14 条 Windows 基线；新版 13 页 CPU+SDF 共 26 条待按 [Windows 验收清单](windows_acceptance.md#5-windows-13-页组件实验室-goldenstage-4-重拍) 在桌面会话采集、审阅并批准 |
 | macOS | **不支持** | 没有硬件与测试环境，不提供构建/运行承诺；不复制 Linux 基线充数 |
+
+> 以下三段保留 Stage 2 切页前的旧页面（`home`/`anchors`/`label`/`typography`/`table`/`collapsible`/`surface`）历史审批记录供回查：
 
 **2026-11-12 B1 重批记录**：默认组件配方消费 role leading/weight/slant 后，双平台各 8 条按
 原始采集协议重采（CPU = GPU 设备 + SDF off；SDF = GPU 设备），候选图与 manifest 由维护者
@@ -252,12 +254,12 @@ Linux 图不能当 Windows/macOS 的预期。跨平台只比较**结构性**结�
 **新平台落地步骤**（Windows 可用时）：
 
 1. 按 README 构建 `nandina_sdl_page_probe`；
-2. 采集：有交互式 GPU 会话时用
-   `python3 tools/capture_backend_golden.py --platform windows --pages home,anchors,label,typography,table,collapsible,surface --modes sdf,cpu`；
+2. 采集（`PAGES="overview,foundations,actions,inputs,display,feedback,data_views,navigation,overlays,dialogs,layout,interaction,theme_motion"`）：有交互式 GPU 会话时用
+   `python3 tools/capture_backend_golden.py --platform windows --pages "$PAGES" --modes sdf,cpu`；
    只能通过 SSH（无桌面、无 swapchain）时只采 CPU 路径：
-   `python3 tools/capture_backend_golden.py --platform windows --pages home,anchors,label,typography,table,collapsible,surface --modes cpu --renderer sdl2d`；
+   `python3 tools/capture_backend_golden.py --platform windows --pages "$PAGES" --modes cpu --renderer sdl2d`；
    候选文件名带平台标签（`<page>-<backend>-<platform>.png`），不会覆盖其它平台的候选图；
-3. `python3 tools/compare_backend_golden.py --platform windows --page label --backend sdf`
+3. `python3 tools/compare_backend_golden.py --platform windows --page overview --backend sdf`
    （首轮与自己的候选比较应为 0 差异，确认采集确定性）；
 4. 人工审阅候选（可另存缩略图/差异图）后
    `python3 tools/approve_backend_golden.py --entries all --reviewer <name> --note ...`；
@@ -267,7 +269,7 @@ Windows CPU 基线与 Linux 的跨平台像素差（home 11.9%、label 24.9%、a
 
 **CI（2026-11-12 起，CPU 路径）**：`.github/workflows/visual-golden.yml` 在 ubuntu 容器里
 构建 `nandina_sdl_page_probe`，用 `SDL_VIDEODRIVER=dummy` + `--renderer sdl2d`（软件渲染）
-对 Linux 的 7 条 CPU 基线（home/anchors/label/typography/table/collapsible/surface）先做两遍
+对 Linux 全部 13 条 Stage 2 CPU 基线（`overview` / `foundations` / `actions` / `inputs` / `display` / `feedback` / `data_views` / `navigation` / `overlays` / `dialogs` / `layout` / `interaction` / `theme_motion`）先做两遍
 采集并断言逐字节一致，再交给
 `tools/visual_golden_ci.py` 与 approved 基线逐像素比较；候选图、差异图、统计 JSON 作为
 artifact 上传（保留 14 天）。规则：

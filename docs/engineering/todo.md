@@ -1,6 +1,6 @@
 # 工程待办清单（TODO）
 
-> **更新时间**：2026-12-12（基线 `979cd8c`）
+> **更新时间**：2026-12-14（基线 `aedb000`）
 > **定位**：维护者与 AI 协作的活跃待办队列，按优先级分为 **1.0 前体验收口**、**1.0 发布前必办**、**1.1.0 增量特性** 与 **1.1+ 内部可读性债**。
 > 总体排期见 [开发路线](development_roadmap.md)，历史阶段与门禁状态见 [项目进度与下一步](project_status.md)。
 
@@ -27,14 +27,15 @@
 ## 二、阶段 3 / 阶段 4：1.0.0 发布前必办项
 
 - [ ] **阶段 3：人类友好文档与外部生态（维护者主导）**
-  - 手工编写（AI 协作润色）`docs/references/`、`docs/guide/` 与 `docs/components/` 剩余 `🟡` 提纲的正文。
+  - 补全 [docs/getting_started/](../getting_started/README.md) 后 3 章正文（`4_layout_system.md`、`5_signal_system.md`、`6_page_and_navigation.md` 当前仍为提纲）。
+  - 手工编写（AI 协作润色）[docs/references/](../references/README.md)（8 篇待写）、[docs/guide/](../guide/README.md)（9 篇待写）与 [docs/components/](../components/coverage.md) 剩余 **37** 篇 `🟡` 提纲的正文（2026-12-14 复核实况为 `9 ✅ + 37 🟡`）。
   - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
   - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
 - [ ] **阶段 4：跨平台验收与 `1.0.0` 发布**
-  - Windows 真机复验：构建、全量测试、13 页新版 showcase CPU+SDF golden 采集审批、系统缩放/主题联动、DXIL/D3D12 设备验收（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
-  - P3.3b2b 平台 IME 验收：独立 Xorg、Windows 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。
+  - Windows 真机复验：2026-12-13 已完成双屏混合 DPI（100% ↔ 200%）+ DXIL/D3D12 优先切换与全量套件 136/136 复验；**剩余**：13 页新版 showcase CPU+SDF 共 26 条 golden 采集审批、新版 13 页真实窗口目检、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
+  - P3.3b2b 平台 IME 验收：独立 Xorg / 支持 on-the-spot 的 X11 inline preedit、Windows 交互桌面真实 IME 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。
   - P4.5 高 DPI 残余验收：Linux Wayland 分数缩放、显示器热插拔与系统缩放在线变化（见 [高 DPI 与多显示器](high_dpi_and_multi_display.md)）。
-  - 发布前执行完整 `python3 tools/release_check.py --build-dir <release-dir>` 与多配置矩阵，正式发布 `1.0.0`。
+  - 发版工程收尾：同步 `meson.build`、`release-metadata.toml`、联动测试（`release_metadata_test.py` / `nandina_subproject_fixture_test.py`）与 `CHANGELOG.md`，执行完整 `python3 tools/release_check.py --build-dir <release-dir> --report <perf.json>`、Linux 13 页 GPU/SDF golden 复验与多配置矩阵，正式发布 `1.0.0`。
 
 ---
 
@@ -49,13 +50,13 @@
   - 扩展 `IRenderDevice` 矢量绘制能力（多边形、折线、路径/填充描边扩展）。
   - 提供公开的 `widget::Canvas`（携带 `PaintContext` 与可选自定义命中测试）以及矩形、圆形、三角形等基础图形原语，支撑异形自定义控件、数据可视化与轻量 2D 游戏绘制。
 - [ ] **`physics2d` 特色物理交互扩展**
-  - 在现有 `PhysicsWorld2D`（Box2D 封装）之上补齐冲量/力场、空间查询、关节约束等能力。
-  - 探索与 `NodePresentation` 表现层的联动（弹簧阻尼、按钮点击冲击波震荡周围组件等生动 UI 效果）及 2D 小游戏场景。
+  - [x] 在现有 `PhysicsWorld2D`（Box2D 封装）之上补齐刚体阻尼/重力倍率、冲量/力与力矩、AABB/点/射线空间查询与距离/转轴/焊接关节约束（2026-12-13 PR #35 已提前合入 `main`，详见 [SDK 表面](sdk_surface.md)）。
+  - [ ] 探索与 `NodePresentation` 表现层的联动（弹簧阻尼、按钮点击冲击波震荡周围组件等生动 UI 效果）及 2D 小游戏场景。
 - [ ] **其余既定 1.1+ 增量方向**（详见 [开发路线](development_roadmap.md#明确留给-11-的增量能力不阻塞-10)）
-  - 动画 L2 语法糖（跨节点编排、`Spring` 进组、`Keyframes` DSL、浮层过渡）。
-  - 数据视图 v2（变高行、滚动条、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽）。
-  - 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪）。
-  - 构建与分发扩展（C++ Modules、CMake package、后端拆库、发行版打包）。
+  - [x] 动画 L2 语法糖首批：同树跨节点编排、浮点 `Spring` 进组、`Keyframes` DSL、以及 `Popover` 过渡动画（2026-12-13 PR #38 已提前合入 `main`，其余组件/浮层过渡按需扩展）。
+  - [ ] 数据视图 v2（变高行、滚动条、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽）。
+  - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪）。
+  - [ ] 构建与分发扩展（C++ Modules、CMake package、后端拆库、发行版打包）。
 
 ---
 

@@ -39,38 +39,43 @@
 
 - **路由注册体验收口（2026-12-12）**：`Routes` 移除对左值歧义的 `push_back()` 并新增可链式增量接口 `add<PageT>()` / `add(RouteEntry)` / `add(Routes)`，`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`。
 - **1.0 前开发者体验收口（2026-12-12）**：(1) 15 个非非空不变量组件统一补齐无参 `create()` / `ui.make<T>()` 默认空文本/空选项（保留 `Collapsible`/`AlertDialog` 无障碍非空不变量）；(2) `NanApplication{}` 与 `NanApplicationConfig` 默认策略切至 `DefaultFontPolicy::system`，确定性单测与 `page_probe` 显式隔离 `legacy_builtin`；(3) 移除公开无参 `NanWindow::use_router()`，窗口挂载面收敛为 `set_content()` / `use_routes(Routes)` / `set_shell()`；(4) 明确布局容器 `.add()` 与 `NanNode::add_child()` 分工并补齐布局一致性回归。
+- **2026-12-12 至 2026-12-14 质量加固与兼容增量（PR #18–#39，基线 `aedb000`）**：
+  - 组件实用性与无障碍增强：`Slider` 值格式化与可选滚轮调值（#18）、`ProgressBar` 不定长模式与 `Switch` 滑块过渡（#19）、`semantics::CollectionInfo` 集合元数据（#20）、`Alert` 描述/关闭配方与 `Tooltip` 四向定位折行（#21）、`Tabs` 单标签禁用与整格命中（#22）、`TextArea` 输入用途 / `Checkbox` 多行标签 / `Avatar` 多词首字（#24）、`Badge` 语义变体（#25）、单选组前缀导航 / 子菜单安全三角宽限 / `ListView` 禁用与悬停态（#32）、`AlertDialog` 描述行数/溢出与面板宽度覆盖（#34）；
+  - 全模块边界修复：响应式重入与异常恢复（#23）、排列容器布局边界（#26）、文本测量与字形图集恢复（#27）、`styles.toml` 严格校验与原子应用（#28）、资源域校验与缓存复用（#31）、Foundation 数值与 UTF-8/JSON 边界（#33）、场景树离树/锚点/浮层生命周期（#36）、数据视图缩容/排序/滚动错位（#37）、浮层焦点恢复与延迟菜单重建（#39）；
+  - 平台与视觉同步：Windows 11 双屏混合 DPI（100% ↔ 200%）与 DXIL/D3D12 优先后端实机复验修复（#30，Windows 全量 136/136）；Butter 亮暗配色对比度与 1px 边框微调（#29）及 Linux `theme_motion` CPU/SDF golden 重采批准（`aedb000`）；
+  - 提前合入的非破坏性增量（头文件维持 228 = 178 public + 22 experimental + 28 internal）：`physics2d` 刚体动力学/空间查询/关节生命周期（#35）、动效 L2 跨节点编排/组内 `Spring`/`Keyframes` 与 `Popover` 过渡（#38）。
 
 ### 阶段 3：人类友好文档与外部生态完善
 
-- 由维护者手工编写（AI 协作润色）`docs/references/`、`docs/guide/` 与 `docs/components/` 剩余 `🟡` 提纲的正文。
+- 由维护者手工编写（AI 协作润色）[docs/getting_started/](../getting_started/README.md) 后 3 章正文、[docs/references/](../references/README.md)、[docs/guide/](../guide/README.md) 与 [docs/components/](../components/coverage.md) 剩余 37 篇 `🟡` 提纲的正文。
 - 在 `NandinaExample` 中基于 1.0 API 编写完整、可直接运行的桌面应用示例，并与主仓文档互相链接。
 - 在 `NandinaExtension` 中沉淀系统信息、桌面环境集成等可选扩展能力，保持主仓轻量化。
 
 ### 阶段 4：1.0 平台验收与发布
 
-- 完成 Windows 真机复验（构建、全量测试、页面 golden、系统缩放/主题联动、DXIL/D3D12）。
-- 补齐 P3.3b2b 平台 IME 验收（独立 Xorg / Windows / 候选窗定位）与 P4.5 高 DPI 残余验收（Wayland 分数缩放、热插拔）。
-- 执行完整发布检查，正式发布 `1.0.0`。
+- 完成 Windows 真机复验残余项（2026-12-13 已通过双屏混合 DPI、D3D12/DXIL 与全量 136/136；仍待新版 13 页 CPU+SDF 共 26 条 golden 采集审批、真实窗口目检与系统文字缩放设置实时重排目检）。
+- 补齐 P3.3b2b 平台 IME 验收（独立 Xorg / Windows / 候选窗定位）与 P4.5 高 DPI 残余验收（Wayland 分数缩放、热插拔、在线缩放变更）。
+- 升级版本号与发版元数据、编写 `CHANGELOG.md`，执行完整发布检查与多配置矩阵，正式发布 `1.0.0`。
 
 ### 明确留给 1.1+ 的增量能力（不阻塞 1.0）
 
 - **窗口与交互扩展**：自定义标题栏（Client-Side Decorations / SDL3 hit-test + `TitleBar` 组件，归 `1.1.0`）；
-- **图形绘制与物理特效**：扩展 `IRenderDevice` 多边形/折线能力、公开 `widget::Canvas`（含 `PaintContext` 与自定义命中测试）与基础图形原语；扩展 `physics2d`（冲量/力场/查询/关节）并与 `NodePresentation` 联动实现物理反馈及轻量 2D 小游戏能力；
-- 动画 L2 语法糖（跨节点编排、`Spring` 进组、`Keyframes` DSL、组件过渡动画）；
+- **图形绘制与物理特效**：扩展 `IRenderDevice` 多边形/折线能力、公开 `widget::Canvas`（含 `PaintContext` 与自定义命中测试）与基础图形原语；`physics2d` 刚体动力学/空间查询/关节已于 PR #35 提前合入 `main`，与 `NodePresentation` 表现层联动及 2D 小游戏场景留待后续；
+- 动画 L2 其余扩展（跨节点编排、浮点 `Spring` 进组、`Keyframes` DSL 与 `Popover` 过渡已于 PR #38 提前合入 `main`；其余组件/浮层过渡按需扩展）；
 - 数据视图 v2（变高行、滚动条、横向滚动、`DataTable` 拖拽列宽/冻结列/内联编辑、`TreeView` 懒加载/拖拽）；
 - 扩展组件与文本增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪、异步文本整形）；
 - 构建与分发扩展（C++ Modules、CMake package、后端拆库、发行版打包）。
 
 ---
 
-## 1. 历史基线（2026-11-14 复核；2026-12-12 同步当前门禁：140 项测试、Linux 26 条 golden、228 头文件）
+## 1. 历史基线（2026-11-14 复核；2026-12-14 同步当前门禁：140 项测试、Linux 26 条 golden、228 头文件）
 
 | 方向 | 结论 | 证据入口 |
 | --- | --- | --- |
-| 平台 | **Linux 正式支持**（Wayland/X11，主套件最新 140/140，2026-11-13 CI 等价位）；**Windows 实验性**（release 构建通过、全量套件最近记录 129/129（2026-11-13 布局修复批）、showcase 可运行、DXIL 设备级验收通过）；**macOS 不支持**（无硬件，不承诺） | README“在 Windows 上构建”、路径契约 §14 |
+| 平台 | **Linux 正式支持**（Wayland/X11，主套件 140 项测试）；**Windows 实验性**（2026-12-13 双屏混合 DPI + D3D12/DXIL 复验，全量套件 136/136 通过、showcase 可运行、DXIL 设备级验收通过）；**macOS 不支持**（无硬件，不承诺） | README“在 Windows 上构建”、[Windows 验收清单](windows_acceptance.md) |
 | 渲染 | SDL3 为默认后端；生产 SDF 已接入**填充/描边/圆/线段/圆环扇区**，Vulkan(SPIR-V) 与 Windows D3D12(DXIL) 均通过设备级像素验收，直线 AA 数值逐位一致；其余图元仍走 CPU 几何 | 路径契约 §10、§14 |
-| 视觉回归 | 双平台各 14 条页面 golden 已批准（7 页 × CPU/SDF；2026-11-11 中文版重批、2026-11-13 B2a/B2b 增至每平台 14 条），平台隔离；Linux CPU 路径由 CI `visual-golden` 阻断门禁自动采集比较（2026-11-14 起）；比较器与审批工具就绪 | [视觉回归](visual_regression.md) |
-| 性能 | Linux release 基线 8 配置 + 确定性门禁（布局 0、稳态 miss 0、binds 上限）+ 候选计时阈值（`--enforce` 启用）；Windows CPU/SDF 各 4 组参考基线已归档，不参与跨平台比较或计时门禁 | [性能预算](performance_budget.md) |
+| 视觉回归 | **Linux 26 条**新版 13 页组件实验室页面 golden 已批准（13 页 × CPU/SDF，2026-12-10 S2-E 切换、2026-12-14 Butter `theme_motion` 重批）；**Windows 0 条**（旧 14 条已随 S2-E 清理，待阶段 4 真机重拍 13 页）；平台隔离；Linux 13 条 CPU 基线由 CI `visual-golden` 阻断门禁自动采集比较 | [视觉回归](visual_regression.md) |
+| 性能 | Linux release Stage 2 v2 基线 8 配置（2026-12-12）+ 确定性门禁（布局 0、稳态 miss 0、binds 上限）+ 候选计时阈值（`--enforce` 启用）；Windows 历史参考基线（2026-10-22 旧页面）已归档，不参与跨平台比较或计时门禁 | [性能预算](performance_budget.md) |
 | 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 228 个（178 public + 22 experimental + 28 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
 | 工程门禁 | format / suite / header / shader artifact / golden manifest / backend budget；CI 无 GPU（CPU 页面 golden 由独立 workflow 阻断，SDF/GPU 与性能采样仍在本地/发布检查） | README、路径契约 §13 |
 
