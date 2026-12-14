@@ -1,6 +1,6 @@
 # 源码 SDK 的公共表面：头文件分类与门禁
 
-> **状态：政策与三类门禁已落地（2026-10-18）；公开签名中的内部类型仍需评审。** 本文回答两件事：哪些头文件算**对外契约**、
+> **状态：政策、三档分类（228 = 178 public + 22 experimental + 28 internal）与 `public ↛ experimental/internal` 符号泄露硬门禁已于阶段 1 批 1/批 3 全部落地（2026-12-07）。** 本文回答两件事：哪些头文件算**对外契约**、
 > 用什么机制保证这件事不被静默破坏。它不改变 [构建系统与 Modules 范围](build_system_scope.md)
 > 里"CMake package 暂缓"的结论，也不改变 D7（已归档于 git 历史）
 > 的图片解码归属。
@@ -65,7 +65,7 @@
 
 - public `widget/radio_group.hpp` 与 `widget/radio_button.hpp`：`RadioGroup` 继承 `std::enable_shared_from_this<RadioGroup>`（保证回调释放宿主安全），在 `sync_focus()` 接入成员 `label()`，新增 `handle_text(RadioButton*, const scene::TextInputEvent&)`、`handle_text(std::string_view)`、`advance_time(float)` 与 `typeahead_buffer()`；`RadioButton` 在 `on_input` 转发文本输入、焦点移出整组时清空缓冲，并覆写 `on_process(float)` 由持焦点成员推进组内 typeahead 缓冲超时。
 - public `widget/dropdown_menu.hpp`：子菜单已打开时新增安全三角（safe-polygon）轨迹保护与 `on_process(dt)` 驱动的 280 ms 宽限计时，斜向经过相邻项时暂缓切换/关闭，离开安全三角、反向移离、超时或点击条目立即落地；无公开签名变更。
-- experimental `widget/list_view.hpp`：新增 `set_disabled(bool)` / `disabled()`（默认 `false`，自动接入 `NodeBuilder::disabled(bool)` 简写），追踪指针移动/离开并按受影响行向 delegate 传入 `ItemState::hovered` / `enabled`（不引发节点重建，离开/滚动脱离/模型重置/禁用时清理），禁用态拒绝指针/键盘/滚轮/语义激活交互、清理 hover/focus 并在根 `list` 与行 `list_item` 同步 `state.disabled = true` 及清空 `actions`；内置 `TextItemDelegate` 消费 `hovered`（`muted`）与 `enabled`（`muted_foreground` + `opacity_disabled`），默认非悬停启用态渲染零改动。
+- public `widget/list_view.hpp`：新增 `set_disabled(bool)` / `disabled()`（默认 `false`，自动接入 `NodeBuilder::disabled(bool)` 简写），追踪指针移动/离开并按受影响行向 delegate 传入 `ItemState::hovered` / `enabled`（不引发节点重建，离开/滚动脱离/模型重置/禁用时清理），禁用态拒绝指针/键盘/滚轮/语义激活交互、清理 hover/focus 并在根 `list` 与行 `list_item` 同步 `state.disabled = true` 及清空 `actions`；内置 `TextItemDelegate` 消费 `hovered`（`muted`）与 `enabled`（`muted_foreground` + `opacity_disabled`），默认非悬停启用态渲染零改动。
 
 2026-12-13 资源运行时行为修复（PR #31，非破坏性，公开签名、默认值和头文件总数不变）：
 
