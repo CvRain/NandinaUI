@@ -448,8 +448,13 @@ namespace nandina::showcase
             );
             std::weak_ptr<widget::Label> weak_status = status.label;
 
+            auto& theme_state = ui.theme_state();
+            auto& reduced_now = ui.computed([&theme_state, manager]() {
+                (void)theme_state.get().revision;
+                return theme_state.valid() && manager->system_preferences().reduced_motion;
+            });
             auto motion_switch =
-                ui.make<widget::Switch>("启用减弱动效（Reduced Motion）", initial_reduced)
+                ui.make<widget::Switch>("启用减弱动效（Reduced Motion）", reduced_now.get())
                     .configure([](widget::Switch& s) { s.set_name("theme-reduced-motion-switch"); })
                     .on_change([manager, weak_status](const bool reduced) {
                         auto prefs = manager->system_preferences();
@@ -462,7 +467,9 @@ namespace nandina::showcase
                                     : "Reduced Motion = false：恢复正常旋转与微动效。"
                             );
                         }
-                    });
+                    })
+                    .build();
+            ui.bind(motion_switch, &widget::Switch::set_checked, reduced_now);
 
             auto demo_row =
                 ui.row()

@@ -1012,8 +1012,17 @@ TEST_CASE(
 
     // External ThemeManager appearance switch must sync LabShell's dark-mode Switch.
     auto* dark_sw = static_cast<widget::Switch*>(find_named(host.get(), "lab-shell-dark-mode"));
+    auto* family_sel =
+        static_cast<widget::Select*>(find_named(host.get(), "lab-shell-theme-family"));
+    auto* motion_sw =
+        static_cast<widget::Switch*>(find_named(host.get(), "lab-shell-reduced-motion"));
     REQUIRE(dark_sw != nullptr);
+    REQUIRE(family_sel != nullptr);
+    REQUIRE(motion_sw != nullptr);
     CHECK_FALSE(dark_sw->checked());
+    CHECK(family_sel->selected_index() == 0);
+    CHECK_FALSE(motion_sw->checked());
+
     REQUIRE(themes.select(
         theme::AppearanceThemeSelection {
             *theme::ThemeSchemeId::parse("nandina:default/light"),
@@ -1023,6 +1032,50 @@ TEST_CASE(
     ));
     graph.flush();
     CHECK(dark_sw->checked());
+    CHECK(family_sel->selected_index() == 0);
+
+    // External ThemeManager family switch (e.g. from ThemeMotionPage's "应用到全局")
+    // must sync LabShell's theme-family Select.
+    REQUIRE(themes.select(
+        theme::AppearanceThemeSelection {
+            *theme::ThemeSchemeId::parse("nandina:fluent/light"),
+            *theme::ThemeSchemeId::parse("nandina:fluent/dark"),
+            theme::ThemePreference::dark,
+        }
+    ));
+    graph.flush();
+    CHECK(family_sel->selected_index() == 2);
+
+    // FixedThemeSelection matching a known family scheme must also sync the Select.
+    REQUIRE(themes.select(
+        theme::FixedThemeSelection {*theme::ThemeSchemeId::parse("nandina:butter/light")}
+    ));
+    graph.flush();
+    CHECK(family_sel->selected_index() == 1);
+    CHECK_FALSE(dark_sw->checked());
+
+    // External reduced_motion change must sync LabShell's reduced-motion Switch.
+    auto prefs = themes.system_preferences();
+    prefs.reduced_motion = true;
+    themes.set_system_preferences(prefs);
+    graph.flush();
+    CHECK(motion_sw->checked());
+
+    prefs.reduced_motion = false;
+    themes.set_system_preferences(prefs);
+    graph.flush();
+    CHECK_FALSE(motion_sw->checked());
+
+    // Navigating to ThemeMotionPage and activating "应用到全局" must sync LabShell's Select.
+    REQUIRE(showcase::find_page_by_id(showcase::PageId::theme_motion)->start_fn(router));
+    REQUIRE(tree.layout_root(foundation::NanSize(1200.0F, 1600.0F)) >= 1);
+    auto* apply_material = find_named(router.outlet().get(), "theme-apply-material");
+    REQUIRE(apply_material != nullptr);
+    REQUIRE(apply_material->on_semantics_action(
+        semantics::ActionRequest {.action = semantics::Action::activate}
+    ));
+    graph.flush();
+    CHECK(family_sel->selected_index() == 3);
 
     router.clear();
     host->clear_content();
