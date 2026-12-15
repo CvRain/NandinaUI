@@ -5,8 +5,18 @@ project(
     # 它是 C 源码，必须由 C 编译器编译。任何提供 C++ 编译器的工具链都同时提供 C 编译器。
     'c',
     version: '0.1.0-alpha.1',
-    default_options: ['default_library=static', 'cpp_std=c++26'],
+    default_options: ['default_library=static', 'cpp_std=c++26,c++latest'],
 )
+
+cpp_compiler = meson.get_compiler('cpp')
+c_compiler = meson.get_compiler('c')
+is_msvc = cpp_compiler.get_id() == 'msvc'
+if is_msvc
+    add_project_arguments(['/utf-8', '-DNOMINMAX', '-DWIN32_LEAN_AND_MEAN'], language: 'cpp')
+endif
+if c_compiler.get_id() == 'msvc'
+    add_project_arguments(['/utf-8'], language: 'c')
+endif
 
 build_ui = get_option('build_ui')
 resource_tools = get_option('resource_tools')
@@ -59,9 +69,20 @@ if build_ui
     # 配置 subproject
     spdlog_subproj = cmake.subproject('spdlog', options: spdlog_options)
     utf8proc_subproj = cmake.subproject('utf8proc', options: utf8proc_options)
+    freetype_options = ['tests=disabled', 'harfbuzz=disabled']
+    if host_machine.system() == 'windows' and is_msvc
+        # MSVC 构建不混用 MSYS2 pkg-config 提供的 MinGW zlib/png/bzip2/brotli 头文件；
+        # 图像解码由内置 stb 负责，FreeType 使用自带 zlib 即可完整支持 TTF/OTF/WOFF。
+        freetype_options += [
+            'zlib=internal',
+            'png=disabled',
+            'bzip2=disabled',
+            'brotli=disabled',
+        ]
+    endif
     freetype_subproj = subproject(
         'freetype',
-        default_options: ['tests=disabled', 'harfbuzz=disabled'],
+        default_options: freetype_options,
     )
     harfbuzz_subproj = subproject(
         'harfbuzz',
@@ -279,7 +300,11 @@ if resource_tools or resource_sqlite
     )
 endif
 if resource_tools
-    openssl_dep = dependency('openssl', version: '>=3.0')
+    if host_machine.system() == 'windows' and is_msvc
+        resource_crypto_dep = cpp_compiler.find_library('bcrypt')
+    else
+        resource_crypto_dep = dependency('openssl', version: '>=3.0')
+    endif
 endif
 
 # Catch2 是原生 meson 项目，直接作为 subproject 引入，用于单元测试。

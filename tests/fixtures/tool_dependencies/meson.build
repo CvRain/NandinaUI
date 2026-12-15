@@ -11,5 +11,6 @@ if get_option('injection') != 'none'
     endif
 endif
 configure_file(input: 'link.rsp.in', output: 'link.rsp', copy: true)
+rsp_flag = meson.get_compiler('cpp').get_id() == 'msvc' ? '@' : '-Wl,@'
 executable('nanres', 'tools/nanres_main.cpp', link_with: links,
-           link_args: ['-Wl,@' + meson.current_build_dir() / 'link.rsp'])
+           link_args: [rsp_flag + meson.current_build_dir() / 'link.rsp'])

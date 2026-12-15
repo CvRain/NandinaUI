@@ -400,6 +400,12 @@ if host_machine.system() == 'linux'
     if dl_dep.found()
         nandina_dependencies += dl_dep
     endif
+elif host_machine.system() == 'windows'
+    win_cpp = meson.get_compiler('cpp')
+    nandina_dependencies += [
+        win_cpp.find_library('advapi32'),
+        win_cpp.find_library('user32'),
+    ]
 endif
 nandina_cpp_args = []
 if box2d_dep.found()

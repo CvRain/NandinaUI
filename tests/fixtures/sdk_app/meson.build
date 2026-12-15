@@ -1,4 +1,4 @@
-project('nandina_sdk_app_contract', 'cpp', default_options: ['cpp_std=c++26'])
+project('nandina_sdk_app_contract', 'cpp', default_options: ['cpp_std=c++26,c++latest'])
 nandina = subproject('nandina', default_options: [
     'build_tests=false',
     'physics2d=disabled',

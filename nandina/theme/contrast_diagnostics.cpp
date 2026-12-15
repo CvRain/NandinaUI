@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <concepts>
+#include <format>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -88,6 +89,10 @@ namespace nandina::theme
 
         [[nodiscard]] auto layer_sample(const NanColor& color) -> ContrastLayer {
             return ContrastLayer {.resolved = color, .converted = color.to<NanRgb>()};
+        }
+
+        [[nodiscard]] auto format_ratio(const float value) -> std::string {
+            return std::format("{}", value);
         }
 
         [[nodiscard]] auto status_name(const ContrastStatus status) -> std::string_view {
@@ -257,8 +262,8 @@ namespace nandina::theme
             }
             else {
                 diagnostic.status = ContrastStatus::failed;
-                diagnostic.message = "contrast ratio " + std::to_string(measured) + " below "
-                    + std::to_string(diagnostic.required_ratio);
+                diagnostic.message = "contrast ratio " + format_ratio(measured) + " below "
+                    + format_ratio(diagnostic.required_ratio);
             }
             diagnostics.push_back(std::move(diagnostic));
         }
@@ -331,9 +336,9 @@ namespace nandina::theme
         result += status_name(diagnostic.status);
         if (diagnostic.measured_ratio) {
             result += " ratio=";
-            result += std::to_string(*diagnostic.measured_ratio);
+            result += format_ratio(*diagnostic.measured_ratio);
             result += " required=";
-            result += std::to_string(diagnostic.required_ratio);
+            result += format_ratio(diagnostic.required_ratio);
         }
         if (!diagnostic.message.empty()) {
             result += " — ";
