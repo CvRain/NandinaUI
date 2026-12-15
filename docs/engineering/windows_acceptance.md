@@ -252,3 +252,18 @@ python tools\release_check.py --ci --build-dir buildDir
   在 `overview` 页的 DXIL SDF 与 CPU `sdl2d` 模式均通过；全量套件 136/136 通过。
 - 仍待桌面人工验收：解锁桌面真实标题栏拖动、真实 IME 候选窗跨屏位置、热插拔/在线改缩放，以及
   §5 的 Windows 13 页 golden 重采。
+
+## 12. 原生 MSVC（Visual Studio 2026 / 19.52）全量构建与套件验收（2026-12-14）
+
+- **环境**：Windows NT 10.0.26300，Visual Studio Community 2026（`18.13.0`，MSVC `cl.exe 19.52.37032` x64），Meson `1.12.1`，Ninja `1.13.2`；使用零额外选项的 `meson setup buildDir-msvc --wrap-mode=nodownload --buildtype=release` 配置。
+- **关键适配**：
+  - `meson.build` 将标准选项改为 `cpp_std=c++26,c++latest`，MSVC 下注入 `/utf-8`、`-DNOMINMAX`、`-DWIN32_LEAN_AND_MEAN`，FreeType 启用 `zlib=internal` 并关闭 `png`/`bzip2`/`brotli` 以免混入 MSYS2 `pkg-config` 头文件；
+  - `nanres` 在 Windows MSVC 下改用系统内置 CNG `bcrypt.lib`（`tools/sha256_hasher.hpp`），实现零 OpenSSL、零 MSYS2、零 vcpkg 外部系统依赖；Linux 与 MSYS2 路径保持 OpenSSL 不变；
+  - `nandina/theme/contrast_diagnostics.cpp` 改用 `std::format("{}", value)` 替代 `std::to_string(float)`，修复 MSVC STL 6 位小数截断导致的相邻浮点阈值往返精度差异；
+  - `tools/copy_runtime_dlls.py`、`tools/check_headers.py`、`tools/check_tool_dependencies.py`、`tests/nanres_keys_test.py`、`tests/tool_dependencies_test.py`、`tests/sdf_state_probe_test.py` 补齐 MSVC 标志/归档/UTF-8 解码兼容。
+- **结果**：
+  - 全量 **1,241 / 1,241** 目标 0 错误编译链接通过（`nandina/` 与 `showcase/` 本体 0 MSVC 警告）；
+  - 全量套件 **133 OK / 2 SKIP / 1 FAIL**（唯一失败为 SSH Session 0 预期的 `sdf-state-probe`；全部 C++ 单测、`header-surface` 228 个头经 `cl.exe /Zs` 独立编译、`nandina-subproject-fixture`、`nanres-keys`、`tool-dependencies` 与 `tool-dependencies-fixture` 均通过）；
+  - 同机 MSYS2 `buildDir-probe` 通过 `SDL_VIDEODRIVER=dummy` + `--renderer sdl2d` 完成 Stage 2 全部 13 页 CPU 路径双次采集，**13 / 13 `deterministic=True`**（0 字节差异）；
+  - 维护者已在真实桌面运行 `buildDir-msvc\showcase\nandina_showcase.exe` 确认视觉观感正常。
+- **仍待收口**：桌面会话采集并审批新版 13 页 SDF+CPU 共 26 条 Windows golden、桌面复跑 `sdf-state-probe` 与真实中文 IME 候选窗视觉验收，以及按需引入 Windows CI runner。
