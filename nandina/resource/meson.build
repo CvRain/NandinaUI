@@ -44,13 +44,17 @@ if resource_sqlite
 endif
 
 if resource_tools
+    resource_build_cpp_args = host_machine.system() == 'windows' and is_msvc ? [
+        '-DNANDINA_RESOURCE_SHA256_BCRYPT=1',
+    ] : []
     resource_build = static_library(
         'resource_build',
         files('resource_scanner.cpp', '../../tools/resource_manifest.cpp', '../../tools/resource_packager.cpp'),
-        dependencies: [resource_core_dep, tomlplusplus_dep, openssl_dep, sqlite3_dep],
+        cpp_args: resource_build_cpp_args,
+        dependencies: [resource_core_dep, tomlplusplus_dep, resource_crypto_dep, sqlite3_dep],
     )
     resource_build_dep = declare_dependency(
         link_with: resource_build,
-        dependencies: [resource_core_dep, tomlplusplus_dep, openssl_dep, sqlite3_dep],
+        dependencies: [resource_core_dep, tomlplusplus_dep, resource_crypto_dep, sqlite3_dep],
     )
 endif

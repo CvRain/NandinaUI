@@ -2,7 +2,7 @@
 
 #include <nandina/resource/resource_package_format.hpp>
 
-#include <openssl/evp.h>
+#include "sha256_hasher.hpp"
 #include <sqlite3.h>
 
 #include <array>
@@ -106,18 +106,11 @@ namespace nandina::resource
         [[nodiscard]] auto
         package_fingerprint(const ResourcePolicy& policy, const ResourceLockManifest& manifest)
             -> std::expected<std::string, std::string> {
-            EVP_MD_CTX* raw = EVP_MD_CTX_new();
-            if (!raw) {
-                return std::unexpected("cannot allocate package fingerprint context");
-            }
-            const auto context =
-                std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>(raw, EVP_MD_CTX_free);
-            if (EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1) {
+            auto hasher = detail::Sha256Hasher::create();
+            if (!hasher) {
                 return std::unexpected("cannot initialize package fingerprint");
             }
-            const auto update = [&](std::string_view value) {
-                return EVP_DigestUpdate(context.get(), value.data(), value.size()) == 1;
-            };
+            const auto update = [&](const std::string_view value) { return hasher->update(value); };
             if (!update(manifest.package_id)) {
                 return std::unexpected("cannot hash package manifest");
             }
@@ -139,18 +132,11 @@ namespace nandina::resource
                     return std::unexpected("cannot hash package aliases");
                 }
             }
-            std::array<unsigned char, EVP_MAX_MD_SIZE> digest {};
-            unsigned int size = 0;
-            if (EVP_DigestFinal_ex(context.get(), digest.data(), &size) != 1) {
+            const auto digest = hasher->finalize();
+            if (!digest) {
                 return std::unexpected("cannot finalize package fingerprint");
             }
-            constexpr char hex[] = "0123456789abcdef";
-            std::string output(size * 2, '0');
-            for (unsigned int index = 0; index < size; ++index) {
-                output[index * 2] = hex[digest[index] >> 4U];
-                output[index * 2 + 1] = hex[digest[index] & 0x0fU];
-            }
-            return output;
+            return detail::Sha256Hasher::to_hex(*digest);
         }
 
         [[nodiscard]] auto existing_fingerprint(const std::filesystem::path& path)

@@ -105,6 +105,22 @@ class RuntimeDllTests(unittest.TestCase):
         self.assertIn("system SDL3 linkage is unknown", errors)
         self.assertIn("--compiler-dir/PATH", errors)
 
+    def test_msvc_build_skips_mingw_runtime_dlls(self):
+        self.report(source="vendored", linkage="static", enabled=True)
+        info = self.build / "meson-info"
+        info.mkdir(parents=True, exist_ok=True)
+        (info / "intro-compilers.json").write_text(
+            json.dumps({"host": {"cpp": {"id": "msvc", "exelist": ["cl"]}}}),
+            encoding="utf-8",
+        )
+        self.dll(self.compiler, "libstdc++-6.dll")
+        application = self.build / "showcase"
+        application.mkdir()
+        (application / "app.exe").write_bytes(b"fixture executable")
+        status, _, _ = self.invoke()
+        self.assertEqual(status, 0)
+        self.assertFalse((application / "libstdc++-6.dll").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,10 +39,18 @@ def run(nanres: str, cwd: pathlib.Path, *args: str) -> subprocess.CompletedProce
 def compile_consumer(
     compiler: str, source: pathlib.Path, include: pathlib.Path
 ) -> subprocess.CompletedProcess[str]:
+    is_msvc = pathlib.Path(compiler).stem.lower() == "cl"
+    command = (
+        [compiler, "/nologo", "/std:c++17", "/Zs", "/utf-8", f"/I{include}", str(source)]
+        if is_msvc
+        else [compiler, "-std=c++17", "-fsyntax-only", "-I", str(include), str(source)]
+    )
     return subprocess.run(
-        [compiler, "-std=c++17", "-fsyntax-only", "-I", str(include), str(source)],
+        command,
         check=False,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
     )
 
@@ -122,7 +130,8 @@ def main() -> int:
         )
         missing = compile_consumer(compiler, title_consumer, output)
         assert missing.returncode != 0, missing.stdout + missing.stderr
-        assert "RESOURCE_LABELS_TITLE" in missing.stderr, missing.stderr
+        diagnostics = missing.stdout + missing.stderr
+        assert "RESOURCE_LABELS_TITLE" in diagnostics, diagnostics
 
         policy.write_text(POLICY, encoding="utf-8")
         restored = run(nanres, root, "keys", "--header", "build/resource_keys.hpp")

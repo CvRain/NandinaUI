@@ -100,6 +100,19 @@ def executable_dirs(build_dir: Path) -> list[Path]:
     return sorted(dirs)
 
 
+def is_msvc_build(build_dir: Path) -> bool:
+    info = build_dir / "meson-info" / "intro-compilers.json"
+    if not info.is_file():
+        return False
+    try:
+        compilers = json.loads(info.read_text(encoding="utf-8"))
+        host = compilers.get("host", {})
+        cpp = host.get("cpp") or host.get("c") or {}
+        return cpp.get("id") == "msvc"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
@@ -114,10 +127,11 @@ def main() -> int:
 
     roots = search_roots(compiler_dir)
     sources: dict[str, Path] = {}
-    for name in RUNTIME_DLLS:
-        candidate = locate(name, roots)
-        if candidate is not None:
-            sources[name] = candidate
+    if not is_msvc_build(build_dir):
+        for name in RUNTIME_DLLS:
+            candidate = locate(name, roots)
+            if candidate is not None:
+                sources[name] = candidate
     sdl3 = sdl_dependency(build_dir)
     sdl = find_sdl_dll(build_dir, roots)
     if sdl is not None:

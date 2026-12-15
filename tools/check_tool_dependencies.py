@@ -11,6 +11,7 @@ import json
 import pathlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -32,6 +33,24 @@ FORBIDDEN = re.compile(
 def run(command, cwd=None):
     result = subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=True)
     return result.stdout
+
+
+def list_archive_members(archive: pathlib.Path) -> list[str]:
+    if shutil.which("ar"):
+        result = subprocess.run(["ar", "t", str(archive)], text=True, capture_output=True, check=False)
+        if result.returncode == 0:
+            return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if shutil.which("lib"):
+        result = subprocess.run(
+            ["lib", "/nologo", "/list", str(archive)],
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        )
+        return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    raise ValueError(f"neither 'ar' nor 'lib' is available to inspect archive: {archive}")
 
 
 def audit(build, meson="meson", ninja="ninja"):
@@ -70,13 +89,24 @@ def audit(build, meson="meson", ninja="ninja"):
                 visit(by_output[path(value)])
             elif re.search(r"\.(?:a|lib|o|obj)$", value, re.I):
                 candidate = path(value)
-                if candidate.is_relative_to(build) or not re.search(r"(?:lib)?(?:ssl|crypto)[.]", candidate.name):
+                bare_name = "/" not in value and "\\" not in value
+                allowed_external = re.search(
+                    r"^(?:(?:lib)?(?:ssl|crypto)|bcrypt|kernel32|user32|gdi32|winspool|"
+                    r"shell32|ole32|oleaut32|uuid|comdlg32|advapi32)[.]",
+                    candidate.name,
+                    re.I,
+                )
+                in_build_tree = candidate.is_relative_to(build) and (not bare_name or candidate.exists())
+                if in_build_tree or not allowed_external:
                     raise ValueError(f"unattributed archive/object: {value}")
 
     visited_dependencies = set()
 
     def visit_dependency(identity):
         if identity in visited_dependencies:
+            return
+        if identity == "bcrypt":
+            visited_dependencies.add(identity)
             return
         if identity not in by_dep:
             raise ValueError(f"unknown external dependency: {identity}")
@@ -146,7 +176,7 @@ def audit(build, meson="meson", ninja="ninja"):
             for child in input_lines:
                 inputs(child)
             if candidate.suffix in {".a", ".lib"}:
-                members = run(["ar", "t", str(candidate)]).splitlines()
+                members = list_archive_members(candidate)
                 expected = Counter(path(child).name for child in input_lines if path(child).suffix in {".o", ".obj"})
                 if not members or Counter(pathlib.Path(member).name for member in members) != expected:
                     raise ValueError(f"archive members do not match attributed objects: {candidate}")

@@ -477,12 +477,24 @@ def absolute_include(directory: pathlib.Path, value: str) -> str:
     return include.as_posix()
 
 
+def is_msvc_compiler(build_dir: pathlib.Path) -> bool:
+    info = build_dir / "meson-info" / "intro-compilers.json"
+    if not info.is_file():
+        return False
+    try:
+        compilers = json.loads(info.read_text(encoding="utf-8"))
+        return compilers.get("host", {}).get("cpp", {}).get("id") == "msvc"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def compile_flags(build_dir: pathlib.Path) -> list[str]:
     commands_path = build_dir / "compile_commands.json"
     if not commands_path.is_file():
         raise SystemExit(
             f"check_headers: {commands_path} not found; configure the build dir or use --skip-compile"
         )
+    msvc = is_msvc_compiler(build_dir)
     flags: list[str] = []
     seen: set[str] = set()
     for entry in json.loads(commands_path.read_text(encoding="utf-8")):
@@ -491,22 +503,43 @@ def compile_flags(build_dir: pathlib.Path) -> list[str]:
             continue
         directory = pathlib.Path(entry.get("directory", build_dir))
         for index, token in enumerate(tokens):
-            if token == "-isystem" and index + 1 < len(tokens):
-                value = f"-isystem{absolute_include(directory, tokens[index + 1])}"
-            elif token == "-I" and index + 1 < len(tokens):
-                value = f"-I{absolute_include(directory, tokens[index + 1])}"
-            elif token.startswith("-isystem"):
-                value = f"-isystem{absolute_include(directory, token[len('-isystem'):])}"
-            elif token.startswith("-I"):
-                value = f"-I{absolute_include(directory, token[2:])}"
-            elif token.startswith(("-D", "-std=")):
-                value = token
+            if msvc:
+                if token in ("/I", "-I") and index + 1 < len(tokens):
+                    value = f"/I{absolute_include(directory, tokens[index + 1])}"
+                elif token.startswith(("/I", "-I")):
+                    value = f"/I{absolute_include(directory, token[2:])}"
+                elif token == "/external:I" and index + 1 < len(tokens):
+                    value = f"/I{absolute_include(directory, tokens[index + 1])}"
+                elif token.startswith("/external:I"):
+                    value = f"/I{absolute_include(directory, token[len('/external:I'):])}"
+                elif token.startswith(("/D", "-D", "/std:", "/utf-8", "/EH")):
+                    value = token
+                else:
+                    continue
             else:
-                continue
+                if token == "-isystem" and index + 1 < len(tokens):
+                    value = f"-isystem{absolute_include(directory, tokens[index + 1])}"
+                elif token == "-I" and index + 1 < len(tokens):
+                    value = f"-I{absolute_include(directory, tokens[index + 1])}"
+                elif token.startswith("-isystem"):
+                    value = f"-isystem{absolute_include(directory, token[len('-isystem'):])}"
+                elif token.startswith("-I"):
+                    value = f"-I{absolute_include(directory, token[2:])}"
+                elif token.startswith(("-D", "-std=")):
+                    value = token
+                else:
+                    continue
             if value not in seen:
                 seen.add(value)
                 flags.append(value)
-    if not any(flag.startswith("-std=") for flag in flags):
+    if msvc:
+        if not any(flag.startswith("/std:") for flag in flags):
+            flags.append("/std:c++latest")
+        if "/utf-8" not in seen:
+            flags.append("/utf-8")
+        if not any(flag.startswith("/EH") for flag in flags):
+            flags.append("/EHsc")
+    elif not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++26")
     return flags
 
@@ -530,6 +563,7 @@ def syntax_check(
     flags = compile_flags(build_dir)
     # Meson keeps launchers and fixed arguments in the host compiler's command vector.
     # A standalone compilation database may not have Meson introspection metadata.
+    msvc = is_msvc_compiler(build_dir)
     info = build_dir / "meson-info" / "intro-compilers.json"
     compiler = ["c++"]
     if info.is_file():
@@ -547,12 +581,19 @@ def syntax_check(
 
         def run(item: tuple[str, pathlib.Path]) -> tuple[str, str | None]:
             relative, unit = item
+            command = (
+                [*compiler, "/nologo", "/Zs", *flags, str(unit)]
+                if msvc
+                else [*compiler, "-fsyntax-only", *flags, str(unit)]
+            )
             result = subprocess.run(
-                [*compiler, "-fsyntax-only", *flags, str(unit)],
+                command,
                 cwd=build_dir,
                 check=False,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if result.returncode != 0:
                 return relative, (result.stdout + result.stderr)[:4000]

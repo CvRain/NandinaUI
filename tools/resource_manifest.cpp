@@ -1,6 +1,6 @@
 #include <nandina/resource/resource_manifest.hpp>
 
-#include <openssl/evp.h>
+#include "sha256_hasher.hpp"
 #include <toml++/toml.hpp>
 
 #include <algorithm>
@@ -432,15 +432,12 @@ namespace nandina::resource
 
     auto derive_resource_id(const std::string_view package_id, const ResourceKey& key)
         -> ResourceId {
-        const auto context = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>(
-            EVP_MD_CTX_new(),
-            EVP_MD_CTX_free
-        );
-        if (!context || EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1) {
+        auto hasher = detail::Sha256Hasher::create();
+        if (!hasher) {
             throw std::runtime_error("cannot initialize resource id digest");
         }
         const auto update = [&](const void* data, const std::size_t size) {
-            if (size > 0 && EVP_DigestUpdate(context.get(), data, size) != 1) {
+            if (!hasher->update(data, size)) {
                 throw std::runtime_error("cannot update resource id digest");
             }
         };
@@ -466,13 +463,12 @@ namespace nandina::resource
         update_length(key.value().size());
         update(key.value().data(), key.value().size());
 
-        std::array<unsigned char, EVP_MAX_MD_SIZE> digest {};
-        unsigned int size = 0;
-        if (EVP_DigestFinal_ex(context.get(), digest.data(), &size) != 1 || size < 16) {
+        const auto digest = hasher->finalize();
+        if (!digest) {
             throw std::runtime_error("cannot finalize resource id digest");
         }
         ResourceId::Bytes bytes {};
-        std::copy_n(digest.begin(), bytes.size(), bytes.begin());
+        std::copy_n(digest->begin(), bytes.size(), bytes.begin());
         return ResourceId(bytes);
     }
 
@@ -531,37 +527,26 @@ namespace nandina::resource
         if (!input) {
             return std::unexpected("cannot open resource for hashing: " + path.string());
         }
-        EVP_MD_CTX* raw_context = EVP_MD_CTX_new();
-        if (!raw_context) {
-            return std::unexpected("cannot allocate SHA-256 context");
-        }
-        const auto context =
-            std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>(raw_context, EVP_MD_CTX_free);
-        if (EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1) {
-            return std::unexpected("cannot initialize SHA-256");
+        auto hasher = detail::Sha256Hasher::create();
+        if (!hasher) {
+            return std::unexpected(hasher.error());
         }
         std::array<char, 64 * 1024> buffer {};
         while (input) {
             input.read(buffer.data(), buffer.size());
             const auto count = input.gcount();
-            if (count > 0 && EVP_DigestUpdate(context.get(), buffer.data(), count) != 1) {
+            if (count > 0 && !hasher->update(buffer.data(), static_cast<std::size_t>(count))) {
                 return std::unexpected("cannot update SHA-256");
             }
         }
         if (!input.eof()) {
             return std::unexpected("resource read failed while hashing");
         }
-        std::array<unsigned char, EVP_MAX_MD_SIZE> digest {};
-        unsigned int size = 0;
-        if (EVP_DigestFinal_ex(context.get(), digest.data(), &size) != 1 || size != 32) {
-            return std::unexpected("cannot finalize SHA-256");
+        const auto digest = hasher->finalize();
+        if (!digest) {
+            return std::unexpected(digest.error());
         }
-        std::ostringstream output;
-        output << std::hex << std::setfill('0');
-        for (unsigned int index = 0; index < size; ++index) {
-            output << std::setw(2) << static_cast<unsigned int>(digest[index]);
-        }
-        return output.str();
+        return detail::Sha256Hasher::to_hex(*digest);
     }
 
     auto resource_scan_options(const ResourcePolicy& policy) -> ResourceScanOptions {

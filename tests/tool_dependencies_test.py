@@ -17,6 +17,22 @@ def object_file(build: pathlib.Path) -> pathlib.Path:
     raise AssertionError(f"no object file under {build}")
 
 
+def append_archive_member(archive: pathlib.Path, extra: pathlib.Path, cwd: pathlib.Path) -> None:
+    if shutil.which("ar"):
+        result = subprocess.run(["ar", "rT", str(archive), str(extra)], cwd=cwd, capture_output=True)
+        if result.returncode == 0:
+            return
+    if shutil.which("lib"):
+        subprocess.run(
+            ["lib", "/nologo", f"/OUT:{archive}", str(archive), str(extra)],
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+        )
+        return
+    raise AssertionError("neither 'ar' nor 'lib' is available to tamper archive")
+
+
 def main():
     checker = pathlib.Path(sys.argv[1]).resolve()
     meson = sys.argv[2] if len(sys.argv) > 2 else "meson"
@@ -41,10 +57,11 @@ def main():
                 assert missing_response.returncode != 0 and "link.rsp" in missing_response.stderr, missing_response.stderr
                 response.write_text("\n")
                 # Actual archive tampering must not pass just because target metadata is clean.
-                extra = root / "extra.o"
-                shutil.copyfile(object_file(build), extra)
+                obj = object_file(build)
+                extra = root / f"extra{obj.suffix}"
+                shutil.copyfile(obj, extra)
                 archive = next(build.glob("*.a"))
-                subprocess.run(["ar", "rT", str(archive), str(extra)], cwd=build, check=True, capture_output=True)
+                append_archive_member(archive, extra, build)
                 tampered = subprocess.run(command, capture_output=True, text=True)
                 assert tampered.returncode != 0 and "archive members" in tampered.stderr, tampered.stderr
         missing = subprocess.run([sys.executable, str(checker), str(root / "missing"), "--meson", meson], capture_output=True)
