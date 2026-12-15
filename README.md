@@ -19,7 +19,7 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 
 设计上吸取了多个成熟生态的优点：类似 Angular 的页面与响应式思路、Shadcn 风格的语义配色与组件配方、Slint 的脏区局部更新机制，以及 Qt 风格的信号交互体验。
 
-> **当前阶段**：项目处于迈向 **1.0.0** 的最后收口阶段（当前版本 `0.1.0-alpha.1`；阶段 1 核心 API 冻结与阶段 2 新版 `showcase` 已完成，当前正推进阶段 3 文档/生态与阶段 4 平台验收）。正式支持 **Linux 桌面（Wayland / X11）**源码集成，Windows 提供实验性构建，暂不支持 macOS。
+> **当前阶段**：项目处于迈向 **1.0.0** 的最后收口阶段（当前版本 `0.1.0-alpha.1`；阶段 1 核心 API 冻结与阶段 2 新版 `showcase` 已完成，当前正推进阶段 3 文档/生态与阶段 4 平台验收）。正式支持 **Linux 桌面（Wayland / X11）**源码集成；**Windows（原生 MSVC 与 MSYS2 UCRT64）**已实测可完整构建运行（尚无 Windows CI 自动门禁，暂列实验性/预览支持）；暂不支持 macOS。
 
 ## 核心特性
 
@@ -71,10 +71,10 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 
 ### 环境要求
 
-- **操作系统**：Linux 桌面（Wayland 或 X11，正式支持）；Windows（MSYS2 UCRT64，实验性支持）；暂不支持 macOS。
-- **编译器**：GCC ≥ 16 或 Clang ≥ 21（需支持 C++26）。
-- **构建工具**：Meson（建议 ≥ 1.7）、Ninja、CMake、pkg-config、Python 3。
-- **系统依赖**：OpenSSL ≥ 3.0，以及 Linux 桌面窗口系统（X11 / Wayland）开发库。
+- **操作系统**：Linux 桌面（Wayland 或 X11，正式支持）；Windows（原生 MSVC / MSYS2 UCRT64，已实测可用、暂列实验性支持）；暂不支持 macOS。
+- **编译器**：GCC ≥ 16、Clang ≥ 21，或 **MSVC ≥ 19.50（Visual Studio 2026，`/std:c++latest`）**。
+- **构建工具**：Meson（建议 ≥ 1.7）、Ninja、CMake、Python 3（Linux 与 MSYS2 另需 `pkg-config`）。
+- **系统依赖**：Linux 需要 OpenSSL ≥ 3.0 与桌面窗口系统（X11 / Wayland）开发库；**Windows MSVC 构建零外部系统库依赖**（资源哈希直接使用 Windows 内置 CNG `bcrypt`）。
 
 其余第三方库（SDL3、FreeType、HarfBuzz、FriBidi、utf8proc、spdlog、toml++、nlohmann/json、Catch2、Box2D 等）由 Meson 自动拉取并默认内置编译；内置字体数据包通过 Git Submodule 管理，克隆时加上 `--recursive` 即可。
 
@@ -146,9 +146,31 @@ meson compile -C buildDir
 </details>
 
 <details>
-<summary><strong>Windows（实验性，MSYS2 UCRT64）</strong></summary>
+<summary><strong>Windows（推荐 Visual Studio / MSVC，亦支持 MSYS2 UCRT64）</strong></summary>
 
-目前仅在 MSYS2 UCRT64（GCC ≥ 16）下实测可构建运行，MSVC 暂不支持。在 **MSYS2 UCRT64** 终端中运行：
+#### 方式一：Visual Studio / MSVC（推荐，零外部系统库依赖）
+
+需要 **Visual Studio 2026（MSVC ≥ 19.50，安装“使用 C++ 的桌面开发”与 CMake/Ninja 组件）** 与 Python 3，无需安装 MSYS2、OpenSSL 或 vcpkg：
+
+1. 安装 Meson（若未使用 VS 自带 Ninja，可一并安装）：
+
+```powershell
+python -m pip install meson ninja
+```
+
+2. 打开 **x64 Native Tools Command Prompt for VS**（或导入 `vcvars64.bat`），在仓库根目录执行：
+
+```bat
+meson setup buildDir --buildtype=release
+ninja -C buildDir
+meson test -C buildDir --suite unit
+```
+
+编译完成后可直接运行 `.\buildDir\showcase\nandina_showcase.exe`（无需额外复制运行库 DLL）。若机器同时安装了 MSYS2，建议在干净的 VS 开发者终端中执行（不把 MSYS2 的 `bin` 放在 `PATH` 最前），避免 `pkg-config` 混入 MinGW 头文件。
+
+#### 方式二：MSYS2 UCRT64（GCC ≥ 16，备选）
+
+在 **MSYS2 UCRT64** 终端中运行：
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,openssl,git,zlib,python}
@@ -158,7 +180,7 @@ meson compile -C buildDir
 meson test -C buildDir --suite unit
 ```
 
-编译后会自动将所需的运行时 DLL 复制到可执行文件旁，可直接运行 `./buildDir/showcase/nandina_showcase.exe`。
+编译后会自动将所需的 MinGW 运行时 DLL 复制到可执行文件旁，可直接运行 `./buildDir/showcase/nandina_showcase.exe`。
 
 </details>
 
@@ -269,7 +291,7 @@ meson compile -C buildDir
 | 窗口与渲染 | SDL3（≥ 3.4.0）、内置 stb 图片解码 |
 | 文本排版 | FreeType、HarfBuzz、FriBidi、utf8proc |
 | 配置与数据 | nlohmann/json、toml++、SQLite |
-| 工具与测试 | spdlog、OpenSSL（资源签名）、Box2D（可选物理）、Catch2（测试） |
+| 工具与测试 | spdlog、OpenSSL（Linux/MSYS2 资源哈希；Windows MSVC 使用系统内置 CNG `bcrypt`）、Box2D（可选物理）、Catch2（测试） |
 
 ## 许可证
 

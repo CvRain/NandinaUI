@@ -55,3 +55,8 @@ CMake 支持不仅是增加一个 `CMakeLists.txt`。稳定的消费者体验还
 - CMake package 的 target、依赖和安装布局可以写成稳定文档并纳入 CI。
 
 在此之前，相关需求应记录为 planned，而不是通过临时脚本模拟成 supported。
+
+## 2026-12-14 决策更新：1.0 边界、MSVC 与 1.1.0 CMake / vcpkg 路线
+
+- **1.0.0 构建与分发定位**：继续以 **Meson 源码集成 + 静态库**为 1.0 唯一主线（Linux GCC/Clang + Windows 原生 MSVC 与 MSYS2 UCRT64 均已实测通过）；**不承诺预编译 C++ 动态链接库（DLL / `.so`）跨编译器或跨配置 ABI**（178 个公开头广泛使用 C++26/20 STL 与模板构建器，且避免为导出宏大面积侵入冻结头文件）。
+- **CMake 与 vcpkg 排入 `1.1.0`**：为了服务 CMake 下游工程与包管理生态，计划在 `1.0.0` 稳定发布后的 `1.1.0` 周期补充一等 CMake 支持（`add_subdirectory` / `install()` + `NandinaUIConfig.cmake` + `nandina_add_resources()` 辅助函数，并提供外部依赖开关以适配包管理器禁止构建期联网的规则），并在此基础上提供 vcpkg port（先以 overlay port / custom registry 联调验证，稳定后提交官方 registry）。
