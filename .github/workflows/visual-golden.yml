@@ -65,8 +65,6 @@ jobs:
             libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Restore wrap dependency cache

@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
 Meson 模板默认使用较旧的 C++ 标准，而 NandinaUI 要求 C++26。先将项目默认选项修改为：
 
 ```meson
-  default_options : ['warning_level=3', 'cpp_std=c++26'],
+  default_options : ['warning_level=3', 'cpp_std=c++26,c++latest'],
 ```
 
 ### 添加 NandinaUI 子项目
@@ -85,7 +85,7 @@ Meson 会从当前项目的 `subprojects/` 目录查找子项目。创建目录�
 
 ```bash
 mkdir subprojects
-git -C subprojects clone https://github.com/CvRain/NandinaUI.git NandinaUI --recursive
+git -C subprojects clone https://github.com/CvRain/NandinaUI.git NandinaUI
 ```
 
 接着在 `meson.build` 中声明子项目，并从它取得框架导出的依赖对象 `nandina_dep`。对于应用项目，通常关闭 NandinaUI 自身的测试和可选物理模块，可以减少首次配置的构建内容：
@@ -97,7 +97,7 @@ project(
   'cpp',
   version : '0.1',
   meson_version : '>= 1.3.0',
-  default_options : ['warning_level=3', 'cpp_std=c++26'],
+  default_options : ['warning_level=3', 'cpp_std=c++26,c++latest'],
 )
 
 nandina = subproject(

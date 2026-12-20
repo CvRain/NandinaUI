@@ -8,6 +8,7 @@
 #include <nandina/app/nan_application.hpp>
 #include <nandina/resource/backends/builtin_backend.hpp>
 #include <nandina/resource/resource_manager.hpp>
+#include <nandina/text/detail/windows_font_backend.hpp>
 #include <nandina/text/font_loader.hpp>
 #if defined(__linux__)
     #include <nandina/app/detail/desktop_font_preferences.hpp>
@@ -58,6 +59,17 @@ namespace
         static inline std::size_t counter_ = 0;
         std::filesystem::path path_;
     };
+
+    auto make_builtin_face_for_test() -> std::shared_ptr<text::FreeTypeFontFace> {
+        resource::ResourceManager resources;
+        auto builtin = resource::BuiltinBackend::create();
+        (void)resources.mount(builtin, 0);
+        text::FontLoader loader(resources);
+        auto loaded =
+            loader.load(resource::ResourceKey(std::string(resource::builtin_default_font_key)));
+        REQUIRE(loaded.has_value());
+        return *loaded;
+    }
 
 #if defined(__linux__)
     auto home_value() -> std::optional<std::string> {
@@ -253,17 +265,6 @@ namespace
             return on_sort(family, required_codepoints, max_results);
         }
     };
-
-    auto make_builtin_face_for_test() -> std::shared_ptr<text::FreeTypeFontFace> {
-        resource::ResourceManager resources;
-        auto builtin = resource::BuiltinBackend::create();
-        (void)resources.mount(builtin, 0);
-        text::FontLoader loader(resources);
-        auto loaded =
-            loader.load(resource::ResourceKey(std::string(resource::builtin_default_font_key)));
-        REQUIRE(loaded.has_value());
-        return *loaded;
-    }
 } // namespace
 
 TEST_CASE(
@@ -993,5 +994,542 @@ TEST_CASE(
     if (!covers_cjk) {
         SKIP("host has no installed CJK-capable font for the live system-font chain");
     }
+}
+#endif
+
+namespace
+{
+    class FakeWindowsFontBackend final: public text::detail::IWindowsFontBackend {
+    public:
+        bool is_available = true;
+        std::optional<std::string> desktop_ui_family;
+        std::set<std::string> families;
+        std::function<std::optional<
+            text::detail::WindowsFontFaceMatch>(std::string_view, int, theme::FontSlant)>
+            on_match;
+
+        [[nodiscard]] auto available() const -> bool override {
+            return is_available;
+        }
+
+        [[nodiscard]] auto system_ui_family() const -> std::optional<std::string> override {
+            if (!is_available) {
+                return std::nullopt;
+            }
+            return desktop_ui_family;
+        }
+
+        [[nodiscard]] auto has_family(const std::string_view family) const -> bool override {
+            if (!is_available) {
+                return false;
+            }
+            std::string lower(family);
+            for (char& ch: lower) {
+                if (ch >= 'A' && ch <= 'Z') {
+                    ch = static_cast<char>(ch - 'A' + 'a');
+                }
+            }
+            return families.contains(lower);
+        }
+
+        [[nodiscard]] auto match_face(
+            const std::string_view family,
+            const int weight,
+            const theme::FontSlant slant
+        ) const -> std::optional<text::detail::WindowsFontFaceMatch> override {
+            if (!is_available || !on_match) {
+                return std::nullopt;
+            }
+            return on_match(family, weight, slant);
+        }
+    };
+} // namespace
+
+TEST_CASE(
+    "query_windows_font_env_hint reads overrides and trims quotes",
+    "[text][system-fonts][windows]"
+) {
+    {
+        const auto hint = text::detail::query_windows_font_env_hint(
+            [](std::string_view) -> std::optional<std::string> { return std::nullopt; }
+        );
+        REQUIRE_FALSE(hint.ui_raw.has_value());
+        REQUIRE_FALSE(hint.mono_raw.has_value());
+        REQUIRE(hint.ui_source == "directwrite");
+        REQUIRE(hint.mono_source == "directwrite");
+    }
+    {
+        const auto hint = text::detail::query_windows_font_env_hint(
+            [](const std::string_view key) -> std::optional<std::string> {
+                if (key == "NANDINA_FONT_FAMILY") {
+                    return "  'Segoe UI Variable'  ";
+                }
+                if (key == "NANDINA_MONO_FONT_FAMILY") {
+                    return "\"JetBrains Mono\"";
+                }
+                return std::nullopt;
+            }
+        );
+        REQUIRE(hint.ui_raw == "Segoe UI Variable");
+        REQUIRE(hint.mono_raw == "JetBrains Mono");
+        REQUIRE(hint.ui_source == "env");
+        REQUIRE(hint.mono_source == "env");
+    }
+}
+
+TEST_CASE(
+    "register_windows_system_default_fonts_with_backend assembles UI, CJK, and mono chains",
+    "[text][system-fonts][windows]"
+) {
+    resource::ResourceManager resources;
+    auto builtin = resource::BuiltinBackend::create();
+    (void)resources.mount(builtin, 0);
+    text::FontLoader loader(resources);
+
+    auto init_registry = [](text::FontFamilyRegistry& registry) {
+        REQUIRE(text::register_builtin_default_font_family(registry).has_value());
+    };
+
+    SECTION("unavailable backend leaves registry untouched") {
+        text::FontFamilyRegistry registry;
+        init_registry(registry);
+        FakeWindowsFontBackend backend;
+        backend.is_available = false;
+
+        const auto res = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend
+        );
+        REQUIRE(res.has_value());
+        REQUIRE_FALSE(res->installed_ui_family);
+        REQUIRE_FALSE(
+            registry.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+        );
+    }
+
+    SECTION("primary resolution failure leaves registry untouched") {
+        text::FontFamilyRegistry registry;
+        init_registry(registry);
+        FakeWindowsFontBackend backend;
+        backend.desktop_ui_family = "Segoe UI";
+        backend.families = {"segoe ui"};
+        backend.on_match = [](std::string_view, int, theme::FontSlant) { return std::nullopt; };
+
+        const auto res = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend
+        );
+        REQUIRE(res.has_value());
+        REQUIRE_FALSE(res->installed_ui_family);
+        REQUIRE_FALSE(
+            registry.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+        );
+    }
+
+    SECTION(
+        "English Windows resolves Segoe UI native variants, YaHei CJK fallback, and Cascadia Mono"
+    ) {
+        text::FontFamilyRegistry registry;
+        init_registry(registry);
+        const auto face_segoe_reg = make_builtin_face_for_test();
+        const auto face_segoe_bold = make_builtin_face_for_test();
+        const auto face_segoe_italic = make_builtin_face_for_test();
+        const auto face_yahei = make_builtin_face_for_test();
+        const auto face_symbol = make_builtin_face_for_test();
+        const auto face_mono = make_builtin_face_for_test();
+
+        FakeWindowsFontBackend backend;
+        backend.desktop_ui_family = "Segoe UI";
+        backend.families = {"segoe ui", "microsoft yahei ui", "segoe ui symbol", "cascadia mono"};
+        backend.on_match =
+            [](const std::string_view family,
+               const int weight,
+               const theme::FontSlant slant) -> std::optional<text::detail::WindowsFontFaceMatch> {
+            if (family == "Segoe UI") {
+                if (weight == 500 && slant == theme::FontSlant::normal) {
+                    // Simulated weight should be skipped for secondary variants.
+                    return text::detail::WindowsFontFaceMatch {
+                        .file = "C:/Windows/Fonts/segoeui.ttf",
+                        .face_index = 0,
+                        .family = "Segoe UI",
+                        .weight = 400,
+                        .slant = theme::FontSlant::normal,
+                        .simulated = true,
+                    };
+                }
+                if (weight == 700 && slant == theme::FontSlant::normal) {
+                    return text::detail::WindowsFontFaceMatch {
+                        .file = "C:/Windows/Fonts/segoeuib.ttf",
+                        .face_index = 0,
+                        .family = "Segoe UI",
+                        .weight = 700,
+                        .slant = theme::FontSlant::normal,
+                        .simulated = false,
+                    };
+                }
+                if (weight == 400 && slant == theme::FontSlant::italic) {
+                    return text::detail::WindowsFontFaceMatch {
+                        .file = "C:/Windows/Fonts/segoeuii.ttf",
+                        .face_index = 0,
+                        .family = "Segoe UI",
+                        .weight = 400,
+                        .slant = theme::FontSlant::italic,
+                        .simulated = false,
+                    };
+                }
+                if (weight == 700 && slant == theme::FontSlant::italic) {
+                    return text::detail::WindowsFontFaceMatch {
+                        .file = "C:/Windows/Fonts/segoeuib.ttf",
+                        .face_index = 0,
+                        .family = "Segoe UI",
+                        .weight = 700,
+                        .slant = theme::FontSlant::italic,
+                        .simulated = true,
+                    };
+                }
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/segoeui.ttf",
+                    .face_index = 0,
+                    .family = "Segoe UI",
+                    .weight = 400,
+                    .slant = theme::FontSlant::normal,
+                    .simulated = false,
+                };
+            }
+            if (family == "Microsoft YaHei UI") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/msyh.ttc",
+                    .face_index = 1,
+                    .family = "Microsoft YaHei UI",
+                    .weight = 400,
+                    .slant = theme::FontSlant::normal,
+                };
+            }
+            if (family == "Segoe UI Symbol") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/seguisym.ttf",
+                    .face_index = 0,
+                    .family = "Segoe UI Symbol",
+                    .weight = 400,
+                    .slant = theme::FontSlant::normal,
+                };
+            }
+            if (family == "Cascadia Mono") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/CascadiaMono.ttf",
+                    .face_index = 0,
+                    .family = "Cascadia Mono",
+                    .weight = 400,
+                    .slant = theme::FontSlant::normal,
+                };
+            }
+            return std::nullopt;
+        };
+
+        bool legacy_cjk_called = false;
+        text::detail::WindowsSystemFontResolveCallbacks callbacks {
+            .load_face = [&](const std::filesystem::path& path, const std::uint32_t index)
+                -> text::FontResult<std::shared_ptr<text::FreeTypeFontFace>> {
+                if (path == "C:/Windows/Fonts/segoeui.ttf" && index == 0) {
+                    return face_segoe_reg;
+                }
+                if (path == "C:/Windows/Fonts/segoeuib.ttf" && index == 0) {
+                    return face_segoe_bold;
+                }
+                if (path == "C:/Windows/Fonts/segoeuii.ttf" && index == 0) {
+                    return face_segoe_italic;
+                }
+                if (path == "C:/Windows/Fonts/msyh.ttc" && index == 1) {
+                    return face_yahei;
+                }
+                if (path == "C:/Windows/Fonts/seguisym.ttf" && index == 0) {
+                    return face_symbol;
+                }
+                if (path == "C:/Windows/Fonts/CascadiaMono.ttf" && index == 0) {
+                    return face_mono;
+                }
+                return std::unexpected(
+                    text::FontError {
+                        .code = text::FontErrorCode::invalid_font,
+                        .operation = "test.load",
+                        .message = "missing",
+                    }
+                );
+            },
+            .has_glyph = [&](const text::FreeTypeFontFace& face, const char32_t cp) -> bool {
+                return cp < 0x4E00 || &face == face_yahei.get();
+            },
+            .find_legacy_cjk = [&]() -> std::optional<std::filesystem::path> {
+                legacy_cjk_called = true;
+                return std::nullopt;
+            },
+        };
+
+        const auto res = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend,
+            {},
+            callbacks
+        );
+        REQUIRE(res.has_value());
+        REQUIRE(res->installed_ui_family);
+        REQUIRE(res->installed_mono_family);
+        REQUIRE(res->has_cjk_coverage);
+        REQUIRE(res->resolved_ui_family == "Segoe UI");
+        REQUIRE(res->resolved_mono_family == "Cascadia Mono");
+        REQUIRE(res->ui_face_count == 3); // Regular + Bold + Italic; simulated faces skipped.
+        REQUIRE(res->fallback_face_count == 2); // Microsoft YaHei UI + Segoe UI Symbol.
+        REQUIRE_FALSE(legacy_cjk_called);
+
+        // Resolved chain: [Segoe UI Regular, Microsoft YaHei UI, Segoe UI Symbol, default-ui].
+        const auto resolved = registry.resolve({}, loader);
+        REQUIRE(resolved.has_value());
+        REQUIRE(resolved->faces.size() == 4);
+        REQUIRE(resolved->faces[0].get() == face_segoe_reg.get());
+        REQUIRE(resolved->faces[1].get() == face_yahei.get());
+        REQUIRE(resolved->faces[2].get() == face_symbol.get());
+        REQUIRE(resolved->specs.back().resource.value() == resource::builtin_default_font_key);
+
+        // Bold picks native Segoe UI Bold.
+        const auto resolved_bold = registry.resolve({.weight = 700}, loader);
+        REQUIRE(resolved_bold.has_value());
+        REQUIRE(resolved_bold->faces.front().get() == face_segoe_bold.get());
+
+        // Monospace family registered independently.
+        const auto resolved_mono = registry.resolve(
+            {.family = resource::ResourceKey(std::string(text::system_mono_font_family_key))},
+            loader
+        );
+        REQUIRE(resolved_mono.has_value());
+        REQUIRE(resolved_mono->faces.front().get() == face_mono.get());
+    }
+
+    SECTION(
+        "Chinese Windows with Microsoft YaHei UI skips redundant CJK scan and appends Segoe UI"
+    ) {
+        text::FontFamilyRegistry registry;
+        init_registry(registry);
+        const auto face_yahei = make_builtin_face_for_test();
+        const auto face_segoe = make_builtin_face_for_test();
+        const auto face_symbol = make_builtin_face_for_test();
+
+        FakeWindowsFontBackend backend;
+        backend.desktop_ui_family = "Microsoft YaHei UI";
+        backend.families = {"microsoft yahei ui", "segoe ui", "segoe ui symbol"};
+        backend.on_match =
+            [](const std::string_view family,
+               const int weight,
+               const theme::FontSlant slant) -> std::optional<text::detail::WindowsFontFaceMatch> {
+            if (weight != 400 || slant != theme::FontSlant::normal) {
+                return std::nullopt;
+            }
+            if (family == "Microsoft YaHei UI") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/msyh.ttc",
+                    .face_index = 1,
+                    .family = "Microsoft YaHei UI",
+                    .weight = 400,
+                };
+            }
+            if (family == "Segoe UI") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/segoeui.ttf",
+                    .face_index = 0,
+                    .family = "Segoe UI",
+                    .weight = 400,
+                };
+            }
+            if (family == "Segoe UI Symbol") {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Windows/Fonts/seguisym.ttf",
+                    .face_index = 0,
+                    .family = "Segoe UI Symbol",
+                    .weight = 400,
+                };
+            }
+            return std::nullopt;
+        };
+
+        bool legacy_cjk_called = false;
+        text::detail::WindowsSystemFontResolveCallbacks callbacks {
+            .load_face = [&](const std::filesystem::path& path, std::uint32_t)
+                -> text::FontResult<std::shared_ptr<text::FreeTypeFontFace>> {
+                if (path == "C:/Windows/Fonts/msyh.ttc") {
+                    return face_yahei;
+                }
+                if (path == "C:/Windows/Fonts/segoeui.ttf") {
+                    return face_segoe;
+                }
+                if (path == "C:/Windows/Fonts/seguisym.ttf") {
+                    return face_symbol;
+                }
+                return std::unexpected(
+                    text::FontError {
+                        .code = text::FontErrorCode::invalid_font,
+                        .operation = "test.load",
+                        .message = "missing",
+                    }
+                );
+            },
+            .has_glyph = [&](const text::FreeTypeFontFace& face, const char32_t cp) -> bool {
+                return cp < 0x4E00 || &face == face_yahei.get();
+            },
+            .find_legacy_cjk = [&]() -> std::optional<std::filesystem::path> {
+                legacy_cjk_called = true;
+                return std::nullopt;
+            },
+        };
+
+        const auto res = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend,
+            {},
+            callbacks
+        );
+        REQUIRE(res.has_value());
+        REQUIRE(res->installed_ui_family);
+        REQUIRE(res->has_cjk_coverage);
+        REQUIRE(res->resolved_ui_family == "Microsoft YaHei UI");
+        REQUIRE(res->fallback_face_count == 2); // Segoe UI + Segoe UI Symbol.
+        REQUIRE_FALSE(legacy_cjk_called);
+
+        const auto resolved = registry.resolve({}, loader);
+        REQUIRE(resolved.has_value());
+        REQUIRE(resolved->faces.size() == 4);
+        REQUIRE(resolved->faces[0].get() == face_yahei.get());
+        REQUIRE(resolved->faces[1].get() == face_segoe.get());
+        REQUIRE(resolved->faces[2].get() == face_symbol.get());
+        REQUIRE(resolved->specs.back().resource.value() == resource::builtin_default_font_key);
+    }
+
+    SECTION(
+        "env override takes priority, legacy CJK fills gap, and duplicate registration is atomic"
+    ) {
+        text::FontFamilyRegistry registry;
+        init_registry(registry);
+        const auto face_custom = make_builtin_face_for_test();
+        const auto face_legacy_cjk = make_builtin_face_for_test();
+
+        FakeWindowsFontBackend backend;
+        backend.desktop_ui_family = "Segoe UI";
+        backend.families = {"inter", "segoe ui"};
+        backend.on_match =
+            [](const std::string_view family,
+               const int weight,
+               const theme::FontSlant slant) -> std::optional<text::detail::WindowsFontFaceMatch> {
+            if (family == "Inter" && weight == 400 && slant == theme::FontSlant::normal) {
+                return text::detail::WindowsFontFaceMatch {
+                    .file = "C:/Users/dev/AppData/Local/Microsoft/Windows/Fonts/Inter.ttf",
+                    .face_index = 0,
+                    .family = "Inter",
+                    .weight = 400,
+                };
+            }
+            return std::nullopt;
+        };
+
+        bool legacy_cjk_called = false;
+        text::detail::WindowsSystemFontResolveCallbacks callbacks {
+            .load_face = [&](const std::filesystem::path& path, std::uint32_t)
+                -> text::FontResult<std::shared_ptr<text::FreeTypeFontFace>> {
+                if (path == "C:/Users/dev/AppData/Local/Microsoft/Windows/Fonts/Inter.ttf") {
+                    return face_custom;
+                }
+                if (path == "C:/Windows/Fonts/simsun.ttc") {
+                    return face_legacy_cjk;
+                }
+                return std::unexpected(
+                    text::FontError {
+                        .code = text::FontErrorCode::invalid_font,
+                        .operation = "test.load",
+                        .message = "missing",
+                    }
+                );
+            },
+            .has_glyph = [&](const text::FreeTypeFontFace& face, const char32_t cp) -> bool {
+                return cp < 0x4E00 || &face == face_legacy_cjk.get();
+            },
+            .find_legacy_cjk = [&]() -> std::optional<std::filesystem::path> {
+                legacy_cjk_called = true;
+                return std::filesystem::path("C:/Windows/Fonts/simsun.ttc");
+            },
+        };
+
+        const auto res = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend,
+            text::SystemFontHint {.ui_raw = "'Inter'"},
+            callbacks
+        );
+        REQUIRE(res.has_value());
+        REQUIRE(res->installed_ui_family);
+        REQUIRE(res->resolved_ui_family == "Inter");
+        REQUIRE(res->has_cjk_coverage);
+        REQUIRE(legacy_cjk_called);
+
+        const auto resolved = registry.resolve({}, loader);
+        REQUIRE(resolved.has_value());
+        REQUIRE(resolved->faces.size() == 3);
+        REQUIRE(resolved->faces[0].get() == face_custom.get());
+        REQUIRE(resolved->faces[1].get() == face_legacy_cjk.get());
+        REQUIRE(resolved->specs.back().resource.value() == resource::builtin_default_font_key);
+
+        // Second registration fails atomically with duplicate_family.
+        const auto dup = text::detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            backend,
+            text::SystemFontHint {.ui_raw = "Inter"},
+            callbacks
+        );
+        REQUIRE_FALSE(dup.has_value());
+        REQUIRE(dup.error().code == text::FontErrorCode::duplicate_family);
+        const auto still_ok = registry.resolve({}, loader);
+        REQUIRE(still_ok.has_value());
+        REQUIRE(still_ok->faces.front().get() == face_custom.get());
+    }
+}
+
+#if defined(_WIN32)
+TEST_CASE(
+    "Windows DefaultFontPolicy defaults to DirectWrite system fonts and keeps legacy_builtin deterministic",
+    "[app][system-fonts][policy][windows]"
+) {
+    {
+        app::NanApplication app_builtin(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
+        auto& families = app::detail::ApplicationFontAccess::font_families(app_builtin);
+        REQUIRE_FALSE(
+            families.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+        );
+    }
+
+    const auto backend = text::detail::create_runtime_windows_font_backend();
+    if (!backend || !backend->available()) {
+        SKIP("DirectWrite dwrite.dll is not available on this Windows host");
+    }
+
+    app::NanApplication app_default;
+    auto& families = app::detail::ApplicationFontAccess::font_families(app_default);
+    auto& loader = app::detail::ApplicationFontAccess::font_loader(app_default);
+    REQUIRE(
+        families.has_family(resource::ResourceKey(std::string(text::system_ui_font_family_key)))
+    );
+    const auto resolved = families.resolve({}, loader);
+    REQUIRE(resolved.has_value());
+    REQUIRE(resolved->faces.size() >= 2);
+    REQUIRE(resolved->specs.back().resource.value() == resource::builtin_default_font_key);
+    const bool covers_latin = std::ranges::any_of(resolved->faces, [](const auto& f) {
+        return f->glyph_index(U'A') != 0;
+    });
+    REQUIRE(covers_latin);
 }
 #endif

@@ -1,7 +1,7 @@
 # 第三方依赖策略：来源、开关与版本
 
-> **状态：批次 2 已完成，raylib 完整退役（2026-10-20）。**
-> 10 个代码依赖使用固定 commit 的 wrap，字体保留 submodule，SQLite/stb 保留入库源码。
+> **状态：批次 2 已完成，raylib 完整退役（2026-10-20）；未被引用的 `caskaydia-cove` 字体子模块已于 2026-12-20 移除（仓库现为 0 Git 子模块）。**
+> 10 个代码依赖使用固定 commit 的 wrap，SQLite/stb 与 250 KB 内嵌兜底字体（`nandina/assets/default_font/default-ui.ttf`）保留入库源码。
 > SDL3 三态来源、解析报告与 SDK 消费门禁已落地；其它功能/来源开关和可选清单生成器按正文另列计划。
 > 执行顺序见[项目进度与下一步](project_status.md)：SDL3 先交付，其余依赖逐项迁移，
 > 不要求完成全部迁移才开始 SDF。D5 的资源模块解耦与运行时身份仍按独立批次推进。
@@ -16,7 +16,7 @@
 | 功能选项 | 与来源正交；例如 `sdl_backend` 决定是否构建 SDL 后端，关闭时不查找或下载 SDL |
 | 版本 | `min` 为硬下限；`pin` 记录受测版本及完整源码 commit；报告实际解析结果 |
 | WrapDB | 不作为主路径；确需社区构建适配时单独评估 |
-| submodule | 完成迁移后仅字体数据包 `caskaydia-cove` 保留 |
+| submodule | **0 个 Git 子模块**（2026-12-20 移除未被引用的 `subprojects/caskaydia-cove`；250 KB 内嵌回退字体直接入库） |
 | SQLite | 保留 `third_party/sqlite3` 官方 amalgamation；D5 的功能解耦及 system 来源验收另行推进 |
 | vcpkg / Conan | 当前不引入；CMake 成为一等消费者时再评估 |
 | 权威声明 | 每个依赖只有一份受控的来源/版本声明；获取副本可按来源选项选择 |
@@ -36,8 +36,9 @@
 - **raylib 已退役**：后端源码、工厂、窗口枚举项、wrap、构建依赖均删除，不保留 opt-in 开关。
   窗口生命周期测试显式使用 SDL3；原 raylib CI 改为无窗口后端的库/工具测试。
 - **10 个依赖全部是 `wrap-git`**（SDL3、spdlog、box2d、utf8proc、tomlplusplus、freetype、
-  harfbuzz、fribidi、Catch2、nlohmann_json），每个 pin 完整 40 位 commit；只剩**字体数据包**
-  `caskaydia-cove` 是 submodule，SQLite 仍是 amalgamation。
+  harfbuzz、fribidi、Catch2、nlohmann_json），每个 pin 完整 40 位 commit；未被引用的
+  `subprojects/caskaydia-cove` 字体子模块已于 2026-12-20 移除（仓库现为 0 Git 子模块，仅在
+  `nandina/assets/default_font/default-ui.ttf` 保留 250 KB 内嵌回退字体），SQLite 仍是 amalgamation。
 - 构建方式沿用迁移前的接法：CMake —— spdlog、box2d、utf8proc、tomlplusplus、SDL3；
   原生 Meson —— freetype、harfbuzz、fribidi、Catch2、nlohmann_json。
 - 迁移只换来源，不换构建入口：`cmake.subproject(...)` / `subproject(...)` 调用与 target 名保持不变。
@@ -374,7 +375,7 @@ CI 缓存键应包含来源声明、pin、构建选项及适用工具链，缓�
 | 1 SDL3 最小实验（**已完成** 2026-10-18） | 固定源码 + CMake wrap + 实际 target/选项/依赖消费；记录 Meson 版本 | 已达成并记录于 §2.4：`SDL3-static`、选项对象、三态解析、离线、全新检出均实测；**结论不进 `[provide]` 变量名，改显式分支；解析失败必须 `error()`**。CI 的 Meson 1.7.2 复跑待正式接入时补 |
 | 2 SDL3 正式接入 | 三态来源、功能开关、解析报告、CI 与 SDK | 三态与 disabled 组合、实际 SDL 消费、离线 SDK、三套代码验证 |
 | 3 其余依赖逐项迁移（**已完成** 2026-10-18） | 每项单独提交，必要时较大依赖拆实验与接入两批 | 已达成：10 个依赖改为 wrap-git、pin 保持迁移前 commit、`.gitmodules` 只剩字体包、SDK 依赖源码收集 + 消费 fixture 通过；详见 §2.7 |
-| 4 完成迁移 | 字体保留 submodule，SQLite 保留 amalgamation，相关说明与清单同步 | 全新检出、联网预热、断网源码包消费完整走通 |
+| 4 完成迁移 | 移除全部 Git 子模块（含 2026-12-20 清理未引用的 `caskaydia-cove`），SQLite/stb 与 250 KB 兜底字体入库，相关说明与清单同步 | 全新检出、联网预热、断网源码包消费完整走通 |
 | 5 可选清单生成 | 有实际收益时引入 manifest 与生成器 | 单一声明、生成物一致性关卡；不成为前四批前置 |
 
 迁移期间保留未迁移 submodule 是正常的；单项切换后不得留下两份互相竞争的版本声明。

@@ -87,8 +87,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Report toolchain
@@ -161,8 +159,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Restore wrap dependency cache
@@ -219,8 +215,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Restore wrap dependency cache
@@ -260,8 +254,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Restore wrap dependency cache
@@ -315,8 +307,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       # 除 SDL3 外的依赖也是 wrap 了：预热它们，但**故意不预取 SDL3**，
@@ -372,8 +362,6 @@ jobs:
             libxcursor-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libglu1-mesa-dev
           python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Restore wrap dependency cache

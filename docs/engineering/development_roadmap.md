@@ -33,7 +33,7 @@
 - **S2-D 系统与基础页面（`1b4786f`）**：落地 `overview` / `foundations` / `interaction` / `theme_motion` 最后 4 页并删除临时骨架，完整覆盖 **46/46** 公开组件。
 - **S2-E 切换、清理与基线重批（2026-12-10，提交本批）**：默认入口切至 13 页 + `LabShell`，删除旧 9 页 / 旧 `Sidebar` / 8 个旧 showcase 测试（`DisplayPage` 纹理缓存复用与 `LabShell` 外部主题同步迁入 `showcase_registry_tests`），`NANDINA_PROBE_INTERACTION` 迁至 `overview ↔ actions`；清除旧 32 条历史 golden，人工审阅并批准 **26 条 Linux Light 基线**（13 页 × CPU/SDF，双采 `deterministic=True`、0 像素差异）；Windows 基线保持 0 条待阶段 4 真机重拍。
 
-- **Linux 系统默认字体发现（2026-12-10，跨阶段字体基础批）**：`app/detail/desktop_font_preferences` 分层读取 GNOME/GTK、KDE 与纯 WM 偏好；`text/detail/fontconfig_api` 用 `dlopen` 接入 Fontconfig（零新增构建/链接依赖）解析族名、权重/斜体、`FC_FILE`/`FC_INDEX`、可变字体实例与受控 fallback；`font_family` 新增事务性 `apply_system_font_plan()`；公开 `DefaultFontPolicy` 默认 `legacy_builtin`、`for_process()` 默认 `system`，`page_probe` 与确定性测试显式 `legacy_builtin`，既有 26 条 Linux golden 保持 0 差异。详见 [SDK 表面](sdk_surface.md) 与 [排版尺度](typography_scale.md) 的系统字体章节。
+- **系统默认字体发现（Linux 2026-12-10；Windows 与 0 子模块收口 2026-12-20）**：Linux 由 `app/detail/desktop_font_preferences` + `text/detail/fontconfig_api`（运行时 `dlopen`）读取 GNOME/GTK、KDE 与纯 WM 偏好；Windows 由 `text/detail/windows_font_backend`（运行时 `LoadLibraryW("dwrite.dll")` + `SPI_GETNONCLIENTMETRICS`，零额外链接依赖）发现系统桌面 UI/等宽字体与 CJK/符号回退链（Windows 11 实机已验收：默认选中 `Microsoft YaHei UI` 2 faces + 2 fallbacks + `Cascadia Mono`，环境变量覆盖选中 `Segoe UI` 5 faces + `Consolas`，MSVC `/W4 /WX` 零警告，`system-fonts` 10/10 与 `header-surface` 229 头通过）；`font_family` 事务性提交 `apply_system_font_plan()`，并移除未被引用的 24 MB `subprojects/caskaydia-cove` Git 子模块（保留 250 KB 内嵌 `default-ui.ttf` 安全网与确定性 `legacy_builtin` 路径），既有 26 条 Linux golden 保持 0 差异。详见 [SDK 表面](sdk_surface.md) 与 [排版尺度](typography_scale.md) §9。
 
 **2026-12-12 文本/输入修复与表格选择增强（PR #16 `49698b7`、PR #17 `679bced`）**：校正声明字体的资源键，允许 DAG 共享回退族并增加 `FontFamilyRegistry::revision()` 缓存失效，调整主题校验与字体注册提交顺序（`theme/detail/style_import.hpp` 归入 `internal`，头文件总计 228），补齐跨行预编辑下划线、`TextArea` 手动滚轮保持与 golden 探针 `NANDINA_PROBE_GOLDEN=1`；为 `DataTable` 补齐 `SelectionBehavior::rows`/`columns` 与 `selected_rows()`/`selected_columns()` 投影，并修复选择订阅者抛异常导致派生状态失步。阶段 4 的独立 Xorg、Windows 与候选窗实机验收仍单独跟踪。
 
@@ -76,7 +76,7 @@
 | 渲染 | SDL3 为默认后端；生产 SDF 已接入**填充/描边/圆/线段/圆环扇区**，Vulkan(SPIR-V) 与 Windows D3D12(DXIL) 均通过设备级像素验收，直线 AA 数值逐位一致；其余图元仍走 CPU 几何 | 路径契约 §10、§14 |
 | 视觉回归 | **Linux 26 条**新版 13 页组件实验室页面 golden 已批准（13 页 × CPU/SDF，2026-12-10 S2-E 切换、2026-12-14 Butter `theme_motion` 重批）；**Windows 0 条**（旧 14 条已随 S2-E 清理，待阶段 4 真机重拍 13 页）；平台隔离；Linux 13 条 CPU 基线由 CI `visual-golden` 阻断门禁自动采集比较 | [视觉回归](visual_regression.md) |
 | 性能 | Linux release Stage 2 v2 基线 8 配置（2026-12-12）+ 确定性门禁（布局 0、稳态 miss 0、binds 上限）+ 候选计时阈值（`--enforce` 启用）；Windows 历史参考基线（2026-10-22 旧页面）已归档，不参与跨平台比较或计时门禁 | [性能预算](performance_budget.md) |
-| 依赖与分发 | 10 个 wrap + 字体 submodule + SQLite/stb 入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 228 个（178 public + 22 experimental + 28 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
+| 依赖与分发 | 10 个 wrap + 0 Git 子模块 + SQLite/stb/250 KB 兜底字体入库源码；raylib 已删除；vendored SDL3 默认静态、可选共享；头文件门禁 229 个（178 public + 22 experimental + 29 internal） | [依赖策略](dependency_policy.md)、[SDK 表面](sdk_surface.md) |
 | 工程门禁 | format / suite / header / shader artifact / golden manifest / backend budget；CI 无 GPU（CPU 页面 golden 由独立 workflow 阻断，SDF/GPU 与性能采样仍在本地/发布检查） | README、路径契约 §13 |
 
 ## 2. 推进原则

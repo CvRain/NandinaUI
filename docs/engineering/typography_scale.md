@@ -301,14 +301,33 @@ text_size_px(scale, size)
     桌面完全隔离。
 - `em` 父字号相对链、每组件独立 fixed 列表不是本批目标；“fixed/cap”指上述显式 px 与全局上限。
 
-## 9. Linux 系统默认 UI 字体发现（2026-12-10，本批）
+## 9. 系统默认 UI 字体发现（Linux 与 Windows）
 
-> 背景：Linux 桌面没有统一的“默认 UI 字体”事实源；GNOME 用 gsettings，KDE 用
-> `kdeglobals`/`kreadconfig`，GTK 应用还可能只写 `settings.ini`，而纯 WM 往往只通过
-> Fontconfig 的 `sans-serif` 别名表达偏好。历史实现固定内嵌 Caskaydia Cove，并且只按
-> 文件名扫描 CJK 字体，因此既没有使用桌面 UI 字体，也可能误选 Black 超粗体。
+> 背景：应用默认应直接使用当前操作系统的桌面 UI 字体，而不是固定呈现一套内嵌字体；同时在缺字形、
+> 无字体服务或确定性测试/视觉回归场景下仍需可靠的兜底路径。仓库内仅随源码保留一份约 250 KB 的
+> 内嵌回退字体 `nandina/assets/default_font/default-ui.ttf`（`families/default-ui` / `fonts/default`），
+> 历史上未被引用的 24 MB `subprojects/caskaydia-cove` Git 子模块已于 2026-12-20 移除（仓库现为 0 子模块）。
 
-- **分层来源**：`system` 策略按以下顺序读取，显式环境变量优先：
+### 9.0 跨平台统一策略与确定性边界
+
+- **策略开关**：`NanApplicationConfig::default_font_policy` 为公开枚举
+  `DefaultFontPolicy::{legacy_builtin, system}`。自 2026-12-12 起，`NanApplication{}` 无参构造、
+  `NanApplicationConfig` 聚合构造与 `NanApplicationConfig::for_process()` 均默认 `system`，
+  让最小应用在 Linux 与 Windows 上开箱即用系统桌面字体；确定性单元测试、`page_probe`、
+  `sdf_device_test` 与 `window_lifecycle` 测试显式指定 `legacy_builtin`，确保 26 条 Linux 页面
+  golden 与宿主桌面字体完全隔离。
+- **跨平台环境变量覆盖**：两端均优先识别 `NANDINA_FONT_FAMILY`（默认 UI 字体族）与
+  `NANDINA_MONO_FONT_FAMILY`（等宽字体族 `families/system-mono`），方便调试与用户显式指定。
+- **事务性提交与安全网**：字体计划经 `FontFamilyRegistry::apply_system_font_plan()` 一次性提交；
+  主字体解析失败时保持注册表原状（回落到内嵌 `families/default-ui`），且成功时始终将
+  `families/default-ui` 保留在回退链最末尾，保证即使极端无字体环境也不会出现空白字形。
+- **通用边界**：默认字体发现只决定 family 与受控 fallback；桌面字号（如 GNOME `11`）不改写
+  typography token，字重元数据不全局覆写默认 body weight；系统字体设置变更需重启应用，运行时
+  热更新不在本范围。
+
+### 9.1 Linux：桌面偏好 + Fontconfig（2026-12-10）
+
+- **分层来源**：
   1. `NANDINA_FONT_FAMILY` / `NANDINA_MONO_FONT_FAMILY`；
   2. GNOME/GTK：`gsettings get org.gnome.desktop.interface font-name` /
      `monospace-font-name`，失败时读 GTK4/GTK3 `settings.ini`；
@@ -324,23 +343,45 @@ text_size_px(scale, size)
 - **Fontconfig 接入**：运行时 `dlopen("libfontconfig.so.1")`，不新增编译/链接依赖；
   `FcGetVersion()`/符号表校验失败时静默降级。通过 `FC_FILE`/`FC_INDEX` 直接加载
   `FreeTypeFontFace`，支持 `.ttc` 与可变字体命名实例；跳过不可缩放位图字体，
-  `(canonical_path, face_index)` 去重，fallback 链上限 6 个 face，并显式检查常见 CJK
-  码位覆盖，不足时补旧目录 CJK，链尾始终保留内嵌 `families/default-ui`。
-- **策略与确定性**：`NanApplicationConfig::default_font_policy` 为 public
-  `DefaultFontPolicy::{legacy_builtin, system}`。自 2026-12-12 起，`NanApplication{}` 无参构造、
-  `NanApplicationConfig` 聚合构造与 `NanApplicationConfig::for_process()` 均默认 `system`，
-  让最小应用开箱即用系统桌面字体；确定性单元测试、`page_probe`、`sdf_device_test` 与
-  `window_lifecycle` 测试显式指定 `legacy_builtin`，确保既有 26 条 Linux 页面 golden 与
-  宿主桌面字体完全隔离。
-- **边界**：本批只决定 family 与受控 fallback；桌面字号 `11` 不改变 typography token，
-  GNOME 的 `Medium` 只作为 face/weight 元数据，不全局改写默认 body weight。Windows
-  继续沿用既有字体路径（system 策略在无 Linux 实现时回落 legacy）。字体设置变化需要
-  重启应用，运行时热更新不在本批范围。
-- **验证**：主套件 140/140、ASan 116 +1 SKIP、no-RTTI 117、no-SQLite 113 +1 SKIP、
-  tools 8/8、release_check 8/8；Linux 13 页 CPU/SDF golden 各 13/13、0 差异；
-  当前 GNOME 实测选中 `Google Sans Flex`、CJK 覆盖、mono `JetBrainsMono Nerd Font`。
+  `(canonical_path, face_index)` 去重，fallback 链上限 6 个 face，并显式检查代表性 CJK
+  码位（`U+4E2D`/`U+95E8`）覆盖，不足时补旧目录 CJK，链尾始终保留内嵌 `families/default-ui`。
+- **Linux 验证**：主套件、ASan、no-RTTI、no-SQLite、tools、`release_check --ci` 与 Linux
+  13 页 CPU/SDF golden 各 13/13 0 差异；当前 GNOME 实测选中 `Google Sans Flex`、CJK 覆盖、
+  mono `JetBrainsMono Nerd Font`。
 
-### 9.1 声明字体的资源与回退顺序
+### 9.2 Windows：桌面消息字体 + DirectWrite 运行时发现（2026-12-20）
+
+- **零额外构建/链接依赖**：`nandina/text/detail/windows_font_backend.cpp` 在运行期通过
+  `LoadLibraryW(L"dwrite.dll")` + `GetProcAddress("DWriteCreateFactory")` 接入 DirectWrite，
+  并使用显式本地 IID 常量（不依赖 MSVC 专属 `__uuidof`，也不链接 `dwrite.lib`/`uuid.lib`），
+  兼容 MSVC 与 MSYS2/MinGW-w64。`dwrite.dll` 不可用时静默回落，不阻塞应用启动。
+- **分层来源与候选顺序**：
+  1. 环境变量 `NANDINA_FONT_FAMILY`（若设置且在系统字体集合中可解析）；
+  2. 系统当前桌面 UI 字体：`SystemParametersInfoW(SPI_GETNONCLIENTMETRICS)` 读取
+     `lfMessageFont.lfFaceName`（英文 Windows 通常为 `Segoe UI`，简体中文 Windows 通常为
+     `Microsoft YaHei UI`）；
+  3. 兜底候选：`Segoe UI` → `Microsoft YaHei UI` → `Microsoft YaHei` → `Arial`。
+- **字重/斜体变体与去重**：为主 UI 族加载原生 `{400/500/700 normal, 400/700 italic}` 最多 5 个
+  变体，跳过 DirectWrite 合成（`DWRITE_FONT_SIMULATIONS_NONE` 以外）的次级匹配，交由框架统一的
+  FreeType/HarfBuzz 合成回退处理，并按 `(canonical_path, face_index)` 去重（支持 `.ttc` 集合索引）。
+- **受控回退链（上限 6 个 face）**：
+  1. 若主 UI 族未覆盖代表性 CJK 码位（`U+4E2D`/`U+95E8`），按序取首个可用且覆盖 CJK 的系统族：
+     `Microsoft YaHei UI` → `Microsoft YaHei` → `Yu Gothic UI` → `Malgun Gothic` → `SimSun`；
+  2. 若主族不是 `Segoe UI`（例如中文 Windows 上主族为 `Microsoft YaHei UI`），追加 `Segoe UI`；
+  3. 追加 `Segoe UI Symbol`；
+  4. 若上述仍无 CJK 覆盖，再回退旧目录扫描 `find_system_cjk_font()`；
+  5. 链尾保留内嵌 `families/default-ui`。
+- **可选等宽族（`families/system-mono`）**：优先 `NANDINA_MONO_FONT_FAMILY`，其次按序尝试
+  `Cascadia Mono` → `Cascadia Code` → `Consolas` → `Courier New`（加载 Regular/Bold/Italic），
+  缺失不影响 UI 字体族提交。
+- **验证状态（平台分记）**：
+  - **Linux**：跨平台计划装配与回退逻辑经注入式 `FakeWindowsFontBackend` 在 Linux 单元测试中验证（`tests/system_fonts_tests.cpp` `[windows]` 覆盖英文/中文 Windows 偏好、模拟面跳过、环境变量覆盖、旧目录 CJK 兜底与重复注册原子失败），`buildDir` 全量 unit 117/117、ASan/no-RTTI `system-fonts`、`nandina-subproject-fixture`（0 子模块离线 SDK）与 `release_check --ci` 8/8 全部通过。
+  - **Windows 实机（2026-12-20）**：Windows 11（MSVC 19.52 `/W4 /WX` 零警告通过 `windows_font_backend.cpp` 与 `system_fonts.cpp`，MSYS2 UCRT64 Clang 23.1.3 编译并运行 `system_fonts_tests.exe` 全部 10 用例 / 94 断言通过，`header-surface` 229 头文件通过）：
+    - 默认配置实机日志：`ui='Microsoft YaHei UI' (2 faces, 2 fallbacks, cjk=true, source=directwrite) mono='Cascadia Mono'`；
+    - 环境变量覆盖实机日志（`NANDINA_FONT_FAMILY="Segoe UI"` + `NANDINA_MONO_FONT_FAMILY="Consolas"`）：`ui='Segoe UI' (5 faces, 2 fallbacks, cjk=true, source=env) mono='Consolas'`。
+    - 桌面交互窗口（`nandina_showcase.exe`）中文字体渲染观感仍由维护者在真实桌面目检确认。
+
+### 9.3 声明字体的资源与回退顺序
 
 内置字体族键为 `families/default-ui`，对应的资源键为 `fonts/default`。TOML 的
 `faces[].resource` 引用资源键，C++ 可直接取 `resource::builtin_default_font_key`。

@@ -7,6 +7,8 @@
 #include "../resource/backends/directory_backend.hpp"
 #if defined(__linux__)
     #include "detail/fontconfig_api.hpp"
+#elif defined(_WIN32)
+    #include "detail/windows_font_backend.hpp"
 #endif
 
 #include <algorithm>
@@ -621,6 +623,17 @@ namespace nandina::text
             registry,
             loader,
             *fontconfig,
+            hint
+        );
+#elif defined(_WIN32)
+        const auto backend = detail::create_runtime_windows_font_backend();
+        if (!backend || !backend->available()) {
+            return RegisteredSystemFonts {};
+        }
+        return detail::register_windows_system_default_fonts_with_backend(
+            registry,
+            loader,
+            *backend,
             hint
         );
 #else

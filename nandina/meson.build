@@ -148,6 +148,8 @@ module_text = files(
     'text/harfbuzz_text_backend.cpp',
     'text/glyph_run_renderer.hpp',
     'text/glyph_run_renderer.cpp',
+    'text/detail/windows_font_backend.hpp',
+    'text/detail/windows_font_backend.cpp',
 )
 if host_machine.system() == 'linux'
     module_text += files(

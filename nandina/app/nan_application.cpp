@@ -22,6 +22,8 @@
 #include "../theme/detail/style_import.hpp"
 #if defined(__linux__)
     #include "detail/desktop_font_preferences.hpp"
+#elif defined(_WIN32)
+    #include "../text/detail/windows_font_backend.hpp"
 #endif
 
 #include <cmath>
@@ -81,6 +83,8 @@ namespace nandina::app
                 hint.mono_is_qt_format = prefs.mono_is_qt_format;
                 hint.ui_source = prefs.ui_source;
                 hint.mono_source = prefs.mono_source;
+#elif defined(_WIN32)
+                hint = text::detail::query_windows_font_env_hint();
 #endif
                 if (const auto installed =
                         text::register_system_default_fonts(resources, families, loader, hint);

@@ -1,6 +1,6 @@
 # 源码 SDK 的公共表面：头文件分类与门禁
 
-> **状态：政策、三档分类（228 = 178 public + 22 experimental + 28 internal）与 `public ↛ experimental/internal` 符号泄露硬门禁已于阶段 1 批 1/批 3 全部落地（2026-12-07）。** 本文回答两件事：哪些头文件算**对外契约**、
+> **状态：政策、三档分类（229 = 178 public + 22 experimental + 29 internal）与 `public ↛ experimental/internal` 符号泄露硬门禁已于阶段 1 批 1/批 3 全部落地（2026-12-07；2026-12-20 新增 1 个 internal 头 `text/detail/windows_font_backend.hpp`）。** 本文回答两件事：哪些头文件算**对外契约**、
 > 用什么机制保证这件事不被静默破坏。它不改变 [构建系统与 Modules 范围](build_system_scope.md)
 > 里"CMake package 暂缓"的结论，也不改变 D7（已归档于 git 历史）
 > 的图片解码归属。
@@ -17,6 +17,15 @@
 但不是一个过滤器。
 
 ## 2. 三档分类
+
+2026-12-20 Windows 系统默认字体发现与子模块清零（公开 API 零变更；新增 1 个 `internal` 头文件，总计 229 = 178 public / 22 experimental / 29 internal）：
+
+- internal `text/detail/windows_font_backend.hpp`：提供 `IWindowsFontBackend`、`query_windows_font_env_hint()` 与
+  `register_windows_system_default_fonts_with_backend()`，在 `_WIN32` 上动态加载 `dwrite.dll` 并通过
+  `SPI_GETNONCLIENTMETRICS` 发现 Windows 默认 UI 与等宽字体，同时允许非 Windows 平台用假后端做确定性单测；
+  头文件不暴露 `<windows.h>`/`<dwrite.h>`。详见 [排版尺度与单位 §9](typography_scale.md)。
+- 移除未被引用的 `subprojects/caskaydia-cove` Git 子模块与 `.gitmodules`（仓库现为 0 子模块）；内置 250 KB
+  兜底字体 `nandina/assets/default_font/default-ui.ttf` 与 `licenses/fonts/caskaydia-cove` 保持不变。
 
 2026-12-13 L2 动效组合、组内弹簧/关键帧与 Popover 过渡（PR #38，非破坏性源码 API 增量，头文件维持 228 = 178 public / 22 experimental / 28 internal）：
 

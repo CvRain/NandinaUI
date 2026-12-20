@@ -88,6 +88,6 @@ NandinaUI 当前版本为 `0.1.0-alpha.1`。这意味着核心结构已经可以
 
 ## 开始之前
 
-后续章节会创建一个独立的小型项目，并通过 Meson subproject 使用 NandinaUI。你需要准备支持 C++26 的编译器、Meson、Ninja、CMake、pkg-config 与 Python 3；Linux 系统还需要 OpenGL、OpenSSL 与窗口系统（X11 / Wayland）基础开发库。其余主要第三方依赖通过 Meson wrap 自动拉取并默认内置编译，内置字体数据包由仓库中的 Git 子模块提供，SQLite 则已以 amalgamation 形式随源码分发，无需系统安装。
+后续章节会创建一个独立的小型项目，并通过 Meson subproject 使用 NandinaUI。你需要准备支持 C++26 的编译器、Meson、Ninja、CMake 与 Python 3；Linux 系统还需要 `pkg-config`、OpenGL、OpenSSL 与窗口系统（X11 / Wayland）基础开发库。其余主要第三方依赖通过 Meson wrap 自动拉取并默认内置编译，默认字体在 Linux 与 Windows 上优先使用系统默认字体并辅以 250 KB 内嵌兜底字体（仓库不含 Git 子模块），SQLite 则已以 amalgamation 形式随源码分发，无需系统安装。
 
 接下来，我们不会继续停留在概念上。[下一章](2_first_window.md)将从一个最小程序开始，让 NandinaUI 的第一个窗口真正出现在屏幕上。

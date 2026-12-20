@@ -267,3 +267,14 @@ python tools\release_check.py --ci --build-dir buildDir
   - 同机 MSYS2 `buildDir-probe` 通过 `SDL_VIDEODRIVER=dummy` + `--renderer sdl2d` 完成 Stage 2 全部 13 页 CPU 路径双次采集，**13 / 13 `deterministic=True`**（0 字节差异）；
   - 维护者已在真实桌面运行 `buildDir-msvc\showcase\nandina_showcase.exe` 确认视觉观感正常。
 - **仍待收口**：桌面会话采集并审批新版 13 页 SDF+CPU 共 26 条 Windows golden、桌面复跑 `sdf-state-probe` 与真实中文 IME 候选窗视觉验收，以及按需引入 Windows CI runner。
+
+## 13. Windows DirectWrite 系统默认字体发现与 0 子模块实机验收（2026-12-20）
+
+- **编译与头文件门禁**：
+  - 原生 MSVC（VS 2026 / `cl.exe 19.52` `/std:c++latest /W4 /WX`）：`nandina/text/detail/windows_font_backend.cpp` 与 `nandina/text/system_fonts.cpp` 0 警告 0 错误通过（使用 Win32 `GetEnvironmentVariableW` 避免 `_wgetenv` C4996）。
+  - MSYS2 UCRT64（Clang 23.1.3）：全量编译 120 目标通过，`header-surface` 229 个头文件通过（70.75 s）；`system_fonts_tests.exe` 现已取消 Linux-only 限制并在 Windows 注册进 `unit` 套件。
+- **实机 DirectWrite 发现结果**：
+  - 默认策略（简体中文 Windows 11）：`system_fonts_tests.exe` **10/10 用例、94 断言通过**，日志输出 `ui='Microsoft YaHei UI' (2 faces, 2 fallbacks, cjk=true, source=directwrite) mono='Cascadia Mono'`；
+  - 环境变量覆盖（`NANDINA_FONT_FAMILY="Segoe UI"` + `NANDINA_MONO_FONT_FAMILY="Consolas"`）：`[policy][windows]` 通过，日志输出 `ui='Segoe UI' (5 faces, 2 fallbacks, cjk=true, source=env) mono='Consolas'`；
+  - 仓库移除未使用的 `subprojects/caskaydia-cove` Git 子模块与 `.gitmodules` 后构建与运行无异常；全量 `unit` 套件中除 `window-lifecycle`（SSH Session 0 预期 SKIP）与 `foundation`（该机器 `%TEMP%` 日志文件权限拒绝，非字体改动引起）外其余 114 项全部通过。
+- **桌面目检**：`buildDir\showcase\nandina_showcase.exe` 已编译就绪，可在真实桌面打开确认默认 `Microsoft YaHei UI` 的字体渲染效果。

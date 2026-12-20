@@ -32,7 +32,7 @@
   - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
   - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
 - [ ] **阶段 4：跨平台验收与 `1.0.0` 发布**
-  - Windows 真机复验：2026-12-13 已完成 MSYS2 双屏混合 DPI（100% ↔ 200%）+ DXIL/D3D12 与全量 136/136 复验；2026-12-14 已打通原生 **MSVC（VS 2026 / 19.52）零外部依赖构建**（1,241/1,241 目标 0 警告、133/133 非 Session-0 测试通过、桌面 `nandina_showcase.exe` 观感验收通过）及 13 页 CPU golden 双采确定性校验；**剩余**：13 页新版 showcase CPU+SDF 共 26 条 golden 采集审批、桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
+  - Windows 真机复验：2026-12-13 已完成 MSYS2 双屏混合 DPI（100% ↔ 200%）+ DXIL/D3D12 与全量 136/136 复验；2026-12-14 已打通原生 **MSVC（VS 2026 / 19.52）零外部依赖构建**（1,241/1,241 目标 0 警告、133/133 非 Session-0 测试通过、桌面 `nandina_showcase.exe` 观感验收通过）及 13 页 CPU golden 双采确定性校验；2026-12-20 已实机验证 Windows DirectWrite 默认字体发现（默认 `Microsoft YaHei UI` + `Cascadia Mono`，环境变量覆盖 `Segoe UI` + `Consolas`，`system-fonts` 10/10 与 `header-surface` 229 头通过，MSVC `/W4 /WX` 零警告）；**剩余**：13 页新版 showcase CPU+SDF 共 26 条 golden 采集审批、桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
   - P3.3b2b 平台 IME 验收：独立 Xorg / 支持 on-the-spot 的 X11 inline preedit、Windows 交互桌面真实 IME 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。
   - P4.5 高 DPI 残余验收：Linux Wayland 分数缩放、显示器热插拔与系统缩放在线变化（见 [高 DPI 与多显示器](high_dpi_and_multi_display.md)）。
   - 发版工程收尾：同步 `meson.build`、`release-metadata.toml`、联动测试（`release_metadata_test.py` / `nandina_subproject_fixture_test.py`）与 `CHANGELOG.md`，执行完整 `python3 tools/release_check.py --build-dir <release-dir> --report <perf.json>`、Linux 13 页 GPU/SDF golden 复验与多配置矩阵，正式发布 `1.0.0`。

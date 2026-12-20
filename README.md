@@ -76,7 +76,7 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 - **构建工具**：Meson（建议 ≥ 1.7）、Ninja、CMake、Python 3（Linux 与 MSYS2 另需 `pkg-config`）。
 - **系统依赖**：Linux 需要 OpenSSL ≥ 3.0 与桌面窗口系统（X11 / Wayland）开发库；**Windows MSVC 构建零外部系统库依赖**（资源哈希直接使用 Windows 内置 CNG `bcrypt`）。
 
-其余第三方库（SDL3、FreeType、HarfBuzz、FriBidi、utf8proc、spdlog、toml++、nlohmann/json、Catch2、Box2D 等）由 Meson 自动拉取并默认内置编译；内置字体数据包通过 Git Submodule 管理，克隆时加上 `--recursive` 即可。
+其余第三方库（SDL3、FreeType、HarfBuzz、FriBidi、utf8proc、spdlog、toml++、nlohmann/json、Catch2、Box2D 等）由 Meson 自动拉取并默认内置编译；默认字体在 Linux（桌面设置 + Fontconfig）与 Windows（系统消息字体 + DirectWrite）上自动发现系统默认字体，并仅随源码内嵌一份 250 KB 兜底字体，仓库不含任何 Git Submodule，直接克隆即可。
 
 > **离线构建**：先执行 `meson subprojects download` 预热依赖，之后构建时加 `--wrap-mode=nodownload` 即可完全离线编译。
 
@@ -192,7 +192,7 @@ meson test -C buildDir --suite unit
 mkdir hello_nandina && cd hello_nandina
 meson init --name hello_nandina --language cpp
 mkdir subprojects
-git clone --recursive https://github.com/CvRain/NandinaUI.git subprojects/NandinaUI
+git clone https://github.com/CvRain/NandinaUI.git subprojects/NandinaUI
 ```
 
 2. 编辑 `meson.build`：
@@ -203,7 +203,7 @@ project(
   'cpp',
   version : '0.1',
   meson_version : '>= 1.3.0',
-  default_options : ['warning_level=3', 'cpp_std=c++26'],
+  default_options : ['warning_level=3', 'cpp_std=c++26,c++latest'],
 )
 
 nandina = subproject(

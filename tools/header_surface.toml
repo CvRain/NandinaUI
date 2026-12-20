@@ -44,6 +44,11 @@ level = "internal"
 reason = "Linux dlopen libfontconfig thin ABI layer and desktop font spec parser; only meaningful on __linux__"
 
 [[headers]]
+path = "nandina/text/detail/windows_font_backend.hpp"
+level = "internal"
+reason = "Windows runtime DirectWrite font discovery adapter and cross-platform plan builder"
+
+[[headers]]
 path = "nandina/app/detail/linux_system_preferences.hpp"
 level = "internal"
 reason = "Linux desktop settings preference source (XDG Portal / gsettings / KDE / GTK); only meaningful on __linux__"

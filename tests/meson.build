@@ -938,16 +938,14 @@ animation_tests = executable(
 )
 test('animation', animation_tests, suite: 'unit')
 
-# 系统字体发现测试依赖 Linux 的字体目录布局（HOME/XDG 与 /usr/share/fonts），
-# 用 setenv 隔离 HOME；Windows 上 setenv 不存在、字体目录也不同，未验收前只跑 Linux。
-if host_machine.system() == 'linux'
-    system_fonts_tests = executable(
-        'system_fonts_tests',
-        files('system_fonts_tests.cpp'),
-        dependencies : [nandina_dep, catch2_with_main_dep],
-    )
-    test('system-fonts', system_fonts_tests, suite: 'unit')
-endif
+# 系统字体发现测试：Linux 覆盖桌面偏好 + Fontconfig + HOME 符号链接，Windows 覆盖
+# DirectWrite 实时发现与回退链，两端均覆盖跨平台目录扫描与 Windows 假后端装配。
+system_fonts_tests = executable(
+    'system_fonts_tests',
+    files('system_fonts_tests.cpp'),
+    dependencies : [nandina_dep, catch2_with_main_dep],
+)
+test('system-fonts', system_fonts_tests, suite: 'unit')
 
 # 页面 golden 清单完整性（候选层）：文件存在、哈希/尺寸匹配、状态合法。
 # 像素比较是手动工具（tools/compare_backend_golden.py），approved 条目才判失败。
