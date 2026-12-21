@@ -504,6 +504,12 @@ namespace nandina::widget
             if (open_delay_ <= 0.0F || open_timer_ >= open_delay_) {
                 open();
             }
+            else {
+                const float remaining = std::max(0.0F, open_delay_ - open_timer_);
+                request_wakeup_after_ms(
+                    std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                );
+            }
             return;
         }
 
@@ -516,6 +522,10 @@ namespace nandina::widget
         close_timer_ += step;
         if (close_delay_ <= 0.0F || close_timer_ >= close_delay_) {
             close();
+        }
+        else {
+            const float remaining = std::max(0.0F, close_delay_ - close_timer_);
+            request_wakeup_after_ms(std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F))));
         }
     }
 

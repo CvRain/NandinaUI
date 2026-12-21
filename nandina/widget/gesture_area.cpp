@@ -114,6 +114,12 @@ namespace nandina::widget
                 if (on_long_press_ && press_event_)
                     on_long_press_(*press_event_);
             }
+            else {
+                const float remaining = std::max(0.0F, long_press_interval_ - press_elapsed_);
+                request_wakeup_after_ms(
+                    std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                );
+            }
         }
         if (pending_click_) {
             pending_click_elapsed_ += elapsed;
@@ -122,6 +128,13 @@ namespace nandina::widget
                 pending_click_.reset();
                 if (on_click_)
                     on_click_(click);
+            }
+            else {
+                const float remaining =
+                    std::max(0.0F, double_click_interval_ - pending_click_elapsed_);
+                request_wakeup_after_ms(
+                    std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                );
             }
         }
         PointerArea::on_process(dt);

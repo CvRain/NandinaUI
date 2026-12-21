@@ -114,6 +114,23 @@ namespace nandina::scene
         perform_semantics_action(semantics::SemanticsId id, semantics::ActionRequest request)
             -> bool;
 
+        // ---- frame demand & on-demand redraw scheduling ----
+
+        /// Marks the scene visually dirty so the host renders the next frame.
+        void mark_paint_dirty() noexcept;
+        [[nodiscard]] auto needs_paint() const noexcept -> bool;
+        void clear_paint_dirty() noexcept;
+        /// Resets per-frame continuous/timer wakeup requests at the start of a tick.
+        void begin_frame_schedule() noexcept;
+        /// Requests an immediate follow-up frame (continuous animation / physics / deferred work).
+        void request_next_frame() noexcept;
+        /// Requests a timed wakeup after at most `delay_ms` ms (`<= 0` requests next frame).
+        void request_wakeup_after_ms(int delay_ms) noexcept;
+        /// True when the scene requires continuous frame ticks without idle sleeping.
+        [[nodiscard]] auto needs_continuous_frame() const noexcept -> bool;
+        /// Shortest pending timer wakeup in milliseconds, or nullopt when idle.
+        [[nodiscard]] auto next_wakeup_ms() const noexcept -> std::optional<int>;
+
         // ---- per-frame traversal ----
 
         /// Call on_process(dt) on every node (top-down).
@@ -386,6 +403,9 @@ namespace nandina::scene
         semantics::Tree semantics_tree_;
         foundation::NanTransform2D semantics_transform_;
         bool semantics_dirty_ = true;
+        bool paint_dirty_ = true;
+        bool next_frame_requested_ = false;
+        std::optional<int> next_wakeup_ms_;
         FramePhase phase_ = FramePhase::idle;
         std::unique_ptr<AnimationHost> animation_host_;
     };

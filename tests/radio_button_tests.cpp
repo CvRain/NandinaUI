@@ -727,3 +727,77 @@ TEST_CASE(
     CHECK(tree.focused_node() == banana.get());
     CHECK(group->typeahead_buffer() == "b");
 }
+
+TEST_CASE(
+    "radio set_checked and set_group synchronize mutual exclusion with RadioGroup",
+    "[radio][group][checked]"
+) {
+    SECTION(
+        "initializing first radio with set_checked(true) then selecting second unchecks first"
+    ) {
+        auto group = widget::RadioGroup::create();
+        auto a = widget::RadioButton::create("A", group);
+        auto b = widget::RadioButton::create("B", group);
+
+        int selection_events = 0;
+        int change_events = 0;
+        auto sub = group->selection_changed().subscribe([&](int) { ++selection_events; });
+        a->set_on_change([&](bool) { ++change_events; });
+
+        // Programmatic initialization stays silent but must register as the group's selected item.
+        a->set_checked(true);
+        CHECK(a->checked());
+        CHECK_FALSE(b->checked());
+        CHECK(group->selected() == a.get());
+        CHECK(group->selected_index() == 0);
+        CHECK(selection_events == 0);
+        CHECK(change_events == 0);
+
+        // User selecting the second radio must uncheck the first (never double-checked).
+        b->select();
+        CHECK_FALSE(a->checked());
+        CHECK(b->checked());
+        CHECK(group->selected() == b.get());
+        CHECK(group->selected_index() == 1);
+        CHECK(selection_events == 1);
+
+        // Programmatic set_checked(true) on another member also enforces mutual exclusion silently.
+        a->set_checked(true);
+        CHECK(a->checked());
+        CHECK_FALSE(b->checked());
+        CHECK(group->selected() == a.get());
+        CHECK(selection_events == 1);
+
+        // Programmatic set_checked(false) clears group selection.
+        a->set_checked(false);
+        CHECK_FALSE(a->checked());
+        CHECK(group->selected() == nullptr);
+        CHECK(group->selected_index() == -1);
+    }
+
+    SECTION("joining a group with a pre-checked radio adopts or enforces mutual exclusion") {
+        auto group = widget::RadioGroup::create();
+        auto a = widget::RadioButton::create("A");
+        auto b = widget::RadioButton::create("B");
+        a->set_checked(true);
+        b->set_checked(true);
+
+        // Empty group adopts the pre-checked member.
+        a->set_group(group);
+        CHECK(a->checked());
+        CHECK(group->selected() == a.get());
+
+        // Group already has a selected member: incoming pre-checked radio is unchecked to keep
+        // single-selection invariant intact.
+        b->set_group(group);
+        CHECK(a->checked());
+        CHECK_FALSE(b->checked());
+        CHECK(group->selected() == a.get());
+
+        // Selecting b now cleanly transfers selection from a to b.
+        b->select();
+        CHECK_FALSE(a->checked());
+        CHECK(b->checked());
+        CHECK(group->selected() == b.get());
+    }
+}

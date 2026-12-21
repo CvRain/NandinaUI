@@ -422,6 +422,12 @@ namespace nandina::widget
             if (delay_ <= 0.0F || hover_time_ >= delay_) {
                 show();
             }
+            else {
+                const float remaining = std::max(0.0F, delay_ - hover_time_);
+                request_wakeup_after_ms(
+                    std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                );
+            }
         }
     }
 

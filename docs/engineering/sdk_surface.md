@@ -18,6 +18,13 @@
 
 ## 2. 三档分类
 
+2026-12-21 `RadioGroup` 互斥修复、资源包可重定位与默认按需重绘/低功耗 GPU（非破坏性增量，无新增头文件，维持 229 = 178 public / 22 experimental / 29 internal）：
+
+- public `widget/radio_button.hpp`、`widget/radio_group.hpp`：`RadioButton::set_checked()` 与 `set_group()` / `RadioGroup::register_radio()` 严格维护组内单选互斥不变量，修复 `.checked(true)` 初始化后首次点选第二项出现双选的问题。
+- 构建与资源运行时：`tools/nanres_build_helper.py` 在 `resource-location.json` 写入相对 `"package_root": "."`（不再硬编码构建机绝对路径）；`NanApplication` 按元数据目录解析相对 `package_root`，并在旧版/失效绝对路径不存在时自动回落挂载同目录 `resources.db`。
+- public `app/window_config.hpp`、`app/platform_window.hpp`、`app/nan_window.hpp`、`app/ui_dispatcher.hpp`：新增 `FrameMode::{on_demand, continuous}`（默认 `on_demand`）、`GpuPowerPreference::{low_power, high_performance}`（默认 `low_power`，SDL3 启用 `SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN`）、`WindowConfig::{frame_mode, gpu_power}`、`NanWindow::{wait_if_idle, is_idle}`、`UiDispatcher::set_wake_callback()` 与 `IPlatformWindow::{wait_events, wake_event_loop, consume_redraw_request}`（均带安全默认空实现）。
+- public `scene/scene_tree.hpp`、`scene/node.hpp`、`render/texture_cache.hpp`、`widget/roving_focus.hpp`、`widget/primitives/editable_text.hpp`：新增场景树按需帧调度接口（`mark_paint_dirty`/`needs_paint`/`begin_frame_schedule`/`request_next_frame`/`request_wakeup_after_ms`/`needs_continuous_frame`/`next_wakeup_ms`）、`TextureCache::has_pending_uploads()`、`RovingFocus::remaining_typeahead_ms()` 与 `EditableText::ms_until_next_caret_blink()`，覆盖全部持续动效、稀疏定时、物理步进与跨线程异步唤醒。
+
 2026-12-20 Windows 系统默认字体发现与子模块清零（公开 API 零变更；新增 1 个 `internal` 头文件，总计 229 = 178 public / 22 experimental / 29 internal）：
 
 - internal `text/detail/windows_font_backend.hpp`：提供 `IWindowsFontBackend`、`query_windows_font_env_hint()` 与

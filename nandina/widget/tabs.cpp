@@ -327,6 +327,9 @@ namespace nandina::widget
     void Tabs::on_process(float dt) {
         // typeahead 缓冲按时间衰减；不推进的话一次输入会永久生效。
         focus_.advance_time(dt);
+        if (const auto ms = focus_.remaining_typeahead_ms()) {
+            request_wakeup_after_ms(*ms);
+        }
     }
 
     auto Tabs::on_input(scene::InputEvent& event) -> bool {

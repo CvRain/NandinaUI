@@ -544,6 +544,9 @@ namespace nandina::widget
     void Pagination::on_process(const float dt) {
         // 漫游设施内部的 typeahead 缓冲按时间衰减（本组件未接文本输入，但保持一致）。
         focus_.advance_time(dt);
+        if (const auto ms = focus_.remaining_typeahead_ms()) {
+            request_wakeup_after_ms(*ms);
+        }
     }
 
     auto Pagination::on_draw(render::DrawContext& context) -> void {

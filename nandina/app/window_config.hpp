@@ -35,6 +35,25 @@ namespace nandina::app
     /// 按名字解析后端（不区分大小写）；无法识别时返回 nullopt。
     [[nodiscard]] auto parse_window_backend(std::string_view name) -> std::optional<WindowBackend>;
 
+    /// 窗口帧驱动模式。
+    ///
+    /// - `on_demand`（默认）：桌面应用事件驱动模式。场景静止（无脏绘制、无活跃动画/物理、
+    ///   无待处理异步任务）时跳过重绘并阻塞等待系统事件；一旦出现输入、动效或物理活动自动
+    ///   恢复连续帧驱动。
+    /// - `continuous`：游戏/实时可视化模式，按 VSync / target_fps 持续每帧渲染。
+    enum class FrameMode {
+        on_demand,
+        continuous,
+    };
+
+    /// GPU 适配器功耗偏好。
+    enum class GpuPowerPreference {
+        /// 优先低功耗核显（桌面 UI 默认，避免唤醒独显或拉满笔记本风扇曲线）。
+        low_power,
+        /// 优先高性能独立显卡（适合 2D 游戏、重物理或密集着色场景）。
+        high_performance,
+    };
+
     /// 窗口创建参数。所有字段有合理默认值, 标准桌面窗口可直接 `WindowConfig{}`。
     using WindowConfig = struct WindowConfig {
         std::string title = "Nandina";
@@ -65,6 +84,12 @@ namespace nandina::app
 
         /// 平台后端。默认 = 本构建的默认后端（装了 SDL3 就是 SDL3）。
         WindowBackend backend = WindowBackend::automatic;
+
+        /// 帧驱动模式。默认 `on_demand`（桌面省电）；游戏/实时渲染可显式设为 `continuous`。
+        FrameMode frame_mode = FrameMode::on_demand;
+
+        /// GPU 适配器功耗偏好。默认 `low_power`（优先核显/低功耗档位）。
+        GpuPowerPreference gpu_power = GpuPowerPreference::low_power;
     };
 
 } // namespace nandina::app

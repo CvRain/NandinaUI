@@ -234,6 +234,11 @@ namespace nandina::scene
         if (has_any(effective, DirtyFlags::semantics)) {
             mark_semantics_dirty();
         }
+        if (has_any(effective, DirtyFlags::paint | DirtyFlags::layout | DirtyFlags::transform)) {
+            if (auto* tree = get_tree(); tree != nullptr) {
+                tree->mark_paint_dirty();
+            }
+        }
         const auto newly_dirty = static_cast<DirtyFlags>(
             static_cast<std::uint8_t>(effective) & ~static_cast<std::uint8_t>(dirty_flags_)
         );
@@ -261,7 +266,11 @@ namespace nandina::scene
     }
 
     void NanNode2D::set_visible(const bool v) {
+        if (visible_ == v) {
+            return;
+        }
         visible_ = v;
+        mark_paint_dirty();
         mark_semantics_dirty();
     }
 
@@ -282,7 +291,11 @@ namespace nandina::scene
     }
 
     void NanNode2D::set_z_index(const int z) {
+        if (z_index_ == z) {
+            return;
+        }
         z_index_ = z;
+        mark_paint_dirty();
     }
 
     void NanNode2D::request_focus() {

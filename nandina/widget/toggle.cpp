@@ -331,6 +331,9 @@ namespace nandina::widget
         // 成员代为推进组的 typeahead 时钟，每帧恰好一次。
         if (group_ && focused()) {
             group_->advance_time(dt);
+            if (!group_->typeahead_buffer().empty()) {
+                request_wakeup_after_ms(250);
+            }
         }
     }
 

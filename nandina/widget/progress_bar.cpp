@@ -156,11 +156,14 @@ namespace nandina::widget
         if (!std::isfinite(period) || period <= 0.0F) {
             return;
         }
-        if (!std::isfinite(dt) || dt <= 0.0F) {
+        if (!std::isfinite(dt) || dt < 0.0F) {
             return;
         }
-        phase_ = std::fmod(phase_ + static_cast<double>(dt) / period, 1.0);
-        mark_dirty(scene::DirtyFlags::paint);
+        if (dt > 0.0F) {
+            phase_ = std::fmod(phase_ + static_cast<double>(dt) / period, 1.0);
+            mark_dirty(scene::DirtyFlags::paint);
+        }
+        request_next_frame();
     }
 
     void ProgressBar::on_draw(render::DrawContext& context) {

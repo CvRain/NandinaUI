@@ -510,6 +510,16 @@ namespace nandina::widget::primitives
         return false;
     }
 
+    auto EditableText::ms_until_next_caret_blink() const noexcept -> std::optional<int> {
+        if (!caret_style_.blink || reduced_motion_ || !focused_
+            || !std::isfinite(caret_style_.blink_interval) || caret_style_.blink_interval <= 0.0F)
+        {
+            return std::nullopt;
+        }
+        const float remaining = std::max(0.0F, caret_style_.blink_interval - caret_blink_elapsed_);
+        return std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)));
+    }
+
     auto EditableText::caret_blink_visible() const noexcept -> bool {
         return !caret_style_.blink || reduced_motion_ || caret_blink_visible_;
     }
@@ -532,6 +542,9 @@ namespace nandina::widget::primitives
 
     void EditableText::on_process(const float dt) {
         (void)advance_caret_blink(dt);
+        if (const auto ms = ms_until_next_caret_blink()) {
+            request_wakeup_after_ms(*ms);
+        }
     }
 
     auto EditableText::is_focusable() const -> bool {

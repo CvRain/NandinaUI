@@ -534,15 +534,35 @@ namespace nandina::app::detail
         // DXIL，失败回落 SPIR-V；macOS 用 Metal；Linux 用 Vulkan/SPIR-V），避免 Windows 强绑
         // Vulkan 触发跨屏缩放 `VK_ERROR_DEVICE_LOST` 或无 Vulkan ICD 时丢失 SDF。无窗口表面（如
         // dummy 驱动）上 `ClaimWindow` 失败则退回默认 2D 渲染器。
+        const auto create_gpu_device = [&](const char* shader_prop, const char* driver_name) {
+            const SDL_PropertiesID props = SDL_CreateProperties();
+            if (props == 0) {
+                return static_cast<SDL_GPUDevice*>(nullptr);
+            }
+            SDL_SetBooleanProperty(props, shader_prop, true);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false);
+            SDL_SetBooleanProperty(
+                props,
+                SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN,
+                config.gpu_power == GpuPowerPreference::low_power
+            );
+            if (driver_name != nullptr) {
+                SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, driver_name);
+            }
+            SDL_GPUDevice* device = SDL_CreateGPUDeviceWithProperties(props);
+            SDL_DestroyProperties(props);
+            return device;
+        };
     #if defined(_WIN32)
-        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, nullptr);
+        gpu_device_ = create_gpu_device(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, nullptr);
         if (gpu_device_ == nullptr) {
-            gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
+            gpu_device_ =
+                create_gpu_device(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, nullptr);
         }
     #elif defined(__APPLE__)
-        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL, false, nullptr);
+        gpu_device_ = create_gpu_device(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, nullptr);
     #else
-        gpu_device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan");
+        gpu_device_ = create_gpu_device(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, "vulkan");
     #endif
         if (gpu_device_ != nullptr) {
             if (SDL_ClaimWindowForGPUDevice(gpu_device_, window_)) {
@@ -684,6 +704,13 @@ namespace nandina::app::detail
         modifiers_ = translate_modifiers(SDL_GetModState());
         has_frame_tick_ = false;
         last_frame_ns_ = 0;
+        redraw_requested_ = true;
+        if (wake_event_type_.load(std::memory_order_acquire) == 0U) {
+            const Uint32 registered = SDL_RegisterEvents(1);
+            if (registered != 0U && registered != static_cast<Uint32>(-1)) {
+                wake_event_type_.store(registered, std::memory_order_release);
+            }
+        }
         ready_ = true;
 
         const auto* renderer_name = SDL_GetRendererName(renderer_);
@@ -1076,11 +1103,19 @@ namespace nandina::app::detail
                     }
                     break;
 
+                case SDL_EVENT_WINDOW_EXPOSED:
+                case SDL_EVENT_WINDOW_SHOWN:
+                    if (event.window.windowID == SDL_GetWindowID(window_)) {
+                        redraw_requested_ = true;
+                    }
+                    break;
+
                 case SDL_EVENT_WINDOW_FOCUS_LOST:
                     if (event.window.windowID == SDL_GetWindowID(window_)) {
                         window_active_ = false;
                         modifiers_ = {};
                         held_keys_.fill({});
+                        redraw_requested_ = true;
                     }
                     break;
 
@@ -1088,6 +1123,7 @@ namespace nandina::app::detail
                     if (event.window.windowID == SDL_GetWindowID(window_)) {
                         window_active_ = true;
                         modifiers_ = translate_modifiers(SDL_GetModState());
+                        redraw_requested_ = true;
                     }
                     break;
 
@@ -1099,6 +1135,7 @@ namespace nandina::app::detail
                         apply_logical_window_size();
                         ensure_window_visible();
                         scale_changed_this_poll = true;
+                        redraw_requested_ = true;
                         last_resize_ns_ = SDL_GetTicksNS();
                     }
                     break;
@@ -1107,6 +1144,7 @@ namespace nandina::app::detail
                     if (event.window.windowID == SDL_GetWindowID(window_)) {
                         scale_changed_this_poll = true;
                         handle_display_scale_changed();
+                        redraw_requested_ = true;
                         last_resize_ns_ = SDL_GetTicksNS();
                     }
                     break;
@@ -1125,6 +1163,7 @@ namespace nandina::app::detail
                         else if (!scale_changed_this_poll) {
                             remember_logical_size_from_window();
                         }
+                        redraw_requested_ = true;
                         last_resize_ns_ = SDL_GetTicksNS();
                     }
                     break;
@@ -1264,6 +1303,32 @@ namespace nandina::app::detail
         // 帧级状态与事件快照不同：保留 SDL 当前状态，不能反向覆盖排队事件的快照。
         out.modifiers = translate_modifiers(SDL_GetModState());
         out.window_active = window_active_;
+    }
+
+    void SdlPlatformWindow::wait_events(const int timeout_ms) {
+        if (!ready_ || window_ == nullptr || timeout_ms == 0) {
+            return;
+        }
+        if (timeout_ms < 0) {
+            (void)SDL_WaitEvent(nullptr);
+        }
+        else {
+            (void)SDL_WaitEventTimeout(nullptr, timeout_ms);
+        }
+    }
+
+    void SdlPlatformWindow::wake_event_loop() {
+        const Uint32 wake_type = wake_event_type_.load(std::memory_order_acquire);
+        if (wake_type == 0U || wake_type == static_cast<Uint32>(-1)) {
+            return;
+        }
+        SDL_Event event {};
+        event.type = wake_type;
+        (void)SDL_PushEvent(&event);
+    }
+
+    auto SdlPlatformWindow::consume_redraw_request() -> bool {
+        return std::exchange(redraw_requested_, false);
     }
 
     auto SdlPlatformWindow::ensure_gpu_frame_target() -> bool {

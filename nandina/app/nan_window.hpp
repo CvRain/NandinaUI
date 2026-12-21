@@ -137,7 +137,15 @@ namespace nandina::app
         /// 是否收到关闭请求 (点 X / Alt-F4 / request_close)。
         [[nodiscard]] auto should_close() const -> bool;
 
-        /// 执行一帧: 轮询输入 → 派发 → process(dt) → on_frame → 绘制。
+        /// `FrameMode::on_demand` 下，若本窗口当前处于静止状态（无脏绘制、无活跃动画/物理、
+        /// 无待处理 UI 任务/纹理上传），阻塞等待系统事件、最近稀疏定时器到期或跨线程唤醒。
+        /// `FrameMode::continuous` 下直接返回。由 `NanApplication::run()` 在每次 `tick()` 前调用。
+        void wait_if_idle();
+
+        /// 当前窗口在 `FrameMode::on_demand` 下是否可进入事件休眠（供主循环与测试观测）。
+        [[nodiscard]] auto is_idle() const noexcept -> bool;
+
+        /// 执行一帧: 轮询输入 → 派发 → process(dt) → on_frame → 按需或持续绘制。
         void tick();
 
         /// 关闭原生窗口。run 结束时调用。
@@ -210,6 +218,12 @@ namespace nandina::app
         bool opened_ = false;
         /// Set by request_close(); consumed by tick() after drawing completes.
         bool close_pending_ = false;
+        /// Forces the next tick to render at least once (initial frame after open()).
+        bool force_next_render_ = true;
+        bool woke_from_idle_ = false;
+        bool woke_had_timers_ = false;
+        foundation::NanSize last_rendered_drawable_size_ {};
+        std::optional<foundation::NanColor> last_rendered_clear_color_;
         std::optional<ViewportMapping> viewport_mapping_;
         /// 平台层翻译好的一帧输入（复用缓冲，避免每帧分配）。
         FrameInput frame_input_ {};

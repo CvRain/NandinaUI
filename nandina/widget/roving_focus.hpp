@@ -171,6 +171,9 @@ namespace nandina::widget
         /// typeahead 缓冲超时推进。容器在 on_process(dt) 里调用。
         void advance_time(float dt);
 
+        /// 距离当前 typeahead 缓冲超时剩余毫秒数；缓冲为空时返回 nullopt。
+        [[nodiscard]] auto remaining_typeahead_ms() const noexcept -> std::optional<int>;
+
         /// 当前 typeahead 缓冲（供测试与可访问性读取）。
         [[nodiscard]] auto typeahead_buffer() const -> std::string_view {
             return buffer_;

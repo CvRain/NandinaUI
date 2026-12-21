@@ -1570,6 +1570,9 @@ namespace nandina::widget
     void CommandPalette::on_process(const float /*dt*/) {
         if (focus_restore_pending_ && active()) {
             (void)restore_query_focus();
+            if (focus_restore_pending_) {
+                request_next_frame();
+            }
         }
         if (!active()) {
             return;

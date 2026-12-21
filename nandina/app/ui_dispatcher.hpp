@@ -33,6 +33,10 @@ namespace nandina::app
         void require_ui_thread() const;
         [[nodiscard]] auto pending_count() const noexcept -> std::size_t;
 
+        /// 设置跨线程唤醒回调（例如推送平台事件唤醒 `SDL_WaitEventTimeout`）。
+        /// 传空回调可清除；由 `NanWindow::open()`/`close()` 自动管理。
+        void set_wake_callback(std::function<void()> callback);
+
     private:
         struct State;
         std::unique_ptr<State> state_;

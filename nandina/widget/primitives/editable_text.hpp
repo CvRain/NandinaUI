@@ -103,6 +103,8 @@ namespace nandina::widget::primitives
         /// 自身作为场景树节点时由自身 `on_process(dt)` 转发（两条路径互斥）。
         /// 返回本次调用是否实际改变了闪烁可见性（供外壳把脏标记传到自身）。
         auto advance_caret_blink(float dt) -> bool;
+        /// 距离下一次光标闪烁翻转的毫秒数；未聚焦/禁闪烁/减弱动效时返回 nullopt。
+        [[nodiscard]] auto ms_until_next_caret_blink() const noexcept -> std::optional<int>;
         /// 当前闪烁相位是否处于可见状态（未开启闪烁或启用减少动效时恒为 `true`）。
         [[nodiscard]] auto caret_blink_visible() const noexcept -> bool;
         /// 同步宿主主题的 `reduced_motion` 偏好：开启时冻结闪烁并保持光标常亮；

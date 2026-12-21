@@ -58,12 +58,20 @@ namespace nandina::widget
         return text_.text();
     }
 
-    void RadioButton::set_checked(const bool checked) {
+    void RadioButton::apply_checked(const bool checked) {
         if (checked_ == checked) {
             return;
         }
         checked_ = checked;
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
+    }
+
+    void RadioButton::set_checked(const bool checked) {
+        if (group_) {
+            group_->sync_checked(this, checked);
+            return;
+        }
+        apply_checked(checked);
     }
 
     auto RadioButton::checked() const -> bool {
@@ -81,7 +89,7 @@ namespace nandina::widget
             group->select(this);
         }
         else if (!checked_) {
-            set_checked(true);
+            apply_checked(true);
         }
         if (checked_ && !previous) {
             if (auto callback = on_change_) {
@@ -234,6 +242,9 @@ namespace nandina::widget
         // 成员代为推进组的 typeahead 时钟，每帧恰好一次。
         if (group_ && focused()) {
             group_->advance_time(dt);
+            if (!group_->typeahead_buffer().empty()) {
+                request_wakeup_after_ms(250);
+            }
         }
     }
 

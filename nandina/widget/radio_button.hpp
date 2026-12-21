@@ -84,6 +84,7 @@ namespace nandina::widget
         /// mutually-exclusive pointer state (`hovered` / `pressed` / `dragging`).
         [[nodiscard]] auto resolved_style(theme::RadioButtonVisualState state) const
             -> theme::ResolvedRadioButtonStyle;
+        void apply_checked(bool checked);
         void apply_metrics();
         void apply_text_style();
         void emit_if_changed(bool previous);

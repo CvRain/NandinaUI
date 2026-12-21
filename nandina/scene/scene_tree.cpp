@@ -290,6 +290,7 @@ namespace nandina::scene
         }
 
         _sync_hover_after_tree_change();
+        mark_paint_dirty();
         mark_semantics_dirty();
     }
 
@@ -384,6 +385,46 @@ namespace nandina::scene
         semantics_dirty_ = true;
     }
 
+    void NanSceneTree::mark_paint_dirty() noexcept {
+        paint_dirty_ = true;
+    }
+
+    auto NanSceneTree::needs_paint() const noexcept -> bool {
+        return paint_dirty_;
+    }
+
+    void NanSceneTree::clear_paint_dirty() noexcept {
+        paint_dirty_ = false;
+    }
+
+    void NanSceneTree::begin_frame_schedule() noexcept {
+        next_frame_requested_ = false;
+        next_wakeup_ms_.reset();
+    }
+
+    void NanSceneTree::request_next_frame() noexcept {
+        next_frame_requested_ = true;
+    }
+
+    void NanSceneTree::request_wakeup_after_ms(const int delay_ms) noexcept {
+        if (delay_ms <= 0) {
+            next_frame_requested_ = true;
+            return;
+        }
+        if (!next_wakeup_ms_.has_value() || delay_ms < *next_wakeup_ms_) {
+            next_wakeup_ms_ = delay_ms;
+        }
+    }
+
+    auto NanSceneTree::needs_continuous_frame() const noexcept -> bool {
+        return next_frame_requested_ || animation_host_->active_count() > 0
+            || !tree_mutations_.empty() || !delete_queue_.empty() || !post_layout_actions_.empty();
+    }
+
+    auto NanSceneTree::next_wakeup_ms() const noexcept -> std::optional<int> {
+        return next_wakeup_ms_;
+    }
+
     auto NanSceneTree::semantics_dirty() const noexcept -> bool {
         return semantics_dirty_;
     }
@@ -454,6 +495,7 @@ namespace nandina::scene
     }
 
     void NanSceneTree::on_theme_revision_changed(const theme::ThemeManager& manager) {
+        mark_paint_dirty();
         if (root_) {
             root_->_propagate_theme_changed(manager);
         }
@@ -498,7 +540,13 @@ namespace nandina::scene
     }
 
     auto NanSceneTree::advance_animations(const float dt) -> void {
+        const bool had_active = animation_host_->active_count() > 0;
         animation_host_->advance(dt);
+        // 动画在本帧刚结束时再补一帧 process，供 Dialog/Sheet/Popover 等在下一帧完成
+        // closing -> closed 卸载与焦点恢复。
+        if (had_active && animation_host_->active_count() == 0) {
+            request_next_frame();
+        }
     }
 
     namespace
@@ -644,6 +692,9 @@ namespace nandina::scene
     }
 
     auto NanSceneTree::render(render::DrawContext& ctx) -> void {
+        // 绘制前先清除脏标记：若节点在 on_draw() 内触发同步资源加载并再次标脏，
+        // 新的 paint_dirty_ 得以保留并在下一帧生效。
+        paint_dirty_ = false;
         auto phase = enter_phase(FramePhase::paint);
         if (root_) {
             root_->_propagate_draw(ctx);

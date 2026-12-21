@@ -26,6 +26,14 @@ namespace nandina::widget
             return;
         }
         members_.push_back(radio);
+        if (radio->checked()) {
+            if (selected_ == nullptr) {
+                selected_ = radio;
+            }
+            else if (selected_ != radio) {
+                radio->apply_checked(false);
+            }
+        }
         sync_collection();
         sync_focus();
     }
@@ -52,10 +60,28 @@ namespace nandina::widget
         auto* previous = selected_;
         selected_ = radio;
         if (previous != nullptr) {
-            previous->set_checked(false);
+            previous->apply_checked(false);
         }
-        radio->set_checked(true);
+        radio->apply_checked(true);
         selection_changed_.emit(selected_index());
+    }
+
+    void RadioGroup::sync_checked(RadioButton* radio, const bool checked) {
+        if (radio == nullptr || index_of(radio) < 0) {
+            return;
+        }
+        if (checked) {
+            if (selected_ != nullptr && selected_ != radio) {
+                selected_->apply_checked(false);
+            }
+            selected_ = radio;
+            radio->apply_checked(true);
+            return;
+        }
+        radio->apply_checked(false);
+        if (selected_ == radio) {
+            selected_ = nullptr;
+        }
     }
 
     auto RadioGroup::selected() const -> RadioButton* {

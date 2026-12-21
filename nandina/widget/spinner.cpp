@@ -97,7 +97,7 @@ namespace nandina::widget
 
     void Spinner::on_process(const float dt) {
         // Disabled 或减弱动效时不推进，也不请求重绘：指示环冻结在当前角度。
-        if (disabled_ || reduced_motion_) {
+        if (disabled_ || reduced_motion_ || (is_inside_tree() && !is_visible_in_tree())) {
             return;
         }
         const float speed = resolved_style().metrics.rotation_speed;
@@ -106,6 +106,7 @@ namespace nandina::widget
         }
         // 持续请求下一帧，动画才会继续。
         mark_dirty(scene::DirtyFlags::paint);
+        request_next_frame();
     }
 
     void Spinner::on_draw(render::DrawContext& context) {

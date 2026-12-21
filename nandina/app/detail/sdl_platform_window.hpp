@@ -25,6 +25,7 @@
     #include <SDL3/SDL.h>
 
     #include <array>
+    #include <atomic>
     #include <cstddef>
     #include <cstdint>
     #include <memory>
@@ -100,6 +101,9 @@ namespace nandina::app::detail
 
         // ---- 输入 ----
         void poll_input(FrameInput& out) override;
+        void wait_events(int timeout_ms) override;
+        void wake_event_loop() override;
+        [[nodiscard]] auto consume_redraw_request() -> bool override;
 
         // ---- 呈现 ----
         void prepare_frame(const foundation::NanColor& clear_color) override;
@@ -209,6 +213,8 @@ namespace nandina::app::detail
         std::unique_ptr<SdlSystemPreferencesSource> system_preferences_;
         bool pace_frames_ = false;
         std::uint64_t last_present_ns_ = 0;
+        bool redraw_requested_ = true;
+        std::atomic<Uint32> wake_event_type_ {0U};
     };
 
 } // namespace nandina::app::detail

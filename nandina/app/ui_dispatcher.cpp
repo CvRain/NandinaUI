@@ -17,6 +17,7 @@ namespace nandina::app
     struct UiDispatcher::State {
         mutable std::mutex mutex;
         std::deque<std::move_only_function<void()>> tasks;
+        std::function<void()> wake_callback;
         bool accepting = true;
     };
 
@@ -32,11 +33,18 @@ namespace nandina::app
         if (!task) {
             throw std::invalid_argument("UiDispatcher::post: task is empty");
         }
-        std::scoped_lock lock(state_->mutex);
-        if (!state_->accepting) {
-            return false;
+        std::function<void()> wake;
+        {
+            std::scoped_lock lock(state_->mutex);
+            if (!state_->accepting) {
+                return false;
+            }
+            state_->tasks.push_back(std::move(task));
+            wake = state_->wake_callback;
         }
-        state_->tasks.push_back(std::move(task));
+        if (wake) {
+            wake();
+        }
         return true;
     }
 
@@ -60,6 +68,12 @@ namespace nandina::app
         std::scoped_lock lock(state_->mutex);
         state_->accepting = false;
         state_->tasks.clear();
+        state_->wake_callback = {};
+    }
+
+    void UiDispatcher::set_wake_callback(std::function<void()> callback) {
+        std::scoped_lock lock(state_->mutex);
+        state_->wake_callback = std::move(callback);
     }
 
     auto UiDispatcher::is_ui_thread() const noexcept -> bool {

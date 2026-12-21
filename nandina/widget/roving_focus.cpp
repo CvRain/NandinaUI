@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace nandina::widget
 {
@@ -92,6 +93,14 @@ namespace nandina::widget
         if (typeahead_elapsed_ > typeahead_timeout_) {
             reset_typeahead();
         }
+    }
+
+    auto RovingFocus::remaining_typeahead_ms() const noexcept -> std::optional<int> {
+        if (buffer_.empty()) {
+            return std::nullopt;
+        }
+        const float remaining = std::max(0.0F, typeahead_timeout_ - typeahead_elapsed_);
+        return std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)));
     }
 
     auto RovingFocus::next_focusable(const int from, const int direction) const -> int {

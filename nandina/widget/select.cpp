@@ -1093,6 +1093,9 @@ namespace nandina::widget
     void Select::on_process(const float dt) {
         // typeahead 缓冲按时间衰减。
         focus_.advance_time(dt);
+        if (const auto ms = focus_.remaining_typeahead_ms()) {
+            request_wakeup_after_ms(*ms);
+        }
         if (open_) {
             sync_portal();
         }

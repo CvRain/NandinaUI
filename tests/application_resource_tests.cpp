@@ -308,6 +308,70 @@ TEST_CASE(
     std::filesystem::remove_all(root, error);
 }
 
+TEST_CASE(
+    "NanApplication resolves relative resource-location.json package_root and falls back when stale",
+    "[app][resource][d2]"
+) {
+    SECTION("relative package_root '.' resolves beside resource-location.json") {
+        const auto root = std::filesystem::temp_directory_path()
+            / ("nandina-rel-meta-" + resource::ResourceId::random().to_string());
+        std::filesystem::create_directories(root / "resources");
+        create_package_database(root / "resources" / "resources.db");
+        {
+            std::ofstream metadata(root / "resources" / "resource-location.json");
+            metadata << "{\"format\":1,\"package_id\":\"org.nandina.rel\","
+                        "\"package_root\":\".\",\"database\":\"resources.db\"}\n";
+        }
+
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .application_id = "org.nandina.rel",
+                .executable_path = root / "application",
+                .environment = {{"HOME", nonexistent_home().string()}},
+                .resource_package = "resources.db",
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
+            }
+        );
+
+        const auto hello = application.resources().require(resource::ResourceKey("assets/hello"));
+        REQUIRE(hello.has_value());
+        REQUIRE(hello->resource->size() == 5);
+
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+
+    SECTION("stale absolute package_root falls back to local sibling resources.db") {
+        const auto root = std::filesystem::temp_directory_path()
+            / ("nandina-stale-meta-" + resource::ResourceId::random().to_string());
+        std::filesystem::create_directories(root / "resources");
+        create_package_database(root / "resources" / "resources.db");
+        {
+            std::ofstream metadata(root / "resources" / "resource-location.json");
+            metadata << "{\"format\":1,\"package_id\":\"org.nandina.stale\","
+                        "\"package_root\":\"/nonexistent/build-machine/resources\","
+                        "\"database\":\"resources.db\"}\n";
+        }
+
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .application_id = "org.nandina.stale",
+                .executable_path = root / "application",
+                .environment = {{"HOME", nonexistent_home().string()}},
+                .resource_package = "resources.db",
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
+            }
+        );
+
+        const auto hello = application.resources().require(resource::ResourceKey("assets/hello"));
+        REQUIRE(hello.has_value());
+        REQUIRE(hello->resource->size() == 5);
+
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+}
+
 TEST_CASE("automatic package roots retain descending mount priority", "[app][resource][d2]") {
     const auto root = std::filesystem::temp_directory_path()
         / ("nandina-app-priority-" + resource::ResourceId::random().to_string());

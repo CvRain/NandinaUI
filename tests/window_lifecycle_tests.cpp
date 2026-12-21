@@ -100,6 +100,7 @@ TEST_CASE("request_close from on_frame shuts the window down cleanly", "[app][wi
                 .width = 320,
                 .height = 240,
                 .backend = app::WindowBackend::sdl3,
+                .frame_mode = app::FrameMode::continuous,
             },
             3,
         };

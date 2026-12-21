@@ -392,6 +392,9 @@ namespace nandina::widget
             }
         }
         mark_dirty(scene::DirtyFlags::paint);
+        if (ripple_active()) {
+            request_next_frame();
+        }
     }
 
     auto Button::semantics_properties() const -> semantics::Properties {

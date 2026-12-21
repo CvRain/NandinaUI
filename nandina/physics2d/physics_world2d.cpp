@@ -1052,6 +1052,9 @@ namespace nandina::physics2d
 
     void PhysicsWorld2D::physics_step(const float dt) {
         (void)step(dt);
+        if (raw_world_id_ != 0 && !bodies_.empty()) {
+            request_next_frame();
+        }
     }
 
     void PhysicsWorld2D::destroy_world() {

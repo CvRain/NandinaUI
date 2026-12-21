@@ -165,7 +165,8 @@ namespace nandina::app
             [[maybe_unused]] int priority = 1000;
             for (const auto& location: platform_paths_->resource_roots()) {
                 // 开发期：优先消费 build-tree 元数据 resource-location.json，挂载其指向的
-                // 构建树包；release/portable staging 无此文件时回落直查 `<root>/resources.db`。
+                // 构建树包；相对 package_root 按元数据所在目录解析；若元数据记录的绝对路径在
+                // 目标机不存在（例如直接打包/拷贝构建目录），自动回落挂载同目录本地包。
                 std::filesystem::path database = location.root / config.resource_package;
                 std::filesystem::path external_root = location.root;
                 const auto metadata_path = location.root / "resource-location.json";
@@ -173,8 +174,39 @@ namespace nandina::app
                 if (std::filesystem::exists(metadata_path, metadata_error) && !metadata_error) {
                     if (const auto metadata = resource::read_build_location_metadata(metadata_path))
                     {
-                        database = metadata->package_root / metadata->database;
-                        external_root = metadata->package_root;
+                        const auto resolved_root = metadata->package_root.is_relative()
+                            ? (location.root / metadata->package_root).lexically_normal()
+                            : metadata->package_root;
+                        const auto metadata_database = resolved_root / metadata->database;
+                        std::error_code candidate_error;
+                        if (std::filesystem::exists(metadata_database, candidate_error)
+                            && !candidate_error)
+                        {
+                            database = metadata_database;
+                            external_root = resolved_root;
+                        }
+                        else {
+                            const auto local_named_database = location.root / metadata->database;
+                            std::error_code local_error;
+                            if (std::filesystem::exists(local_named_database, local_error)
+                                && !local_error)
+                            {
+                                log::get("app.application")
+                                    .warn(
+                                        "NanApplication: build metadata {} points to missing {}; "
+                                        "falling back to local package {}",
+                                        metadata_path.string(),
+                                        metadata_database.string(),
+                                        local_named_database.string()
+                                    );
+                                database = local_named_database;
+                                external_root = location.root;
+                            }
+                            else {
+                                database = metadata_database;
+                                external_root = resolved_root;
+                            }
+                        }
                     }
                     else {
                         log::get("app.application")
@@ -520,6 +552,7 @@ namespace nandina::app
         dispatcher_.require_ui_thread();
         window.open();
         while (!window.should_close()) {
+            window.wait_if_idle();
             window.tick();
         }
         window.close();

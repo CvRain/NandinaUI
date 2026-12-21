@@ -278,3 +278,13 @@ python tools\release_check.py --ci --build-dir buildDir
   - 环境变量覆盖（`NANDINA_FONT_FAMILY="Segoe UI"` + `NANDINA_MONO_FONT_FAMILY="Consolas"`）：`[policy][windows]` 通过，日志输出 `ui='Segoe UI' (5 faces, 2 fallbacks, cjk=true, source=env) mono='Consolas'`；
   - 仓库移除未使用的 `subprojects/caskaydia-cove` Git 子模块与 `.gitmodules` 后构建与运行无异常；全量 `unit` 套件中除 `window-lifecycle`（SSH Session 0 预期 SKIP）与 `foundation`（该机器 `%TEMP%` 日志文件权限拒绝，非字体改动引起）外其余 114 项全部通过。
 - **桌面目检**：`buildDir\showcase\nandina_showcase.exe` 已编译就绪，可在真实桌面打开确认默认 `Microsoft YaHei UI` 的字体渲染效果。
+
+## 14. RadioGroup 互斥、资源可重定位与默认按需重绘 / 低功耗 GPU 实机验收（2026-12-21）
+
+- **编译与头文件门禁**：
+  - 原生 MSVC（VS 2026 / `cl.exe 19.52` `/std:c++latest /W3 /WX`）：全部 20 个核心修改翻译单元（`radio_group`/`radio_button`/`ui_dispatcher`/`nan_window`/`nan_application`/`sdl_platform_window`/`scene_tree`/`node`/`node2d`/`texture_cache` 及全部定时/动效组件）**0 警告 0 错误**通过。
+  - MSYS2 UCRT64（Clang 23.1.3）：全量 312 目标编译通过，`header-surface`（229 头文件）通过（69.14 s）。
+- **测试套件与资源可重定位**：
+  - Windows 全量 `unit` 套件：**115 OK / 0 FAIL / 1 SKIP**（唯一 SKIP 为 SSH Session 0 预期的 `window-lifecycle`）；含新增 `[radio][group][checked]`、`[app][resource][d2]`（相对 `"."` 与失效绝对路径回落）与 `[app][window][idle]`（`on_demand`/`continuous`/`GpuPowerPreference`）。
+  - 集成测试：`nanres-build-workflow`、`portable-stage` 均通过；确认 `buildDir\showcase\resources\resource-location.json` 输出 `"package_root": "."`（无构建机绝对路径）。
+- **桌面目检（已通过 2026-12-21）**：维护者在 Windows 真实桌面实测最新 `buildDir\showcase\nandina_showcase.exe`，确认静置 CPU 常驻 0%、风扇稳定静音，单选组首次点击切换无双选，且直接复制 `buildDir\showcase\` 到无关目录后图片加载正常。

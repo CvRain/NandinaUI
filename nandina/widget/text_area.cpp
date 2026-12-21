@@ -307,6 +307,9 @@ namespace nandina::widget
         if (edit_.advance_caret_blink(dt)) {
             mark_paint_dirty();
         }
+        if (const auto ms = edit_.ms_until_next_caret_blink()) {
+            request_wakeup_after_ms(*ms);
+        }
     }
 
     auto TextArea::text_input_caret_rect() -> foundation::NanRect {

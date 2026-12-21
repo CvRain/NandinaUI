@@ -612,6 +612,10 @@ namespace nandina::widget
                 focus_.advance_time(dt);
             }
 
+            [[nodiscard]] auto remaining_typeahead_ms() const noexcept -> std::optional<int> {
+                return focus_.remaining_typeahead_ms();
+            }
+
             [[nodiscard]] auto active_index() const -> int {
                 return focus_.active_index();
             }
@@ -1339,6 +1343,9 @@ namespace nandina::widget
         // Surface 挂在浮层里，但它的 typeahead 时钟统一由本组件推进（同 Select 的做法），
         // 这样即使浮层尚未挂载也能一致地衰减缓冲。
         surface_->advance_time(dt);
+        if (const auto ms = surface_->remaining_typeahead_ms()) {
+            request_wakeup_after_ms(*ms);
+        }
         if (!pending_hover_id_.empty()) {
             if (!is_open() || submenu_ == nullptr || !submenu_->is_open()) {
                 clear_submenu_safe_state();
@@ -1347,6 +1354,13 @@ namespace nandina::widget
                 pending_hover_elapsed_ += std::max(0.0F, dt);
                 if (pending_hover_elapsed_ >= kSubmenuSafeGraceSeconds) {
                     commit_pending_submenu_hover();
+                }
+                else {
+                    const float remaining =
+                        std::max(0.0F, kSubmenuSafeGraceSeconds - pending_hover_elapsed_);
+                    request_wakeup_after_ms(
+                        std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                    );
                 }
             }
         }

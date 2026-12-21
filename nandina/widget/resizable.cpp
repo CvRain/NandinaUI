@@ -104,6 +104,13 @@ namespace nandina::widget
                 if (last_click_elapsed_ > kDoubleClickInterval) {
                     has_last_click_ = false;
                 }
+                else {
+                    const float remaining =
+                        std::max(0.0F, kDoubleClickInterval - last_click_elapsed_);
+                    request_wakeup_after_ms(
+                        std::max(1, static_cast<int>(std::ceil(remaining * 1000.0F)))
+                    );
+                }
             }
             scene::NanControl::on_process(dt);
         }

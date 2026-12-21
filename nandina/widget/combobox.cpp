@@ -1136,6 +1136,9 @@ namespace nandina::widget
         // 抢走焦点，所以恢复动作也要跟着重试。
         if (focus_restore_pending_) {
             focus_restore_pending_ = !restore_field_focus();
+            if (focus_restore_pending_) {
+                request_next_frame();
+            }
             return;
         }
         if (auto* tree = get_tree(); tree != nullptr && surface_->parent() != nullptr) {

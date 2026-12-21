@@ -72,6 +72,7 @@ namespace nandina::widget
         friend class RadioButton;
 
         [[nodiscard]] auto index_of(const RadioButton* radio) const -> int;
+        void sync_checked(RadioButton* radio, bool checked);
         void on_member_focus_leave(const RadioButton* leaving);
         void sync_focus();
         void sync_collection();

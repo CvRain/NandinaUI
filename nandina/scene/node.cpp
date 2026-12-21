@@ -168,6 +168,7 @@ namespace nandina::scene
         if (auto* control = as_control(); control != nullptr) {
             control->mark_layout_dirty();
         }
+        mark_paint_dirty();
         mark_semantics_dirty();
 
         return *raw;
@@ -275,6 +276,7 @@ namespace nandina::scene
         if (auto* control = as_control(); control != nullptr) {
             control->mark_layout_dirty();
         }
+        mark_paint_dirty();
         mark_semantics_dirty();
         return true;
     }
@@ -312,6 +314,7 @@ namespace nandina::scene
                 if (auto* control = as_control(); control != nullptr) {
                     control->mark_layout_dirty();
                 }
+                mark_paint_dirty();
                 mark_semantics_dirty();
                 return result;
             }
@@ -420,11 +423,26 @@ namespace nandina::scene
     }
 
     void NanNode::mark_paint_dirty() {
+        if (tree_ != nullptr) {
+            tree_->mark_paint_dirty();
+        }
         for (auto* node = this; node != nullptr; node = node->parent()) {
             if (auto* control = node->as_control(); control != nullptr) {
                 control->mark_dirty(DirtyFlags::paint);
                 return;
             }
+        }
+    }
+
+    void NanNode::request_next_frame() noexcept {
+        if (tree_ != nullptr) {
+            tree_->request_next_frame();
+        }
+    }
+
+    void NanNode::request_wakeup_after_ms(const int delay_ms) noexcept {
+        if (tree_ != nullptr) {
+            tree_->request_wakeup_after_ms(delay_ms);
         }
     }
 

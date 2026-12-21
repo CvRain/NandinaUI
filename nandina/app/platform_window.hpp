@@ -94,6 +94,18 @@ namespace nandina::app
         /// 坐标统一为逻辑窗口坐标（与 `screen_size` 同一空间），物理/原生坐标由平台层折算。
         virtual void poll_input(FrameInput& out) = 0;
 
+        /// 阻塞等待平台事件或跨线程唤醒（`timeout_ms < 0` 无限等待，`0` 立即返回）。
+        /// 不消费事件队列，后续 `poll_input()` 仍按原序读取全部事件。默认空操作。
+        virtual void wait_events(int /*timeout_ms*/) {}
+
+        /// 从任意线程唤醒阻塞在 `wait_events()` 的主循环（线程安全）。默认空操作。
+        virtual void wake_event_loop() {}
+
+        /// 消费平台侧显式重绘请求（如窗口 Expose / 恢复 / 尺寸或缩放变化）。默认 false。
+        [[nodiscard]] virtual auto consume_redraw_request() -> bool {
+            return false;
+        }
+
         // ---- 呈现 ----
         /// 在设备 `begin_frame()` 之前准备本帧目标表面（例如将离屏目标纹理对齐到最新
         /// `drawable_size` 并记录清屏色），避免缩放帧把新布局画进旧尺寸缓冲。

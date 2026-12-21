@@ -274,7 +274,8 @@ namespace nandina::text::detail
                 return std::nullopt;
             }
             std::wstring value(static_cast<std::size_t>(needed), L'\0');
-            const DWORD written = ::GetEnvironmentVariableW(wide_name.c_str(), value.data(), needed);
+            const DWORD written =
+                ::GetEnvironmentVariableW(wide_name.c_str(), value.data(), needed);
             if (written == 0 || written >= needed) {
                 return std::nullopt;
             }

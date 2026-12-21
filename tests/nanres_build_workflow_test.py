@@ -40,6 +40,7 @@ def main() -> int:
         build(helper, nanres, policy, output)
         metadata = json.loads((output / "resource-location.json").read_text(encoding="utf-8"))
         assert metadata["package_id"] == "org.nandina.workflow"
+        assert metadata["package_root"] == "."
         assert metadata["database"] == "resources.db"
         assert not (root / "resources.lock.toml").exists()
         lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))

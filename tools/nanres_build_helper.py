@@ -83,7 +83,7 @@ def main() -> int:
     metadata = {
         "format": 1,
         "package_id": None,
-        "package_root": str(output),
+        "package_root": ".",
         "database": "resources.db",
     }
     with policy.open("rb") as stream:

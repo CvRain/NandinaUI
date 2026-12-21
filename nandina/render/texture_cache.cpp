@@ -642,6 +642,10 @@ namespace nandina::render
         drain_pending();
     }
 
+    auto TextureCache::has_pending_uploads() const noexcept -> bool {
+        return !ready_uploads_.empty();
+    }
+
     void TextureCache::drain_uploads() {
         const auto budget = async_.max_uploads_per_frame;
         while (!ready_uploads_.empty() && (budget == 0 || uploads_this_frame_ < budget)) {

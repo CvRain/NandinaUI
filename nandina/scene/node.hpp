@@ -245,9 +245,19 @@ namespace nandina::scene
         void mark_semantics_dirty();
 
         /// Paint-only invalidation: marks the nearest `NanControl` ancestor (or this
-        /// node itself when it is a Control) paint-dirty. Node-local visual changes
-        /// such as opacity use this instead of touching layout/semantics.
+        /// node itself when it is a Control) paint-dirty and flags the owning scene tree
+        /// for redraw. Node-local visual changes such as opacity use this instead of
+        /// touching layout/semantics.
         void mark_paint_dirty();
+
+        /// Requests an immediate next frame in `FrameMode::on_demand` (used by active
+        /// continuous animations, spinners, or physics simulations).
+        void request_next_frame() noexcept;
+
+        /// Requests a timed wakeup after at most `delay_ms` milliseconds in
+        /// `FrameMode::on_demand` (used by sparse timers such as caret blink, tooltip
+        /// delay, or typeahead expiry). `delay_ms <= 0` requests an immediate next frame.
+        void request_wakeup_after_ms(int delay_ms) noexcept;
 
         // ---- lifecycle (override in subclasses) ----
 

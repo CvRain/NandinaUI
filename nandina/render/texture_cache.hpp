@@ -129,6 +129,8 @@ namespace nandina::render
 
         /// 帧起点：重置本帧上传计数并补做上一帧排队的上传（C5.6）。
         void begin_frame();
+        /// 是否仍有已解码待下一帧预算上传的纹理（供按需帧调度判断是否继续出帧）。
+        [[nodiscard]] auto has_pending_uploads() const noexcept -> bool;
 
         void clear();
         /// 定向失效一个解析作用域在本缓存中的索引与保留关联；不销毁调用方仍持有的纹理。

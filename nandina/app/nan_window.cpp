@@ -315,6 +315,14 @@ namespace nandina::app
         // 就已按系统设置排版。应用在窗口打开前注入的来源优先，平台来源不会覆盖它。
         app_.attach_system_preferences(platform_->system_preferences_source());
         (void)app_.sync_system_preferences();
+        app_.dispatcher().set_wake_callback([platform = platform_.get()] {
+            platform->wake_event_loop();
+        });
+        force_next_render_ = true;
+        woke_from_idle_ = false;
+        woke_had_timers_ = false;
+        last_rendered_drawable_size_ = foundation::NanSize::zero();
+        last_rendered_clear_color_.reset();
 
         device_ = platform_->make_render_device();
         if (device_ != nullptr && device_wrapper_) {
@@ -322,6 +330,7 @@ namespace nandina::app
             device_ = device_wrapper_(std::move(device_));
         }
         if (device_ == nullptr) {
+            app_.dispatcher().set_wake_callback({});
             tree_.clear_clipboard();
             clipboard_.reset();
             tree_.set_text_input_service(nullptr);
@@ -556,6 +565,38 @@ namespace nandina::app
         viewport_mapping_ = make_viewport_mapping(screen_size, *config_.viewport);
     }
 
+    auto NanWindow::is_idle() const noexcept -> bool {
+        if (!opened_ || close_pending_ || config_.frame_mode == FrameMode::continuous) {
+            return false;
+        }
+        if (force_next_render_ || tree_.needs_paint() || tree_.needs_continuous_frame()) {
+            return false;
+        }
+        if (app_.dispatcher().pending_count() > 0) {
+            return false;
+        }
+        if (texture_cache_ && texture_cache_->has_pending_uploads()) {
+            return false;
+        }
+        return true;
+    }
+
+    void NanWindow::wait_if_idle() {
+        if (!is_idle()) {
+            return;
+        }
+        std::optional<int> timeout_ms = tree_.next_wakeup_ms();
+        const bool has_timers = timeout_ms.has_value();
+        if (app_.system_preferences_source() != nullptr) {
+            constexpr int kSystemPrefsPollMs = 500;
+            timeout_ms =
+                timeout_ms ? std::min(*timeout_ms, kSystemPrefsPollMs) : kSystemPrefsPollMs;
+        }
+        platform_->wait_events(timeout_ms.value_or(-1));
+        woke_from_idle_ = true;
+        woke_had_timers_ = has_timers;
+    }
+
     void NanWindow::tick() {
         // 关窗之后不再推进任何阶段：close() 会销毁设备与平台窗口，继续 tick 会读到 0×0
         // 尺寸并访问已释放的资源。宿主的主循环通常靠 should_close() 停下，但这一层也要
@@ -563,7 +604,11 @@ namespace nandina::app
         if (!opened_) {
             return;
         }
-        const float dt = platform_->frame_time();
+        const float raw_dt = platform_->frame_time();
+        const bool woke_from_idle = std::exchange(woke_from_idle_, false);
+        const bool woke_had_timers = std::exchange(woke_had_timers_, false);
+        tree_.begin_frame_schedule();
+
         auto deferred_effects = app_.graph().defer_effects();
         if (texture_cache_) {
             texture_cache_->begin_frame();
@@ -571,6 +616,16 @@ namespace nandina::app
 
         // OS 偏好变化在输入/布局之前落地：来源自己节流，未变化时不会产生 theme revision。
         (void)app_.poll_system_preferences();
+
+        // 从按需定时休眠醒来时，先按真实休眠时长推进稀疏定时器（光标闪烁 / Tooltip 延迟 /
+        // HoverCard / typeahead），再派发本帧新输入；这样本帧输入新启动的涟漪/过渡动画使用
+        // 受控 frame_dt，不会把几秒的休眠时间直接吃掉。
+        if (woke_from_idle && woke_had_timers) {
+            auto phase = tree_.enter_phase(scene::FramePhase::process);
+            tree_.process(raw_dt);
+        }
+        const float frame_dt =
+            woke_from_idle ? (woke_had_timers ? 0.0F : std::min(raw_dt, 1.0F / 60.0F)) : raw_dt;
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::input);
@@ -584,8 +639,8 @@ namespace nandina::app
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::process);
-            tree_.process(dt);
-            on_frame(dt);
+            tree_.process(frame_dt);
+            on_frame(frame_dt);
         }
 
         {
@@ -596,7 +651,7 @@ namespace nandina::app
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::physics);
-            tree_.physics_step(dt);
+            tree_.physics_step(frame_dt);
         }
 
         {
@@ -606,7 +661,7 @@ namespace nandina::app
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::animation);
-            tree_.advance_animations(dt);
+            tree_.advance_animations(frame_dt);
         }
 
         // 在输入轮询（SDL_PollEvent）与本帧逻辑之后重新采样窗口/帧缓冲尺寸：
@@ -642,22 +697,34 @@ namespace nandina::app
 
         // 清屏背景：显式配置优先，否则跟随当前外观的调色板背景（light/dark 实时切换）。
         const auto clear_color = config_.background.value_or(theme().palette.background);
-        platform_->prepare_frame(clear_color);
-        device_->begin_frame();
-        device_->clear(clear_color);
-        {
-            render::DrawContext ctx {
-                *device_,
-                viewport_mapping_ ? viewport_mapping_->transform() : foundation::NanTransform2D {},
-                {
-                    .logical_to_screen = viewport_mapping_ ? viewport_mapping_->scale : 1.0F,
-                    .screen_to_physical = metrics.screen_to_physical,
-                }
-            };
-            tree_.render(ctx);
+        const bool platform_redraw = platform_->consume_redraw_request();
+        const bool geometry_changed = !(drawable_size == last_rendered_drawable_size_);
+        const bool background_changed = !last_rendered_clear_color_.has_value()
+            || !(*last_rendered_clear_color_ == clear_color);
+        const bool should_render = config_.frame_mode == FrameMode::continuous || force_next_render_
+            || platform_redraw || geometry_changed || background_changed || tree_.needs_paint();
+        if (should_render) {
+            platform_->prepare_frame(clear_color);
+            device_->begin_frame();
+            device_->clear(clear_color);
+            {
+                render::DrawContext ctx {
+                    *device_,
+                    viewport_mapping_ ? viewport_mapping_->transform()
+                                      : foundation::NanTransform2D {},
+                    {
+                        .logical_to_screen = viewport_mapping_ ? viewport_mapping_->scale : 1.0F,
+                        .screen_to_physical = metrics.screen_to_physical,
+                    }
+                };
+                tree_.render(ctx);
+            }
+            device_->end_frame();
+            platform_->present();
+            force_next_render_ = false;
+            last_rendered_drawable_size_ = drawable_size;
+            last_rendered_clear_color_ = clear_color;
         }
-        device_->end_frame();
-        platform_->present();
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::dispose);
@@ -708,10 +775,16 @@ namespace nandina::app
         tree_.clear_clipboard();
         clipboard_.reset();
         tree_.set_text_input_service(nullptr);
+        app_.dispatcher().set_wake_callback({});
         detach_platform_preferences(app_, platform_.get());
         platform_->destroy();
         opened_ = false;
         close_pending_ = false;
+        force_next_render_ = true;
+        woke_from_idle_ = false;
+        woke_had_timers_ = false;
+        last_rendered_drawable_size_ = foundation::NanSize::zero();
+        last_rendered_clear_color_.reset();
         log::get("app.window").info("NanWindow: closed");
     }
 
