@@ -49,7 +49,7 @@ int main() {
 
 `ui.make<widget::Button>("Click me")` 创建 Button 及其声明式构建器；`.on_click(...)` 为控件安装行为；外层 `.build()` 最终返回根视图。传给 `.child()` 的按钮构建器会由框架自动物化，因此这里不需要额外调用一次 `.build()`。
 
-## 2. 按钮的`click`事件
+## 2. 按钮的 `click` 事件
 `on_click` 沿用桌面与 Web UI 中熟悉的名称，但它表达的是按钮的主要语义行为：`激活`。
 
 以下输入都可以激活 Button：
@@ -58,9 +58,7 @@ int main() {
 - 键盘 Enter 或 Space；
 - 语义树发出的无障碍 activate 操作。
 
-因此，回调中应该放置“保存”“确认”“打开”等业务动作，而不是依赖鼠标坐标的逻辑。需要读取指针位置、识别双击或拖拽
-等一些复杂或自定义事件时应使用 `PointerArea` 或 `GestureArea`，
-而不是基于Button在组件上堆叠更多的动作，或者削弱 Button 的跨输入设备语义。
+因此，回调中应该放置“保存”“确认”“打开”等业务动作，而不是依赖鼠标坐标的逻辑。需要读取指针位置、识别双击或拖拽等复杂或自定义事件时，应使用 `PointerArea` 或 `GestureArea`，而不是在 Button 上堆叠更多动作，或者削弱 Button 的跨输入设备语义。
 
 ## 3. 一次点击的生命周期
 
@@ -72,10 +70,10 @@ auto button = ui.make<widget::Button>("Hold me")
     .on_release([] { log::info("released"); })
     .on_cancel([] { log::info("cancelled"); })
     .on_hover_changed([](bool hovered) {
-      log::info(hovered ? "pointer entered" : "pointer left");
+      log::info("{}", hovered ? "pointer entered" : "pointer left");
     })
     .on_focus_changed([](bool focused) {
-      log::info(focused ? "focused" : "unfocused");
+      log::info("{}", focused ? "focused" : "unfocused");
     });
 ```
 
@@ -98,6 +96,20 @@ auto remove = ui.make<widget::Button>("Remove")
 ```
 
 ![3_button_interaction_2](images/3_button_interaction_2.png)
+
+在默认主题中，`outlined` 会保持中性的边框与文字颜色，适合作为次要或温和的轮廓按钮；如果希望把 `danger` 这类语义色直观地突出出来（例如确认删除的主操作），可以把 `treatment` 切换为 `filled` 或 `tonal`：
+
+```cpp
+auto remove = ui.make<widget::Button>("Remove")
+    .tone(theme::ButtonTone::danger)
+    .treatment(theme::ButtonTreatment::filled)
+    .configure([](widget::Button& button) {
+      button.set_button_size(theme::ButtonSize::small);
+    })
+    .on_click([] { log::info("remove requested"); });
+```
+
+![3_button_interaction_3](images/3_button_interaction_3.png)
 
 - `ButtonTone` 表达操作的色彩语义，包括 `primary`、`secondary`、`neutral` 和 `danger`。
 - `ButtonTreatment` 表达视觉强调方式，包括 `filled`、`tonal`、`outlined`、`ghost` 和 `link`。
@@ -150,16 +162,61 @@ return ui.make<widget::GestureArea>()
 
 Button 默认只承担一个按钮应该具备的语义；额外的指针与手势能力通过组合获得。这样既保持基础组件简单，也避免高级交互受组件类型限制。完整模型见 [PointerArea 与 GestureArea](../components/pointer_and_gesture_areas.md)。
 
+## 8. 完整代码
+
+本节完整的代码示例如下：
+
+```cpp
+#include <nandina/app/nan_application.hpp>
+#include <nandina/foundation/nan_logger.hpp>
+#include <nandina/widget/controls.hpp>
+
+using namespace nandina;
+
+int main() {
+  return app::run(
+      app::RunConfig{
+          .id = "com.nandina.getting_started",
+          .window = app::WindowConfig{
+              .title = "Button interaction",
+              .width = 640,
+              .height = 480,
+          },
+      },
+      [](const widget::BuildContext& ui) {
+        return ui.center()
+            .child(
+                ui.make<widget::Button>("Click me")
+                    .tone(theme::ButtonTone::primary)
+                    .treatment(theme::ButtonTreatment::outlined)
+                    .configure([](widget::Button& button) {
+                      button.set_button_size(theme::ButtonSize::small);
+                    })
+                    .on_click([] { log::info("button clicked"); })
+                    .on_press([] { log::info("pressed"); })
+                    .on_release([] { log::info("released"); })
+                    .on_cancel([] { log::info("cancelled"); })
+                    .on_hover_changed([](bool hovered) {
+                      log::info("{}", hovered ? "pointer entered" : "pointer left");
+                    })
+                    .on_focus_changed([](bool focused) {
+                      log::info("{}", focused ? "focused" : "unfocused");
+                    }))
+            .build();
+      });
+}
+```
+
 ## 最后
 
 现在窗口已经能够响应真实操作。Button 将视觉状态、焦点、键盘与无障碍激活统一成一个简洁的应用接口，而构建器负责将配置和回调放在控件声明附近。
 
-下一章会在窗口中加入多个控件，并使用布局系统组织它们。第五章再把日志替换为响应式状态，让按钮真正改变界面内容。
+截至目前，我们一直使用最轻量的 `app::run(...)` 入口，把整个界面直接写进一个根视图回调里。随着页面和窗口逻辑变多，这种写法很快会显得拥挤。下一章将介绍如何构建一个更完整的窗口，理清 `app::run`、`NanApplication::run_page()` 与 `NanApplication::run()` 三种启动方式的区别，以及如何继承 `app::NanWindow` 组织窗口初始化；在此基础上，后续章节再继续展开布局系统与响应式状态。
 
 ## 本章涉及的核心 API
 
 - `widget::Button` 与底层 `primitives::Pressable`。
-- `NodeBuilder::on_click()`、`on_press()`、`on_release()` 和 `on_cancel()`。
+- `NodeBuilder::on_click()`、`on_press()`、`on_release()`、`on_cancel()`、`on_hover_changed()` 和 `on_focus_changed()`。
 - `ButtonTone`、`ButtonTreatment` 与 `ButtonSize`。
-- `NodeBuilder::configure()` 和 `build()`。
+- `NodeBuilder::configure()`、`child()` 和 `build()`。
 - `PointerArea`、`GestureArea` 与语义控件的职责边界。

@@ -10,7 +10,7 @@
 - 使用构造期子项简写（如 `ui.column(title, body)`、`ui.expanded(child)`）或分步 `.child()` / `.children()` 建立清晰的父子结构。
 - 配置间距、主轴方向与交叉轴对齐。
 - 理解内容尺寸、填充尺寸、百分比尺寸以及最小/最大约束，区分 `fill`（占满父容器该轴 100% 约束上限）与 `Expanded`（在 `Row`/`Column` 主轴上分摊剩余空间）。
-- 知道何时使用 `Expanded`、`FlexItem`、`Wrap`、`Grid`、`Stack` 或 `ScrollView`。
+- 知道何时使用 `Expanded`、`FlexItem`、`Wrap`、`Grid`、`Stack`、`ScrollView`，以及初步认识 `AnchorCanvas`（锚定画布）的适用场景。
 
 ## 建议覆盖的知识点
 
@@ -19,5 +19,6 @@
 - `gap`、`LayoutAlignment`、padding 和嵌套容器。
 - `.width()`、`.height()`、`fill`、`content`、`percent` 等尺寸表达。
 - 控件树可读性：优先表达结构，再处理局部视觉配置。
+- 点到为止介绍 `Stack`、`Grid` 与 `AnchorCanvas`（`ui.anchor_canvas()`）的分工：常规顺序排列用 `Row`/`Column`，相对画布边缘或兄弟控件的几何贴靠可用 `AnchorCanvas`（深度规则留给专题指南）。
 
-> 建议以“标题 + 说明 + 操作区”为本章最终界面，并用窗口缩放检查布局是否仍然合理。
+> 建议以“标题 + 说明 + 操作区”为本章最终界面，并用窗口缩放检查布局是否仍然合理；文末可附一个 10 行左右的 `AnchorCanvas` 小示例帮助读者建立直觉。

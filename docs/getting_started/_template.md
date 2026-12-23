@@ -2,7 +2,8 @@
 
 > **这是模板，不是文档。** 新增章节时复制本结构，删掉本提示行。
 >
-> 现有章节（`4_layout_system.md` / `5_signal_system.md` / `6_page_and_navigation.md`）已经是这个
+> 现有章节（`5_layout_system.md` / `6_signal_system.md` / `7_page_and_navigation.md` /
+> `8_theme_and_resources.md`）已经是这个
 > 形态：标题 + 导语 + 本章目标 + 建议覆盖的知识点。本模板把那套结构固定下来，并补齐一篇文章
 > 通常需要的其余部分。
 

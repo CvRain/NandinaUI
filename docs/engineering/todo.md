@@ -27,7 +27,7 @@
 ## 二、阶段 3 / 阶段 4：1.0.0 发布前必办项
 
 - [ ] **阶段 3：人类友好文档与外部生态（维护者主导）**
-  - 补全 [docs/getting_started/](../getting_started/README.md) 后 3 章正文（`4_layout_system.md`、`5_signal_system.md`、`6_page_and_navigation.md` 当前仍为提纲）。
+  - 补全 [docs/getting_started/](../getting_started/README.md) 剩余 5 章正文（`4_more_complete_window.md` 撰写中，`5_layout_system.md`、`6_signal_system.md`、`7_page_and_navigation.md`、`8_theme_and_resources.md` 当前仍为提纲）。
   - 手工编写（AI 协作润色）[docs/references/](../references/README.md)（8 篇待写）、[docs/guide/](../guide/README.md)（9 篇待写）与 [docs/components/](../components/coverage.md) 剩余 **37** 篇 `🟡` 提纲的正文（2026-12-14 复核实况为 `9 ✅ + 37 🟡`）。
   - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
   - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
