@@ -1,6 +1,6 @@
 # 数据组件：选择模型与虚拟化依据（P4.2 阶段 5 第一批）
 
-> 状态：**2026-11-03 初稿已实施；2026-11-04 维护者复核完成（7 项修复 + 测试缺口补齐），并统一提交推送于 `5d91e01`。**
+> 状态：**2026-11-03 初稿已实施；2026-11-04 维护者复核完成（7 项修复 + 测试缺口补齐），并统一提交推送于 `6890544`。**
 > **2026-11-14：§9 升级为 v3 定稿；2026-11-15 v3.1 勘误定稿（维护者评审）：数据视图采用非模板
 > 组件 + `IRowModel` 行模型 + `DataTableColumn` 列定义 + `IItemDelegate` + 显式选择模型；
 > v3.1 只修正接口矛盾（命名冲突/事件可见性/ItemBinding/typed 签名/哈希/动态列/`apply` 语义），
@@ -16,8 +16,8 @@
 > `feat(data): add author header delegate and theme refresh (3b②)`）。
 > 批 3b③（DataTable 公共导出、公共哈希与下游消费）已完成并提交（2026-11-18，
 > `feat(data): export experimental DataTable surface (3b③)`）。
-> 批 4（`BuildContext::for_each()` 改 `ForEach` 直接实现）已完成并提交（2026-11-19，`03783cf`）。
-> 批 5（新虚拟化 `ListView` + notebook 迁移 + 旧 `ListView` 退役）已完成并提交（2026-11-19，`e96542f`）。
+> 批 4（`BuildContext::for_each()` 改 `ForEach` 直接实现）已完成并提交（2026-11-19，`68b54df`）。
+> 批 5（新虚拟化 `ListView` + notebook 迁移 + 旧 `ListView` 退役）已完成并提交（2026-11-19，`f280b4f`）。
 > 批 6（`VirtualListView` 退役 + TreeView v1）已完成（2026-11-19，实现 + 验证）。
 > ** §8 静态 Table 与 §3/§4 基础契约不变。**
 > 本文件是阶段 5 数据组件的契约入口：已完成批次见 §1–§8，后续数据视图见 §9（v3.1）。
@@ -160,7 +160,7 @@ class VirtualListView`（原 `nandina/widget/virtual_list_view.hpp`，批 6 已�
   跨度仍滚动、首布局前挂起）、数据替换（同窗口刷新/换键、裁剪选中与活动项）、
   重复键拒绝、绑定源、脱离树构建、Expanded 组合视口、空数据惰性、退出树重入
   绑定不恢复。
-- P4.2a 已于 `5d91e01` 提交；归档验证为主套件 115/115，ASan 0 失败 + 1 预期跳过、no-RTTI 94/94、no-SQLite 89 + 1 跳过、纯工具与发布门禁各 8/8。
+- P4.2a 已于 `6890544` 提交；归档验证为主套件 115/115，ASan 0 失败 + 1 预期跳过、no-RTTI 94/94、no-SQLite 89 + 1 跳过、纯工具与发布门禁各 8/8。
 - 红测证据（修复前失败、修复后通过；均为新测试先行红测）：
   1. 初版继承 ForEach：`Flex::add` 的 loose relayout 把列表撑到内容高并全量物化，
      布局期 `remove_child` 抛 traversal 异常。改为包含窗口区域设计后
@@ -189,11 +189,11 @@ class VirtualListView`（原 `nandina/widget/virtual_list_view.hpp`，批 6 已�
      自然写法 `return item.label;` 把临时字符串转成 view——ASan 在既有 typeahead
      测试抓到 stack-use-after-return（roving_focus starts_with_ci）。回调改为按值
      返回 `std::string` 并快照进列表缓存后，buildDir-asan 下 28 用例全绿。
-- 本批已于 `5d91e01` 统一提交推送；阶段 5 后续组件可接续推进。Windows/真实 IME 等平台验收不属本批。
+- 本批已于 `6890544` 统一提交推送；阶段 5 后续组件可接续推进。Windows/真实 IME 等平台验收不属本批。
 
 ## 7. 后续
 
-- P4.2a 已提交（`5d91e01`）。静态 `Table` 不承担行选择；交互数据视图见 §9（v3.1 定稿）：
+- P4.2a 已提交（`6890544`）。静态 `Table` 不承担行选择；交互数据视图见 §9（v3.1 定稿）：
   非模板 `DataTable` + `IRowModel`/`DataTableColumn`/`IItemDelegate`/`TableSelectionModel`；
   新虚拟化 `ListView` 已于批 5 交付，旧 `ListView` 退役、`ForEach` 保留（见 §9.11）。
 - `VirtualListView` 已于批 6 退役（`virtual_list_view.hpp` 与 `virtual-list` 测试移除）；
@@ -295,8 +295,8 @@ SelectionModel、RovingFocus、虚拟化与排序留给后续交互数据表；�
 > `feat(data): add author header delegate and theme refresh (3b②)`）。
 > 批 3b③（DataTable 公共导出、公共哈希与下游消费）已完成并提交（2026-11-18，
 > `feat(data): export experimental DataTable surface (3b③)`）。
-> 批 4（`BuildContext::for_each()` 改 `ForEach` 直接实现）已完成并提交（2026-11-19，`03783cf`）。
-> 批 5（新虚拟化 `ListView` + notebook 迁移 + 旧 `ListView` 退役）已完成并提交（2026-11-19，`e96542f`）。
+> 批 4（`BuildContext::for_each()` 改 `ForEach` 直接实现）已完成并提交（2026-11-19，`68b54df`）。
+> 批 5（新虚拟化 `ListView` + notebook 迁移 + 旧 `ListView` 退役）已完成并提交（2026-11-19，`f280b4f`）。
 > 批 6（`VirtualListView` 退役 + TreeView v1）已完成（2026-11-19，实现 + 验证）。**
 > 数据视图采用**非模板组件 + 行模型 + 列定义 + delegate + 显式选择模型**；v3.1 只修正接口矛盾，
 > 不改变总体架构。§3/§4/§8 已交付契约不变；旧 `ListView` 只作 `ForEach` 薄包装的状态随 §9.11 回收。
@@ -945,8 +945,8 @@ struct SortRequest {
 | **3b① 输入 + 导航 + 表头语义 ✅ 已完成（2026-11-17，`feat(data): add DataTable grid input and header semantics (3b①)`）** | 指针点击 / ctrl 切换 / shift 矩形选择；键盘方向 / Home / End / PageUp / PageDown 映射 `GridNavigation`，单选跟随 / 多选仅移动 current，shift extent，首个方向键播种；表头独立可聚焦单元（指针/键盘焦点、Enter/Space 排序）；DataTable/表头/列头的 table/row/column_header 语义 | `data-table-3b` 14 用例/98 断言；主套件 136 OK +3 skip、ASan 114 OK +1 skip、no-RTTI 115 OK +1 skip、no-SQLite 111 OK +1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：指针 no-op、shift 退化为 replace、键盘 no-op、表头 Enter no-op、列头语义退化、方向播种边界、表头焦点/child 顺序跨列重排、零宽列误命中均先红后绿 |
 | **3b② 作者 HeaderDelegate + 主题重解析 ✅ 已完成（2026-11-17，`feat(data): add author header delegate and theme refresh (3b②)`）** | 内部 `IHeaderDelegate`/`HeaderBinding`（借用 column+theme；`sort_direction`/`focused`/`theme_revision`）；框架 `HeaderCellHost` 保留 `column_header`/aria-sort 语义；HeaderHost 按 delegate 身份 keyed 化（变化重建、主题只 update、create 失败保留旧视觉）；默认 `TextHeaderDelegate`（Label + 排序三角，作者可替换）；`DataTable::on_theme_changed` 重解析表头与可见单元格 revision；退出/重入树释放并重建 header scopes | `data-table-3b2` 7 用例/61 断言；主套件 137 OK +3 skip、ASan 115 OK +1 skip、no-RTTI 116 OK +1 skip、no-SQLite 112 OK +1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：忽略 delegate 身份（不重建）、主题不 update、单元格 revision 不刷新、create 失败半挂载、focused 状态丢失均先红后绿；复核补强：header scope 重入、无排序时焦点线、默认视觉 ring/foreground token 重解析 |
 | **3b③ 公共导出 ✅ 已完成（2026-11-18，`feat(data): export experimental DataTable surface (3b③)`）** | 八个数据视图头转 experimental（`data_identity`、`row_model`、`data_table_column`、`item_delegate`、`header_delegate`、`table_selection_model`、`grid_navigation`、`data_table`）；`item_host` 保持 internal 并通过前置声明隔离；公共 `std::hash<RowId/ColumnId/CellId>`；移除测试专用 `header_host()` 公共入口；新增 `data-public-api` 2 用例/12 断言与 SDK `data-api=1` 下游探针 | `header-surface` 213 头分类通过（197 experimental + 16 internal）；主套件 138 OK +3 skip、ASan 116 OK +1 skip、no-RTTI 117 OK +1 skip、no-SQLite 113 OK +1 skip、纯工具 8/8、`release_check --ci` 8/8；打包 SDK 消费通过 |
-| **4 ✅ 已完成并提交（2026-11-19，`03783cf`）** | `BuildContext::for_each()` 改 `ForEach` 直接实现（`ListView<Item,Key,Node>` → `ForEach<Item,Key,Node>`、`set_model` → `bind`）；`build_context.hpp` 直接包含 `declarative.hpp`；`authoring_tests` 新增返回类型 `STATIC_REQUIRE` 锁定 `shared_ptr<ForEach<...>>`；`ListView`/`list_view.hpp` 本批保留（notebook 仍直接使用，退役留批 5） | `authoring` 全量 39 用例/201 断言、`[authoring][region]` 过滤 1 用例/16 断言；维护者复核矩阵：unit 117 OK + 1 skip（共 118）、完整套件 138 OK + 3 skip（共 141）、ASan 116 OK + 1 skip、no-RTTI 117 OK + 1 skip、no-SQLite 113 OK + 1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：移除 `view->bind(source)` 后 `[authoring][region]` 在 `REQUIRE(retained != nullptr)` 失败；退回 `ListView` 时返回类型静态断言编译失败 |
-| **5 ✅ 已完成并提交（2026-11-19，`e96542f`）** | 新非模板 `widget/list_view.hpp/.cpp`（`IRowModel` + `IItemDelegate` + `UniformRowWindow`/`ItemHost` + `SelectionModel<RowId>`；统一行高、自持纵向视口、窗口物化、指针/键盘选择、Enter 激活、主题 revision）；`ListDataModelSource` 移到 `declarative.hpp`；`authoring.hpp` 不再包含 `list_view.hpp`；notebook 的 NoteList/GroupList 改 `VectorRowModel` + lambda delegate；旧模板 `ListView` 退役并在 `sdk_surface.md` 记录破坏性变更 | `list-view` 15 用例/68 断言；`data-public-api` 3 用例/16 断言（含新 ListView）；`authoring` 38 用例/197 断言；主套件 118 OK + 1 skip（共 119）；完整套件 139 OK + 3 skip（共 142；skip 为 `sdf-device`/`sdf-state-probe`/`window-lifecycle`，环境相关；含 SDK `list-api=1` 下游探针）；ASan 117 OK + 1 skip、no-RTTI 119 OK、no-SQLite 114 OK + 1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：全量物化、禁用指针选择、跳过 `data_changed` delegate 更新均先红后绿；`MALLOC_PERTURB_=102` 下 ListView 套件仍全绿；notebook 构建 + `notebook-data` 通过 |
+| **4 ✅ 已完成并提交（2026-11-19，`68b54df`）** | `BuildContext::for_each()` 改 `ForEach` 直接实现（`ListView<Item,Key,Node>` → `ForEach<Item,Key,Node>`、`set_model` → `bind`）；`build_context.hpp` 直接包含 `declarative.hpp`；`authoring_tests` 新增返回类型 `STATIC_REQUIRE` 锁定 `shared_ptr<ForEach<...>>`；`ListView`/`list_view.hpp` 本批保留（notebook 仍直接使用，退役留批 5） | `authoring` 全量 39 用例/201 断言、`[authoring][region]` 过滤 1 用例/16 断言；维护者复核矩阵：unit 117 OK + 1 skip（共 118）、完整套件 138 OK + 3 skip（共 141）、ASan 116 OK + 1 skip、no-RTTI 117 OK + 1 skip、no-SQLite 113 OK + 1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：移除 `view->bind(source)` 后 `[authoring][region]` 在 `REQUIRE(retained != nullptr)` 失败；退回 `ListView` 时返回类型静态断言编译失败 |
+| **5 ✅ 已完成并提交（2026-11-19，`f280b4f`）** | 新非模板 `widget/list_view.hpp/.cpp`（`IRowModel` + `IItemDelegate` + `UniformRowWindow`/`ItemHost` + `SelectionModel<RowId>`；统一行高、自持纵向视口、窗口物化、指针/键盘选择、Enter 激活、主题 revision）；`ListDataModelSource` 移到 `declarative.hpp`；`authoring.hpp` 不再包含 `list_view.hpp`；notebook 的 NoteList/GroupList 改 `VectorRowModel` + lambda delegate；旧模板 `ListView` 退役并在 `sdk_surface.md` 记录破坏性变更 | `list-view` 15 用例/68 断言；`data-public-api` 3 用例/16 断言（含新 ListView）；`authoring` 38 用例/197 断言；主套件 118 OK + 1 skip（共 119）；完整套件 139 OK + 3 skip（共 142；skip 为 `sdf-device`/`sdf-state-probe`/`window-lifecycle`，环境相关；含 SDK `list-api=1` 下游探针）；ASan 117 OK + 1 skip、no-RTTI 119 OK、no-SQLite 114 OK + 1 skip、纯工具 8/8、`release_check --ci` 8/8；红先：全量物化、禁用指针选择、跳过 `data_changed` delegate 更新均先红后绿；`MALLOC_PERTURB_=102` 下 ListView 套件仍全绿；notebook 构建 + `notebook-data` 通过 |
 | **6 ✅ 已完成（2026-11-19）** | `VirtualListView` 退役（删除 `virtual_list_view.hpp` 与 `virtual-list` 测试；`sdk_surface.md` 记录破坏性变更）；TreeView v1（`ITreeModel` + 视图持有展开 + `UniformRowWindow`/`ItemHost` + `SelectionModel<RowId>`；`ItemState` 增量 depth/has_children/expanded；框架绘制展开器，见 §10） | `tree-view` 21 用例/136 断言；`data-public-api` 4 用例/22 断言（含 TreeView）；`list-view` 15/68、`uniform-row-window` 9/116；操作员桌面环境主套件 119/119、完整套件 142/142；当前无显示环境复核为 unit 118 OK +1 skip、完整套件 139 OK +3 skip（GPU/window 门控）；红先：始终展开子树、展开后不重建窗口、程序化选择不展开祖先、expand 回调异常前未提交可见账本、隐藏 current 仍可 Enter/Space、同帧 reset 后新 delegate 读取旧 model_row、selection 回调异常后刷新抑制未恢复均先红后绿 |
 
 **公共 API 闸门**：DataTable 作者协议与组件已是 experimental，九个数据视图头均位于正式

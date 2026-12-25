@@ -89,7 +89,7 @@ SDK 检查为单次打包与纯 foundation 消费者，不等同于重跑全部 
 
 ## 文本布局协议收口
 
-以纯约束提交 `d7acce93a002e8933a270242baf29d11756febc7` 为基线，文本值、caret 查询、
+以纯约束提交 `67dc43e7c84365d5ef7e20d89b0618db70e7f910` 为基线，文本值、caret 查询、
 `ITextLayoutBackend`、`ITextLayoutRenderer`、`TextPipeline` 与 deterministic backend
 已迁入 `text/text_layout*`。text 适配器、scene node/tree 与 NanWindow 使用 canonical
 text 类型；迁移期 `widget/primitives/text_layout*.hpp` 曾重导出相同类型与函数，
@@ -102,7 +102,7 @@ theme 枚举的引用也未改变。本步骤不宣称整个依赖图无环。
 
 ## 轻量字体请求拆分
 
-以文本协议提交 `0706449d65c6516198602699297604dd224fd6ec` 为基线，
+以文本协议提交 `dad35fde5085135a5b99d8f867d3d29f5be43897` 为基线，
 FontRequest / FontSlant 的唯一类型定义归 `theme/font_request.hpp`；迁移期 text
 曾通过同类型别名保留兼容入口，现已退出。StyleContext 不再引用字体引擎，TextLayout 与内部文本样式桥也
 只包含轻量请求头。family 保持 ResourceKey，合法依赖为 `theme -> resource`；
@@ -217,7 +217,7 @@ scene/render 不感知设置状态。
 `from_hex`，不依赖 theme/widget；它提供的是显式 `NanColor` 的写法而非语义 token，因此
 不改变层间依赖，也不影响组件继续只消费语义角色。TOML 字符串简写后续在文件导入层单独定形。
 
-## P4.3 D2 第 4b 步作者颜色入口归属（2026-11-07，已随 `3e2542a` 提交）
+## P4.3 D2 第 4b 步作者颜色入口归属（2026-11-07，已随 `8ac49f4` 提交）
 
 primitive 色阶访问（`ReferenceColorFamily`/`reference_scale`/`reference_color`）与显式
 `NanColor` 语义覆盖（`set_semantic_color`/`apply_semantic_colors`/`from_reference`/
@@ -226,7 +226,7 @@ primitive 色阶访问（`ReferenceColorFamily`/`reference_scale`/`reference_col
 foundation。文件 palette 覆盖由 style_document 先编译为 `SemanticColorOverride` 列表，
 复用同一批量校验与别名同步入口，再由原有路径提交目录/选择；不新增层间依赖。
 
-## P4.3 D2 第 4a 步合成器与诊断归属（2026-11-07，已随 `fef829a` 提交）
+## P4.3 D2 第 4a 步合成器与诊断归属（2026-11-07，已随 `aa3f4ed` 提交）
 
 纯颜色合成器位于 foundation（`foundation/composition.hpp`，与对比度计算同层），输入纯颜色与
 显式合成配置，不认识组件、token 或场景树；主题角色与背景场景的解释位于 theme
@@ -235,7 +235,7 @@ foundation。文件 palette 覆盖由 style_document 先编译为 `SemanticColor
 不感知诊断结构。tone 上下文、变换角色路径和背景终止后的采样边界均在 theme 处理；
 foundation 仍只接收纯颜色与显式合成策略。
 
-## P4.3 D2 第 4 步观察通道与作者入口归属（2026-11-07，已随 `4746173` 提交）
+## P4.3 D2 第 4 步观察通道与作者入口归属（2026-11-07，已随 `d0d6383` 提交）
 
 选择/目录观察投影与变化事件位于 theme 模块（`theme_observation.*`），仍是 manager 无
 Graph、作用域适配器桥接的既有形状；`ThemeManager` 增加 staged-only 发布分类，不向组件

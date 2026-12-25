@@ -74,7 +74,7 @@ AnimatedProperty。此行为成为该属性后续普通 setter 的行为；组�
 
 ## 6. 本轮验证记录（2026-10-05）
 
-基线为 `475b460658d91dcb83ec461633231c4d2c0d7853`。本地 Linux 环境使用 Clang 21.1.8、
+基线为 `d97f44b94de79a503edd9364f0c9349ef838d0c9`。本地 Linux 环境使用 Clang 21.1.8、
 GNU libstdc++ 14 开发头文件、Meson 1.7.2 与 Python 3.13；编译并发限制为 4。
 窗口后端为 X11，窗口测试关闭。本地验证不等同于已运行远程 GCC/Clang CI 矩阵。
 

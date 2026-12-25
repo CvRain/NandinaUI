@@ -189,12 +189,12 @@
   `Routes::add<PageT>(RouteOptions = {})`、`Routes::add(RouteEntry)` 与子表合并 `Routes::add(const Routes& / Routes&&)`（均返回 `Routes&`）；初始化列表构造 `Routes{ route<PageT>(...), ... }` 保持不变。旧 `push_back()` 不保留兼容别名。
 - public `app/nan_window.hpp`：`NanWindow::use_router(Routes)` 更名为 `NanWindow::use_routes(Routes)`（返回 `NanRouter&`，消除单复数宾语歧义），旧 `use_router(Routes)` 不保留兼容别名。
 
-2026-12-12 `DataTable` 整行/整列选择与订阅者异常同步修复（PR #17，`679bced`；无新增头文件）：
+2026-12-12 `DataTable` 整行/整列选择与订阅者异常同步修复（PR #17，`0ac3ab7`；无新增头文件）：
 
 - public `widget/table_selection_model.hpp`、`widget/data_table.hpp`、`widget/builtin_component_traits.hpp`：
   `DataTable` 构造/`create()`/`ComponentTraits::make` 在 `SelectionMode` 后支持可选 `SelectionBehavior`（默认仍为 `cells`，新增 `rows`/`columns`），新增 `selection_behavior()`/`selected_rows()`/`selected_columns()` 投影；`sync_derived()` 修复选择订阅者抛异常导致渲染失步。
 
-2026-12-12 样式与字体导入、IME 预编辑与探针修复（PR #16，`49698b7`）：
+2026-12-12 样式与字体导入、IME 预编辑与探针修复（PR #16，`91ccfd7`）：
 
 - `theme/detail/style_import.hpp` 归入 internal。应用层在主题校验通过后注册字体，
   让主题观察者能在回调中解析本次声明。独立调用 `StyleDocument::apply()` 仍只应用主题。
@@ -285,7 +285,7 @@
   DesignSystem 规则与实例 `set_override`。
 
 2026-12-06 v1.0 收口批 2B：弹层长列表滚动、菜单/命令面板可用性与 Select 无选中态契约
-（experimental 行为/签名增量，已提交 `cda8cb3`；新增 internal 头 `widget/internal/popup_scroll.hpp`，
+（experimental 行为/签名增量，已提交 `dda37b9`；新增 internal 头 `widget/internal/popup_scroll.hpp`，
 header surface 222 = 201 experimental + 21 internal）：
 - 新增 internal `widget/internal/popup_scroll.hpp`：`PopupScrollState`（变高区段 reveal、
   offset 夹取、can_scroll_up/down）与 `resolve_popup_placement`（先按锚点上下可用空间决定
@@ -312,7 +312,7 @@ header surface 222 = 201 experimental + 21 internal）：
 - 契约与实现边界见 [浮层长列表滚动草案](popup_list_scrolling.md)；组件文档与 Select 无选中态
   约束同步。
 
-2026-12-06 v1.0 收口批 2A：表单/展示组件配方与度量一致性修正（experimental 字段/行为增量，已提交 `38a4072`；
+2026-12-06 v1.0 收口批 2A：表单/展示组件配方与度量一致性修正（experimental 字段/行为增量，已提交 `3699f18`；
 头文件总数仍为 221 = 201 experimental + 20 internal）：
 - `theme/visual_state.hpp`：`TextFieldVisualState` 增加 `read_only` 位（位掩码正交位，
   只读字段仍可聚焦/选区/复制）；默认 TextField 配方新增 `read_only` 规则（`container_fill = muted`，
@@ -604,34 +604,34 @@ framebuffer、`display_scale()` 为物理/逻辑比、`poll_input()` 的指针�
 `logical_size_from_window_size()`。注入平台或迁移 `WindowConfig` 调用方后须重新编译；契约见
 [高 DPI 与多显示器](high_dpi_and_multi_display.md)。
 
-2026-11-05 P4.3 D3 子批（破坏性字段迁移，复核完成并随 `095336b` 提交）：
+2026-11-05 P4.3 D3 子批（破坏性字段迁移，复核完成并随 `f08fd7d` 提交）：
 `RouteOptions::type` 改为 `nav_group`，默认从 `"default"` 改为空串；`NavSection::type`
 改为 `group`，不保留旧字段或别名。显式 `.nav_group = "default"` 仍创建普通有标题组；
 省略/空串全局合并为一个无标题组，组间分隔线保留。所有组按精确值比较与首次出现顺序排列，
 `PageKey` 路由身份、address 显示与 typed navigation 沿用既有规则。迁移调用方后须重新编译；
 正式契约见 [Page / Router](page_and_router.md)，验证见 D3（已归档于 git 历史）。
 
-2026-11-08 P4.3 D2 Shell 多方案框架准备（experimental，已随 `f821f40` 提交）：
+2026-11-08 P4.3 D2 Shell 多方案框架准备（experimental，已随 `732f06a` 提交）：
 `ThemeCatalogErrorKind` 破坏性改为区分 scheme/family 的 operation-specific 值，
 `ThemeCatalogError {kind, optional<ThemeSchemeId> scheme, optional<ThemeFamilyId> family}`
 替代原 `{kind, ThemeSchemeId id}`；`BuildContext` 新增作用域绑定的
 `on_theme_selection_change()` 与 `on_theme_catalog_change()`。迁移调用方后须重新编译；
 错误消费应使用新的主体字段与 `describe()`，不要从 family 操作伪造 scheme ID。
 
-2026-11-08 P4.3 D2 第 4d 步 TOML 命名颜色字面量（experimental，已随 `5061b39` 提交）：
+2026-11-08 P4.3 D2 第 4d 步 TOML 命名颜色字面量（experimental，已随 `a228f41` 提交）：
 `style_document` 的颜色字面量字段新增命名字符串写法（`primary = "SteelBlue"`、参考色阶
 档位与 Button/TextField 规则颜色字段），经 `foundation::nan_named_color` 解析；
 `$palette.*`/`$palettes.*` 引用语义不变、失败不回退成色名；配方颜色错误保留规则种类与
 0 起始下标，palette 统一校验错误也保留完整输入路径（含别名拼写）；失败不修改活动状态。
 
-2026-11-08 P4.3 D2 第 4c 步命名颜色字面量（experimental，已随 `f383201` 提交）：新增
+2026-11-08 P4.3 D2 第 4c 步命名颜色字面量（experimental，已随 `e05f572` 提交）：新增
 `foundation/named_color.hpp`：`NanNamedColor`（CSS Color 4 2026-11-03 CRD §6.1 的 148 个
 命名颜色）+ `nan_named_color(NanNamedColor)` / `nan_named_color(std::string_view)` /
 `nan_named_color_name()`；字符串入口 ASCII 大小写不敏感并拒绝空白/NUL/非 ASCII/未知名称，
 私有 `constexpr` 表在 `.cpp`，别名保留独立身份，枚举序号不承诺持久化稳定；
 枚举入口要求已声明成员。复核补齐实际枚举成员与表的对应、名称/身份唯一性与有界查询回归。
 
-2026-11-07 P4.3 D2 第 4b 步作者颜色入口（experimental，已随 `3e2542a` 提交）：`theme.hpp` 新增
+2026-11-07 P4.3 D2 第 4b 步作者颜色入口（experimental，已随 `8ac49f4` 提交）：`theme.hpp` 新增
 `ReferenceColorFamily`、`reference_scale()`、`reference_color()`、`reference_family_name()`、
 `color_shade_name()`（primitive palette 类型化访问）；`theme_scheme.hpp` 新增
 `SemanticColorOverride`、`ThemeColorError`、`semantic_color()`、
@@ -641,7 +641,7 @@ framebuffer、`display_scale()` 为物理/逻辑比、`poll_input()` 的指针�
 规范名优先规则保持不变。C++ 批量重复角色最后一项生效；查询要求已声明的枚举值。
 （2026-12-05 更新：`canonical_color_token()` 与旧 `on_*` / `outline*` / `focus_ring` 别名已随 v1.0 收口批 1 移除。）
 
-2026-11-09 P4.3 D2 第 4a 步（experimental，CPU 侧已随 `fef829a` 提交，后端读回复核完成）：
+2026-11-09 P4.3 D2 第 4a 步（experimental，CPU 侧已随 `aa3f4ed` 提交，后端读回复核完成）：
 新增 `foundation/composition.hpp`：唯一 CPU 合成器（显式 `CompositeSpace::encoded_srgb`
 策略、`nan_composite_over`/`nan_composite_background_stack`/`nan_composite_over_stack`
 与 `CompositionError`）；新增 `theme/contrast_diagnostics.{hpp,cpp}`：显式
@@ -655,7 +655,7 @@ swapchain GPU renderer 的生产绘制路径已按 §6.8 读回，并与共享�
 负向对照核对（8 位 sRGB 目标；读回不可用或 HDR 目标打印 SKIP）；Linux 默认 swapchain、
 其他驱动读回仍未完成（注册门槛随后由 2026-11-29 P4.3 D2 收口批次接通）。`color_token_name()` 供角色路径诊断。
 
-2026-11-07 P4.3 D2 第 4 步（experimental，已随 `4746173` 提交）：新增
+2026-11-07 P4.3 D2 第 4 步（experimental，已随 `d0d6383` 提交）：新增
 `theme/theme_observation.{hpp,cpp}`：`ThemeSelectionPresentation`（选择投影）、
 `ThemeCatalogPresentation`（目录投影，`ThemeCatalogState {version, schemes, families}`）、
 `ThemeChangeHub`（`ThemeChange {before, after}` 明确变化事件，仅生效身份/外观/有效快照变化）；
@@ -668,7 +668,7 @@ staged-only 发布；自定义 observer 须迁移 override 并重新编译。`Th
 元数据与不可变内容指针，等价替换不推进 version。新状态投影的 readonly 是借用句柄，须在
 其 scope 与 Graph 存活期间读取；保存 ThemeChange 的值可延长端点快照寿命。
 
-2026-11-06 P4.3 D2 第 3 步（experimental，已复验并随 `995e6ae` 提交）：新增
+2026-11-06 P4.3 D2 第 3 步（experimental，已复验并随 `40d0721` 提交）：新增
 `ThemeSchemeId`/`ThemeFamilyId`（`namespace:name` 规范文本、typed parse 带偏移错误、255 字节
 上限）、`ThemeSchemeContent`/`ThemeSchemeCatalog`（register/replace/remove_scheme、family、
 staged 失败原子提交）、`ThemeSelection`（fixed/appearance + `UnregisteredThemeSource` 匿名
@@ -677,21 +677,21 @@ activate_family/register_theme_family/set_theme/apply），只保留目录、sel
 active_scheme_id 与偏好/系统外观入口；`StyleDocument::apply` 把文件主题/家族编译为
 `styles:x<hex>` 规范 ID。破坏性迁移：仓库内调用点与测试经 theme_test 兼容层迁移，需重新编译。
 
-2026-11-05 P4.3 D2 首批窄投影（experimental，已随 `8920f3a` 提交）：
+2026-11-05 P4.3 D2 首批窄投影（experimental，已随 `de6e246` 提交）：
 新增 `theme/theme_presentation.hpp/.cpp`：`ThemePresentationState { ColorAppearance appearance;
 std::uint64_t revision; }` 与作用域绑定的只读 `ThemePresentation`（`get()`/`readonly()`/`subscribe()`），
 `BuildContext::theme_state()` 返回本页唯一实例；`ReactiveScope::own<T>()` 提供作用域拥有的
 非响应式服务（同类唯一、随作用域先于信号销毁）。只提供读取与订阅，写入仍经 ThemeManager；
 首批不含选择状态、方案身份、目录或作者颜色入口。
 
-2026-11-06 D2 首批复核补修（已随 `8920f3a` 提交）：`ThemeObserver` 增加默认空的
+2026-11-06 D2 首批复核补修（已随 `de6e246` 提交）：`ThemeObserver` 增加默认空的
 `prepare_theme_presentation` 阶段与 `ThemeObserverUpdate` 临时提交/通知任务；现有观察者
 仍实现原有内部广播，投影在其后统一写入，再提交 effects、最后调用外部订阅。
 通知期间所有主题写入口先抛 `logic_error`，单个通知异常不阻断后续必要投递，结束后重抛首个
 异常；原先依赖重入写主题的调用方须改为在通知返回后提交请求。manager 与投影的内部布局
 已调整，库与调用方须一起重编译。`readonly()` 仍为借用视图，不能在页面作用域销毁后读取。
 
-2026-11-05 P4.2c（experimental，已随 `095336b` 提交）：新增 `widget/collapsible.hpp`，
+2026-11-05 P4.2c（experimental，已随 `f08fd7d` 提交）：新增 `widget/collapsible.hpp`，
 导出 Collapsible（Button trigger + retained 内容）；`ui.make<Collapsible>(text)` / Signal<bool>
 重载、`.child()` / `.open()` / `.on_change()` / `.gap()`。`set_open` 静默，用户 toggle 才发事件，
 trigger typed override 和 container/label visual part 沿用 Button；不新增配方。
@@ -718,7 +718,7 @@ single/multiple、范围选择与锚点、`retain()` 数据替换保留、`chang
 当前 `widget/list_view.hpp` 是非模板虚拟化 `ListView`（`IRowModel` + `IItemDelegate` +
 `SelectionModel<RowId>`），入口为 `ListView::create(...)` + `set_model` / `set_delegate`。
 
-2026-11-03 P4.1b 视觉表面作者入口（experimental，代码已提交 `0e7fca1`，Showcase 正式视觉验收待完成）：新增
+2026-11-03 P4.1b 视觉表面作者入口（experimental，代码已提交 `d1f2d28`，Showcase 正式视觉验收待完成）：新增
 `widget/surface.hpp`，Surface 复用 Padding/BoxPainter/BoxPresentation，使用 `ui.surface()` /
 `authoring::surface()` 工厂；不新增 ComponentTraits 或组件配方。`set_box_style()` / `.box_style()`
 设置 token 盒子，`set_padding()` / `.padding()` 设置有限非负边距，既有 container visual path
@@ -1091,7 +1091,7 @@ TreeView 用例与 SDK consumer 的 `tree-api=1` 探针覆盖。
 - 提升等级是**决策**，不是 `--write` 的副作用：`--write` 只补默认值（`detail/`、`internal/` 归
   internal，其余 experimental），理由与例外必须人来写。
 
-2026-11-06 第 3 步复核补修（已随 `995e6ae` 提交）：文件导入采用同一 manager 提交的暂存目录/选择/
+2026-11-06 第 3 步复核补修（已随 `40d0721` 提交）：文件导入采用同一 manager 提交的暂存目录/选择/
 style，member ID 增加 `/families/x<family-hex>`，各文件家族成员独立；家族切换不重归属。
 旧初稿的非家族 styles ID 拼写继续用于独立主题。过长别名 expected 诊断，槽位冲突显式
 appearance_mismatch。manager 的目录/选择/active ID 是借用视图，任何成功写入后需重新查询；

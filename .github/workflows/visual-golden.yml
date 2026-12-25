@@ -26,7 +26,7 @@
 # `fonts-noto-cjk`：包版本随镜像漂移，基线会静默失配。
 #
 # 升级依据（2026-11-14）：2026-11-13 的 CI 绿 follow-up 前后连续 5 次 Actions 运行均
-# success（d753922/f10849c/78c78ee/c1fe4bb/fa2c7ec），证明 runner 的 gcc/freetype 构建与
+# success（c8c7cd1/f10849c/78c78ee/8a6d270/fa2c7ec），证明 runner 的 gcc/freetype 构建与
 # 已批准 CPU 基线逐像素一致；此后的失败即真实漂移，必须让合并失败而不是静默通过。
 
 name: visual-golden

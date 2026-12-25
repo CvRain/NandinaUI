@@ -1,14 +1,14 @@
 # D2：主题方案、作者入口与状态订阅
 
-> **状态：首批窄投影已随 `8920f3a`、第 3 步目录与选择已随 `995e6ae`、第 4 步观察
-> 通道与作者入口已随 `4746173`、第 4a 步 CPU 合成器与诊断已随 `fef829a`、第 4b 步
-> 作者颜色入口已随 `3e2542a`、第 4c 步 foundation 命名颜色字面量已随 `f383201`
-> 提交推送、第 4d 步 TOML 命名颜色字面量已随 `5061b39` 提交推送。**
-> Shell 多方案闭环的框架准备（§20）已随 `f821f40` 提交推送；
+> **状态：首批窄投影已随 `de6e246`、第 3 步目录与选择已随 `40d0721`、第 4 步观察
+> 通道与作者入口已随 `d0d6383`、第 4a 步 CPU 合成器与诊断已随 `aa3f4ed`、第 4b 步
+> 作者颜色入口已随 `8ac49f4`、第 4c 步 foundation 命名颜色字面量已随 `e05f572`
+> 提交推送、第 4d 步 TOML 命名颜色字面量已随 `a228f41` 提交推送。**
+> Shell 多方案闭环的框架准备（§20）已随 `732f06a` 提交推送；
 > §16.1 的软件与 Linux/Hyprland+RADV 离屏 GPU 读回已复核，并在 Windows 11/D3D12 的离屏目标
 > 与默认 window swapchain 上复验（2026-11-09），Linux GNOME Wayland + Vulkan（RADV RX 6700/6750 XT）
 > 的默认 window swapchain 读回亦已于 2026-12-01 实机复验通过；§21 已接入注册期对比度策略
-> （默认 `shadow`，可选 `enforce`/`strict`）与视觉/动效窄广播及组件动效生命周期收口（`878c960` + 2026-12-01 补强）。
+> （默认 `shadow`，可选 `enforce`/`strict`）与视觉/动效窄广播及组件动效生命周期收口（`887fc25` + 2026-12-01 补强）。
 > 其他 GPU 驱动、X11 与非 8 位 sRGB/HDR swapchain 读回仍未覆盖。§14–§21 记录契约、实现和复核；
 > 更早小节保留讨论语境。
 > 所有标注为伪代码的示例只表达作者体验，不可直接当成现有接口使用。
@@ -757,7 +757,7 @@ auto ThemeManager::remove_scheme(const ThemeSchemeId&) -> std::expected<void, Th
 
 ## 13. 第 3 步实施记录（P4.3 D2 方案目录与选择，2026-11-06，初稿待维护者复核）
 
-本节标题保留历史锚点；第 3 步已完成复验并随 `995e6ae` 提交，以下为该批实施与复核记录。
+本节标题保留历史锚点；第 3 步已完成复验并随 `40d0721` 提交，以下为该批实施与复核记录。
 
 按 §12 建议实施并完成测试迁移；legacy 写入口（register_theme/activate/register_family/
 activate_family/register_theme_family/set_theme/apply）随本批从 ThemeManager 移除，仓库内
@@ -904,7 +904,7 @@ themes.register_scheme(std::move(derived));         // 与文件导入共用目�
 
 ### 第 4 步复核补修（2026-11-07，保持未提交）
 
-Git 基线为 `995e6ae`（第 3 步已提交并推送）。先编译并通过三个专项，再新增回归，确认
+Git 基线为 `40d0721`（第 3 步已提交并推送）。先编译并通过三个专项，再新增回归，确认
 等价目录替换仍递增 version 并触发订阅与 effect（16 断言中 8 失败）。现在等价替换幂等，
 显示名/家族/外观/内容快照实际变化仍推进目录版本；目录投影先比较版本再复制载荷，避免
 选择-only 或 motion-only 发布重复复制全部方案。
@@ -966,7 +966,7 @@ recipe vector 隔离、家族继承与替换基础后已注册派生内容保持
 tools 8 OK；release_check --ci 8/8（headers 197、docs 87、clang-format 23.1.1）。
 本轮保持未提交。
 
-### 第 4a 步 CPU 复核契约补充（2026-11-07，随后已随 `fef829a` 提交）
+### 第 4a 步 CPU 复核契约补充（2026-11-07，随后已随 `aa3f4ed` 提交）
 
 场景使用 `ThemeColor::accent()/on_accent()`（含变换操作数）时，必须显式提供
 `ContrastRule::tone`；缺少 tone 返回上下文不足，不沿用通用颜色解析器的 primary 回退。
@@ -995,7 +995,7 @@ theme-palette-contrast 4 / 129；command-palette 15 / 105。
 1 SKIP；ASan 100 OK / 1 SKIP，no-RTTI 101 OK / 1 SKIP，no-SQLite 97 OK / 1 SKIP，
 tools 8 OK；release_check --ci 8/8（headers 197、docs 87、clang-format 23.1.1）。
 各套 SKIP 为 window-lifecycle，环境差异与日志见 reference_draft 第 4a 步 CPU 复核记录。
-本批已随维护者统一提交 `fef829a` 推送；当时真实读回与配色注册门槛均未完成。
+本批已随维护者统一提交 `aa3f4ed` 推送；当时真实读回与配色注册门槛均未完成。
 前者随后已在 §16.1 补齐，后者仍未接通。
 
 ### 16.1 软件/GPU framebuffer 读回核对（2026-11-09 复核完成）
@@ -1257,7 +1257,7 @@ release_check --ci 8/8（headers 198、docs 87、clang-format 23.1.1）。
 
 ### 18.6 第 4c 步复核记录（2026-11-08，保持未提交）
 
-Git 基线 `3e2542a` 已包含 4b；先编译通过 named-color 与 theme-color-entry 基线。
+Git 基线 `8ac49f4` 已包含 4b；先编译通过 named-color 与 theme-color-entry 基线。
 以独立离线参考清单对照，私有表与测试期望清单的 148 个名称及 RGB 原值一致；运行查询
 与转换实现未发现缺陷，未修改 `named_color.cpp`。该轮原文在线复核未完成，后续已通过
 本地 SVG 原文与 CSS Color 4 固定快照补验（§18.7），来源证据缺口已关闭。
@@ -1284,7 +1284,7 @@ theme-palette-contrast 4/129 保持通过。
 99 OK / 1 SKIP，tools 8 OK；release_check --ci 8/8
 （headers 198、docs 87、clang-format 23.1.1）。各套 SKIP 均为 window-lifecycle；
 SDK 打包与 vendored 消费者通过。日志与原文补验见 reference_draft 第 4c 步复核记录；
-当时保持未提交，随后已随 `f383201` 统一提交推送。
+当时保持未提交，随后已随 `e05f572` 统一提交推送。
 TOML 简写、语义 token、默认配方均未改动；真实像素读回当时尚未完成（随后见 §16.1），
 配色注册门槛随后由 §21 接通。
 
@@ -1302,7 +1302,7 @@ CSS 表与 SVG 表的 147 个共有项完全一致，仅增加 `rebeccapurple = 
 
 此前规范来源原文核对的证据缺口已关闭；无需修改运行代码。本次只更新证据和文档，不将
 前轮 C++ 矩阵冒充为本轮重跑结果。代码复核、自动验证和规范来源核对均已完成；整批仍
-当时保持未提交，随后已随 `f383201` 统一提交推送。GPU、Windows 与视觉验收仍属独立边界。
+当时保持未提交，随后已随 `e05f572` 统一提交推送。GPU、Windows 与视觉验收仍属独立边界。
 
 ---
 
@@ -1369,7 +1369,7 @@ TOML 侧 `transparent`/`currentColor`、完整 CSS 颜色语法（`#hex`/`rgb()`
 颜色规范化或校验策略。
 
 
-复核基线为 `f383201`，四专项先编译通过。新增回归先发现两类路径缺口（5 断言失败）：
+复核基线为 `e05f572`，四专项先编译通过。新增回归先发现两类路径缺口（5 断言失败）：
 配方错误只输出字段名、不带规则位置；palette 非有限值通过统一校验返回时丢失主题路径。
 现分别补齐 `styles.<kind>[index].<field>` 和 `themes.<name>.palette.<input-role>`，
 别名路径保留作者拼写，运行引用范围/颜色规范化/提交顺序不变。
@@ -1465,7 +1465,7 @@ void on_theme_catalog_change(std::function<void(ThemeCatalogState)>);
 
 本步不改 showcase 页面正文，不新增设置持久化、注册配色门槛、真实后端读回或广播维度收窄。
 
-### 20.4 实施与复核记录（2026-11-08，已随 `f821f40` 提交）
+### 20.4 实施与复核记录（2026-11-08，已随 `732f06a` 提交）
 
 - `ThemeCatalogError` 改为 operation-specific kind；scheme/family 以可选强类型主体输出，
   scheme 引用未知 family 时同时保留两者。`describe()` 不再把 family 错误伪装成 scheme
@@ -1488,13 +1488,13 @@ void on_theme_catalog_change(std::function<void(ThemeCatalogState)>);
 `theme-observation` 16 / 306，`sidebar-showcase` 6 / 55，
 `build-context-header` 1 / 1。
 
-在环境分类修复 `d9d234c` 之后的组合最终树矩阵：主套件 **128 OK / 0 FAIL / 0 SKIP**；
+在环境分类修复 `fdb65be` 之后的组合最终树矩阵：主套件 **128 OK / 0 FAIL / 0 SKIP**；
 ASan 104 OK / 1 SKIP（既有 window-lifecycle 配置），no-RTTI 106 OK，no-SQLite
 101 OK / 1 SKIP，tools 8 OK；release_check --ci 8/8（headers 198、docs 87、
 clang-format 23.1.1）。SDK 打包和 consumer 通过，6 条 Linux approved golden 在
 Hyprland/Wayland + RADV 下逐像素 0 差异。框架准备本身的无显示初次矩阵与原因见
 reference_draft 的 Shell 框架准备及环境更正记录；视觉人工验收仍留待页面批次。
-本批已随 `f821f40` 提交推送；页面正文与视觉验收继续由维护者在独立批次处理。
+本批已随 `732f06a` 提交推送；页面正文与视觉验收继续由维护者在独立批次处理。
 
 ---
 

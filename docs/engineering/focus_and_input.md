@@ -329,7 +329,7 @@ Escape 的上下文必须在关闭/恢复回调前生效；已有“始终显示
   `NanWindow::tick()` 用例覆盖“组合事件 → committed 文本只插入一次”。
 - 红测：让所有 committed 文本绕过会话（始终 legacy）或忽略会话身份时，session 用例分别
   失败；恢复后通过。
-- 验证（Linux，`e3833ac`）：主套件 111/111、release check 8/8；交替矩阵 ASan/UBSan **88
+- 验证（Linux，`436b2f2`）：主套件 111/111、release check 8/8；交替矩阵 ASan/UBSan **88
   通过 + `window-lifecycle` SKIP**、no-RTTI（gcc）**90/90**、no-SQLite/headless（gcc）**85
   通过 + 1 SKIP**、纯工具 **8/8**；`sdl-platform-input` 在启用 SDL 的配置为 16 用例/417
   断言。
@@ -337,7 +337,7 @@ Escape 的上下文必须在关闭/恢复回调前生效；已有“始终显示
   `ITextInputService` 结束会话，GCC 16.2.1 报 `pure virtual method called`（clang 未触发）。
   修复为析构开头直接清空会话状态、不再调用服务；取消预编辑前检查目标节点 weak 是否仍存活；
   单测 fixture 也改为服务先声明、晚于树销毁，记录所需生命周期顺序。修复后 GCC 两个配置全绿，
-  见提交 `e3833ac`。
+  见提交 `436b2f2`。
 - Windows：本轮验证期间设备不可达（`No route to host`，SSH 在同步到 P3.3a 后中断），未完成
   单元套件复跑；文档不把模拟/协议测试当 Windows 实机验收，恢复后补跑 `--suite unit` 与
   `text-input-session`/`sdl-platform-input`。
@@ -521,7 +521,7 @@ D4 的 `IPlatformWindow` 已存在；第二阶段注入文本服务应扩展这�
 - 验证（Linux）：主套件 109/109、release check 8/8；ASan/UBSan unit **86 通过 +
   `window-lifecycle` SKIP**、no-RTTI **88/88**、no-SQLite/headless **83 通过 + 1 SKIP**、
   纯工具 **8/8**；`sdl-platform-input` 在启用 SDL 的配置为 12 用例/376 断言。
-- Windows 验证（2026-10-31，bundle 同步到 `5bdaa96`）：构建 0 错误；`--suite unit`
+- Windows 验证（2026-10-31，bundle 同步到 `1e70c97`）：构建 0 错误；`--suite unit`
   **86/86**；`focus-hint`、`key-lifecycle`、`sdl-platform-input`（12 用例/376 断言，
   dummy 视频 + 软件渲染器，含窗口失活/激活用例）与 `notebook-data` 全部通过。
 
@@ -620,7 +620,7 @@ SDL 输入区域转发；P3.3b2b 已补用途/多行属性与 preedit 声明，�
 
 ## 9. 决策与证据状态
 
-`2d49c56` 首次归档了分层与三阶段方向；其后审阅补齐了标脏、映射、默认值、复合控件与
+`24990c2` 首次归档了分层与三阶段方向；其后审阅补齐了标脏、映射、默认值、复合控件与
 平台能力边界。本次最终归档保留无历史显示，确认窗口活动前置门槛与文本服务注入方向。
 讨论中的“启动默认隐藏”未采纳；通用 `.focus_ring(false)`、新平台选型及精确会话 API 仍不在本轮实现范围。
 
