@@ -2,6 +2,11 @@
 
 `Alert` 是嵌入页面内容流中的**内联消息横幅**，用于以清晰的语义色调向用户传达信息提示、成功反馈、注意事项或错误告警。它采用 `[icon] [标题 + 描述] [action] [dismiss]` 的四列水平排布，支持命名槽位、可选键盘可达的关闭按钮以及描述行数/省略号控制；标题、描述与图标全为空时自动塌缩为 `0 × 0`。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/alert_dark.png">
+  <img alt="Alert 组件外观预览" src="images/alert_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/alert.hpp>` |

@@ -2,6 +2,11 @@
 
 `Collapsible` 提供“触发按钮 + 可折叠单内容槽位”的展开/收起区域，适用于高级设置区、长详情摘要或辅助说明面板。收起时通过隐藏内部宿主来**保留内容控件实例及其全部状态**（文本输入、绑定、自身可见性等），同时确保隐藏内容不参与测量、命中、Tab 顺序与无障碍语义树。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/collapsible_dark.png">
+  <img alt="Collapsible 组件外观预览" src="images/collapsible_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/collapsible.hpp>` |

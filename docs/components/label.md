@@ -2,6 +2,11 @@
 
 `Label` 是用于展示静态或响应式只读文本的语义文本控件。它在共享文本原语 `primitives::Text` 之上接入主题排版尺度（`TypographyRole` / `TextSize` / `Leading`）与语义色令牌（`ColorToken`），支持单行/多行自动折行、省略截断、盒内两轴对齐、响应式文本绑定以及逐字段样式覆盖与分层清除。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/label_dark.png">
+  <img alt="Label 组件外观预览" src="images/label_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/label.hpp>`（基类原语在 `<nandina/widget/primitives/text.hpp>`） |

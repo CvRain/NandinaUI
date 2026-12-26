@@ -2,6 +2,11 @@
 
 `HoverCard` 在指针悬停于触发控件一段时间后，于其旁边展开一张**可交互**的浮动预览卡片，常用于头像资料卡、链接预览、任务摘要或统计浮窗。它不加遮罩、不阻断下层输入、也不抢占键盘焦点，并通过 `open_delay` 与 `close_delay` 允许指针跨过间隙平滑移入卡片内部继续交互。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/hover_card_dark.png">
+  <img alt="HoverCard 组件外观预览" src="images/hover_card_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/hover_card.hpp>`（自动包含 `overlay_placement.hpp`） |

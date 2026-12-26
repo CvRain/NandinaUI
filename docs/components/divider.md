@@ -2,6 +2,11 @@
 
 `Divider` 是纯展示的水平或垂直分隔线控件，用于在表单区块、卡片段落、列表项与工具栏按钮组之间建立清晰的视觉边界。它支持水平/垂直双方向、四种线型（实线、虚线、双实线、双虚线）与可配置虚线段长，并向辅助技术暴露 `separator` 语义角色。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/divider_dark.png">
+  <img alt="Divider 组件外观预览" src="images/divider_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/divider.hpp>` |

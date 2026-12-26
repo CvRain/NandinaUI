@@ -4,6 +4,11 @@
 
 > 浮层定位与生命周期契约详见 [浮层架构](../engineering/overlay_architecture.md)。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/tooltip_dark.png">
+  <img alt="Tooltip 组件外观预览" src="images/tooltip_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/tooltip.hpp>` |

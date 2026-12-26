@@ -2,6 +2,11 @@
 
 `CommandPalette` 是键盘优先的模态命令启动器（典型入口为 `Ctrl+K` / `Cmd+K`）。它把应用内分散的命令收敛到一个带实时筛选的居中靠上面板中，让用户无需离开键盘即可搜索、定位并执行命令；同时复用菜单族共享的 `MenuItem` 模型与 `MenuSelection` 勾选规则。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/command_palette_dark.png">
+  <img alt="CommandPalette 组件外观预览" src="images/command_palette_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/command_palette.hpp>`（自动包含 `menu_item.hpp`） |

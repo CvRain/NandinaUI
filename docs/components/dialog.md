@@ -2,6 +2,11 @@
 
 `Dialog` 用于展示需要用户立即处理、并暂时阻断页面其余操作的模态内容——例如确认操作、重要表单录入或上下文配置。它提供铺满视口的半透明遮罩、居中模态面板、下层输入阻断，以及打开期间的焦点限制与关闭后的焦点恢复；在窗口环境中自动托管到窗口级 `OverlayHost`，因此不会被 `ScrollView`、`Card` 等裁剪容器截断。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/dialog_dark.png">
+  <img alt="Dialog 组件外观预览（模态遮罩、居中面板、正文与底部操作按钮）" src="images/dialog_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/dialog.hpp>` |

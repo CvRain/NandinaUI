@@ -2,6 +2,11 @@
 
 `ContextMenu` 包裹一个目标控件，在用户右键点击或按下键盘上下文菜单键（`Menu` / `Shift+F10`）时，在指针或目标控件位置弹出操作菜单。它直接复用 [`DropdownMenu`](dropdown_menu.md) 的全部条目模型、选择模式、递归子菜单、视口滚动、安全三角与键盘漫游能力，自身只负责目标槽位、禁用控制与右键/菜单键唤起策略。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/context_menu_dark.png">
+  <img alt="ContextMenu 组件外观预览" src="images/context_menu_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/context_menu.hpp>`（自动包含 `dropdown_menu.hpp`、`menu_item.hpp`、`overlay_placement.hpp`） |

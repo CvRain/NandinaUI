@@ -2,6 +2,11 @@
 
 `TreeView` 是基于 `ITreeModel` 的**层级等高虚拟化树视图**：模型只描述父子拓扑与稳定 `RowId`，展开/折叠状态由视图自身持有，框架自动将已展开子树拍平为统一行高窗口并仅物化可见行。每行左侧由框架统一绘制缩进槽与展开指示三角，右侧主体直接复用 `IItemDelegate`（内置 `TextItemDelegate` 或自定义 `TypedItemDelegate`），支持稳定身份选择与完整的树形键盘导航。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/tree_view_dark.png">
+  <img alt="TreeView 组件外观预览" src="images/tree_view_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/tree_view.hpp>`（数据契约头全部为 `public`，见[数据视图分层](#数据视图分层与辅助头文件)） |

@@ -2,6 +2,11 @@
 
 `Badge` 是不可交互的轻量状态与分类胶囊徽章，用于在标题旁、列表项尾或表格单元格内快速标示状态（如“已完成”“告警”“Beta”）或数量标签。它以正交的**语义色调（`BadgeTone`）**与**视觉画法（`BadgeTreatment`）**表达状态层级，并内置描边对比度自适应保护。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/badge_dark.png">
+  <img alt="Badge 组件外观预览" src="images/badge_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/badge.hpp>` |

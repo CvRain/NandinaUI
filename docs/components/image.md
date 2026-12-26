@@ -2,6 +2,11 @@
 
 `Image` 是纹理图片展示控件，支持从文件系统路径或 `res://` 资源 URI 懒加载图片，并提供 `stretch` / `contain` / `cover` 三种适配模式、`contain` 对齐、`cover` 百分比裁剪锚点、源区域裁剪（`source_rect`）、着染（`tint`）、加载占位色、异步资源解码以及基于视口距离的预取控制。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/image_dark.png">
+  <img alt="Image 组件外观预览" src="images/image_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/image.hpp>` |

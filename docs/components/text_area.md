@@ -2,6 +2,11 @@
 
 `TextArea` 是多行纯文本输入控件，适用于备注、简介、长表单正文、提交说明或代码片段编辑。它与 [`TextField`](text_field.md) 共享底层 `primitives::EditableText`（UTF-8 字素级光标与选区、剪贴板快捷键、100 步撤销/重做、平台 IME 预编辑与可配置输入光标），在此基础上提供按宽度自动软换行、`Enter` 硬换行、行数驱动的默认高度以及纵向滚轮滚动。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/text_area_dark.png">
+  <img alt="TextArea 组件外观预览" src="images/text_area_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/text_area.hpp>`（光标类型在 `<nandina/widget/primitives/editable_text.hpp>`） |

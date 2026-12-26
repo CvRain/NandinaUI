@@ -2,6 +2,11 @@
 
 `Surface` 是**带主题解析背景盒子的单子项布局与绘制原语**。它在继承 [`Padding`](layout_containers.md#padding-与-center) 布局能力的基础上叠加了 `theme::BoxStyle`（填充、描边、线宽、圆角）与 `primitives::BoxPresentation` 表现层覆写端点，既可以随全局主题动态切换语义色，也支持对填充色、边框色、边框宽与圆角做声明式属性绑定和弹簧/缓动动画。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/surface_dark.png">
+  <img alt="Surface 组件外观预览" src="images/surface_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/surface.hpp>`（也可经 `<nandina/widget/controls.hpp>` 引入） |

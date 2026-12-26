@@ -2,6 +2,11 @@
 
 `Sheet`（贴边模态抽屉 / Drawer）用于在不离开当前页面的前提下，从视口上、右、下、左任一边缘停靠展开模态面板——适合承载属性检查器、详情编辑侧栏、筛选抽屉或二级导航面板。它与 [`Dialog`](dialog.md) 共用统一浮层设施与 `DialogRecipe`，默认以直角贴齐视口边缘，并自动处理遮罩、输入阻断、焦点循环与关闭后焦点恢复。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/sheet_dark.png">
+  <img alt="Sheet 组件外观预览" src="images/sheet_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/sheet.hpp>` |

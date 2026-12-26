@@ -2,6 +2,11 @@
 
 `Skeleton` 用于在真实内容加载完成前预先占据最终版式——例如文章段落、资料卡片、列表行或缩略图区域，使数据到达后能够原地替换而不引起布局跳动。它提供**文本行占位（`text`）**与**整块矩形占位（`rectangle`）**两种形状，纯展示、无交互，且在无障碍语义上明确表达“内容尚未就绪”。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/skeleton_dark.png">
+  <img alt="Skeleton 组件外观预览" src="images/skeleton_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/skeleton.hpp>` |

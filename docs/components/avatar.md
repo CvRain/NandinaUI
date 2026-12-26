@@ -2,6 +2,11 @@
 
 `Avatar` 是用于展示用户、成员或实体身份标识的圆形文字头像占位控件。它根据传入的完整名称自动提取首字符或双词缩写并居中渲染，同时向无障碍树暴露完整名称，适用于联系人列表、评论区、协作用户栏与账户菜单。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/avatar_dark.png">
+  <img alt="Avatar 组件外观预览" src="images/avatar_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/avatar.hpp>` |

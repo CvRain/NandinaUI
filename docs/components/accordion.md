@@ -2,6 +2,11 @@
 
 `Accordion` 将多个可折叠区段（Section）纵向堆叠为统一分组，在复用 [`Collapsible`](collapsible.md) 保留式内容生命周期与无障碍触发器的基础上，补充了稳定的字符串区段标识（`id`）、`single` / `multiple` 展开协调、聚合变更事件以及触发器间的 `Up` / `Down` / `Home` / `End` 键盘焦点漫游。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/accordion_dark.png">
+  <img alt="Accordion 组件外观预览" src="images/accordion_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/accordion.hpp>` |

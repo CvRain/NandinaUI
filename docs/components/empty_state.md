@@ -2,6 +2,11 @@
 
 `EmptyState` 用于在列表、表格、搜索结果或详情面板暂无数据时占据内容区，通过垂直居中的**图标（可选）→ 标题 → 描述（可选）→ 操作按钮（可选）**向用户解释当前状态并引导下一步动作。当标题为空且未设置图标时，组件自动塌缩为 `0 × 0` 且不绘制，便于条件挂载而不留下多余空隙。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/empty_state_dark.png">
+  <img alt="EmptyState 组件外观预览" src="images/empty_state_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/empty_state.hpp>` |

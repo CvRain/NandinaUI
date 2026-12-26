@@ -4,6 +4,11 @@
 
 > `Tabs` 仅负责标签栏本体，**不包含内容面板（tabpanel）槽位**；内容区由调用方根据选中下标或绑定的 `Signal<int>` 自由组合。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/tabs_dark.png">
+  <img alt="Tabs 组件外观预览" src="images/tabs_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/tabs.hpp>` |

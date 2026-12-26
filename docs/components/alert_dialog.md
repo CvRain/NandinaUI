@@ -2,6 +2,11 @@
 
 `AlertDialog` 是面向不可逆或高风险决策的**断言式模态确认对话框**。它与 [`Dialog`](dialog.md) 的核心分界在于交互契约：`Dialog` 是“可以随时取消/关掉的模态容器”，而 `AlertDialog` 是“**必须由用户点击明确按钮给出答案的模态确认**”——固定禁止 `Escape` 与点击遮罩关闭，并以 `alertdialog` 无障碍角色提醒辅助技术立即播报。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/alert_dialog_dark.png">
+  <img alt="AlertDialog 组件外观预览" src="images/alert_dialog_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/alert_dialog.hpp>` |

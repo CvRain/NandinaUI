@@ -2,6 +2,11 @@
 
 `AspectRatio` 是**单子项固定宽高比容器**，始终将唯一子控件布局在满足 `width / height == ratio()` 的最大内接矩形中。它专门解决外层布局容器（如 `Expanded`、`Stack`、`Grid`、`Resizable`）施加紧约束槽位时子控件被拉伸变形的问题，常用于视频/图片预览、地图画布、缩略图卡片与等比仪表盘。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/aspect_ratio_dark.png">
+  <img alt="AspectRatio 组件外观预览" src="images/aspect_ratio_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/aspect_ratio.hpp>`（也可经 `<nandina/widget/controls.hpp>` 引入） |

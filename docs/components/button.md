@@ -2,6 +2,11 @@
 
 `Button` 用于触发一次即时操作——提交表单、确认对话框、执行工具栏命令或发起页面跳转。它以正交的**语义色调（`ButtonTone`）**、**视觉权重（`ButtonTreatment`）**与**尺寸档位（`ButtonSize`）**表达操作层级，内置按下波纹（Ripple）、键盘激活、焦点环以及无障碍语义支持。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/button_dark.png">
+  <img alt="Button 组件外观预览（视觉权重、语义色调、禁用态与尺寸档位）" src="images/button_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/button.hpp>` |

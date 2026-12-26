@@ -2,6 +2,11 @@
 
 `Breadcrumb` 用于以“可点击上级链接 + 分隔符 + 当前页文本”的横向路径展示用户在层级结构中的当前位置，方便快速回溯任意祖先层级。可点击条目由内部 `BreadcrumbLink` 子控件承担键盘焦点与激活，当前页及无回调条目以静态文本呈现。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/breadcrumb_dark.png">
+  <img alt="Breadcrumb 组件外观预览" src="images/breadcrumb_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/breadcrumb.hpp>` |

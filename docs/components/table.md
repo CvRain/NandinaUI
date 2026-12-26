@@ -2,6 +2,11 @@
 
 `Table` 是面向小型静态内容的**全量物化二维表格容器**：所有列共享统一的列轨道（固定宽或弹性 `flex` 权重），每一行按该行单元格的最大自然高度自适应增高，单元格可以是任意 `scene::NanControl`（文本、徽标、开关、按钮或复合容器）。它自身不持有行模型、不负责选择/排序/虚拟化，专注于干净的静态表格式排版与结构化无障碍语义。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/table_dark.png">
+  <img alt="Table 组件外观预览" src="images/table_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/table.hpp>` |

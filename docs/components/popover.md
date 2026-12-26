@@ -2,6 +2,11 @@
 
 `Popover` 用于将一块非模态补充内容锚定在触发控件旁边，适合承载轻量筛选器、快捷设置面板、补充说明或少量表单操作。它托管内容的浮层呈现、四向定位与翻转夹取、淡入淡出过渡、外部点击 / `Escape` 关闭以及焦点作用域管理，页面作者无需直接创建或操作 `OverlayHost`。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/popover_dark.png">
+  <img alt="Popover 组件外观预览" src="images/popover_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/popover.hpp>`（定位枚举在 `<nandina/widget/overlay_placement.hpp>`） |

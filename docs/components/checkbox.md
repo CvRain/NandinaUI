@@ -2,6 +2,11 @@
 
 `Checkbox` 是独立布尔复选框控件，支持**未选 / 已选 / 半选（`indeterminate`）**三态展示，适用于表单选项勾选、条款确认、批量选择中的「全选 / 部分选中」联动以及多选配置列表。它内置键盘激活、焦点环、可选多行标签折行与完整无障碍语义（含 `state.mixed`）。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/checkbox_dark.png">
+  <img alt="Checkbox 组件外观预览" src="images/checkbox_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/checkbox.hpp>` |

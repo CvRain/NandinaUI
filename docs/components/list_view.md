@@ -2,6 +2,11 @@
 
 `ListView` 是基于非模板数据视图契约的**一维等高虚拟化数据列表**：行数据由 `IRowModel` 提供，行视觉由可复用的 `IItemDelegate`（内置 `TextItemDelegate` 或自定义 `TypedItemDelegate`）渲染，选中状态由 `SelectionModel<RowId>` 按稳定行身份维护。`ListView` 自带纵向滚动视口并仅物化当前可见窗口内的行控件，可稳定承载数千至上万行列表数据。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/list_view_dark.png">
+  <img alt="ListView 组件外观预览" src="images/list_view_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/list_view.hpp>`（数据契约头全部为 `public`，见[数据视图分层](#数据视图分层与辅助头文件)） |

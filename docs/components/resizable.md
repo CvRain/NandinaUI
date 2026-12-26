@@ -2,6 +2,11 @@
 
 `Resizable` 是**交互式双栏分割容器**，沿水平（左/右）或垂直（上/下）主轴将可用空间按比例分配给 `first` 与 `second` 两个子栏，中间嵌入可拖拽、可双击重置且支持键盘与无障碍调节的分隔条句柄（Handle）。三栏及以上工作台布局（如「左目录树 - 中编辑器 - 右属性面板」）通过嵌套多个 `Resizable` 组合实现。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/resizable_dark.png">
+  <img alt="Resizable 组件外观预览" src="images/resizable_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/resizable.hpp>`（也可经 `<nandina/widget/controls.hpp>` 引入） |

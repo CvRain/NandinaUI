@@ -14,6 +14,11 @@
 
 ---
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/layout_containers_dark.png">
+  <img alt="NandinaUI 核心布局容器外观预览（Row + Expanded、Wrap、Grid 与 AnchorCanvas）" src="images/layout_containers_light.png" width="800">
+</picture>
+
 ## 概览与快速选型矩阵
 
 根据版式结构选择最匹配的布局容器：

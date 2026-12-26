@@ -2,6 +2,11 @@
 
 `ProgressBar` 用于以水平进度条的形式展示后台任务的完成比例或不确定进行中状态——例如文件上传、资源编译、数据导入或模型加载。它同时支持**确定性模式**（`[0, 1]` 连续进度）与**不定长模式**（水平往返滑块），并原生响应系统的减弱动效（`reduced_motion`）与无障碍百分比播报。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/progress_bar_dark.png">
+  <img alt="ProgressBar 组件外观预览" src="images/progress_bar_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/progress_bar.hpp>` |

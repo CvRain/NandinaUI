@@ -2,6 +2,11 @@
 
 `Spinner` 是用于表达**不定量进行中状态**的旋转圆环弧线指示器——适合页面初次加载、请求处理中、按钮旁内联忙碌态等无法预估完成比例的短等待场景。它在启用且可见时以恒定角速度连续旋转，并在开启减弱动效（`reduced_motion`）或禁用时立即冻结角度并停止每帧重绘唤醒。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/spinner_dark.png">
+  <img alt="Spinner 组件外观预览" src="images/spinner_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/spinner.hpp>` |

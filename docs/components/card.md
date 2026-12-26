@@ -2,6 +2,11 @@
 
 `Card` 是面向语义分组的**单子项卡片容器**，用于把关联信息、表单区块、指标摘要或媒体内容收纳在一个带背景填充、描边、圆角与可选软阴影的视觉表面内。它是纯粹的展示与布局容器，本身不参与键盘焦点或指针交互，视觉外观由主题配方 `CardRecipe` 驱动并随全局主题自动切换。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/card_dark.png">
+  <img alt="Card 组件外观预览" src="images/card_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/card.hpp>`（也可经 `<nandina/widget/controls.hpp>` 引入） |

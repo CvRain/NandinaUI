@@ -15,6 +15,11 @@ NandinaUI 将**控件语义**、**原始指针输入**和**复合手势识别**�
 
 ---
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/pointer_and_gesture_areas_dark.png">
+  <img alt="PointerArea & GestureArea 组件外观预览" src="images/pointer_and_gesture_areas_light.png" width="780">
+</picture>
+
 ## 何时使用
 
 只有在业务确实需要**设备级坐标/按键细节**或**时间与位移驱动的复合手势**时才使用这两个包装器；对于标准 UI 语义操作，应优先使用对应的语义控件以保留键盘可达性与无障碍支持：

@@ -2,6 +2,11 @@
 
 `DropdownMenu` 是锚定在触发控件旁的操作菜单。它组合 [`Popover`](popover.md) 完成浮层托管、锚点定位、翻转夹取与外部关闭，并在内容层基于共享的 `MenuItem` 模型提供动作条目、多选勾选项、单选项、递归子菜单、分组标题、分隔线、快捷键提示、视口滚动与键盘漫游。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/dropdown_menu_dark.png">
+  <img alt="DropdownMenu 组件外观预览" src="images/dropdown_menu_light.png" width="720">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/dropdown_menu.hpp>`（自动包含 `menu_item.hpp` 与 `overlay_placement.hpp`） |

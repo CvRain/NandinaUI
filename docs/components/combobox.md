@@ -4,6 +4,11 @@
 
 > 条目模型与浮层键盘约定可进一步参阅 [菜单族条目模型](../engineering/menu_model.md) 与 [选择与导航的键盘模型](selection_and_navigation.md)。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/combobox_dark.png">
+  <img alt="Combobox 组件外观预览" src="images/combobox_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/combobox.hpp>`（条目模型在 `<nandina/widget/menu_item.hpp>`） |

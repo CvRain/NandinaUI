@@ -2,6 +2,11 @@
 
 `ToggleGroup` 是协调一组 [`Toggle`](toggle.md) 成员的共享状态与键盘漫游对象（**非场景节点**），支持单选（`single`，可选是否允许全部取消）与多选（`multiple`）两种选中模式，并通过共享的 [`RovingFocus`](selection_and_navigation.md) 驱动方向键、首尾键与前缀字符（typeahead）焦点漫游。成员通过 `std::shared_ptr<ToggleGroup>` 持有组，可自由放置在 `Row`、`Column`、`Wrap` 等任意布局容器中。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/toggle_group_dark.png">
+  <img alt="ToggleGroup 组件外观预览" src="images/toggle_group_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/toggle_group.hpp>` |

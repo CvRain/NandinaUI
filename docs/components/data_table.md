@@ -2,6 +2,11 @@
 
 `DataTable` 是面向大数据集的**虚拟化二维数据表格**：表头固定在顶部，表体仅物化当前可见视口内的单元格，可稳定承载数千行数据。它采用非模板的数据视图契约——行数据由 `IRowModel` 提供，列轨道与排序策略由 `DataTableColumn` 定义，单元格与表头视觉分别由 `IItemDelegate` / `IHeaderDelegate` 渲染，并内置按稳定身份（`CellId`）驱动的单元格/整行/整列选择与二维键盘网格导航。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/data_table_dark.png">
+  <img alt="DataTable 组件外观预览（本地升序排序、整行选中与自定义 Badge 委托列）" src="images/data_table_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/data_table.hpp>`（完整数据视图契约头全部为 `public`，见[辅助头文件一览](#数据视图分层与辅助头文件)） |

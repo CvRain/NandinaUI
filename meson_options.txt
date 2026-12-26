@@ -37,6 +37,12 @@ option(
     description: 'Build the SDL3 backend probe that renders a real showcase page through IRenderDevice',
 )
 option(
+    'doc_snapshots',
+    type: 'boolean',
+    value: false,
+    description: 'Build the component documentation interactive viewer and batch screenshot runner',
+)
+option(
     'playground',
     type: 'boolean',
     value: false,

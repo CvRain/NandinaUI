@@ -2,6 +2,11 @@
 
 `TextField` 是单行文本输入控件，适用于表单字段、搜索框、用户名/密码与单行配置项。它内置水平自动滚动、UTF-8 字素级光标与选区、剪贴板快捷键、100 步撤销/重做历史、平台输入法（IME）inline 预编辑、可配置输入光标（竖线/空心框/实心块与闪烁）以及完整的无障碍语义。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/text_field_dark.png">
+  <img alt="TextField 组件外观预览（聚焦态、占位符、密码掩码、校验错误、只读态与禁用态）" src="images/text_field_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/text_field.hpp>`（光标类型在 `<nandina/widget/primitives/editable_text.hpp>`） |

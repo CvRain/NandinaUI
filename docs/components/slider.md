@@ -2,6 +2,11 @@
 
 `Slider` 用于在连续或离散的数值区间内选取一个值——音量、缩放比例、阈值、不透明度或采样参数。它内置数值规范化与步长对齐、可选轨道上方值标签与格式化器、键盘微调、指针拖动、可选精确滚轮调节以及完整的 `Role::slider` 无障碍语义。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/slider_dark.png">
+  <img alt="Slider 组件外观预览" src="images/slider_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/slider.hpp>` |

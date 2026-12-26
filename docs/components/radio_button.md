@@ -2,6 +2,11 @@
 
 `RadioButton` 是互斥单选控件，配合非场景节点协调对象 `RadioGroup` 在多个可见选项中保证**至多一项被选中**，适用于设置项单选、配送方式、计费周期等需要同时展示全部选项以便直观比较的场景。组内原生支持方向键循环漫游、首尾键跳转、按标签前缀（typeahead）快速定位、自动跳过禁用成员，以及完整的无障碍集合位置语义（`pos_in_set` / `set_size`）。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/radio_button_dark.png">
+  <img alt="RadioButton 组件外观预览" src="images/radio_button_light.png" width="740">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/radio_button.hpp>` 与 `#include <nandina/widget/radio_group.hpp>` |

@@ -2,6 +2,11 @@
 
 `Switch` 是用于表达**即时生效**布尔状态的拨动开关控件（胶囊轨道 + 圆形滑块 + 右侧单行标签），适用于系统偏好、功能开关与实时状态切换。它内置滑块位移与轨道混色平滑过渡动画，支持自动遵循 `reduced_motion` 减弱动效设置，并在挂载就绪前跳过首帧过渡以避免界面闪动。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/switch_dark.png">
+  <img alt="Switch 组件外观预览" src="images/switch_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/switch.hpp>` |

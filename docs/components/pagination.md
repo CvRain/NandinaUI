@@ -2,6 +2,11 @@
 
 `Pagination` 用于在多页数据集之间执行上一页、下一页与指定页码跳转。它根据总页数、当前页与邻页数量自动计算可见页码窗口并插入省略号（`…`），以单一 Tab 停靠点配合组内水平键盘漫游（`RovingFocus`）完成无障碍与键鼠导航。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/pagination_dark.png">
+  <img alt="Pagination 组件外观预览" src="images/pagination_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/pagination.hpp>` |

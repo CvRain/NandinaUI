@@ -2,6 +2,11 @@
 
 `Select` 是从固定字符串列表中单选一项的下拉选择框，适用于表单枚举、排序方式、主题/语言切换与紧凑工具栏筛选。它在关闭态仅占单行触发框高度，展开后优先经由 `OverlayHost` 锚定浮层呈现选项列表（支持视口自动翻转、最大高度滚动与嵌套弹窗层级），并在键盘预览与显式确认/取消之间保持清晰边界。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/select_dark.png">
+  <img alt="Select 组件外观预览" src="images/select_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/select.hpp>` |

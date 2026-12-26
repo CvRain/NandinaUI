@@ -2,6 +2,11 @@
 
 `Chip` 是轻量胶囊标签控件，支持纯展示模式与可移除模式（`removable = true`）。开启可移除模式后，标签右侧显示关闭图标，并自动获得指针悬停/按下反馈、键盘聚焦与 `Enter` / `Space` / `Backspace` / `Delete` 移除交互及完整无障碍语义，适用于已选筛选条件、收件人列表与动态标签集合。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/chip_dark.png">
+  <img alt="Chip 组件外观预览" src="images/chip_light.png" width="760">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/chip.hpp>` |

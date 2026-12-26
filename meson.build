@@ -377,6 +377,11 @@ if not meson.is_subproject()
     if build_ui and get_option('sdl_page_probe') and fs.exists('probe/cross_platform/desktop/meson.build')
         subdir('probe/cross_platform/desktop')
     endif
+
+    # 组件文档交互演示与批量离屏截图工具（默认关闭，仅在维护文档配图时按需开启）。
+    if build_ui and get_option('doc_snapshots') and fs.exists('probe/doc_snapshots/meson.build')
+        subdir('probe/doc_snapshots')
+    endif
 endif
 
 # Windows 的 DLL 搜索顺序不包含构建目录：把运行时 DLL 复制到每个 .exe 旁边，

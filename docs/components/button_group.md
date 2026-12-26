@@ -2,6 +2,11 @@
 
 `ButtonGroup` 是用于将一组相关按钮（或任意子控件）按**统一主轴方向与主题节奏间距**编排为一行或一列的场景容器节点。它把按钮组的间距与可选分组外框收口到主题配方中，避免在每个工具栏或弹窗底部重复手写硬编码 `gap`，同时在输入与无障碍语义上保持完全透明，由各个子按钮直接承载焦点与交互。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/button_group_dark.png">
+  <img alt="ButtonGroup 组件外观预览" src="images/button_group_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/button_group.hpp>` |

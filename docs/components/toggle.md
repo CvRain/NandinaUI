@@ -2,6 +2,11 @@
 
 `Toggle` 是**按钮外观、两态开关语义**的控件，适用于工具栏格式开关（加粗、斜体、对齐）、视图面板显隐切换以及静音/锁定等需要明确「已按下 / 未按下」视觉反馈的场景。它复用 `ButtonTone` 与 `ButtonTreatment` 表达未选中态外观，并在选中态统一切换为对应 `tone` 的强调色实底，也可加入 [`ToggleGroup`](toggle_group.md) 获得单选/多选协调与键盘漫游能力。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/toggle_dark.png">
+  <img alt="Toggle 组件外观预览" src="images/toggle_light.png" width="780">
+</picture>
+
 | 属性 | 说明 |
 | --- | --- |
 | 头文件 | `#include <nandina/widget/toggle.hpp>` |

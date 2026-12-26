@@ -107,3 +107,21 @@
 5. **完整 API 参考**（构造与 `ComponentTraits` 重载、`NodeBuilder` 链式方法、分组实例函数及辅助类型）；
 6. **交互行为（键盘/指针/焦点）与无障碍语义**；
 7. **主题配方字段、实例级覆盖、最佳实践与已知边界**。
+
+---
+
+## 预览配图与交互演示工具
+
+每篇组件与布局参考文档顶部的亮/暗色预览图均由同仓可选工具 [`probe/doc_snapshots/`](../../probe/doc_snapshots/meson.build) 按真实源码离屏渲染（2× 像素密度）生成，并支持打开交互窗口逐个体验：
+
+```bash
+# 按需启用并编译（默认关闭，不影响常规构建）
+meson setup --reconfigure buildDir -Ddoc_snapshots=true
+meson compile -C buildDir nandina_doc_snapshots
+
+# 交互模式逐个浏览并切换亮/暗外观
+./buildDir/probe/doc_snapshots/nandina_doc_snapshots
+
+# 一键重拍全部 47 个场景（94 张亮/暗色 PNG）到 docs/components/images/
+python3 tools/capture_doc_snapshots.py --build-dir buildDir
+```
