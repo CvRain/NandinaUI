@@ -18,6 +18,12 @@
 
 ## 2. 三档分类
 
+2026-12-27 文本输入会话更新（无新增头文件）
+
+- public `scene/node.hpp` 新增受保护方法 `NanNode::notify_text_input_config_changed()`。
+  自定义编辑节点可在只读状态、输入用途或多行设置变化后通知场景树。焦点保持不变，
+  新配置通过现有会话协议生效，平台服务接口不变。
+
 2026-12-21 `RadioGroup` 互斥修复、资源包可重定位与默认按需重绘/低功耗 GPU（非破坏性增量，无新增头文件，维持 229 = 178 public / 22 experimental / 29 internal）：
 
 - public `widget/radio_button.hpp`、`widget/radio_group.hpp`：`RadioButton::set_checked()` 与 `set_group()` / `RadioGroup::register_radio()` 严格维护组内单选互斥不变量，修复 `.checked(true)` 初始化后首次点选第二项出现双选的问题。

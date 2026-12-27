@@ -35,6 +35,7 @@ namespace nandina::widget
         edit_.set_on_input_purpose_changed([this] {
             mark_layout_dirty();
             mark_semantics_dirty();
+            notify_text_input_config_changed();
         });
         edit_.set_on_change([this](std::string_view value) {
             wheel_caret_.reset();
@@ -74,12 +75,16 @@ namespace nandina::widget
     }
 
     void TextArea::set_read_only(const bool value) {
+        if (read_only_ == value) {
+            return;
+        }
         read_only_ = value;
         edit_.set_read_only(value);
         // read_only 选择器会改变容器填充，需要按新快照重解析。
         apply_theme();
         mark_layout_dirty();
         mark_semantics_dirty();
+        notify_text_input_config_changed();
     }
 
     auto TextArea::read_only() const -> bool {

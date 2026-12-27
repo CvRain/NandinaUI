@@ -391,6 +391,9 @@ namespace nandina::scene
         /// until exit begins anywhere on that path.
         [[nodiscard]] auto is_tree_ready() const noexcept -> bool;
 
+        /// Reconcile a focused editor's session when its read-only state or input hints change.
+        void notify_text_input_config_changed();
+
         /// Internal: set the owning scene tree (called by NanSceneTree).
         void _set_tree(NanSceneTree* tree);
 

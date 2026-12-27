@@ -342,6 +342,8 @@ NandinaUI 通过窗口注入的 `scene::ITextInputService` 与场景树内嵌的
 | `text_input_commit(text)` | 提交最终文本到编辑器正文 |
 | `text_input_cancel_composition()` | 清空当前未提交的预编辑文本并恢复正文视图 |
 
+自定义控件在只读状态、输入用途或多行设置实际改变后，可调用受保护的 `NanNode::notify_text_input_config_changed()`。只对当前焦点生效。内置 `TextField` 和 `TextArea` 的 `set_read_only()`、`set_input_purpose()` 已自动处理。会话切换会取消未提交的预编辑文本，保留已提交内容和逻辑焦点。
+
 **Inline 预编辑与光标输入区定位**：
 
 - 内置 `TextField` 与 `TextArea` 将正文与当前预编辑文本合成为视觉文本实时排版，为预编辑区间绘制下划线，并在输入期间自动隐藏占位符。

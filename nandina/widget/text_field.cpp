@@ -35,6 +35,7 @@ namespace nandina::widget
         edit_.set_on_input_purpose_changed([this] {
             mark_layout_dirty();
             mark_semantics_dirty();
+            notify_text_input_config_changed();
         });
         edit_.set_on_change([this](std::string_view value) {
             mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
@@ -122,6 +123,7 @@ namespace nandina::widget
             mark_paint_dirty();
         }
         mark_semantics_dirty();
+        notify_text_input_config_changed();
     }
     auto TextField::read_only() const -> bool {
         return read_only_;

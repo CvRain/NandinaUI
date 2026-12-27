@@ -197,7 +197,11 @@ namespace nandina::widget::primitives
     }
 
     void EditableText::set_read_only(const bool value) {
+        if (read_only_ == value) {
+            return;
+        }
         read_only_ = value;
+        notify_text_input_config_changed();
     }
     auto EditableText::read_only() const -> bool {
         return read_only_;
@@ -617,6 +621,7 @@ namespace nandina::widget::primitives
         }
         text_input_purpose_ = purpose;
         sync_text();
+        notify_text_input_config_changed();
         // 密码掩码会改变上层 facade 的无障碍 `value`；EditableText 自身是 detached
         // 成员，没有场景树可标脏，因此把刷新责任交给 facade 注册的回调。
         if (auto callback = on_input_purpose_changed_) {
@@ -625,7 +630,11 @@ namespace nandina::widget::primitives
     }
 
     void EditableText::set_text_input_multiline(const bool multiline) {
+        if (text_input_multiline_ == multiline) {
+            return;
+        }
         text_input_multiline_ = multiline;
+        notify_text_input_config_changed();
     }
 
     auto EditableText::focus_hint_requirement() const -> scene::FocusHintRequirement {
