@@ -734,7 +734,7 @@ namespace nandina::widget
         // 先建立选中/已提交态再灌列表，这样带默认选中值的 Combobox 首次打开仍列出全部选项。
         (void)sync_selected_from_text();
         if (!selected_id_.empty()) {
-            committed_label_ = std::string(text());
+            committed_id_ = selected_id_;
             filter_active_ = false;
         }
         else {
@@ -774,7 +774,21 @@ namespace nandina::widget
 
     void Combobox::set_items(std::vector<MenuItem> items) {
         items_ = std::move(items);
-        // 旧的选中 id 可能已不存在；文本与选中保持一致，能对上就重新选中。
+        // 已确认的选项跟随 id 改名；编辑中的查询则保留原文，不能被列表刷新覆盖。
+        if (!committed_id_.empty()) {
+            const auto* committed = find_menu_item(items_, committed_id_);
+            if (committed == nullptr || !menu_item_is_activatable(*committed)) {
+                if (!filter_active_) {
+                    clear_selection();
+                    return;
+                }
+                committed_id_.clear();
+            }
+            else if (!filter_active_ && text() != committed->label) {
+                text_field_->set_value(committed->label);
+                change_emitted_ = false;
+            }
+        }
         (void)sync_selected_from_text();
         refresh_filter();
         // 列表表面是持久对象，过滤结果就地替换；面板尺寸由脏标记在下一轮布局中重算，
@@ -840,7 +854,7 @@ namespace nandina::widget
         const std::string stable_id = item->id;
         text_field_->set_value(label);
         selected_id_ = stable_id;
-        committed_label_ = label;
+        committed_id_ = stable_id;
         change_emitted_ = false;
         filter_active_ = false;
         refresh_filter();
@@ -852,7 +866,7 @@ namespace nandina::widget
     void Combobox::clear_selection() {
         text_field_->set_value({});
         selected_id_.clear();
-        committed_label_.clear();
+        committed_id_.clear();
         change_emitted_ = false;
         filter_active_ = false;
         refresh_filter();
@@ -1118,7 +1132,7 @@ namespace nandina::widget
         //     事件在这里补发；用户输入路径已被 notify_change 去重）；
         //   * 允许自定义值 -> 带出未匹配文本；
         //   * 否则是 no-op（绝不因此打开浮层）。
-        if (sync_selected_from_text()) {
+        if (commit_matching_text()) {
             notify_change(text_field_->value(), selected_id_);
             return;
         }
@@ -1250,7 +1264,7 @@ namespace nandina::widget
         // 仅当用户主动编辑或程序化 `set_text()` 时按当前文本筛选；若当前只显示已提交的选中项
         // 标签，打开列表时应展示全部候选项，避免已有选中值把其余选项全部藏掉。
         const bool apply_query =
-            filter_active_ || selected_id_.empty() || text_field_->value() != committed_label_;
+            filter_active_ || selected_id_.empty() || selected_id_ != committed_id_;
         const std::string_view query = apply_query ? text_field_->value() : std::string_view {};
         std::vector<MenuItem> visible;
         visible.reserve(items_.size());
@@ -1339,7 +1353,7 @@ namespace nandina::widget
 
         text_field_->set_value(label); // 静默：事件由下面的 notify_change 统一发出
         selected_id_ = stable_id;
-        committed_label_ = label;
+        committed_id_ = stable_id;
         change_emitted_ = false;
         filter_active_ = false;
         notify_change(label, stable_id);
@@ -1366,9 +1380,6 @@ namespace nandina::widget
         const auto keep_alive = weak_from_this().lock();
         surface_->clear_hover();
         commit_unmatched();
-        if (!selected_id_.empty() && text_field_->value() == committed_label_) {
-            filter_active_ = false;
-        }
         if (auto callback = on_close_) {
             callback();
         }
@@ -1376,7 +1387,7 @@ namespace nandina::widget
     }
 
     void Combobox::commit_unmatched() {
-        if (sync_selected_from_text()) {
+        if (commit_matching_text()) {
             // 文本正好等于某个可激活条目的 label：选中状态已就位，无需收尾。
             return;
         }
@@ -1392,41 +1403,52 @@ namespace nandina::widget
         restore_committed_text();
     }
 
+    auto Combobox::commit_matching_text() -> bool {
+        if (!sync_selected_from_text()) {
+            return false;
+        }
+        committed_id_ = selected_id_;
+        filter_active_ = false;
+        return true;
+    }
+
     auto Combobox::sync_selected_from_text() -> bool {
         const auto value = text_field_->value();
         if (value.empty()) {
             selected_id_.clear();
             return false;
         }
-        // 同名候选项按已选 id 消歧，原选项失效时回退到首个文本匹配项。
-        if (!selected_id_.empty()) {
-            const auto* selected = find_menu_item(items_, selected_id_);
-            if (selected && menu_item_is_activatable(*selected) && selected->label == value) {
-                return true;
-            }
-        }
+        // 同名时优先保留已确认的 id，其次保留编辑中的匹配，最后才取首项。
+        const MenuItem* match = nullptr;
         for (const auto& item: items_) {
-            if (menu_item_is_activatable(item) && item.label == value) {
-                selected_id_ = item.id;
-                return true;
+            if (!menu_item_is_activatable(item) || item.label != value) {
+                continue;
+            }
+            if (item.id == committed_id_) {
+                match = &item;
+                break;
+            }
+            if (match == nullptr || item.id == selected_id_) {
+                match = &item;
             }
         }
-        selected_id_.clear();
-        return false;
+        if (match == nullptr) {
+            selected_id_.clear();
+            return false;
+        }
+        selected_id_ = match->id;
+        return true;
     }
 
     void Combobox::restore_committed_text() {
-        if (text_field_->value() == committed_label_) {
+        // 按身份静默恢复，不能用旧标签反查并误选另一个同名项。
+        if (committed_id_.empty() && text().empty()) {
             return;
         }
-        // 静默回退：这不是用户的编辑，不该再发一次 on_change。
-        text_field_->set_value(committed_label_);
-        change_emitted_ = false;
-        filter_active_ = false;
-        (void)sync_selected_from_text();
-        refresh_filter();
-        mark_layout_dirty();
-        mark_semantics_dirty();
+        if (!committed_id_.empty() && set_selected_id(committed_id_)) {
+            return;
+        }
+        clear_selection();
     }
 
     void Combobox::notify_change(const std::string_view text, const std::string_view id) {

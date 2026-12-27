@@ -73,7 +73,7 @@ combo->set_on_change([](std::string_view text, std::string_view id) {
 
 ### 严格匹配模式（默认）vs 自由文本模式
 
-- **严格匹配（默认 `allow_custom_value == false`）**：用户在输入框内键入未匹配任何可激活条目的字符后，若关闭浮层或失焦，输入框会**静默回退**到最近一次提交的标签（`committed_label_`），不会再触发额外 `on_change`。
+- **严格匹配（默认 `allow_custom_value == false`）**：用户在输入框内键入未匹配任何可激活条目的字符后，若关闭浮层或失焦，输入框会**静默回退**到最近一次确认的选项，不会再触发额外 `on_change`。
 - **自由文本（`set_allow_custom_value(true)`）**：允许保留未匹配任何条目的自定义文本；关闭、失焦或按 `Enter` 时通过 `on_change(text, "")` 带出（且与实时输入相同的 `(text, id)` 会自动去重）。
 
 ```cpp
@@ -285,7 +285,9 @@ auto dense_combo = ui.make<widget::Combobox>(items, "", "快速筛选…")
 ## 最佳实践与常见陷阱
 
 - **`active_index()` 是过滤后列表的下标，不是原始 `items()` 下标**：如需获取当前高亮条目的身份，请对照 `filtered_ids()`，切勿直接用 `active_index()` 索引 `items()`。
-- **区分严格回退与自由输入**：默认 `allow_custom_value == false` 时，用户输入了半截未匹配字符串后点空白处关闭弹层，文本会静默回退到上一次提交的 `committed_label_`（而不是保留半截文本）；若业务允许新建条目或自由关键字，务必调用 `set_allow_custom_value(true)`。
+- **区分严格回退与自由输入**：默认 `allow_custom_value == false` 时，用户输入了半截未匹配字符串后点空白处关闭弹层，文本会按上一次确认的 `id` 静默恢复；若业务允许新建条目或自由关键字，务必调用 `set_allow_custom_value(true)`。
+- **确认与临时匹配**：编辑中恰好匹配标签只更新 `selected_id()`。关闭状态下按 `Enter`、失焦或关闭列表时的精确匹配才会更新回退目标。再次打开时显示全部候选项并高亮确认项。
+- **刷新选项**：已确认的选项按 `id` 跟随标签改名。若该项被删除或禁用，清除回退目标，避免误选同名项。正在编辑的查询会保留并重新过滤。
 - **保持 `MenuItem::id` 在列表内唯一**：`selected_id()`、`set_selected_id()` 与 `item_selected()` 均以 `id` 作为稳定身份；同名 `label` 条目依赖 `id` 消歧。
 - **不要直接修改内部输入框样式**：`Combobox` 在主题/焦点变化时会调用 `sync_field_style()` 用 `ComboboxRecipe` 重写内部 `TextField` 的 `set_override(...)`；样式微调请始终通过 `Combobox::set_override(ComboboxRecipeRule{...})` 进行。
 
