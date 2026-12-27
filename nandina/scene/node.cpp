@@ -486,6 +486,13 @@ namespace nandina::scene
         return FocusHintRequirement::context_dependent;
     }
 
+    void NanNode::notify_text_input_config_changed() {
+        if (tree_ != nullptr && tree_->focused_node() == this) {
+            // The platform consumes purpose and multiline only at session start.
+            tree_->_sync_text_input_session(TextInputEndReason::target_invalid, true);
+        }
+    }
+
     auto NanNode::text_input_target() -> ITextInputTarget* {
         return nullptr;
     }

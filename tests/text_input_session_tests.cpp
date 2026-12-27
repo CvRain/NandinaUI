@@ -64,6 +64,9 @@ namespace
         ) override {
             ++end_count;
             last_end_reason = reason;
+            if (commit_on_end && sink != nullptr) {
+                sink->on_text_committed(session, "stale");
+            }
             if (active == session) {
                 active = {};
             }
@@ -107,6 +110,7 @@ namespace
         scene::TextInputRequestResult area_result = scene::TextInputRequestResult::accepted;
         scene::TextInputEndReason last_end_reason = scene::TextInputEndReason::focus_lost;
         bool input_area = false;
+        bool commit_on_end = false;
         int begin_count = 0;
         int end_count = 0;
         int area_updates = 0;
@@ -317,6 +321,130 @@ TEST_CASE("read-only targets do not open an editing session", "[input][text-sess
     REQUIRE(fixture.service.begin_count == 0);
     REQUIRE_FALSE(fixture.tree.text_input_session_active());
     REQUIRE(fixture.tree.focused_node() == fixture.editable.get());
+}
+
+TEST_CASE("IME preedit requests on-demand paint on the owning tree", "[input][text-session]") {
+    const auto check = [](auto editor) {
+        Fixture fixture;
+        auto& tree = fixture.tree;
+        fixture.root->add_child(editor);
+        tree.set_focus(editor.get());
+        const auto session = tree.active_text_input_session();
+        REQUIRE(session);
+        tree.clear_paint_dirty();
+        tree.apply_text_input_event(composition_update("ni", 2, 2));
+        CHECK(tree.needs_paint());
+        tree.clear_paint_dirty();
+        tree.apply_text_input_event(composition_update("ni", 1, 1));
+        CHECK(tree.needs_paint());
+        tree.clear_paint_dirty();
+        tree.apply_text_input_event({.type = scene::TextInputEventType::composition_cancelled});
+        CHECK(tree.needs_paint());
+        tree.clear_paint_dirty();
+        tree.apply_text_input_event(composition_update("hao", 3, 3));
+        tree.clear_paint_dirty();
+        tree.apply_text_input_event(composition_update("", 0, 0));
+        CHECK(tree.needs_paint());
+        CHECK(editor->value().empty());
+    };
+    SECTION("single line") {
+        check(widget::TextField::create());
+    }
+    SECTION("multiple lines") {
+        check(widget::TextArea::create());
+    }
+}
+
+TEST_CASE("focused editors reconcile live input settings", "[input][text-session]") {
+    const auto check = [](auto editor, bool multiline) {
+        Fixture fixture;
+        auto& tree = fixture.tree;
+        auto& service = fixture.service;
+        fixture.root->add_child(editor);
+        tree.set_focus(editor.get());
+        const auto first = tree.active_text_input_session();
+        REQUIRE(first);
+        tree.apply_text_input_event(composition_update("ni", 2, 2));
+        REQUIRE(editor->editable_text().composition().has_value());
+
+        editor->set_read_only(true);
+        CHECK_FALSE(tree.text_input_session_active());
+        CHECK_FALSE(editor->editable_text().composition().has_value());
+        CHECK(tree.focused_node() == editor.get());
+        CHECK(service.end_count == 1);
+        editor->set_input_purpose(scene::TextInputPurpose::email);
+        CHECK(service.begin_count == 1);
+        editor->set_read_only(false);
+        const auto second = tree.active_text_input_session();
+        REQUIRE(second);
+        CHECK(second != first);
+        CHECK(service.last_request.purpose == scene::TextInputPurpose::email);
+        CHECK(service.last_request.multiline == multiline);
+
+        tree.apply_text_input_event(composition_update("hao", 3, 3));
+        editor->set_input_purpose(scene::TextInputPurpose::password);
+        const auto third = tree.active_text_input_session();
+        REQUIRE(third);
+        CHECK(third != second);
+        CHECK(service.last_request.purpose == scene::TextInputPurpose::password);
+        CHECK(service.last_request.multiline == multiline);
+        CHECK_FALSE(editor->editable_text().composition().has_value());
+        editor->set_input_purpose(scene::TextInputPurpose::password);
+        editor->set_read_only(false);
+        CHECK(service.begin_count == 3);
+        CHECK(service.end_count == 2);
+        tree.clear_paint_dirty();
+        service.sink->on_composition_updated(second, "old", 3, 3);
+        service.sink->on_text_committed(first, "stale");
+        CHECK_FALSE(tree.needs_paint());
+        tree.apply_text_input_event(committed("好"));
+        CHECK(editor->value() == "好");
+        CHECK(tree.focused_node() == editor.get());
+    };
+    SECTION("single line") {
+        check(widget::TextField::create(), false);
+    }
+    SECTION("multiple lines") {
+        check(widget::TextArea::create(), true);
+    }
+}
+
+TEST_CASE("a retiring session cannot commit during a purpose change", "[input][text-session]") {
+    Fixture fixture;
+    auto field = widget::TextField::create("original");
+    fixture.root->add_child(field);
+    fixture.tree.set_focus(field.get());
+    fixture.service.commit_on_end = true;
+    field->editable_text().set_text_input_purpose(scene::TextInputPurpose::password);
+    CHECK(fixture.service.end_count == 1);
+    CHECK(field->value() == "original");
+    CHECK(fixture.service.last_request.purpose == scene::TextInputPurpose::password);
+}
+
+TEST_CASE("only the active editor can restart text input", "[input][text-session]") {
+    Fixture fixture;
+    auto& tree = fixture.tree;
+    auto editor = std::make_shared<widget::primitives::EditableText>("value");
+    fixture.root->add_child(editor);
+    tree.set_focus(fixture.editable.get());
+    editor->set_text_input_multiline(true);
+    editor->set_read_only(true);
+    CHECK(fixture.service.begin_count == 1);
+    CHECK(fixture.service.end_count == 0);
+    tree.set_focus(editor.get());
+    REQUIRE_FALSE(tree.text_input_session_active());
+    editor->set_read_only(false);
+    CHECK(tree.text_input_session_active());
+    CHECK(fixture.service.last_request.multiline);
+    editor->set_text_input_multiline(false);
+    CHECK_FALSE(fixture.service.last_request.multiline);
+    CHECK(fixture.service.begin_count == 3);
+    tree.set_window_active(false);
+    editor->set_text_input_purpose(scene::TextInputPurpose::email);
+    CHECK_FALSE(tree.text_input_session_active());
+    tree.set_window_active(true);
+    CHECK(fixture.service.last_request.purpose == scene::TextInputPurpose::email);
+    CHECK(fixture.service.begin_count == 4);
 }
 
 TEST_CASE("text area forwards its purpose when focused", "[text-area][purpose][text-session]") {

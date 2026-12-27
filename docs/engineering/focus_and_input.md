@@ -313,6 +313,11 @@ Escape 的上下文必须在关闭/恢复回调前生效；已有“始终显示
   `begin_session`；焦点离开、窗口失活、服务拆除、目标失效时 `end_session` 并取消预编辑；
   会话身份由 scene 分配，sink 回调按身份与“目标仍是焦点节点”双重过滤，迟到旧会话事件
   不得写入新目标。
+- 聚焦期间切换只读会结束会话并取消预编辑，恢复可编辑时使用当前用途重新申请。切换用途
+  时也使用新会话，保持焦点和已提交文本。场景树在取消预编辑和调用服务之前就使旧身份失效，
+  避免结束过程中的同步回调向同一焦点写入过期文本。
+- 按需绘制时，当前会话的预编辑更新、选区变化和取消均请求重绘。内嵌编辑器不属于场景树，
+  仅依赖它自身的布局失效无法唤起宿主绘制。
 - committed text 只有一条路径：有活动会话时经服务→sink→target commit；无服务/无会话时
   回退到既有 `TextInputEvent` 派发，避免新旧适配重复提交。组合更新（空文本视作取消）、
   取消、键盘可见性回报均有协议入口。
@@ -410,8 +415,8 @@ P3.3b1 已补（2026-11-02）：
   `SDL_HINT_RETURN_KEY_HIDES_IME` 等进程默认值替代控件请求。其余属性保留 SDL 默认策略。
 - 调用 `SDL_StartTextInputWithProperties`，SDL 在调用时消费/复制属性，返回后立即释放临时
   properties。分配、属性设置或启动失败返回 unavailable；无效会话/未知 purpose 返回 rejected，
-  均不发布新会话身份。成功后才更新 active_session。属性是 begin 请求快照，控件应在聚焦前
-  配置用途；本批不新增活动会话动态改用途的 API。若启动前已停止 host 的 legacy 文本输入而
+  均不发布新会话身份。成功后才更新 active_session。属性是 begin 请求快照，已聚焦的控件
+  通过结束旧会话并重新申请来更新用途。若启动前已停止 host 的 legacy 文本输入而
   带属性启动失败，服务会恢复 `SDL_StartTextInput`，避免无会话 fallback 同时失去文本事件。
 - 首个会话先停止 host 为 legacy committed 路径预先开启的文本输入，再带属性启动；当前
   SDL Wayland 后端只有 stopped → started 才应用类型/多行属性。后续普通会话由 scene 先结束旧

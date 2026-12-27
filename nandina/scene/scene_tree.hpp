@@ -325,7 +325,7 @@ namespace nandina::scene
         auto _refresh_focus_hint() -> void;
         /// Keep the text session aligned with focus/window state. Ending uses the given reason
         /// when the session is actually closed.
-        void _sync_text_input_session(TextInputEndReason reason);
+        void _sync_text_input_session(TextInputEndReason reason, bool restart = false);
         void _end_text_input_session(TextInputEndReason reason);
         [[nodiscard]] auto _session_target_valid(TextInputSession session) -> ITextInputTarget*;
 

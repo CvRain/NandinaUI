@@ -821,6 +821,43 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "SDL applies live editor changes without moving focus",
+    "[sdl][input][text][properties]"
+) {
+    PlatformInputFixture fixture;
+    auto* window = SDL_GetWindowFromID(fixture.window_id);
+    TextInputStartProbe probe;
+    REQUIRE(SDL_SetPointerProperty(
+        SDL_GetWindowProperties(window),
+        TextInputStartProbe::property,
+        &probe
+    ));
+    app::detail::SdlTextInputService service(window, TextInputStartProbe::start);
+    scene::NanSceneTree tree;
+    auto field = widget::TextField::create();
+    tree.set_root(field);
+    tree.set_text_input_service(&service);
+    tree.set_focus(field.get());
+    REQUIRE(probe.calls == 1);
+
+    field->set_input_purpose(scene::TextInputPurpose::password);
+    CHECK(probe.calls == 2);
+    CHECK_FALSE(probe.active_before_start);
+    CHECK(probe.type == SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN);
+    field->set_read_only(true);
+    CHECK_FALSE(SDL_TextInputActive(window));
+    field->set_input_purpose(scene::TextInputPurpose::email);
+    CHECK(probe.calls == 2);
+    field->set_read_only(false);
+    CHECK(probe.calls == 3);
+    CHECK(probe.type == SDL_TEXTINPUT_TYPE_TEXT_EMAIL);
+    CHECK(SDL_TextInputActive(window));
+    CHECK(tree.focused_node() == field.get());
+    tree.set_text_input_service(nullptr);
+    SDL_ClearProperty(SDL_GetWindowProperties(window), TextInputStartProbe::property);
+}
+
+TEST_CASE(
     "SDL session start failures do not publish a new session",
     "[sdl][input][text][properties]"
 ) {

@@ -972,20 +972,25 @@ namespace nandina::scene
     }
 
     void NanSceneTree::_end_text_input_session(const TextInputEndReason reason) {
-        // Cancel only while the target node is still alive: a weak-expired node means the raw
-        // target pointer is dangling and a virtual call would be undefined behaviour.
-        if (text_input_target_ != nullptr && !text_input_target_node_.expired()) {
-            text_input_target_->text_input_cancel_composition();
-        }
-        if (text_input_service_ != nullptr && text_input_session_.operator bool()) {
-            text_input_service_->end_session(text_input_session_, reason);
-        }
-        text_input_target_ = nullptr;
+        // A restart can keep the same focus. Retire the id before either callback so a
+        // synchronous commit from the old session cannot pass the focus and identity checks.
+        const auto session = std::exchange(text_input_session_, TextInputSession {});
+        auto* target = std::exchange(text_input_target_, nullptr);
+        const auto owner = text_input_target_node_.lock();
         text_input_target_node_.reset();
-        text_input_session_ = {};
+        if (target != nullptr && owner) {
+            mark_paint_dirty();
+            target->text_input_cancel_composition();
+        }
+        if (text_input_service_ != nullptr && session) {
+            text_input_service_->end_session(session, reason);
+        }
     }
 
-    void NanSceneTree::_sync_text_input_session(const TextInputEndReason reason) {
+    void NanSceneTree::_sync_text_input_session(
+        const TextInputEndReason reason,
+        const bool restart
+    ) {
         ITextInputTarget* desired = nullptr;
         if (window_active_ && text_input_service_ != nullptr) {
             if (auto* focused = focused_node(); focused != nullptr) {
@@ -995,7 +1000,7 @@ namespace nandina::scene
                 }
             }
         }
-        if (desired != nullptr && desired == text_input_target_
+        if (!restart && desired != nullptr && desired == text_input_target_
             && text_input_session_.operator bool())
         {
             return;
@@ -1007,7 +1012,10 @@ namespace nandina::scene
         }
 
         auto* focused = focused_node();
-        if (focused == nullptr) {
+        if (focused == nullptr || !window_active_ || text_input_service_ == nullptr
+            || text_input_session_active() || focused->text_input_target() != desired
+            || desired->text_input_read_only())
+        {
             return;
         }
         const TextInputSession session {.id = ++next_text_input_session_};
@@ -1078,6 +1086,9 @@ namespace nandina::scene
         if (target == nullptr) {
             return;
         }
+        // Embedded editors are detached from the tree. Their layout invalidation cannot
+        // request a frame for the owning field, including preedit-only caret changes.
+        mark_paint_dirty();
         if (text.empty()) {
             target->text_input_cancel_composition();
             return;
@@ -1096,6 +1107,7 @@ namespace nandina::scene
 
     void NanSceneTree::on_composition_cancelled(const TextInputSession session) {
         if (auto* target = _session_target_valid(session); target != nullptr) {
+            mark_paint_dirty();
             target->text_input_cancel_composition();
         }
     }
