@@ -265,7 +265,7 @@ namespace nandina::doc_snapshots
                 if (row == nullptr || row->child_count() == 0) {
                     return;
                 }
-                auto* badge = dynamic_cast<widget::Badge*>(row->get_child(0));
+                auto* badge = static_cast<widget::Badge*>(row->get_child(0));
                 if (badge == nullptr) {
                     return;
                 }
