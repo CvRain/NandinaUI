@@ -345,7 +345,18 @@ namespace nandina::render
         }
     }
 
-    SdlRenderDevice::~SdlRenderDevice() = default;
+    SdlRenderDevice::~SdlRenderDevice() {
+        invalidate_resources();
+        sdf_.reset();
+        for (const auto& [id, texture]: textures_) {
+            (void)id;
+            if (texture != nullptr) {
+                SDL_DestroyTexture(texture);
+            }
+        }
+        textures_.clear();
+        stats_.texture_bytes = 0;
+    }
 
     auto SdlRenderDevice::stats() const -> const SdlDeviceStats& {
         return stats_;

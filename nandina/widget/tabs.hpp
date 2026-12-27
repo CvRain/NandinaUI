@@ -77,6 +77,7 @@ namespace nandina::widget
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         void on_layout() override;
+        void on_exit_tree() override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 

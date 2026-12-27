@@ -541,6 +541,17 @@ namespace nandina::widget
         relayout();
     }
 
+    void Pagination::on_exit_tree() {
+        font_context_ = nullptr;
+        default_text_pipeline_.reset();
+        for (auto& item: items_) {
+            if (item.text) {
+                item.text->clear_font_context();
+            }
+        }
+        scene::NanControl::on_exit_tree();
+    }
+
     void Pagination::on_process(const float dt) {
         // 漫游设施内部的 typeahead 缓冲按时间衰减（本组件未接文本输入，但保持一致）。
         focus_.advance_time(dt);

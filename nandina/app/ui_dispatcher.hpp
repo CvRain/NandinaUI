@@ -6,6 +6,7 @@
 #define NANDINA_EXPERIMENT_APP_UI_DISPATCHER_HPP
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <thread>
@@ -33,9 +34,18 @@ namespace nandina::app
         void require_ui_thread() const;
         [[nodiscard]] auto pending_count() const noexcept -> std::size_t;
 
-        /// 设置跨线程唤醒回调（例如推送平台事件唤醒 `SDL_WaitEventTimeout`）。
-        /// 传空回调可清除；由 `NanWindow::open()`/`close()` 自动管理。
+        using WakeCallbackId = std::uint64_t;
+
+        /// 设置单一跨线程唤醒回调（向后兼容入口；多窗口宿主应使用 `add_wake_callback`）。
+        /// 传空回调可清除该单槽。
         void set_wake_callback(std::function<void()> callback);
+
+        /// 注册一个跨线程唤醒回调并返回唯一令牌（多窗口安全，彼此不覆盖）。
+        /// 空回调返回 0。
+        [[nodiscard]] auto add_wake_callback(std::function<void()> callback) -> WakeCallbackId;
+
+        /// 按令牌注销唤醒回调；0 或已注销令牌为 no-op。
+        void remove_wake_callback(WakeCallbackId id) noexcept;
 
     private:
         struct State;

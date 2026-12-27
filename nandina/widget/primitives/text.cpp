@@ -621,6 +621,25 @@ namespace nandina::widget::primitives
         }
     }
 
+    void Text::clear_font_context() noexcept {
+        font_context_ = nullptr;
+        resolved_font_pipeline_.reset();
+        if (!pipeline_explicit_) {
+            const auto& fallback = text::deterministic_text_layout_backend();
+            const bool backend_changed = backend_ != &fallback;
+            backend_ = &fallback;
+            renderer_ = nullptr;
+            if (backend_changed) {
+                clear_metrics_cache();
+            }
+        }
+    }
+
+    void Text::on_exit_tree() {
+        clear_font_context();
+        scene::NanControl::on_exit_tree();
+    }
+
     void Text::on_style_context_changed(const theme::ResolvedStyleContext& context) {
         reconcile_style(context);
     }

@@ -71,7 +71,7 @@ if get_option('showcase')
         build_always_stale: true,
     )
 
-    playground_exe = executable(
+    showcase_exe = executable(
         'nandina_showcase',
         files('application.cpp', 'main_window.hpp', 'main_window.cpp'),
         dependencies : [nandina_dep, showcase_dep],

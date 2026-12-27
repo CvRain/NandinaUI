@@ -27,7 +27,7 @@ namespace nandina::render
 {
     class CachedTexture final {
     public:
-        /// The render device must outlive every shared reference to this resource.
+        /// Guards against late destruction after the render device has been torn down.
         CachedTexture(IRenderDevice& device, TextureHandle handle, NanSize size) noexcept;
         ~CachedTexture();
 
@@ -40,6 +40,7 @@ namespace nandina::render
 
     private:
         IRenderDevice* device_;
+        std::weak_ptr<const void> device_alive_;
         TextureHandle handle_;
         NanSize size_;
         std::size_t estimated_bytes_ = 0;

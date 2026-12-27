@@ -389,7 +389,19 @@ endif
 # 只在主项目构建时挂上；CMake 子项目自己的产物不动。
 if host_machine.system() == 'windows' and not meson.is_subproject()
     _windows_runtime_deps = []
-    foreach _target_name : ['playground_exe', 'sdf_device_tests', 'nandina']
+    foreach _target_name : [
+        'nanres',
+        'nandina',
+        'showcase_exe',
+        'playground_exe',
+        'sdl_page_probe',
+        'doc_snapshots_exe',
+        'sdf_device_tests',
+        'sdf_state_probe',
+        'foundation_tests',
+        'resource_tests',
+        'nanres_package_probe',
+    ]
         if is_variable(_target_name)
             _windows_runtime_deps += [get_variable(_target_name)]
         endif

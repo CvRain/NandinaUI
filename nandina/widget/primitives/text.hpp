@@ -160,6 +160,9 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
         void apply_default_text_pipeline(const text::TextPipeline& pipeline) override;
         void apply_font_context(text::FontContext& context) override;
+        /// Detach tree-provided font context and non-explicit pipeline references.
+        /// Preserves explicit pipelines set via `set_text_pipeline()` / `set_layout_backend()`.
+        void clear_font_context() noexcept;
         void on_style_context_changed(const theme::ResolvedStyleContext& context) override;
 
         /// The referenced backend must outlive this Text instance.
@@ -182,6 +185,7 @@ namespace nandina::widget::primitives
         auto on_draw(render::DrawContext& ctx) -> void override;
 
     protected:
+        void on_exit_tree() override;
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;

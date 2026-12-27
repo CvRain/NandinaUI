@@ -18,6 +18,8 @@ namespace nandina::app
         mutable std::mutex mutex;
         std::deque<std::move_only_function<void()>> tasks;
         std::function<void()> wake_callback;
+        std::vector<std::pair<WakeCallbackId, std::function<void()>>> wake_callbacks;
+        WakeCallbackId next_wake_id = 1;
         bool accepting = true;
     };
 
@@ -33,16 +35,25 @@ namespace nandina::app
         if (!task) {
             throw std::invalid_argument("UiDispatcher::post: task is empty");
         }
-        std::function<void()> wake;
+        std::vector<std::function<void()>> wakes;
         {
             std::scoped_lock lock(state_->mutex);
             if (!state_->accepting) {
                 return false;
             }
             state_->tasks.push_back(std::move(task));
-            wake = state_->wake_callback;
+            wakes.reserve(state_->wake_callbacks.size() + (state_->wake_callback ? 1U : 0U));
+            if (state_->wake_callback) {
+                wakes.push_back(state_->wake_callback);
+            }
+            for (const auto& [id, callback]: state_->wake_callbacks) {
+                (void)id;
+                if (callback) {
+                    wakes.push_back(callback);
+                }
+            }
         }
-        if (wake) {
+        for (const auto& wake: wakes) {
             wake();
         }
         return true;
@@ -69,11 +80,32 @@ namespace nandina::app
         state_->accepting = false;
         state_->tasks.clear();
         state_->wake_callback = {};
+        state_->wake_callbacks.clear();
     }
 
     void UiDispatcher::set_wake_callback(std::function<void()> callback) {
         std::scoped_lock lock(state_->mutex);
         state_->wake_callback = std::move(callback);
+    }
+
+    auto UiDispatcher::add_wake_callback(std::function<void()> callback) -> WakeCallbackId {
+        if (!callback) {
+            return 0;
+        }
+        std::scoped_lock lock(state_->mutex);
+        const auto id = state_->next_wake_id++;
+        state_->wake_callbacks.emplace_back(id, std::move(callback));
+        return id;
+    }
+
+    void UiDispatcher::remove_wake_callback(const WakeCallbackId id) noexcept {
+        if (id == 0) {
+            return;
+        }
+        std::scoped_lock lock(state_->mutex);
+        std::erase_if(state_->wake_callbacks, [id](const auto& entry) {
+            return entry.first == id;
+        });
     }
 
     auto UiDispatcher::is_ui_thread() const noexcept -> bool {

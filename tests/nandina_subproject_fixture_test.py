@@ -122,6 +122,21 @@ def main() -> int:
         with tarfile.open(archive, "r:xz") as bundle:
             names = set(bundle.getnames())
         assert "nandina-sdk-0.0.0-test/subprojects/SDL3/CMakeLists.txt" in names
+        assert not any(
+            name.startswith(
+                (
+                    "nandina-sdk-0.0.0-test/docs/",
+                    "nandina-sdk-0.0.0-test/tests/",
+                    "nandina-sdk-0.0.0-test/showcase/",
+                    "nandina-sdk-0.0.0-test/probe/",
+                    "nandina-sdk-0.0.0-test/stories/",
+                    "nandina-sdk-0.0.0-test/subprojects/Catch2/",
+                    "nandina-sdk-0.0.0-test/subprojects/Catch2.wrap",
+                )
+            )
+            for name in names
+        ), "SDK bundle should exclude non-build docs/tests/showcase/probe/Catch2 assets"
+        assert "Catch2" not in dependencies, dependencies
         assert isinstance(manifest["dirty"], bool)
         repeated_release = root / "release-repeated"
         run(

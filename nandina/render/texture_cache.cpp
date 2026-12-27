@@ -65,12 +65,13 @@ namespace nandina::render
         const NanSize size
     ) noexcept:
         device_(&device),
+        device_alive_(device.lifetime_token()),
         handle_(handle),
         size_(size),
         estimated_bytes_(estimate_rgba_bytes(size)) {}
 
     CachedTexture::~CachedTexture() {
-        if (device_ != nullptr && handle_) {
+        if (device_ != nullptr && handle_ && !device_alive_.expired()) {
             device_->destroy_texture(handle_);
         }
     }

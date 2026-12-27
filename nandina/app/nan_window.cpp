@@ -134,11 +134,13 @@ namespace nandina::app
 
     NanWindow::~NanWindow() {
         // 若 run 未显式 close (异常路径), 兜底关闭窗口；即使平台已提前标记为非就绪，
-        // 也要解除其偏好来源，防止 platform_ 析构后 NanApplication 持有悬空指针。
+        // 也要解除其偏好来源与跨线程唤醒回调，防止 platform_ 析构后留下悬空指针。
         if (opened_ && platform_ != nullptr && platform_->is_ready()) {
             close();
         }
         else {
+            app_.dispatcher().remove_wake_callback(wake_callback_id_);
+            wake_callback_id_ = 0;
             detach_platform_preferences(app_, platform_.get());
         }
     }
@@ -315,7 +317,7 @@ namespace nandina::app
         // 就已按系统设置排版。应用在窗口打开前注入的来源优先，平台来源不会覆盖它。
         app_.attach_system_preferences(platform_->system_preferences_source());
         (void)app_.sync_system_preferences();
-        app_.dispatcher().set_wake_callback([platform = platform_.get()] {
+        wake_callback_id_ = app_.dispatcher().add_wake_callback([platform = platform_.get()] {
             platform->wake_event_loop();
         });
         force_next_render_ = true;
@@ -330,7 +332,8 @@ namespace nandina::app
             device_ = device_wrapper_(std::move(device_));
         }
         if (device_ == nullptr) {
-            app_.dispatcher().set_wake_callback({});
+            app_.dispatcher().remove_wake_callback(wake_callback_id_);
+            wake_callback_id_ = 0;
             tree_.clear_clipboard();
             clipboard_.reset();
             tree_.set_text_input_service(nullptr);
@@ -372,7 +375,12 @@ namespace nandina::app
             font_runtime_.reset();
             tree_.clear_texture_cache();
             texture_cache_.reset();
+            if (device_) {
+                device_->invalidate_resources();
+            }
             device_.reset();
+            app_.dispatcher().remove_wake_callback(wake_callback_id_);
+            wake_callback_id_ = 0;
             tree_.clear_clipboard();
             clipboard_.reset();
             tree_.set_text_input_service(nullptr);
@@ -617,20 +625,20 @@ namespace nandina::app
         // OS 偏好变化在输入/布局之前落地：来源自己节流，未变化时不会产生 theme revision。
         (void)app_.poll_system_preferences();
 
-        // 从按需定时休眠醒来时，先按真实休眠时长推进稀疏定时器（光标闪烁 / Tooltip 延迟 /
-        // HoverCard / typeahead），再派发本帧新输入；这样本帧输入新启动的涟漪/过渡动画使用
-        // 受控 frame_dt，不会把几秒的休眠时间直接吃掉。
-        if (woke_from_idle && woke_had_timers) {
-            auto phase = tree_.enter_phase(scene::FramePhase::process);
-            tree_.process(raw_dt);
-        }
-        const float frame_dt =
-            woke_from_idle ? (woke_had_timers ? 0.0F : std::min(raw_dt, 1.0F / 60.0F)) : raw_dt;
-
         {
             auto phase = tree_.enter_phase(scene::FramePhase::input);
             poll_and_dispatch_input();
         }
+
+        // 从按需休眠醒来时：
+        //   - 若是纯定时器到期唤醒（无本帧输入事件），让 `process` 拿到完整休眠时长 `raw_dt`，
+        //     保证光标闪烁 / Tooltip 延迟 / HoverCard / typeahead 准点触发；
+        //   - 否则（用户点击/键入或异步任务唤醒），把时间步钳在单帧 1/60s 内，防止刚启动的
+        //     涟漪/过渡动画吞掉数秒休眠时间，同时保持单次 `process` 调用且不传 0.0F。
+        const bool pure_timer_wake =
+            woke_from_idle && woke_had_timers && frame_input_.events.empty();
+        const float frame_dt = woke_from_idle ? std::min(raw_dt, 1.0F / 60.0F) : raw_dt;
+        const float process_dt = pure_timer_wake ? raw_dt : frame_dt;
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::tasks);
@@ -639,7 +647,7 @@ namespace nandina::app
 
         {
             auto phase = tree_.enter_phase(scene::FramePhase::process);
-            tree_.process(frame_dt);
+            tree_.process(process_dt);
             on_frame(frame_dt);
         }
 
@@ -745,20 +753,13 @@ namespace nandina::app
             return;
         }
         // 释放场景树 (触发 widget 卸载, 回访 graph) 后再释放设备、关窗口。
-        //
-        // 注意：FontPipeline 析构会对 atlas 纹理调用 device.destroy_texture()，
-        // 因此所有持有 FontPipeline 的对象必须在此之前析构。当前实现下仍有
-        // 个别控件 Text 晚于 device_ 释放，导致关闭后 ~GlyphAtlasTexture 解引用
-        // 已销毁的 device（已知缺陷，见 docs/engineering/design_tokens.md）。
+        // 即使外部仍持有控件或纹理句柄，device_->invalidate_resources() 也会在销毁设备前
+        // 令所有 GPU 句柄失效，防止晚析构时解引用已销毁的 device。
         on_teardown();
         drag_controller_.cancel();
         if (router_) {
             router_->clear();
         }
-        // 关键：应用内容由 overlay_host_ 的内容层持有，而 overlay_host_ 是窗口成员。
-        // 若不在这里主动释放，内容树会活到窗口析构，届时 device_ 已销毁，控件里的
-        // 文本资源（FontPipeline → GlyphAtlasTexture）会在析构时对已销毁的 device
-        // 调用 destroy_texture()，导致关闭后 SIGSEGV。先清内容层，再清场景树。
         overlay_host_->clear_content();
         overlay_host_->clear_overlays();
         tree_.set_root(nullptr);
@@ -771,11 +772,15 @@ namespace nandina::app
         font_runtime_.reset();
         texture_cache_.reset();
         router_.reset();
+        if (device_) {
+            device_->invalidate_resources();
+        }
         device_.reset();
         tree_.clear_clipboard();
         clipboard_.reset();
         tree_.set_text_input_service(nullptr);
-        app_.dispatcher().set_wake_callback({});
+        app_.dispatcher().remove_wake_callback(wake_callback_id_);
+        wake_callback_id_ = 0;
         detach_platform_preferences(app_, platform_.get());
         platform_->destroy();
         opened_ = false;

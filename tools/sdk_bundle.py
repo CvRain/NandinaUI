@@ -33,6 +33,45 @@ def git(source: pathlib.Path, *arguments: str) -> bytes:
     return result.stdout
 
 
+# 下游以 subproject 消费源码 SDK 时不会进入的目录与维护期配置：
+# 排除它们可避免把 50+ MB 文档配图、golden 基准图与测试专用文件打进发布包。
+SDK_EXCLUDED_TOP_LEVEL = {
+    "docs",
+    "tests",
+    "showcase",
+    "probe",
+    "stories",
+    ".github",
+    ".dsh",
+    ".vscode",
+    ".idea",
+    ".clangd",
+    ".clang-format",
+    ".clang-tidy",
+    ".gitattributes",
+    ".gitignore",
+    "AGENTS.md",
+    "skills",
+}
+# 仅用于主仓测试（`not meson.is_subproject()`），下游源码 SDK 不需要。
+SDK_EXCLUDED_WRAPS = {"Catch2"}
+
+
+def is_sdk_included_path(path: pathlib.Path) -> bool:
+    if not path.parts:
+        return False
+    if path.parts[0] in SDK_EXCLUDED_TOP_LEVEL:
+        return False
+    if (
+        len(path.parts) >= 2
+        and path.parts[0] == "subprojects"
+        and path.suffix == ".wrap"
+        and path.stem in SDK_EXCLUDED_WRAPS
+    ):
+        return False
+    return True
+
+
 def git_paths(source: pathlib.Path, allow_dirty: bool) -> list[pathlib.Path]:
     status = git(
         source,
@@ -48,7 +87,12 @@ def git_paths(source: pathlib.Path, allow_dirty: bool) -> list[pathlib.Path]:
     if allow_dirty:
         untracked = git(source, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
         paths.update(pathlib.Path(value.decode("utf-8")) for value in untracked if value)
-    return sorted(path for path in paths if (source / path).is_file() or (source / path).is_symlink())
+    return sorted(
+        path
+        for path in paths
+        if is_sdk_included_path(path)
+        and ((source / path).is_file() or (source / path).is_symlink())
+    )
 
 
 def submodule_manifest(source: pathlib.Path) -> list[dict[str, object]]:
@@ -100,6 +144,8 @@ def wrap_dependencies(source: pathlib.Path, allow_dirty: bool) -> list[dict[str,
     if not subprojects.is_dir():
         return dependencies
     for wrap_path in sorted(subprojects.glob("*.wrap")):
+        if wrap_path.stem in SDK_EXCLUDED_WRAPS:
+            continue
         parser = configparser.ConfigParser(interpolation=None)
         parser.read(wrap_path, encoding="utf-8")
         if not parser.has_section("wrap-git"):

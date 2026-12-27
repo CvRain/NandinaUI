@@ -987,10 +987,8 @@ namespace nandina::scene
         }
     }
 
-    void NanSceneTree::_sync_text_input_session(
-        const TextInputEndReason reason,
-        const bool restart
-    ) {
+    void
+    NanSceneTree::_sync_text_input_session(const TextInputEndReason reason, const bool restart) {
         ITextInputTarget* desired = nullptr;
         if (window_active_ && text_input_service_ != nullptr) {
             if (auto* focused = focused_node(); focused != nullptr) {

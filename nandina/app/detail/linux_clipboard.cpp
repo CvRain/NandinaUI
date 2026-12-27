@@ -1,9 +1,13 @@
 #include "linux_clipboard.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <spawn.h>
 #include <vector>
@@ -159,14 +163,51 @@ namespace nandina::app::detail
             return result == 0 ? std::optional<pid_t>(process) : std::nullopt;
         }
 
-        [[nodiscard]] auto wait_for_success(const pid_t process) noexcept -> bool {
+        void kill_and_reap(const pid_t process) noexcept {
+            (void)kill(process, SIGKILL);
             int status = 0;
             while (waitpid(process, &status, 0) == -1) {
                 if (errno != EINTR) {
-                    return false;
+                    break;
                 }
             }
-            return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        }
+
+        [[nodiscard]] auto set_nonblocking(const int descriptor) noexcept -> bool {
+            const int flags = fcntl(descriptor, F_GETFL, 0);
+            if (flags < 0) {
+                return false;
+            }
+            return fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) == 0;
+        }
+
+        [[nodiscard]] auto wait_until_deadline(
+            const pid_t process,
+            const std::chrono::steady_clock::time_point deadline
+        ) noexcept -> bool {
+            int status = 0;
+            while (true) {
+                const pid_t result = waitpid(process, &status, WNOHANG);
+                if (result == process) {
+                    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+                }
+                if (result == -1) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    return false;
+                }
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= deadline) {
+                    kill_and_reap(process);
+                    return false;
+                }
+                const auto remaining =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+                const int wait_ms =
+                    static_cast<int>(std::clamp<std::int64_t>(remaining.count(), 1, 5));
+                (void)poll(nullptr, 0, wait_ms);
+            }
         }
 
         [[nodiscard]] auto
@@ -228,10 +269,16 @@ namespace nandina::app::detail
         return wayland_display != nullptr && wayland_display[0] != '\0';
     }
 
-    auto read_command_output(const std::initializer_list<std::string_view> command)
-        -> std::optional<std::string> {
+    auto read_command_output(
+        const std::initializer_list<std::string_view> command,
+        const std::chrono::milliseconds timeout,
+        const std::size_t max_bytes
+    ) -> std::optional<std::string> {
+        if (timeout <= std::chrono::milliseconds::zero()) {
+            return std::nullopt;
+        }
         Pipe pipe;
-        if (!pipe.valid()) {
+        if (!pipe.valid() || !set_nonblocking(pipe.read_descriptor())) {
             return std::nullopt;
         }
 
@@ -247,34 +294,83 @@ namespace nandina::app::detail
         }
 
         pipe.close_write();
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         std::string output;
         std::array<char, 4096> buffer {};
         bool read_succeeded = true;
-        while (true) {
-            const auto count = read(pipe.read_descriptor(), buffer.data(), buffer.size());
-            if (count > 0) {
-                output.append(buffer.data(), static_cast<std::size_t>(count));
-                continue;
-            }
-            if (count == 0) {
+        bool reached_eof = false;
+        while (read_succeeded && !reached_eof) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) {
+                read_succeeded = false;
                 break;
             }
-            if (errno != EINTR) {
+            const auto remaining =
+                std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+            const int wait_ms =
+                static_cast<int>(std::clamp<std::int64_t>(remaining.count(), 1, 50));
+            pollfd descriptor {
+                .fd = pipe.read_descriptor(),
+                .events = POLLIN,
+                .revents = 0,
+            };
+            const int ready = poll(&descriptor, 1, wait_ms);
+            if (ready < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                read_succeeded = false;
+                break;
+            }
+            if (ready == 0) {
+                continue;
+            }
+            while (true) {
+                const auto count = read(pipe.read_descriptor(), buffer.data(), buffer.size());
+                if (count > 0) {
+                    const auto chunk = static_cast<std::size_t>(count);
+                    if (chunk > max_bytes || output.size() > max_bytes - chunk) {
+                        read_succeeded = false;
+                        break;
+                    }
+                    output.append(buffer.data(), chunk);
+                    continue;
+                }
+                if (count == 0) {
+                    reached_eof = true;
+                    break;
+                }
+                if (errno == EINTR) {
+                    continue;
+                }
+                if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    break;
+                }
                 read_succeeded = false;
                 break;
             }
         }
         pipe.close_read();
-        return read_succeeded && wait_for_success(*process) ? std::optional<std::string>(output)
-                                                            : std::nullopt;
+        if (!read_succeeded || !reached_eof) {
+            kill_and_reap(*process);
+            return std::nullopt;
+        }
+        return wait_until_deadline(*process, deadline)
+            ? std::optional<std::string>(std::move(output))
+            : std::nullopt;
     }
 
     auto write_command_input(
         const std::initializer_list<std::string_view> command,
-        const std::string_view text
+        const std::string_view text,
+        const std::chrono::milliseconds timeout,
+        const std::size_t max_bytes
     ) -> bool {
+        if (timeout <= std::chrono::milliseconds::zero() || text.size() > max_bytes) {
+            return false;
+        }
         Pipe pipe;
-        if (!pipe.valid()) {
+        if (!pipe.valid() || !set_nonblocking(pipe.write_descriptor())) {
             return false;
         }
 
@@ -291,21 +387,62 @@ namespace nandina::app::detail
 
         pipe.close_read();
         BlockedSigpipe blocked_sigpipe;
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         std::size_t offset = 0;
-        while (offset < text.size()) {
-            const auto count =
-                write(pipe.write_descriptor(), text.data() + offset, text.size() - offset);
-            if (count > 0) {
-                offset += static_cast<std::size_t>(count);
+        bool write_failed = false;
+        while (offset < text.size() && !write_failed) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) {
+                write_failed = true;
+                break;
+            }
+            const auto remaining =
+                std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+            const int wait_ms =
+                static_cast<int>(std::clamp<std::int64_t>(remaining.count(), 1, 50));
+            pollfd descriptor {
+                .fd = pipe.write_descriptor(),
+                .events = POLLOUT,
+                .revents = 0,
+            };
+            const int ready = poll(&descriptor, 1, wait_ms);
+            if (ready < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                write_failed = true;
+                break;
+            }
+            if (ready == 0) {
                 continue;
             }
-            if (count < 0 && errno == EINTR) {
-                continue;
+            if ((descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                write_failed = true;
+                break;
             }
-            break;
+            while (offset < text.size()) {
+                const auto count =
+                    write(pipe.write_descriptor(), text.data() + offset, text.size() - offset);
+                if (count > 0) {
+                    offset += static_cast<std::size_t>(count);
+                    continue;
+                }
+                if (count < 0 && errno == EINTR) {
+                    continue;
+                }
+                if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                    break;
+                }
+                write_failed = true;
+                break;
+            }
         }
         pipe.close_write();
-        return offset == text.size() && wait_for_success(*process);
+        if (write_failed || offset != text.size()) {
+            kill_and_reap(*process);
+            return false;
+        }
+        return wait_until_deadline(*process, deadline);
     }
 
     auto read_wayland_clipboard() -> std::optional<std::string> {

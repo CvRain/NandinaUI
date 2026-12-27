@@ -305,6 +305,15 @@ namespace nandina::widget
         mark_layout_dirty();
     }
 
+    void Tabs::on_exit_tree() {
+        font_context_ = nullptr;
+        default_text_pipeline_.reset();
+        for (auto& text: label_texts_) {
+            text->clear_font_context();
+        }
+        scene::NanControl::on_exit_tree();
+    }
+
     void Tabs::on_style_context_changed(const theme::ResolvedStyleContext&) {
         apply_text_styles();
         mark_layout_dirty();

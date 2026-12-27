@@ -18,6 +18,14 @@
 
 ## 2. 三档分类
 
+2026-12-27 P0 稳定性与发布打包收口（非破坏性源码增量，无新增头文件，维持 229 = 178 public / 22 experimental / 29 internal）：
+
+- public `render/render_device.hpp`、`render/texture_cache.hpp`、experimental `text/glyph_atlas.hpp`：`IRenderDevice` 新增非虚 `lifetime_token()` 与 `invalidate_resources()`；`SdlRenderDevice::~SdlRenderDevice()` 在析构时先失效令牌再释放残留 `SDL_Texture*`；`CachedTexture` 与 `GlyphAtlasTexture` 析构前检查设备存活令牌，彻底消除控件或纹理句柄晚于 `NanWindow::close()` 析构导致的 UAF。
+- public `widget/primitives/text.hpp`：`primitives::Text` 新增 `clear_font_context() noexcept` 并在 `on_exit_tree()` 自动解绑窗口级 `FontContext*` 与非显式管线；`Select`/`Tabs`/`Breadcrumb`/`Pagination` 在 `on_exit_tree()` 同步清理缓存的 `FontContext*` / 默认管线。
+- public `app/ui_dispatcher.hpp`：`UiDispatcher` 新增多窗口安全的 `WakeCallbackId`、`add_wake_callback()` 与 `remove_wake_callback()`（保留 `set_wake_callback()` 兼容）；`NanWindow::open()`/`close()` 改按令牌注册注销，并修复 `FrameMode::on_demand` 下定时休眠被输入提前唤醒时的双重 `process()` 与 `frame_dt = 0.0F` 问题。
+- internal `app/detail/linux_clipboard.hpp`：`read_command_output()` / `write_command_input()` 新增默认 500 ms 超时与 16 MiB 字节上限（`poll` + 非阻塞管道 + 超时 `SIGKILL` 回收），消除 Wayland 剪贴板在 UI 线程无限阻塞的风险。
+- 构建与打包：`tools/sdk_bundle.py` 排除 `docs/`、`tests/`、`showcase/`、`probe/`、`stories/` 与测试专用 `subprojects/Catch2`；`meson.build` 将 `showcase/meson.build` 目标变量更名为 `showcase_exe` 并补齐 `windows-runtime-dlls` 的目录覆盖依赖。
+
 2026-12-27 文本输入会话更新（无新增头文件）
 
 - public `scene/node.hpp` 新增受保护方法 `NanNode::notify_text_input_config_changed()`。

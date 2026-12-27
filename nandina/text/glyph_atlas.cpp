@@ -291,6 +291,7 @@ namespace nandina::text
 
     GlyphAtlasTexture::GlyphAtlasTexture(render::IRenderDevice& device, GlyphAtlas& atlas):
         device_(device),
+        device_alive_(device.lifetime_token()),
         atlas_(atlas) {
         if (!device_.supports_alpha_textures()) {
             throw std::runtime_error("Render device does not support alpha textures");
@@ -307,7 +308,9 @@ namespace nandina::text
     }
 
     GlyphAtlasTexture::~GlyphAtlasTexture() {
-        device_.destroy_texture(texture_);
+        if (texture_ && !device_alive_.expired()) {
+            device_.destroy_texture(texture_);
+        }
     }
 
     void GlyphAtlasTexture::sync() {

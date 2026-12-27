@@ -260,6 +260,18 @@ namespace nandina::widget
         relayout();
     }
 
+    void Breadcrumb::on_exit_tree() {
+        font_context_ = nullptr;
+        default_text_pipeline_.reset();
+        separator_text_.clear_font_context();
+        for (auto& item: items_) {
+            if (item.text) {
+                item.text->clear_font_context();
+            }
+        }
+        scene::NanControl::on_exit_tree();
+    }
+
     auto Breadcrumb::on_draw(render::DrawContext& context) -> void {
         const auto style = resolved_style();
         // measure_trail() 同时刷新文本样式并重算条目矩形，draw 前必须调用一次。

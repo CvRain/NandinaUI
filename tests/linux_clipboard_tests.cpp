@@ -2,8 +2,10 @@
 
 #include <nandina/app/detail/linux_clipboard.hpp>
 
+#include <chrono>
 #include <cstdlib>
 #include <optional>
+#include <string>
 
 #include <unistd.h>
 
@@ -89,6 +91,45 @@ TEST_CASE(
         );
     }
     REQUIRE(write_succeeded);
+}
+
+TEST_CASE("Clipboard commands enforce timeout and byte limits", "[app][clipboard][linux]") {
+    using namespace std::chrono_literals;
+
+    SECTION("read times out and reaps hanging child") {
+        const auto started = std::chrono::steady_clock::now();
+        const auto result = app::detail::read_command_output({"/bin/sh", "-c", "sleep 10"}, 50ms);
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        REQUIRE_FALSE(result.has_value());
+        REQUIRE(elapsed < 1000ms);
+    }
+
+    SECTION("read rejects output exceeding byte limit") {
+        const auto result = app::detail::read_command_output(
+            {"/bin/sh", "-c", "printf '0123456789abcdef'"},
+            500ms,
+            8
+        );
+        REQUIRE_FALSE(result.has_value());
+    }
+
+    SECTION("write times out on stalled consumer and rejects oversized payloads") {
+        const auto started = std::chrono::steady_clock::now();
+        const bool timed_out =
+            app::detail::write_command_input({"/bin/sh", "-c", "sleep 10"}, "hello", 50ms);
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        REQUIRE_FALSE(timed_out);
+        REQUIRE(elapsed < 1000ms);
+
+        REQUIRE_FALSE(
+            app::detail::write_command_input(
+                {"/bin/sh", "-c", "cat >/dev/null"},
+                "0123456789",
+                500ms,
+                4
+            )
+        );
+    }
 }
 
 TEST_CASE(

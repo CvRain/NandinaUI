@@ -1103,6 +1103,15 @@ namespace nandina::widget
 
     void Select::on_exit_tree() {
         close();
+        font_context_ = nullptr;
+        default_text_pipeline_.reset();
+        value_text_.clear_font_context();
+        for (auto& text: option_texts_) {
+            if (text) {
+                text->clear_font_context();
+            }
+        }
+        scene::NanControl::on_exit_tree();
     }
 
     void Select::set_overlay_service(scene::OverlayHost* host) noexcept {

@@ -93,6 +93,7 @@ namespace nandina::widget
             -> foundation::NanSize override;
         void on_layout() override;
         void on_ready() override;
+        void on_exit_tree() override;
         void on_process(float dt) override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;

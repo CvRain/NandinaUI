@@ -2,9 +2,14 @@
 #include <nandina/app/nan_window.hpp>
 #include <nandina/app/platform_window.hpp>
 #include <nandina/app/window_config.hpp>
+#include <nandina/render/texture_cache.hpp>
+#include <nandina/widget/breadcrumb.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/layout.hpp>
+#include <nandina/widget/pagination.hpp>
+#include <nandina/widget/select.hpp>
 #include <nandina/widget/spinner.hpp>
+#include <nandina/widget/tabs.hpp>
 #include <nandina/widget/text_field.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -104,7 +109,21 @@ namespace
 {
     class CountingRenderDevice final: public nandina::render::IRenderDevice {
     public:
-        explicit CountingRenderDevice(int& begin_counter): begin_frames(begin_counter) {}
+        explicit CountingRenderDevice(
+            int& begin_counter,
+            bool* destroyed_flag = nullptr,
+            int* destroy_after_dead = nullptr
+        ):
+            begin_frames(begin_counter),
+            destroyed_flag_(destroyed_flag),
+            destroy_after_dead_(destroy_after_dead) {}
+
+        ~CountingRenderDevice() override {
+            invalidate_resources();
+            if (destroyed_flag_ != nullptr) {
+                *destroyed_flag_ = true;
+            }
+        }
 
         void begin_frame() override {
             ++begin_frames;
@@ -156,8 +175,15 @@ namespace
             -> nandina::render::TextureHandle override {
             return nandina::render::TextureHandle {next_texture_++};
         }
+        void destroy_texture(nandina::render::TextureHandle) override {
+            if (destroyed_flag_ != nullptr && *destroyed_flag_ && destroy_after_dead_ != nullptr) {
+                ++(*destroy_after_dead_);
+            }
+        }
 
         int& begin_frames;
+        bool* destroyed_flag_ = nullptr;
+        int* destroy_after_dead_ = nullptr;
         std::uint64_t next_texture_ = 1;
     };
 
@@ -190,7 +216,16 @@ namespace
         [[nodiscard]] auto display_scale() const -> float override {
             return 1.0F;
         }
-        void poll_input(nandina::app::FrameInput&) override {}
+        void poll_input(nandina::app::FrameInput& out) override {
+            if (!queued_events.empty()) {
+                out.events.insert(
+                    out.events.end(),
+                    std::make_move_iterator(queued_events.begin()),
+                    std::make_move_iterator(queued_events.end())
+                );
+                queued_events.clear();
+            }
+        }
         void wait_events(const int timeout_ms) override {
             wait_timeouts.push_back(timeout_ms);
         }
@@ -211,7 +246,12 @@ namespace
         }
         [[nodiscard]] auto make_render_device()
             -> std::unique_ptr<nandina::render::IRenderDevice> override {
-            return std::make_unique<CountingRenderDevice>(begin_frames);
+            device_destroyed = false;
+            return std::make_unique<CountingRenderDevice>(
+                begin_frames,
+                &device_destroyed,
+                &destroy_after_dead
+            );
         }
         [[nodiscard]] auto name() const -> std::string_view override {
             return "mock-idle";
@@ -222,10 +262,34 @@ namespace
         float height = 480.0F;
         float next_dt = 1.0F / 60.0F;
         bool redraw_requested = false;
+        bool device_destroyed = false;
+        int destroy_after_dead = 0;
         int begin_frames = 0;
         int presents = 0;
         std::vector<int> wait_timeouts;
+        std::vector<nandina::app::FrameEvent> queued_events;
         std::atomic<int> wake_calls {0};
+    };
+
+    class SpyProcessNode final: public nandina::scene::NanControl {
+    public:
+        void on_process(const float dt) override {
+            process_dts.push_back(dt);
+        }
+
+        std::vector<float> process_dts;
+    };
+
+    class SpyFrameWindow final: public nandina::app::NanWindow {
+    public:
+        using NanWindow::NanWindow;
+
+        std::vector<float> on_frame_dts;
+
+    protected:
+        void on_frame(const float dt) override {
+            on_frame_dts.push_back(dt);
+        }
     };
 } // namespace
 
@@ -372,4 +436,183 @@ TEST_CASE("NanWindow continuous mode renders every tick", "[app][window][idle]")
     }
     REQUIRE(mock->wait_timeouts.empty());
     window.close();
+}
+
+TEST_CASE(
+    "CachedTexture and surviving widgets safely outlive render device teardown",
+    "[app][window][teardown][lifetime]"
+) {
+    using namespace nandina;
+
+    SECTION("CachedTexture does not call destroy_texture on a destroyed device") {
+        int frames = 0;
+        bool destroyed = false;
+        int destroy_after_dead = 0;
+        std::shared_ptr<render::CachedTexture> surviving;
+        {
+            CountingRenderDevice device(frames, &destroyed, &destroy_after_dead);
+            surviving = std::make_shared<render::CachedTexture>(
+                device,
+                render::TextureHandle {42},
+                foundation::NanSize(16.0F, 16.0F)
+            );
+        }
+        REQUIRE(destroyed);
+        surviving.reset();
+        REQUIRE(destroy_after_dead == 0);
+    }
+
+    SECTION("retained widgets survive NanWindow::close() and detach font context cleanly") {
+        app::NanApplication application(
+            app::NanApplicationConfig {
+                .default_font_policy = app::DefaultFontPolicy::legacy_builtin
+            }
+        );
+        app::NanWindow window(
+            application,
+            app::WindowConfig {
+                .width = 480,
+                .height = 360,
+                .frame_mode = app::FrameMode::on_demand,
+            }
+        );
+        auto mock_owned = std::make_unique<MockIdlePlatform>();
+        auto* mock = mock_owned.get();
+        window.set_platform_window(std::move(mock_owned));
+
+        auto label = widget::Label::create(application.graph(), "retained", theme::default_theme());
+        auto select = widget::Select::create({"One", "Two"});
+        auto tabs = widget::Tabs::create({"A", "B"});
+        auto breadcrumb = widget::Breadcrumb::create();
+        breadcrumb->add_item("Home", [] {});
+        breadcrumb->add_item("Current");
+        auto pagination = widget::Pagination::create();
+        pagination->set_page_count(5);
+        pagination->set_current_page(1);
+
+        auto column = widget::Column::create();
+        column->add(label).add(select).add(tabs).add(breadcrumb).add(pagination);
+        window.set_content(column);
+
+        window.open();
+        window.tick();
+        REQUIRE(mock->begin_frames == 1);
+
+        window.close();
+        REQUIRE(mock->device_destroyed);
+
+        // Mutating detached widgets after window close must not touch dangling FontContext.
+        label->set_text("after-close");
+        select->set_options({"Three", "Four"});
+        tabs->set_labels({"C", "D"});
+        breadcrumb->add_item("Tail");
+        pagination->set_page_count(3);
+
+        column.reset();
+        label.reset();
+        select.reset();
+        tabs.reset();
+        breadcrumb.reset();
+        pagination.reset();
+        REQUIRE(mock->destroy_after_dead == 0);
+    }
+}
+
+TEST_CASE(
+    "NanWindow timed idle wakeup runs process once and keeps positive bounded dt on input",
+    "[app][window][idle]"
+) {
+    using namespace nandina;
+
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
+    SpyFrameWindow window(
+        application,
+        app::WindowConfig {
+            .width = 400,
+            .height = 300,
+            .frame_mode = app::FrameMode::on_demand,
+        }
+    );
+    auto mock_owned = std::make_unique<MockIdlePlatform>();
+    auto* mock = mock_owned.get();
+    window.set_platform_window(std::move(mock_owned));
+
+    auto spy = std::make_shared<SpyProcessNode>();
+    auto field = widget::TextField::create("blink");
+    field->set_caret_style(widget::CaretStyle {.blink = true, .blink_interval = 0.53F});
+    auto column = widget::Column::create();
+    column->add(spy).add(field);
+    window.set_content(column);
+
+    window.open();
+    window.scene_tree().set_focus(field.get());
+    window.tick();
+    REQUIRE(window.is_idle());
+
+    // Wake early from a timer-armed idle sleep due to pointer input:
+    // on_process must run once (not twice) and on_frame must get bounded positive dt (not 0).
+    spy->process_dts.clear();
+    window.on_frame_dts.clear();
+    window.wait_if_idle();
+    mock->queued_events.emplace_back(
+        scene::MouseMoveEvent(foundation::NanPoint(20.0F, 20.0F), foundation::NanPoint(2.0F, 0.0F))
+    );
+    mock->next_dt = 0.25F;
+    window.tick();
+    REQUIRE(spy->process_dts.size() == 1);
+    REQUIRE(window.on_frame_dts.size() == 1);
+    REQUIRE(spy->process_dts.back() > 0.0F);
+    REQUIRE(spy->process_dts.back() <= (1.0F / 60.0F) + 1.0e-5F);
+    REQUIRE(window.on_frame_dts.back() == spy->process_dts.back());
+
+    // Pure timer wakeup (no input events): on_process still runs once with full elapsed sleep dt.
+    REQUIRE(window.is_idle());
+    spy->process_dts.clear();
+    window.on_frame_dts.clear();
+    window.wait_if_idle();
+    mock->next_dt = 0.6F;
+    window.tick();
+    REQUIRE(spy->process_dts.size() == 1);
+    REQUIRE(spy->process_dts.back() == 0.6F);
+    REQUIRE(window.on_frame_dts.size() == 1);
+    REQUIRE(window.on_frame_dts.back() <= (1.0F / 60.0F) + 1.0e-5F);
+
+    window.close();
+}
+
+TEST_CASE(
+    "UiDispatcher preserves surviving window wake callbacks across multi-window close",
+    "[app][window][idle][multi-window]"
+) {
+    using namespace nandina;
+
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
+    app::NanWindow window_a(
+        application,
+        app::WindowConfig {.width = 320, .height = 240, .frame_mode = app::FrameMode::on_demand}
+    );
+    app::NanWindow window_b(
+        application,
+        app::WindowConfig {.width = 320, .height = 240, .frame_mode = app::FrameMode::on_demand}
+    );
+    auto mock_a_owned = std::make_unique<MockIdlePlatform>();
+    auto* mock_a = mock_a_owned.get();
+    auto mock_b_owned = std::make_unique<MockIdlePlatform>();
+    window_a.set_platform_window(std::move(mock_a_owned));
+    window_b.set_platform_window(std::move(mock_b_owned));
+
+    window_a.open();
+    window_b.open();
+    window_b.close();
+
+    const int before = mock_a->wake_calls.load();
+    REQUIRE(application.dispatcher().post([] {}));
+    REQUIRE(mock_a->wake_calls.load() == before + 1);
+    (void)application.dispatcher().drain();
+
+    window_a.close();
 }

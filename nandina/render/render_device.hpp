@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -289,6 +290,27 @@ namespace nandina::render
         [[nodiscard]] virtual auto supports_rgba_texture_upload() const -> bool {
             return false;
         }
+
+        // ---- device lifetime guard for GPU-backed resource handles ----
+
+        /// Weak liveness token bound to this device's GPU resource lifetime.
+        /// Hosts and device destructors call `invalidate_resources()` before tearing down
+        /// backend GPU state; `~IRenderDevice()` always invalidates it as a final backstop.
+        /// Handles such as `CachedTexture` and `GlyphAtlasTexture` observe this token so
+        /// surviving widgets or shared handles never call `destroy_texture()` on a destroyed
+        /// device.
+        [[nodiscard]] auto lifetime_token() const noexcept -> std::weak_ptr<const void> {
+            return lifetime_token_;
+        }
+
+        /// Invalidate all outstanding `lifetime_token()` observers prior to tearing down
+        /// backend GPU resources. Safe to call multiple times.
+        void invalidate_resources() noexcept {
+            lifetime_token_.reset();
+        }
+
+    private:
+        std::shared_ptr<int> lifetime_token_ = std::make_shared<int>(0);
     };
 
 } // namespace nandina::render

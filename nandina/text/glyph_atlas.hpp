@@ -136,6 +136,7 @@ namespace nandina::text
         void rebuild();
 
         render::IRenderDevice& device_;
+        std::weak_ptr<const void> device_alive_;
         GlyphAtlas& atlas_;
         render::TextureHandle texture_;
         std::uint64_t uploaded_revision_ = 0;

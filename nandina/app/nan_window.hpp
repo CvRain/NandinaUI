@@ -31,6 +31,7 @@
 #include "nan_router.hpp"
 #include "platform_window.hpp"
 #include "shell_context.hpp"
+#include "ui_dispatcher.hpp"
 #include "viewport_scaling.hpp"
 #include "window_config.hpp"
 #include "window_metrics.hpp"
@@ -222,6 +223,7 @@ namespace nandina::app
         bool force_next_render_ = true;
         bool woke_from_idle_ = false;
         bool woke_had_timers_ = false;
+        UiDispatcher::WakeCallbackId wake_callback_id_ = 0;
         foundation::NanSize last_rendered_drawable_size_ {};
         std::optional<foundation::NanColor> last_rendered_clear_color_;
         std::optional<ViewportMapping> viewport_mapping_;
