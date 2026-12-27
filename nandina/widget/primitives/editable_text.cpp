@@ -37,19 +37,16 @@ namespace nandina::widget::primitives
         }
 
         [[nodiscard]] auto
-        next_grapheme_boundary(const std::string_view text, const std::size_t offset)
+        grapheme_boundary_at_or_after(const std::string_view text, const std::size_t offset)
             -> std::size_t {
-            const auto requested = std::min(offset, text.size());
-            for (const auto& grapheme: foundation::utf8::grapheme_ranges(text)) {
-                const auto end = grapheme.offset + grapheme.length;
-                if (requested == grapheme.offset) {
-                    return requested;
-                }
-                if (requested < end) {
-                    return end;
-                }
+            if (offset >= text.size()) {
+                return text.size();
             }
-            return text.size();
+            std::size_t boundary = 0;
+            while (boundary < offset) {
+                boundary = foundation::utf8::next_grapheme_boundary(text, boundary);
+            }
+            return boundary;
         }
 
         /// A string plus mappings between its own byte offsets and the committed value.
@@ -828,11 +825,16 @@ namespace nandina::widget::primitives
             clear_selection();
         }
         value_.insert(caret_, text);
-        caret_ += text.size();
-        caret_ = next_grapheme_boundary(value_, caret_);
+        composition_.reset();
+        finish_edit(caret_ + text.size());
+    }
+
+    void EditableText::finish_edit(const std::size_t offset) {
+        // An edit can join the surrounding text into one cluster (e.g. a flag).
+        // Resolve against the new value before exposing the selection to listeners.
+        caret_ = grapheme_boundary_at_or_after(value_, offset);
         caret_affinity_ = text::TextAffinity::downstream;
         clear_selection();
-        composition_.reset();
         sync_text();
         emit_change();
     }
@@ -853,27 +855,17 @@ namespace nandina::widget::primitives
         }
         record_undo();
         value_.erase(previous->offset, previous->length);
-        caret_ = previous->offset;
-        caret_affinity_ = text::TextAffinity::downstream;
-        clear_selection();
-        sync_text();
-        emit_change();
+        finish_edit(previous->offset);
     }
 
     void EditableText::erase_after_caret() {
-        const auto graphemes = foundation::utf8::grapheme_ranges(value_);
-        const auto next = std::ranges::find_if(graphemes, [&](const auto& grapheme) {
-            return grapheme.offset >= caret_;
-        });
-        if (next == graphemes.end()) {
+        if (caret_ >= value_.size()) {
             return;
         }
+        const auto end = foundation::utf8::next_grapheme_boundary(value_, caret_);
         record_undo();
-        value_.erase(next->offset, next->length);
-        caret_affinity_ = text::TextAffinity::downstream;
-        clear_selection();
-        sync_text();
-        emit_change();
+        value_.erase(caret_, end - caret_);
+        finish_edit(caret_);
     }
 
     void EditableText::erase_selection() {
@@ -884,12 +876,8 @@ namespace nandina::widget::primitives
         const auto lower = std::min(selection_.anchor, selection_.focus);
         const auto upper = std::max(selection_.anchor, selection_.focus);
         value_.erase(lower, upper - lower);
-        caret_ = lower;
-        caret_affinity_ = text::TextAffinity::downstream;
-        clear_selection();
         composition_.reset();
-        sync_text();
-        emit_change();
+        finish_edit(lower);
     }
 
     auto

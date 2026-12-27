@@ -1777,6 +1777,50 @@ TEST_CASE("EditableText deletes complete grapheme clusters", "[widget][editable-
     REQUIRE(edit->caret() == 0);
 }
 
+TEST_CASE(
+    "EditableText keeps the caret outside graphemes joined by deletion",
+    "[widget][editable-text][grapheme]"
+) {
+    // Removing x joins two regional indicators into a single flag.
+    const std::string original = "🇨x🇳!";
+    const std::string flag = "🇨🇳";
+    const auto split = std::string_view("🇨").size();
+    auto edit = std::make_shared<widget::primitives::EditableText>(original);
+    scene::NanSceneTree tree;
+    tree.set_root(edit);
+    tree.set_focus(edit.get());
+
+    SECTION("backspace") {
+        edit->set_caret(split + 1);
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::backspace, scene::KeyEvent::Action::press)
+        );
+    }
+    SECTION("forward delete") {
+        edit->set_caret(split);
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::delete_key, scene::KeyEvent::Action::press)
+        );
+    }
+    SECTION("cut a reversed selection") {
+        edit->set_selection({.anchor = split + 1, .focus = split});
+        MemoryClipboard clipboard;
+        REQUIRE(edit->execute_edit_command(scene::EditCommand::cut, &clipboard));
+        REQUIRE(clipboard.read_text() == "x");
+    }
+
+    REQUIRE(edit->value() == flag + "!");
+    REQUIRE(edit->caret() == flag.size());
+    REQUIRE(edit->selection().anchor == flag.size());
+    REQUIRE(edit->selection().focus == flag.size());
+    REQUIRE(edit->execute_edit_command(scene::EditCommand::undo, nullptr));
+    REQUIRE(edit->value() == original);
+    REQUIRE(edit->execute_edit_command(scene::EditCommand::redo, nullptr));
+    REQUIRE(edit->caret() == flag.size());
+    tree.dispatch_text_input(scene::TextInputEvent("A"));
+    REQUIRE(edit->value() == flag + "A!");
+}
+
 TEST_CASE("EditableText moves through visual caret stops", "[widget][editable-text][caret]") {
     auto edit = std::make_shared<widget::primitives::EditableText>("abc");
     scene::NanSceneTree tree;
