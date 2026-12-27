@@ -921,6 +921,9 @@ struct SortRequest {
 
 - 新 `ListView` 与 DataTable 共享 `IRowModel`、`IItemDelegate`、`UniformRowWindow`/`ItemHost`/
   滚动命中工具，但**不要求**共用选择模型类（1D 用 `SelectionModel<RowId>`）。
+- 同帧滚动与输入：`DataTable`、`ListView` 和 `TreeView` 的滚动偏移立即生效，行节点可以
+  延迟到 `post_layout` 更新。其间的点击命中、首次方向键定位与翻页步长按新偏移对应的可见行
+  计算，包含首尾部分可见的行。节点的布局和复用仍沿用已物化区间，输入阶段不增删节点。
 - 默认行高：新 `ListView` **36 DIP**，DataTable **32 DIP**。列表行通常承载按钮/双行内容，
   数据表面向紧凑单元格；两者都可用 `set_row_height()` 覆盖。
 - notebook 的 NoteList/GroupList 在迁移批改为新 ListView（delegate 产出 Button）；数据层测试不变。

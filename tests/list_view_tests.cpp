@@ -209,6 +209,56 @@ namespace
     constexpr float kRowHeight = 32.0F;
 } // namespace
 
+TEST_CASE(
+    "ListView uses the scrolled viewport for input before layout",
+    "[list-view][input][viewport]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto harness = make_harness(fixture, model, 100, widget::SelectionMode::single);
+    auto tree = mount(harness.list);
+    const foundation::NanPoint point(48.0F, 16.0F);
+    tree->set_focus(harness.list.get());
+
+    SECTION("PageDown counts both partially visible rows after a fractional scroll") {
+        press_key(*tree, foundation::LogicalKey::down);
+        auto phase = tree->enter_phase(scene::FramePhase::input);
+        harness.list->set_scroll_offset(24.0F);
+        press_key(*tree, foundation::LogicalKey::page_down);
+        CHECK(harness.list->selection().contains(row_id(12)));
+    }
+
+    SECTION("wheel and subsequent input share a frame") {
+        {
+            auto phase = tree->enter_phase(scene::FramePhase::input);
+            tree->dispatch_mouse_wheel(
+                scene::MouseWheelEvent(point, foundation::NanPoint(0.0F, -8.0F))
+            );
+            REQUIRE(harness.list->scroll_offset() == 320.0F);
+            REQUIRE(harness.list->row_node(row_id(11)) == nullptr);
+
+            SECTION("click the new first row") {
+                tree->dispatch_mouse_button(
+                    scene::MouseButtonEvent {
+                        scene::MouseButtonEvent::Button::left,
+                        scene::MouseButtonEvent::Action::press,
+                        point,
+                        {},
+                    }
+                );
+            }
+            SECTION("seed keyboard navigation at the new first row") {
+                press_key(*tree, foundation::LogicalKey::down);
+            }
+            CHECK(harness.list->selection().selected() == std::vector<widget::RowId> {row_id(11)});
+            CHECK(harness.list->row_node(row_id(11)) == nullptr);
+        }
+        (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+        CHECK(harness.list->row_node(row_id(11)) != nullptr);
+        CHECK(harness.list->selection().selected() == std::vector<widget::RowId> {row_id(11)});
+    }
+}
+
 TEST_CASE("ListView materializes only the visible window", "[list-view][virtualization]") {
     Fixture fixture;
     TestModel model;

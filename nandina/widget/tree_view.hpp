@@ -207,7 +207,6 @@ namespace nandina::widget
         std::optional<RowId> current_row_;
 
         [[nodiscard]] auto visible_window_empty() const noexcept -> bool;
-        [[nodiscard]] auto visible_window_count() const noexcept -> std::size_t;
         std::size_t visible_first_ = 0;
         std::size_t visible_end_ = 0;
         float scroll_offset_ = 0.0F;

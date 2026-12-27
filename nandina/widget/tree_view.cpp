@@ -876,12 +876,12 @@ namespace nandina::widget
         if (model_ == nullptr || pending_reset_) {
             return std::nullopt;
         }
-        const auto row = make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count())
-                             .hit_row(
-                                 local.get_y(),
-                                 scroll_offset_,
-                                 internal::RowWindow {visible_first_, visible_end_}
-                             );
+        const auto math =
+            make_uniform_row_window(row_height_, std::max(0.0F, height()), row_count());
+        const auto window = pending_window_sync_
+            ? math.visible_window(scroll_offset_)
+            : internal::RowWindow {visible_first_, visible_end_};
+        const auto row = math.hit_row(local.get_y(), scroll_offset_, window);
         if (!row.has_value() || *row >= visible_rows_.size()) {
             return std::nullopt;
         }
@@ -1002,10 +1002,12 @@ namespace nandina::widget
             return false;
         }
         const std::size_t count = visible_rows_.size();
+        const auto math = make_uniform_row_window(row_height_, std::max(0.0F, height()), count);
+        const auto window = math.visible_window(scroll_offset_);
         std::size_t next = 0;
         if (current.has_value()) {
             next = *current;
-            const std::size_t page = std::max<std::size_t>(1, visible_window_count());
+            const std::size_t page = std::max<std::size_t>(1, window.count());
             switch (logical) {
                 case foundation::LogicalKey::up:
                     next = *current > 0 ? *current - 1 : 0;
@@ -1037,11 +1039,11 @@ namespace nandina::widget
                 logical == foundation::LogicalKey::up || logical == foundation::LogicalKey::page_up
             )
             {
-                next = visible_window_empty() ? 0 : visible_end_ - 1;
+                next = window.empty() ? 0 : window.end - 1;
                 next = std::min(next, count - 1);
             }
-            else if (logical != foundation::LogicalKey::home && !visible_window_empty()) {
-                next = std::min(visible_first_, count - 1);
+            else if (logical != foundation::LogicalKey::home && !window.empty()) {
+                next = std::min(window.first, count - 1);
             }
         }
         move_current_to(next, single);
@@ -1397,9 +1399,5 @@ namespace nandina::widget
 
     auto TreeView::visible_window_empty() const noexcept -> bool {
         return visible_first_ >= visible_end_;
-    }
-
-    auto TreeView::visible_window_count() const noexcept -> std::size_t {
-        return visible_end_ > visible_first_ ? visible_end_ - visible_first_ : 0;
     }
 } // namespace nandina::widget
