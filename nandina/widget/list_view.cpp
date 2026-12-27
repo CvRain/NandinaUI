@@ -674,6 +674,8 @@ namespace nandina::widget
             return false;
         }
         const std::size_t count = row_count();
+        const auto math = make_uniform_row_window(row_height_, std::max(0.0F, height()), count);
+        const auto window = math.visible_window(scroll_offset_);
         std::optional<std::size_t> current;
         if (current_row_.has_value()) {
             if (const auto found = row_index_.find(*current_row_); found != row_index_.end()) {
@@ -690,11 +692,11 @@ namespace nandina::widget
                 logical == foundation::LogicalKey::up || logical == foundation::LogicalKey::page_up
             )
             {
-                seed = visible_window_empty() ? 0 : visible_end_ - 1;
+                seed = window.empty() ? 0 : window.end - 1;
                 seed = std::min(seed, count - 1);
             }
-            else if (logical != foundation::LogicalKey::home && !visible_window_empty()) {
-                seed = std::min(visible_first_, count - 1);
+            else if (logical != foundation::LogicalKey::home && !window.empty()) {
+                seed = std::min(window.first, count - 1);
             }
             const RowId id = model_->row_id(seed);
             current_row_ = id;
@@ -705,7 +707,7 @@ namespace nandina::widget
             refresh_item_states();
             return true;
         }
-        const std::size_t page = std::max<std::size_t>(1, visible_window_count());
+        const std::size_t page = std::max<std::size_t>(1, window.count());
         std::size_t next = *current;
         switch (logical) {
             case foundation::LogicalKey::up:
@@ -1046,9 +1048,5 @@ namespace nandina::widget
 
     auto ListView::visible_window_empty() const noexcept -> bool {
         return visible_first_ >= visible_end_;
-    }
-
-    auto ListView::visible_window_count() const noexcept -> std::size_t {
-        return visible_end_ > visible_first_ ? visible_end_ - visible_first_ : 0;
     }
 } // namespace nandina::widget

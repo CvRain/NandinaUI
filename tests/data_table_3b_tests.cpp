@@ -173,6 +173,59 @@ namespace
     }
 } // namespace
 
+TEST_CASE(
+    "DataTable uses the scrolled viewport for input before layout",
+    "[data-table][input][viewport]"
+) {
+    Fixture fixture;
+    TestModel model;
+    auto table = make_table(fixture, model);
+    auto tree = mount(fixture, table);
+    const auto* first = table->cell_node(cell(1, "name"));
+    REQUIRE(first != nullptr);
+    const auto bounds = first->global_bounds();
+    const foundation::NanPoint point(bounds.get_left() + 8.0F, bounds.get_top() + 8.0F);
+    tree->set_focus(table.get());
+
+    SECTION("PageDown counts both partially visible rows after a fractional scroll") {
+        click_cell(*tree, table, cell(1, "name"));
+        auto phase = tree->enter_phase(scene::FramePhase::input);
+        table->set_scroll_offset(24.0F);
+        press_key(*tree, foundation::LogicalKey::page_down);
+        CHECK(table->selection().current() == cell(11, "name"));
+    }
+
+    SECTION("wheel and subsequent input share a frame") {
+        {
+            auto phase = tree->enter_phase(scene::FramePhase::input);
+            tree->dispatch_mouse_wheel(
+                scene::MouseWheelEvent(point, foundation::NanPoint(0.0F, -8.0F))
+            );
+            REQUIRE(table->scroll_offset() == 320.0F);
+            REQUIRE(table->cell_node(cell(11, "name")) == nullptr);
+
+            SECTION("click the new first row") {
+                tree->dispatch_mouse_button(
+                    scene::MouseButtonEvent {
+                        scene::MouseButtonEvent::Button::left,
+                        scene::MouseButtonEvent::Action::press,
+                        point,
+                        {},
+                    }
+                );
+            }
+            SECTION("seed keyboard navigation at the new first row") {
+                press_key(*tree, foundation::LogicalKey::down);
+            }
+            CHECK(table->selection().current() == cell(11, "name"));
+            CHECK(table->cell_node(cell(11, "name")) == nullptr);
+        }
+        (void)tree->layout_root(foundation::NanSize(400.0F, 300.0F));
+        CHECK(table->cell_node(cell(11, "name")) != nullptr);
+        CHECK(table->selection().current() == cell(11, "name"));
+    }
+}
+
 TEST_CASE("DataTable pointer click selects a cell and takes focus", "[data-table][3b][input]") {
     Fixture fixture;
     TestModel model;

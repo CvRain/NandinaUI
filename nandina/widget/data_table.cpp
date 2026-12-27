@@ -1758,13 +1758,12 @@ namespace nandina::widget
             return std::nullopt;
         }
         const float body_y = local.get_y() - header_height();
-        const auto display_row =
-            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size())
-                .hit_row(
-                    body_y,
-                    scroll_offset_,
-                    internal::RowWindow {visible_first_, visible_end_}
-                );
+        const auto math =
+            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size());
+        const auto window = pending_window_sync_
+            ? math.visible_window(scroll_offset_)
+            : internal::RowWindow {visible_first_, visible_end_};
+        const auto display_row = math.hit_row(body_y, scroll_offset_, window);
         if (!display_row.has_value() || display_row >= display_order_.size()) {
             return std::nullopt;
         }
@@ -1795,9 +1794,7 @@ namespace nandina::widget
     }
 
     auto DataTable::handle_key(scene::KeyEvent& key_event) -> bool {
-        if (!key_event.is_press_or_repeat() || pending_reset_ || visible_window_empty()
-            || visible_columns_.empty())
-        {
+        if (!key_event.is_press_or_repeat() || pending_reset_ || visible_columns_.empty()) {
             return false;
         }
         using foundation::LogicalKey;
@@ -1810,16 +1807,23 @@ namespace nandina::widget
         if (!navigation_key) {
             return false;
         }
+        const auto math =
+            make_uniform_row_window(row_height_, body_viewport_height(), display_order_.size());
+        const auto window = math.visible_window(scroll_offset_);
+        if (window.empty()) {
+            return false;
+        }
+        navigation_.set_page_rows(window.count());
         if (!navigation_.current().has_value()) {
             if (!directional) {
                 return false;
             }
-            const auto seed = cell_at_display(visible_first_, 0);
+            const auto seed = cell_at_display(window.first, 0);
             if (!seed.has_value()) {
                 return false;
             }
-            navigation_.set_current(ModelIndex {.row = visible_first_, .column = 0});
-            scroll_to_row(visible_first_);
+            navigation_.set_current(ModelIndex {.row = window.first, .column = 0});
+            scroll_to_row(window.first);
             selection_.apply(SelectionOp::replace, *seed, unit_extent(*seed));
             return true;
         }
@@ -2068,10 +2072,6 @@ namespace nandina::widget
         // Label 等自带主题的控件由场景树自身的主题传播更新。
         refresh_cell_states();
         mark_layout_dirty();
-    }
-
-    auto DataTable::visible_window_empty() const noexcept -> bool {
-        return visible_first_ >= visible_end_;
     }
 
     auto DataTable::visible_window_count() const noexcept -> std::size_t {
