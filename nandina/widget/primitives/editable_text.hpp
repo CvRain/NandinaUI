@@ -227,6 +227,7 @@ namespace nandina::widget::primitives
         void restore(EditSnapshot snapshot);
         void undo();
         void redo();
+        void finish_edit(std::size_t offset);
         void erase_before_caret();
         void erase_after_caret();
         void erase_selection();
