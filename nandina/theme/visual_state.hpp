@@ -349,6 +349,13 @@ namespace nandina::theme
         disabled,
     };
 
+    /** 滚动条滑块/轨道交互状态（normal / hovered / pressed）。 */
+    enum class ScrollbarVisualState : std::uint8_t {
+        normal,
+        hovered,
+        pressed,
+    };
+
 } // namespace nandina::theme
 
 #endif // NANDINA_EXPERIMENT_THEME_VISUAL_STATE_HPP

@@ -770,6 +770,11 @@ level = "internal"
 reason = "Pure popup scroll/placement math shared by menu-like popup surfaces; no public API"
 
 [[headers]]
+path = "nandina/widget/internal/scrollbar_overlay.hpp"
+level = "internal"
+reason = "Shared overlay scrollbar geometry, drag controller, and painter for scrollable widgets"
+
+[[headers]]
 path = "nandina/widget/internal/text_style_bridge.hpp"
 level = "internal"
 

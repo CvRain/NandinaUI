@@ -1070,6 +1070,20 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto scrollbar_visibility(scene::ScrollbarVisibility visibility) -> NodeBuilder&
+            requires requires(Node& node) { node.set_scrollbar_visibility(visibility); }
+        {
+            node_->set_scrollbar_visibility(visibility);
+            return *this;
+        }
+
+        auto context_menu_enabled(bool enabled) -> NodeBuilder&
+            requires requires(Node& node) { node.set_context_menu_enabled(enabled); }
+        {
+            node_->set_context_menu_enabled(enabled);
+            return *this;
+        }
+
         auto autofocus() -> NodeBuilder&
             requires requires(Node& node) { node.request_focus(); }
         {

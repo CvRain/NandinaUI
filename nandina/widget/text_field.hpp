@@ -12,14 +12,19 @@
 #include "primitives/editable_text.hpp"
 #include "primitives/text.hpp"
 
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace nandina::widget
 {
+    class DropdownMenu;
 
     class TextField: public scene::NanControl {
     public:
@@ -28,6 +33,7 @@ namespace nandina::widget
             std::string placeholder = {},
             theme::NanTheme theme = theme::default_theme()
         );
+        ~TextField() override;
 
         [[nodiscard]] static auto create(
             std::string value = {},
@@ -86,6 +92,11 @@ namespace nandina::widget
         /// Forward the editing purpose (text/password/email/number) to the session request.
         void set_input_purpose(scene::TextInputPurpose purpose);
 
+        /// 是否启用内置右键编辑菜单（撤销/重做/剪切/复制/粘贴/全选）；默认开启。
+        void set_context_menu_enabled(bool enabled);
+        [[nodiscard]] auto context_menu_enabled() const noexcept -> bool;
+        [[nodiscard]] auto is_context_menu_open() const noexcept -> bool;
+
         /// 输入光标外观（形状/闪烁）：委托给内部 `primitives::EditableText`。
         /// 默认 `CaretShape::bar` + 不闪烁，保持历史静态竖线行为。
         void set_caret_style(CaretStyle style);
@@ -106,14 +117,25 @@ namespace nandina::widget
         void on_process(float dt) override;
 
     protected:
+        void on_exit_tree() override;
+        void on_layout() override;
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        enum class DragSelectionMode : std::uint8_t {
+            character,
+            word,
+            line,
+        };
+
         void apply_theme();
         void place_caret(foundation::NanPoint screen_point, bool extend);
+        void extend_drag_selection(foundation::NanPoint screen_point);
+        void open_context_menu(foundation::NanPoint screen_point);
+        void execute_context_menu_command(std::string_view command_id);
         void update_scroll(float viewport_width);
         [[nodiscard]] auto content_constraints(foundation::NanLayoutConstraints constraints) const
             -> foundation::NanLayoutConstraints;
@@ -141,6 +163,14 @@ namespace nandina::widget
         float scroll_x_ = 0.0F;
         bool focused_ = false;
         bool dragging_ = false;
+        DragSelectionMode drag_mode_ = DragSelectionMode::character;
+        std::pair<std::size_t, std::size_t> drag_origin_range_ {0, 0};
+        foundation::NanPoint last_drag_screen_pos_ {};
+        std::chrono::steady_clock::time_point last_click_time_ {};
+        foundation::NanPoint last_click_pos_ {};
+        int click_count_ = 0;
+        bool context_menu_enabled_ = true;
+        std::shared_ptr<DropdownMenu> context_menu_;
         bool read_only_ = false;
         bool disabled_ = false;
         bool invalid_ = false;

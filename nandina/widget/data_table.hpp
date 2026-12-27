@@ -31,6 +31,12 @@
 #include <unordered_map>
 #include <vector>
 
+namespace nandina::widget::internal
+{
+    class ScrollbarOverlayController;
+    struct ScrollbarViewportSpec;
+} // namespace nandina::widget::internal
+
 namespace nandina::widget
 {
     class DataTableHeaderHost;
@@ -118,6 +124,8 @@ namespace nandina::widget
         void set_scroll_offset(float offset);
         /// 滚动到让 display_row 行完整可见；首布局前（视口高度未知）挂起到 on_layout。
         void scroll_to_row(std::size_t display_row);
+        void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
+        [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
 
         // ─── 通知状态机（诊断）─────────────────────────────────────────
         [[nodiscard]] auto has_pending_notifications() const noexcept -> bool;
@@ -128,7 +136,9 @@ namespace nandina::widget
         auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         auto on_layout() -> void override;
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_draw_overlay(render::DrawContext& ctx) override;
         void on_enter_tree() override;
         void on_ready() override;
         void on_exit_tree() override;
@@ -170,6 +180,7 @@ namespace nandina::widget
         void emit_sort_request(std::optional<SortSpec> sort, SortRequestReason reason);
 
         // ─── 窗口 / 视口────────────────────────────────────────────────
+        [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
         [[nodiscard]] auto header_height() const noexcept -> float;
         [[nodiscard]] auto body_viewport_height() const noexcept -> float;
         /// 无可见列时没有 body 视口：offset 恒为 0（零视口仍会算出内容高度，
@@ -245,6 +256,8 @@ namespace nandina::widget
 
         float row_height_ = 32.0F;
         bool show_header_ = true;
+        scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
     };
 } // namespace nandina::widget
 

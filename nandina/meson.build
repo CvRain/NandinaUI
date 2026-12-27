@@ -247,6 +247,8 @@ module_widget = files(
     'widget/grid.cpp',
     'widget/scroll_view.hpp',
     'widget/scroll_view.cpp',
+    'widget/internal/scrollbar_overlay.hpp',
+    'widget/internal/scrollbar_overlay.cpp',
     'widget/button.hpp',
     'widget/button.cpp',
     'widget/checkbox.hpp',

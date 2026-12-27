@@ -14,12 +14,12 @@ platform = "linux"
 image = "candidates/actions-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d4945eb5baa2e88061a3f2daf53291c8da6fffcefc10c1602f7aa9e8782eeda6"
+sha256 = "4de11091ee82fc2616ae4a3b6db89afb2e51fe697b304bd1dfb75bb8b9f0b0b2"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "actions"
@@ -28,12 +28,12 @@ platform = "linux"
 image = "candidates/actions-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "16cd640928cf31a3dcff58dab919a397f30a0fdccc729670da80f74d21c11af6"
+sha256 = "e7ec95c318740e1fbff0454654eeb452b12693b4b9121e891a310eb3d755616f"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "data_views"
@@ -42,12 +42,12 @@ platform = "linux"
 image = "candidates/data_views-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "5c112be7cbd672598f219735698b7de9e839421944cdf16ef810438b37a6f2a6"
+sha256 = "6a1ba63bd684906cffb870f01d81e321faa65ed6bd7c8eae74d622eb32ba540c"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "data_views"
@@ -56,12 +56,12 @@ platform = "linux"
 image = "candidates/data_views-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "ad6f348c5ef28d8c28bebed3ac50a6157c02c9e1d96e9a0375317fb6f5bdadf4"
+sha256 = "6394a91617d367b3494efde3533ce76206d8a545e824b492e6abed22edc7cb9d"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "dialogs"
@@ -98,12 +98,12 @@ platform = "linux"
 image = "candidates/display-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "8a9b5e986438606dbc5394872f9b49dd8f0997e4ee20a7fda1894c9b0a57280e"
+sha256 = "79d7d3b944be1afafb9181f0aed35c74e462ae6ad3436e418cf70ea5bebefffc"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "display"
@@ -112,12 +112,12 @@ platform = "linux"
 image = "candidates/display-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "782e3ae7260049c8c1cc8680499580d571628107be042d0ab2e695e7edfa7c64"
+sha256 = "1038c8fe593c1ec22de385b737f3f5835351b2eb57507d2163e66deed3b7e9ed"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "feedback"
@@ -126,12 +126,12 @@ platform = "linux"
 image = "candidates/feedback-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "1028f90d3a7967bede7c4cd07283b1175233b35d7f26eaa6ca186eebfcbc5c88"
+sha256 = "3082f436f6ee939209d49255df97c824b0f2b41d58d9e708c728b6718202a725"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "feedback"
@@ -140,12 +140,12 @@ platform = "linux"
 image = "candidates/feedback-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "c1c42b4084ec453bde903805e26e21532b660f04245e385176f2134e98f669ce"
+sha256 = "3cc8097bcfc6d85f76e38ff398641cf5639ce87d90ea38e10fe4e07ca0e1fdf3"
 status = "approved"
-captured = "2026-12-10"
+captured = "2026-12-27"
 reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "foundations"
@@ -154,12 +154,12 @@ platform = "linux"
 image = "candidates/foundations-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "582f9c36bb944f9db6095b050e6e47df586d7218a3f9ed778c5b9a98fa0cde84"
+sha256 = "12097acdaed85b4f600e8dbc2dbc1f2428b86d4ded67879ed012c98cc1fd3bc5"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-27"
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "foundations"
@@ -168,12 +168,12 @@ platform = "linux"
 image = "candidates/foundations-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "30c9faadf54282c11dc05ffda52e986ac0a8873829a8f58268219dec77a584e8"
+sha256 = "2dd0aa1b37512249400c6799d8f68c410fe7ee8109b12853cb8e3a87d6201eef"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-27"
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "inputs"
@@ -322,12 +322,12 @@ platform = "linux"
 image = "candidates/overview-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "b70ed1ca64bf9ae5a28fc75393c2de1fba4a4630ee77b21b0e24ddc5eb3490d2"
+sha256 = "8b7a89cead74bb12e0e71031ba32c6076e20287a593af228190eb64bc69ff96e"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-27"
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "overview"
@@ -336,12 +336,12 @@ platform = "linux"
 image = "candidates/overview-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "9be8d11710286792913bd06b78f9142a2cb69f4b029ce45f74a52295f170594d"
+sha256 = "c1f5521ca069a35f9168f900f1e3fd71d6d7ce7b840b5b9e80e5367a4b52aaeb"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-27"
+reviewed_by = "cvrain (maintainer visual review)"
+reviewed_on = "2026-12-27"
+review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
 
 [[entries]]
 page = "theme_motion"

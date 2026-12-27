@@ -767,6 +767,25 @@ namespace nandina::theme
             };
         }
 
+        /** ScrollbarRecipe → 解析后的片段组合。 */
+        [[nodiscard]] auto resolve_recipe(
+            const DesignSystem& system,
+            const ColorAppearance appearance,
+            const ScrollbarRecipe& recipe
+        ) -> ResolvedScrollbarStyle {
+            return {
+                .track_fill = resolve_color(system, appearance, recipe.track_fill),
+                .thumb_fill = resolve_color(system, appearance, recipe.thumb_fill),
+                .metrics = ResolvedScrollbarMetrics {
+                    .thickness = resolve_scalar(system, appearance, recipe.metrics.thickness),
+                    .inset = resolve_scalar(system, appearance, recipe.metrics.inset),
+                    .min_thumb_length =
+                        resolve_scalar(system, appearance, recipe.metrics.min_thumb_length),
+                    .radius = resolve_scalar(system, appearance, recipe.metrics.radius),
+                },
+            };
+        }
+
         /**
          * Combobox disabled 变换：输入框外壳 / 文本颜色 ×opacity.disabled。
          *
@@ -1595,6 +1614,24 @@ namespace nandina::theme
         }
         if (state == ComboboxVisualState::disabled) {
             apply_combobox_disabled(system, appearance, style);
+        }
+        return style;
+    }
+
+    /**
+     * 解析 Scrollbar 配方（base → 状态规则，后匹配者胜）。
+     */
+    auto resolve_scrollbar(
+        const DesignSystem& system,
+        const ColorAppearance appearance,
+        const ScrollbarVisualState state
+    ) -> ResolvedScrollbarStyle {
+        auto style = resolve_recipe(system, appearance, system.components.scrollbar.base);
+        for (const auto& rule: system.components.scrollbar.rules) {
+            if (rule.state && *rule.state != state) {
+                continue;
+            }
+            apply_rule(system, appearance, style, rule);
         }
         return style;
     }
@@ -2932,6 +2969,33 @@ namespace nandina::theme
         }
     }
 
+    void apply_rule(
+        const DesignSystem& system,
+        const ColorAppearance appearance,
+        ResolvedScrollbarStyle& style,
+        const ScrollbarRecipeRule& rule
+    ) {
+        if (rule.track_fill) {
+            style.track_fill = resolve_color(system, appearance, *rule.track_fill);
+        }
+        if (rule.thumb_fill) {
+            style.thumb_fill = resolve_color(system, appearance, *rule.thumb_fill);
+        }
+        if (rule.metrics_thickness) {
+            style.metrics.thickness = resolve_scalar(system, appearance, *rule.metrics_thickness);
+        }
+        if (rule.metrics_inset) {
+            style.metrics.inset = resolve_scalar(system, appearance, *rule.metrics_inset);
+        }
+        if (rule.metrics_min_thumb_length) {
+            style.metrics.min_thumb_length =
+                resolve_scalar(system, appearance, *rule.metrics_min_thumb_length);
+        }
+        if (rule.metrics_radius) {
+            style.metrics.radius = resolve_scalar(system, appearance, *rule.metrics_radius);
+        }
+    }
+
     /** @return 框架默认 Button 配方（normal 态通用语义；treatment/size 由规则覆盖）。 */
     auto default_button_recipe() -> ButtonRecipe {
         return {
@@ -4119,6 +4183,23 @@ namespace nandina::theme
     }
 
     /**
+     * @return 框架默认 Scrollbar 配方（normal 态透明轨道 + 半透明 muted_foreground 滑块）。
+     */
+    auto default_scrollbar_recipe() -> ScrollbarRecipe {
+        return {
+            .track_fill = ThemeColor::transparent(ColorToken::muted),
+            .thumb_fill =
+                ThemeColor::with_alpha(ColorToken::muted_foreground, ThemeScalar::literal(0.35F)),
+            .metrics = ScrollbarMetrics {
+                .thickness = ThemeScalar::literal(8.0F),
+                .inset = ThemeScalar::literal(2.0F),
+                .min_thumb_length = ThemeScalar::literal(28.0F),
+                .radius = ThemeScalar::token(ScalarToken::radius_full),
+            },
+        };
+    }
+
+    /**
      * 框架默认设计系统。
      *
      * 片段携带无默认构造的 ThemeValue（没有 "unset" 态），因此整棵树只能通过
@@ -4733,6 +4814,33 @@ namespace nandina::theme
                 .hover_card = HoverCardRecipes {
                     .base = default_hover_card_recipe(),
                     .rules = {},
+                },
+                .scrollbar = ScrollbarRecipes {
+                    .base = default_scrollbar_recipe(),
+                    .rules = {
+                        ScrollbarRecipeRule {
+                            .state = ScrollbarVisualState::hovered,
+                            .track_fill = ThemeColor::with_alpha(
+                                ColorToken::muted,
+                                ThemeScalar::literal(0.45F)
+                            ),
+                            .thumb_fill = ThemeColor::with_alpha(
+                                ColorToken::muted_foreground,
+                                ThemeScalar::literal(0.58F)
+                            ),
+                        },
+                        ScrollbarRecipeRule {
+                            .state = ScrollbarVisualState::pressed,
+                            .track_fill = ThemeColor::with_alpha(
+                                ColorToken::muted,
+                                ThemeScalar::literal(0.60F)
+                            ),
+                            .thumb_fill = ThemeColor::with_alpha(
+                                ColorToken::muted_foreground,
+                                ThemeScalar::literal(0.78F)
+                            ),
+                        },
+                    },
                 },
             },
         });

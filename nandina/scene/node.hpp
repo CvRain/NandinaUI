@@ -293,6 +293,11 @@ namespace nandina::scene
         /// The context carries the world transform, inherited opacity, and clip stack.
         virtual void on_draw(render::DrawContext& ctx);
 
+        /// Called during draw traversal after this node's children have drawn and its
+        /// child clip has been popped (still inside this node's world transform and opacity).
+        /// Used by scrolling containers to paint scrollbars above clipped child content.
+        virtual void on_draw_overlay(render::DrawContext& ctx);
+
         /// Hint for sibling draw/hit-test ordering (higher = on top).
         /// Override in subclasses that have a z-ordering concept.
         [[nodiscard]] virtual auto z_index_hint() const -> int;

@@ -688,6 +688,21 @@ namespace nandina::theme
         CommandPaletteMetrics metrics;
     };
 
+    /** Scrollbar 度量：滑轨宽度、视口边缘留白、滑块最小长度、圆角半径。 */
+    using ScrollbarMetrics = struct ScrollbarMetrics {
+        ThemeScalar thickness;
+        ThemeScalar inset;
+        ThemeScalar min_thumb_length;
+        ThemeScalar radius;
+    };
+
+    /** Scrollbar 配方：覆盖式滚动条轨道与滑块填充 + 度量。 */
+    using ScrollbarRecipe = struct ScrollbarRecipe {
+        ThemeColor track_fill;
+        ThemeColor thumb_fill;
+        ScrollbarMetrics metrics;
+    };
+
     // ─── 配方规则覆盖（selector 增量） ────────────────────────────────────────
     //
     // 配方书 = `base`（完全指定）+ 有序规则列表。
@@ -1277,6 +1292,17 @@ namespace nandina::theme
         std::optional<DialogDescriptionOverflow> description_overflow;
     };
 
+    /** Scrollbar 规则：支持交互状态选择器，覆盖轨道/滑块填充与度量字段。 */
+    using ScrollbarRecipeRule = struct ScrollbarRecipeRule {
+        std::optional<ScrollbarVisualState> state; // nullopt = 任意
+        std::optional<ThemeColor> track_fill;
+        std::optional<ThemeColor> thumb_fill;
+        std::optional<ThemeScalar> metrics_thickness;
+        std::optional<ThemeScalar> metrics_inset;
+        std::optional<ThemeScalar> metrics_min_thumb_length;
+        std::optional<ThemeScalar> metrics_radius;
+    };
+
     // ─── 解析后的配方（控件绘制时消费） ──────────────────────────────────────
 
     /** 解析后的状态层（具体叠加色；hover/focused 用 hover，pressed 用 pressed）。 */
@@ -1655,6 +1681,19 @@ namespace nandina::theme
         DialogDescriptionOverflow description_overflow = DialogDescriptionOverflow::clip;
     };
 
+    using ResolvedScrollbarMetrics = struct ResolvedScrollbarMetrics {
+        float thickness = 8.0F;
+        float inset = 2.0F;
+        float min_thumb_length = 28.0F;
+        float radius = 4.0F;
+    };
+
+    using ResolvedScrollbarStyle = struct ResolvedScrollbarStyle {
+        NanColor track_fill;
+        NanColor thumb_fill;
+        ResolvedScrollbarMetrics metrics;
+    };
+
     // ─── Typography 角色 ──────────────────────────────────────────────────────
 
     /** 命名排版角色；配方内的文本片段可引用这些角色或直接覆盖。 */
@@ -1821,6 +1860,11 @@ namespace nandina::theme
         std::vector<ComboboxRecipeRule> rules;
     };
 
+    using ScrollbarRecipes = struct ScrollbarRecipes {
+        ScrollbarRecipe base;
+        std::vector<ScrollbarRecipeRule> rules;
+    };
+
     using ComponentRecipes = struct ComponentRecipes {
         ButtonRecipes button;
         CheckboxRecipes checkbox;
@@ -1853,6 +1897,7 @@ namespace nandina::theme
         ComboboxRecipes combobox;
         CommandPaletteRecipes command_palette;
         HoverCardRecipes hover_card;
+        ScrollbarRecipes scrollbar;
     };
 
     /**
@@ -2242,6 +2287,12 @@ namespace nandina::theme
         ComboboxVisualState state
     ) -> ResolvedComboboxStyle;
 
+    [[nodiscard]] auto resolve_scrollbar(
+        const DesignSystem& system,
+        ColorAppearance appearance,
+        ScrollbarVisualState state = ScrollbarVisualState::normal
+    ) -> ResolvedScrollbarStyle;
+
     // 规则覆盖：把配方规则应用到已解析的配方。解析器与 widget 的 set_override 共用同一路径。
 
     /** @param tone 当前 Button tone（accent / on_accent 引用依赖它）。 */
@@ -2476,6 +2527,13 @@ namespace nandina::theme
         const ComboboxRecipeRule& rule
     );
 
+    void apply_rule(
+        const DesignSystem& system,
+        ColorAppearance appearance,
+        ResolvedScrollbarStyle& style,
+        const ScrollbarRecipeRule& rule
+    );
+
     // ─── 框架默认值（定义见 design_system.cpp） ──────────────────────────────
 
     [[nodiscard]] auto default_button_recipe() -> ButtonRecipe;
@@ -2509,6 +2567,7 @@ namespace nandina::theme
     [[nodiscard]] auto default_hover_card_recipe() -> HoverCardRecipe;
     [[nodiscard]] auto default_command_palette_recipe() -> CommandPaletteRecipe;
     [[nodiscard]] auto default_combobox_recipe() -> ComboboxRecipe;
+    [[nodiscard]] auto default_scrollbar_recipe() -> ScrollbarRecipe;
 
     /**
      * 框架默认设计系统。品牌主题从本函数的拷贝开始修改字段，再通过

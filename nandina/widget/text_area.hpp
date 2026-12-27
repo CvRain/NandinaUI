@@ -12,14 +12,25 @@
 #include "primitives/editable_text.hpp"
 #include "primitives/text.hpp"
 
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+
+namespace nandina::widget::internal
+{
+    class ScrollbarOverlayController;
+    struct ScrollbarViewportSpec;
+} // namespace nandina::widget::internal
 
 namespace nandina::widget
 {
+    class DropdownMenu;
 
     /**
      * 多行纯文本输入。
@@ -31,6 +42,7 @@ namespace nandina::widget
     class TextArea: public scene::NanControl {
     public:
         explicit TextArea(std::string value = {}, theme::NanTheme theme = theme::default_theme());
+        ~TextArea() override;
 
         [[nodiscard]] static auto
         create(std::string value = {}, theme::NanTheme theme = theme::default_theme())
@@ -68,6 +80,8 @@ namespace nandina::widget
 
         /// 当前垂直滚动偏移（逻辑像素，x 恒为 0）。与 ScrollView::scroll_offset 同口径。
         [[nodiscard]] auto scroll_offset() const -> foundation::NanPoint;
+        void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
+        [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
 
         void set_text_pipeline(text::TextPipeline pipeline);
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
@@ -91,6 +105,11 @@ namespace nandina::widget
         void set_input_purpose(scene::TextInputPurpose purpose);
         [[nodiscard]] auto input_purpose() const -> scene::TextInputPurpose;
 
+        /// 是否启用内置右键编辑菜单（撤销/重做/剪切/复制/粘贴/全选）；默认开启。
+        void set_context_menu_enabled(bool enabled);
+        [[nodiscard]] auto context_menu_enabled() const noexcept -> bool;
+        [[nodiscard]] auto is_context_menu_open() const noexcept -> bool;
+
         /// 输入光标外观（形状/闪烁）：委托给内部 `primitives::EditableText`。
         /// 默认 `CaretShape::bar` + 不闪烁，保持历史静态竖线行为。
         void set_caret_style(CaretStyle style);
@@ -105,12 +124,15 @@ namespace nandina::widget
 
         /// Editable targets keep a visible hint even for pointer focus (D1 phase 1).
         [[nodiscard]] auto focus_hint_requirement() const -> scene::FocusHintRequirement override;
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
         auto on_draw(render::DrawContext& ctx) -> void override;
+        void on_draw_overlay(render::DrawContext& ctx) override;
         /// 光标闪烁相位推进（`primitives::EditableText` 是 detached 成员，不参与场景树 process）。
         void on_process(float dt) override;
 
     protected:
+        void on_exit_tree() override;
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         void on_layout() override;
@@ -118,8 +140,18 @@ namespace nandina::widget
         auto on_semantics_action(const semantics::ActionRequest& request) -> bool override;
 
     private:
+        enum class DragSelectionMode : std::uint8_t {
+            character,
+            word,
+            line,
+        };
+
+        [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
         void apply_theme();
         void place_caret(foundation::NanPoint screen_point, bool extend);
+        void extend_drag_selection(foundation::NanPoint screen_point);
+        void open_context_menu(foundation::NanPoint screen_point);
+        void execute_context_menu_command(std::string_view command_id);
         void update_scroll(float viewport_height);
         [[nodiscard]] auto content_constraints(foundation::NanLayoutConstraints constraints) const
             -> foundation::NanLayoutConstraints;
@@ -147,8 +179,18 @@ namespace nandina::widget
         int rows_ = 3;
         float scroll_y_ = 0.0F;
         std::optional<foundation::NanPoint> wheel_caret_;
+        scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
         bool focused_ = false;
         bool dragging_ = false;
+        DragSelectionMode drag_mode_ = DragSelectionMode::character;
+        std::pair<std::size_t, std::size_t> drag_origin_range_ {0, 0};
+        foundation::NanPoint last_drag_screen_pos_ {};
+        std::chrono::steady_clock::time_point last_click_time_ {};
+        foundation::NanPoint last_click_pos_ {};
+        int click_count_ = 0;
+        bool context_menu_enabled_ = true;
+        std::shared_ptr<DropdownMenu> context_menu_;
         bool read_only_ = false;
         bool disabled_ = false;
         std::function<void(std::string_view)> on_change_;

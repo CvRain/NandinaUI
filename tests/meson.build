@@ -1073,6 +1073,13 @@ font_resource_tests = executable(
 )
 test('font-resource', font_resource_tests, suite: 'unit')
 
+scrollbar_tests = executable(
+    'scrollbar_tests',
+    files('scrollbar_tests.cpp'),
+    dependencies : [nandina_dep, catch2_with_main_dep],
+)
+test('scrollbar', scrollbar_tests, suite: 'unit')
+
 if resource_sqlite
     application_resource_tests = executable(
         'application_resource_tests',

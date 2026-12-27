@@ -5,6 +5,7 @@
 #include "../render/draw_context.hpp"
 #include "../theme/theme.hpp"
 #include "internal/item_host.hpp"
+#include "internal/scrollbar_overlay.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -140,7 +141,8 @@ namespace nandina::widget
     ):
         ui_(ui),
         selection_(selection_mode),
-        row_height_(row_height) {
+        row_height_(row_height),
+        scrollbar_(std::make_unique<internal::ScrollbarOverlayController>()) {
         if (!std::isfinite(row_height_) || row_height_ <= 0.0F) {
             throw std::invalid_argument("TreeView row height must be finite and positive");
         }
@@ -475,6 +477,7 @@ namespace nandina::widget
             return;
         }
         scroll_offset_ = clamped;
+        mark_paint_dirty();
         if (traversal_phase()) {
             window_position();
             schedule_window_sync();
@@ -507,6 +510,35 @@ namespace nandina::widget
             throw std::invalid_argument("TreeView wheel step must be finite and non-negative");
         }
         wheel_step_ = step;
+    }
+
+    void TreeView::set_scrollbar_visibility(const scene::ScrollbarVisibility visibility) {
+        if (scrollbar_visibility_ == visibility) {
+            return;
+        }
+        scrollbar_visibility_ = visibility;
+        if (visibility == scene::ScrollbarVisibility::hidden && scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        mark_paint_dirty();
+    }
+
+    auto TreeView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
+        return scrollbar_visibility_;
+    }
+
+    auto TreeView::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
+        return {
+            .viewport = local_rect(),
+            .content_size = foundation::NanSize(
+                std::max(0.0F, width()),
+                static_cast<float>(row_count()) * row_height_
+            ),
+            .scroll_offset = foundation::NanPoint(0.0F, scroll_offset_),
+            .vertical_enabled = true,
+            .horizontal_enabled = false,
+            .visibility = scrollbar_visibility_,
+        };
     }
 
     // ─── 激活 ──────────────────────────────────────────────────────────────
@@ -1249,6 +1281,21 @@ namespace nandina::widget
         }
     }
 
+    auto TreeView::on_input_capture(scene::InputEvent& event) -> bool {
+        if (!scrollbar_) {
+            return false;
+        }
+        const auto& manager = ui_.theme_manager();
+        return scrollbar_->handle_capture_input(
+            *this,
+            event,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { set_scroll_offset(next.get_y()); }
+        );
+    }
+
     auto TreeView::on_input(scene::InputEvent& event) -> bool {
         const auto keep_alive = weak_from_this().lock();
         if (event.type() == scene::EventType::focus_enter
@@ -1364,6 +1411,15 @@ namespace nandina::widget
         }
     }
 
+    void TreeView::on_draw_overlay(render::DrawContext& ctx) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_
+            ->paint(ctx, scrollbar_spec(), *manager.design_system_shared(), manager.appearance());
+    }
+
     void TreeView::on_enter_tree() {
         scene::NanControl::on_enter_tree();
         subscribe_model();
@@ -1381,6 +1437,9 @@ namespace nandina::widget
         pending_ranges_.clear();
         pending_window_sync_ = false;
         pending_structure_sync_ = false;
+        if (scrollbar_) {
+            scrollbar_->reset(this);
+        }
         if (host_) {
             host_->release_scopes();
         }

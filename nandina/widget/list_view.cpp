@@ -3,6 +3,7 @@
 #include "internal/uniform_row_window.hpp"
 
 #include "internal/item_host.hpp"
+#include "internal/scrollbar_overlay.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -108,7 +109,8 @@ namespace nandina::widget
     ):
         ui_(ui),
         selection_(selection_mode),
-        row_height_(row_height) {
+        row_height_(row_height),
+        scrollbar_(std::make_unique<internal::ScrollbarOverlayController>()) {
         if (!std::isfinite(row_height_) || row_height_ <= 0.0F) {
             throw std::invalid_argument("ListView row height must be finite and positive");
         }
@@ -302,6 +304,7 @@ namespace nandina::widget
             return;
         }
         scroll_offset_ = clamped;
+        mark_paint_dirty();
         if (traversal_phase()) {
             // 当前帧先把已物化行平移到位；窗口的增删物化延迟到 post_layout。
             window_position();
@@ -336,6 +339,35 @@ namespace nandina::widget
         wheel_step_ = step;
     }
 
+    void ListView::set_scrollbar_visibility(const scene::ScrollbarVisibility visibility) {
+        if (scrollbar_visibility_ == visibility) {
+            return;
+        }
+        scrollbar_visibility_ = visibility;
+        if (visibility == scene::ScrollbarVisibility::hidden && scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        mark_paint_dirty();
+    }
+
+    auto ListView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
+        return scrollbar_visibility_;
+    }
+
+    auto ListView::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
+        return {
+            .viewport = local_rect(),
+            .content_size = foundation::NanSize(
+                std::max(0.0F, width()),
+                static_cast<float>(row_count()) * row_height_
+            ),
+            .scroll_offset = foundation::NanPoint(0.0F, scroll_offset_),
+            .vertical_enabled = true,
+            .horizontal_enabled = false,
+            .visibility = scrollbar_visibility_,
+        };
+    }
+
     // ─── 激活 ──────────────────────────────────────────────────────────────
 
     auto ListView::activated() const noexcept -> const reactive::Event<RowId>& {
@@ -356,6 +388,9 @@ namespace nandina::widget
         disabled_ = disabled;
         if (disabled_) {
             hovered_row_.reset();
+            if (scrollbar_) {
+                scrollbar_->reset(this);
+            }
             if (auto* tree = get_tree(); tree != nullptr && tree->focused_node() == this) {
                 tree->set_focus(nullptr);
             }
@@ -935,6 +970,21 @@ namespace nandina::widget
         }
     }
 
+    auto ListView::on_input_capture(scene::InputEvent& event) -> bool {
+        if (disabled_ || !scrollbar_) {
+            return false;
+        }
+        const auto& manager = ui_.theme_manager();
+        return scrollbar_->handle_capture_input(
+            *this,
+            event,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { set_scroll_offset(next.get_y()); }
+        );
+    }
+
     auto ListView::on_input(scene::InputEvent& event) -> bool {
         const auto keep_alive = weak_from_this().lock();
         if (event.type() == scene::EventType::focus_enter
@@ -1016,6 +1066,15 @@ namespace nandina::widget
         return false;
     }
 
+    void ListView::on_draw_overlay(render::DrawContext& ctx) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_
+            ->paint(ctx, scrollbar_spec(), *manager.design_system_shared(), manager.appearance());
+    }
+
     void ListView::on_enter_tree() {
         scene::NanControl::on_enter_tree();
         subscribe_model();
@@ -1033,6 +1092,9 @@ namespace nandina::widget
         pending_ranges_.clear();
         pending_window_sync_ = false;
         hovered_row_.reset();
+        if (scrollbar_) {
+            scrollbar_->reset(this);
+        }
         if (host_) {
             host_->release_scopes();
         }
@@ -1043,6 +1105,7 @@ namespace nandina::widget
         // 作者 delegate 通过新的 ItemState.theme_revision 感知主题变化；控件自身的主题
         // 由场景树传播更新。
         refresh_item_states();
+        mark_paint_dirty();
         mark_layout_dirty();
     }
 

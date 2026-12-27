@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nandina::widget
@@ -117,6 +118,18 @@ namespace nandina::widget::primitives
         void select_all();
         void clear_selection();
         [[nodiscard]] auto selected_text() const -> std::string;
+
+        /// Word byte range `[begin, end)` containing `offset` (whole password when masked).
+        [[nodiscard]] auto word_range_at(std::size_t offset) const
+            -> std::pair<std::size_t, std::size_t>;
+        /// Logical line byte range `[begin, end)` (delimited by `\n`) containing `offset`.
+        [[nodiscard]] auto line_range_at(std::size_t offset) const
+            -> std::pair<std::size_t, std::size_t>;
+        void select_word_at(std::size_t offset);
+        void select_line_at(std::size_t offset);
+        void move_caret_word(int direction, bool extend);
+        void erase_word_before_caret();
+        void erase_word_after_caret();
 
         void set_read_only(bool value);
         [[nodiscard]] auto read_only() const -> bool;
@@ -234,6 +247,7 @@ namespace nandina::widget::primitives
         void move_caret_visual(int direction, bool extend);
         void move_caret_vertical(int direction, bool extend);
         void move_caret_to_visual_edge(bool end, bool extend);
+        void move_caret_to_document_edge(bool end, bool extend);
         void update_selection_focus(text::TextCaretStop stop, bool extend);
         void sync_text();
         void emit_change();

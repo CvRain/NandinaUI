@@ -49,6 +49,162 @@ namespace nandina::widget::primitives
             return boundary;
         }
 
+        enum class WordClass : std::uint8_t {
+            newline,
+            whitespace,
+            word,
+            cjk,
+            punctuation,
+        };
+
+        [[nodiscard]] auto first_codepoint(const std::string_view text) noexcept -> char32_t {
+            if (text.empty()) {
+                return 0;
+            }
+            const auto b0 = static_cast<unsigned char>(text[0]);
+            if (b0 < 0x80U) {
+                return static_cast<char32_t>(b0);
+            }
+            if ((b0 & 0xE0U) == 0xC0U && text.size() >= 2) {
+                const auto b1 = static_cast<unsigned char>(text[1]);
+                if ((b1 & 0xC0U) == 0x80U) {
+                    return static_cast<char32_t>(((b0 & 0x1FU) << 6U) | (b1 & 0x3FU));
+                }
+            }
+            if ((b0 & 0xF0U) == 0xE0U && text.size() >= 3) {
+                const auto b1 = static_cast<unsigned char>(text[1]);
+                const auto b2 = static_cast<unsigned char>(text[2]);
+                if ((b1 & 0xC0U) == 0x80U && (b2 & 0xC0U) == 0x80U) {
+                    return static_cast<char32_t>(
+                        ((b0 & 0x0FU) << 12U) | ((b1 & 0x3FU) << 6U) | (b2 & 0x3FU)
+                    );
+                }
+            }
+            if ((b0 & 0xF8U) == 0xF0U && text.size() >= 4) {
+                const auto b1 = static_cast<unsigned char>(text[1]);
+                const auto b2 = static_cast<unsigned char>(text[2]);
+                const auto b3 = static_cast<unsigned char>(text[3]);
+                if ((b1 & 0xC0U) == 0x80U && (b2 & 0xC0U) == 0x80U && (b3 & 0xC0U) == 0x80U) {
+                    return static_cast<char32_t>(
+                        ((b0 & 0x07U) << 18U) | ((b1 & 0x3FU) << 12U) | ((b2 & 0x3FU) << 6U)
+                        | (b3 & 0x3FU)
+                    );
+                }
+            }
+            return foundation::utf8::replacement_character;
+        }
+
+        [[nodiscard]] auto classify_codepoint(const char32_t cp) noexcept -> WordClass {
+            if (cp == U'\n' || cp == U'\r') {
+                return WordClass::newline;
+            }
+            if (cp == U' ' || cp == U'\t' || cp == U'\v' || cp == U'\f' || cp == 0x00A0U
+                || cp == 0x3000U || (cp >= 0x2000U && cp <= 0x200AU))
+            {
+                return WordClass::whitespace;
+            }
+            if ((cp >= U'a' && cp <= U'z') || (cp >= U'A' && cp <= U'Z')
+                || (cp >= U'0' && cp <= U'9') || cp == U'_')
+            {
+                return WordClass::word;
+            }
+            if ((cp >= 0x3040U && cp <= 0x30FFU) || (cp >= 0x3400U && cp <= 0x4DBFU)
+                || (cp >= 0x4E00U && cp <= 0x9FFFU) || (cp >= 0xAC00U && cp <= 0xD7AFU)
+                || (cp >= 0xF900U && cp <= 0xFAFFU) || (cp >= 0x20000U && cp <= 0x2FA1FU))
+            {
+                return WordClass::cjk;
+            }
+            if (cp < 0x80U) {
+                return WordClass::punctuation;
+            }
+            // CJK / general / fullwidth punctuation blocks.
+            if ((cp >= 0x2000U && cp <= 0x206FU) || (cp >= 0x3001U && cp <= 0x303FU)
+                || (cp >= 0xFE30U && cp <= 0xFE6FU) || (cp >= 0xFF01U && cp <= 0xFF0FU)
+                || (cp >= 0xFF1AU && cp <= 0xFF20U) || (cp >= 0xFF3BU && cp <= 0xFF40U)
+                || (cp >= 0xFF5BU && cp <= 0xFF65U))
+            {
+                return WordClass::punctuation;
+            }
+            return WordClass::word;
+        }
+
+        [[nodiscard]] auto grapheme_class(
+            const std::string_view text,
+            const foundation::utf8::ByteRange& range
+        ) noexcept -> WordClass {
+            return classify_codepoint(first_codepoint(text.substr(range.offset, range.length)));
+        }
+
+        [[nodiscard]] auto previous_word_boundary(
+            const std::string_view text,
+            const std::size_t offset,
+            const bool masked
+        ) -> std::size_t {
+            if (offset == 0 || text.empty()) {
+                return 0;
+            }
+            if (masked) {
+                return 0;
+            }
+            const auto graphemes = foundation::utf8::grapheme_ranges(text);
+            std::size_t idx = graphemes.size();
+            for (std::size_t i = 0; i < graphemes.size(); ++i) {
+                if (graphemes[i].offset >= offset) {
+                    idx = i;
+                    break;
+                }
+            }
+            while (idx > 0) {
+                const auto cls = grapheme_class(text, graphemes[idx - 1]);
+                if (cls != WordClass::whitespace && cls != WordClass::newline) {
+                    break;
+                }
+                --idx;
+            }
+            if (idx == 0) {
+                return 0;
+            }
+            const auto target = grapheme_class(text, graphemes[idx - 1]);
+            while (idx > 0 && grapheme_class(text, graphemes[idx - 1]) == target) {
+                --idx;
+            }
+            return graphemes[idx].offset;
+        }
+
+        [[nodiscard]] auto
+        next_word_boundary(const std::string_view text, const std::size_t offset, const bool masked)
+            -> std::size_t {
+            if (offset >= text.size() || text.empty()) {
+                return text.size();
+            }
+            if (masked) {
+                return text.size();
+            }
+            const auto graphemes = foundation::utf8::grapheme_ranges(text);
+            std::size_t idx = graphemes.size();
+            for (std::size_t i = 0; i < graphemes.size(); ++i) {
+                if (graphemes[i].offset + graphemes[i].length > offset) {
+                    idx = i;
+                    break;
+                }
+            }
+            while (idx < graphemes.size()) {
+                const auto cls = grapheme_class(text, graphemes[idx]);
+                if (cls != WordClass::whitespace && cls != WordClass::newline) {
+                    break;
+                }
+                ++idx;
+            }
+            if (idx >= graphemes.size()) {
+                return text.size();
+            }
+            const auto target = grapheme_class(text, graphemes[idx]);
+            while (idx < graphemes.size() && grapheme_class(text, graphemes[idx]) == target) {
+                ++idx;
+            }
+            return idx < graphemes.size() ? graphemes[idx].offset : text.size();
+        }
+
         /// A string plus mappings between its own byte offsets and the committed value.
         struct MappedText {
             std::string text;
@@ -250,12 +406,13 @@ namespace nandina::widget::primitives
                 select_all();
                 return true;
             case scene::EditCommand::copy:
-                if (clipboard != nullptr && has_selection()) {
+                // 密码输入框禁止把明文复制到系统剪贴板，消费命令但不外泄内容。
+                if (!masked() && clipboard != nullptr && has_selection()) {
                     (void)clipboard->write_text(selected_text());
                 }
                 return true;
             case scene::EditCommand::cut:
-                if (!read_only_ && clipboard != nullptr && has_selection()
+                if (!masked() && !read_only_ && clipboard != nullptr && has_selection()
                     && clipboard->write_text(selected_text()))
                 {
                     erase_selection();
@@ -704,7 +861,15 @@ namespace nandina::widget::primitives
                     && key_event.is_press_or_repeat())
                 {
                     if (!read_only_) {
-                        has_selection() ? erase_selection() : erase_before_caret();
+                        if (has_selection()) {
+                            erase_selection();
+                        }
+                        else if (primary) {
+                            erase_word_before_caret();
+                        }
+                        else {
+                            erase_before_caret();
+                        }
                     }
                     event.accept();
                     return true;
@@ -716,14 +881,32 @@ namespace nandina::widget::primitives
                 switch (key_event.logical_key()) {
                     case foundation::LogicalKey::delete_key:
                         if (!read_only_) {
-                            has_selection() ? erase_selection() : erase_after_caret();
+                            if (has_selection()) {
+                                erase_selection();
+                            }
+                            else if (primary) {
+                                erase_word_after_caret();
+                            }
+                            else {
+                                erase_after_caret();
+                            }
                         }
                         break;
                     case foundation::LogicalKey::left:
-                        move_caret_visual(-1, extend);
+                        if (primary) {
+                            move_caret_word(-1, extend);
+                        }
+                        else {
+                            move_caret_visual(-1, extend);
+                        }
                         break;
                     case foundation::LogicalKey::right:
-                        move_caret_visual(1, extend);
+                        if (primary) {
+                            move_caret_word(1, extend);
+                        }
+                        else {
+                            move_caret_visual(1, extend);
+                        }
                         break;
                     case foundation::LogicalKey::up:
                         move_caret_vertical(-1, extend);
@@ -732,10 +915,20 @@ namespace nandina::widget::primitives
                         move_caret_vertical(1, extend);
                         break;
                     case foundation::LogicalKey::home:
-                        move_caret_to_visual_edge(false, extend);
+                        if (primary) {
+                            move_caret_to_document_edge(false, extend);
+                        }
+                        else {
+                            move_caret_to_visual_edge(false, extend);
+                        }
                         break;
                     case foundation::LogicalKey::end:
-                        move_caret_to_visual_edge(true, extend);
+                        if (primary) {
+                            move_caret_to_document_edge(true, extend);
+                        }
+                        else {
+                            move_caret_to_visual_edge(true, extend);
+                        }
                         break;
                     default:
                         return false;
@@ -872,6 +1065,135 @@ namespace nandina::widget::primitives
             return;
         }
         const auto end = foundation::utf8::next_grapheme_boundary(value_, caret_);
+        record_undo();
+        value_.erase(caret_, end - caret_);
+        finish_edit(caret_);
+    }
+
+    auto EditableText::word_range_at(const std::size_t offset) const
+        -> std::pair<std::size_t, std::size_t> {
+        if (value_.empty()) {
+            return {0, 0};
+        }
+        if (masked()) {
+            return {0, value_.size()};
+        }
+        const auto graphemes = foundation::utf8::grapheme_ranges(value_);
+        if (graphemes.empty()) {
+            return {0, 0};
+        }
+        const auto clamped = std::min(offset, value_.size());
+        std::size_t index = graphemes.size() - 1;
+        for (std::size_t i = 0; i < graphemes.size(); ++i) {
+            if (clamped < graphemes[i].offset + graphemes[i].length) {
+                index = i;
+                break;
+            }
+        }
+        const auto target = grapheme_class(value_, graphemes[index]);
+        if (target == WordClass::newline) {
+            return {graphemes[index].offset, graphemes[index].offset + graphemes[index].length};
+        }
+        std::size_t first = index;
+        while (first > 0 && grapheme_class(value_, graphemes[first - 1]) == target) {
+            --first;
+        }
+        std::size_t last = index + 1;
+        while (last < graphemes.size() && grapheme_class(value_, graphemes[last]) == target) {
+            ++last;
+        }
+        const std::size_t begin = graphemes[first].offset;
+        const std::size_t end = last < graphemes.size() ? graphemes[last].offset : value_.size();
+        return {begin, end};
+    }
+
+    auto EditableText::line_range_at(const std::size_t offset) const
+        -> std::pair<std::size_t, std::size_t> {
+        if (value_.empty()) {
+            return {0, 0};
+        }
+        const auto clamped = std::min(offset, value_.size());
+        std::size_t begin = clamped;
+        while (begin > 0 && value_[begin - 1] != '\n') {
+            --begin;
+        }
+        std::size_t end = clamped;
+        while (end < value_.size() && value_[end] != '\n') {
+            ++end;
+        }
+        return {begin, end};
+    }
+
+    void EditableText::select_word_at(const std::size_t offset) {
+        const auto [begin, end] = word_range_at(offset);
+        set_selection(
+            TextSelection {
+                .anchor = begin,
+                .anchor_affinity = text::TextAffinity::downstream,
+                .focus = end,
+                .focus_affinity = text::TextAffinity::downstream,
+            }
+        );
+    }
+
+    void EditableText::select_line_at(const std::size_t offset) {
+        const auto [begin, end] = line_range_at(offset);
+        set_selection(
+            TextSelection {
+                .anchor = begin,
+                .anchor_affinity = text::TextAffinity::downstream,
+                .focus = end,
+                .focus_affinity = text::TextAffinity::downstream,
+            }
+        );
+    }
+
+    void EditableText::move_caret_word(const int direction, const bool extend) {
+        if (direction == 0) {
+            return;
+        }
+        const std::size_t target = direction < 0 ? previous_word_boundary(value_, caret_, masked())
+                                                 : next_word_boundary(value_, caret_, masked());
+        update_selection_focus(
+            text::TextCaretStop {
+                .source_offset = target,
+                .affinity = text::TextAffinity::downstream,
+            },
+            extend
+        );
+    }
+
+    void EditableText::move_caret_to_document_edge(const bool end, const bool extend) {
+        update_selection_focus(
+            text::TextCaretStop {
+                .source_offset = end ? value_.size() : 0U,
+                .affinity = text::TextAffinity::downstream,
+            },
+            extend
+        );
+    }
+
+    void EditableText::erase_word_before_caret() {
+        if (read_only_ || caret_ == 0 || value_.empty()) {
+            return;
+        }
+        const auto begin = previous_word_boundary(value_, caret_, masked());
+        if (begin >= caret_) {
+            return;
+        }
+        record_undo();
+        value_.erase(begin, caret_ - begin);
+        finish_edit(begin);
+    }
+
+    void EditableText::erase_word_after_caret() {
+        if (read_only_ || caret_ >= value_.size()) {
+            return;
+        }
+        const auto end = next_word_boundary(value_, caret_, masked());
+        if (end <= caret_) {
+            return;
+        }
         record_undo();
         value_.erase(caret_, end - caret_);
         finish_edit(caret_);

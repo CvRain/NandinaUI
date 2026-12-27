@@ -37,6 +37,16 @@ namespace nandina::scene
         clip,
     };
 
+    /// 滚动条可见性策略（`ScrollView` / `ListView` / `DataTable` / `TreeView` / `TextArea` 共用）。
+    enum class ScrollbarVisibility : std::uint8_t {
+        /// 内容超出视口时自动显示，未超出时隐藏（默认）。
+        automatic,
+        /// 始终绘制轨道（仅在可滚动时绘制滑块）。
+        always,
+        /// 始终隐藏滚动条，仍保留滚轮与键盘滚动。
+        hidden,
+    };
+
     struct LayoutFlexPolicy {
         std::optional<float> basis;
         float grow = 0.0F;

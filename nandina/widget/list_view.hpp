@@ -30,6 +30,12 @@
 #include <unordered_map>
 #include <vector>
 
+namespace nandina::widget::internal
+{
+    class ScrollbarOverlayController;
+    struct ScrollbarViewportSpec;
+} // namespace nandina::widget::internal
+
 namespace nandina::widget
 {
     class ItemHost;
@@ -95,6 +101,8 @@ namespace nandina::widget
         /// 滚动到让 display_row 行完整可见；首布局前（视口高度未知）挂起到 on_layout。
         void scroll_to_row(std::size_t display_row);
         void set_wheel_step(float step);
+        void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
+        [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
 
         // ─── 激活 ──────────────────────────────────────────────────────
         [[nodiscard]] auto activated() const noexcept -> const reactive::Event<RowId>&;
@@ -112,7 +120,9 @@ namespace nandina::widget
         auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         auto on_layout() -> void override;
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_draw_overlay(render::DrawContext& ctx) override;
         void on_enter_tree() override;
         void on_ready() override;
         void on_exit_tree() override;
@@ -138,6 +148,7 @@ namespace nandina::widget
         [[nodiscard]] auto row_at(foundation::NanPoint local) const -> std::optional<RowId>;
         auto handle_key(scene::KeyEvent& key_event) -> bool;
 
+        [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
         [[nodiscard]] auto clamped_offset(float offset) const noexcept -> float;
         void refresh_window();
         void schedule_window_sync();
@@ -173,6 +184,8 @@ namespace nandina::widget
         float scroll_offset_ = 0.0F;
         float wheel_step_ = 40.0F;
         float row_height_ = 36.0F;
+        scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
 
         std::vector<RowId> ordered_rows_;
         std::unordered_map<RowId, std::size_t> row_index_;

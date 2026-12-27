@@ -462,6 +462,8 @@ namespace nandina::scene
     void NanNode::physics_step(float /*dt*/) {}
     void NanNode::on_draw(render::DrawContext& /*ctx*/) {}
 
+    void NanNode::on_draw_overlay(render::DrawContext& /*ctx*/) {}
+
     auto NanNode::z_index_hint() const -> int {
         return 0;
     }
@@ -708,22 +710,27 @@ namespace nandina::scene
 
         on_draw(ctx);
 
-        auto child_clip = _push_child_clip(ctx);
+        {
+            auto child_clip = _push_child_clip(ctx);
 
-        if (!children_.empty()) {
-            // z-order: stable_sort keeps insertion order among equal z (unchanged).
-            std::vector<size_t> indices(children_.size());
-            for (size_t i = 0; i < children_.size(); ++i) {
-                indices[i] = i;
-            }
-            std::stable_sort(indices.begin(), indices.end(), [this](size_t a, size_t b) {
-                return children_[a]->subtree_z_index_hint() < children_[b]->subtree_z_index_hint();
-            });
+            if (!children_.empty()) {
+                // z-order: stable_sort keeps insertion order among equal z (unchanged).
+                std::vector<size_t> indices(children_.size());
+                for (size_t i = 0; i < children_.size(); ++i) {
+                    indices[i] = i;
+                }
+                std::stable_sort(indices.begin(), indices.end(), [this](size_t a, size_t b) {
+                    return children_[a]->subtree_z_index_hint()
+                        < children_[b]->subtree_z_index_hint();
+                });
 
-            for (size_t idx: indices) {
-                children_[idx]->_propagate_draw(ctx);
+                for (size_t idx: indices) {
+                    children_[idx]->_propagate_draw(ctx);
+                }
             }
         }
+
+        on_draw_overlay(ctx);
 
         ctx.opacity_ = saved_opacity;
         _pop_draw_transform(ctx, saved_world);

@@ -1,6 +1,6 @@
 # 源码 SDK 的公共表面：头文件分类与门禁
 
-> **状态：政策、三档分类（229 = 178 public + 22 experimental + 29 internal）与 `public ↛ experimental/internal` 符号泄露硬门禁已于阶段 1 批 1/批 3 全部落地（2026-12-07；2026-12-20 新增 1 个 internal 头 `text/detail/windows_font_backend.hpp`）。** 本文回答两件事：哪些头文件算**对外契约**、
+> **状态：政策、三档分类（230 = 178 public + 22 experimental + 30 internal）与 `public ↛ experimental/internal` 符号泄露硬门禁已于阶段 1 批 1/批 3 全部落地（2026-12-07；2026-12-20 新增 1 个 internal 头 `text/detail/windows_font_backend.hpp`；2026-12-27 新增 1 个 internal 头 `widget/internal/scrollbar_overlay.hpp`）。** 本文回答两件事：哪些头文件算**对外契约**、
 > 用什么机制保证这件事不被静默破坏。它不改变 [构建系统与 Modules 范围](build_system_scope.md)
 > 里"CMake package 暂缓"的结论，也不改变 D7（已归档于 git 历史）
 > 的图片解码归属。
@@ -17,6 +17,15 @@
 但不是一个过滤器。
 
 ## 2. 三档分类
+
+2026-12-27 批 A 桌面文本编辑补全与原生覆盖式滚动条（非破坏性源码增量；新增 1 个 `internal` 头文件 `widget/internal/scrollbar_overlay.hpp`，总计 230 = 178 public / 22 experimental / 30 internal）：
+
+- public `widget/primitives/editable_text.hpp`、`widget/text_field.hpp`、`widget/text_area.hpp`、`widget/authoring.hpp`：
+  - `EditableText` 补齐按词/行选区与编辑原语（`word_range_at()`、`line_range_at()`、`select_word_at()`、`select_line_at()`、`move_caret_word()`、`move_caret_to_document_edge()`、`erase_word_before_caret()`、`erase_word_after_caret()`），支持 `Ctrl+Left/Right`（含 `Shift` 扩展）、`Ctrl+Backspace/Delete`、`Ctrl+Home/End`（含 `Shift`），并在密码掩码模式禁止 `copy`/`cut` 且将整段密码视为单一不透明词块。
+  - `TextField` / `TextArea` 补齐双击选词、三击选行、拖拽自动滚动，以及内置惰性右键 / `Menu` / `Shift+F10` 编辑菜单（`set_context_menu_enabled()` / `context_menu_enabled()` / `is_context_menu_open()`，构建器 `.context_menu_enabled(bool)`）。
+- public `scene/node.hpp`、`scene/control.hpp`、`theme/visual_state.hpp`、`theme/design_system.hpp`、`widget/{scroll_view,list_view,data_table,tree_view,text_area,authoring}.hpp` 与 internal `widget/internal/scrollbar_overlay.hpp`：
+  - `NanNode` 新增 `virtual void on_draw_overlay(render::DrawContext&)` 覆盖层绘制钩子（在子裁剪弹出后、仍处于节点世界变换与透明度内执行）；`scene::ScrollbarVisibility { automatic, always, hidden }`；`theme::ScrollbarVisualState { normal, hovered, pressed }`；`DesignSystem::components.scrollbar` 补齐 `ScrollbarMetrics` / `ScrollbarRecipe` / `ScrollbarRecipeRule` / `ResolvedScrollbarStyle` / `default_scrollbar_recipe()` / `resolve_scrollbar()` / `apply_rule()`。
+  - `ScrollView`、`ListView`、`DataTable`（限定在 sticky 表头下方的 body 视口）、`TreeView`、`TextArea` 统一接入覆盖式滚动条（`set_scrollbar_visibility()` / `scrollbar_visibility()`、捕获阶段滑块拖拽与轨道翻页点击、悬停/按压视觉反馈、构建器 `.scrollbar_visibility(...)`）；`ScrollView` 同步补齐 `PageUp`/`PageDown`/`Home`/`End`/方向键冒泡滚动。
 
 2026-12-27 P0 稳定性与发布打包收口（非破坏性源码增量，无新增头文件，维持 229 = 178 public / 22 experimental / 29 internal）：
 

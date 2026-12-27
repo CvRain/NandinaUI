@@ -6,9 +6,16 @@
 #define NANDINA_EXPERIMENT_WIDGET_SCROLL_VIEW_HPP
 
 #include "../scene/control.hpp"
+#include "../theme/design_system.hpp"
 
 #include <cstdint>
 #include <memory>
+
+namespace nandina::widget::internal
+{
+    class ScrollbarOverlayController;
+    struct ScrollbarViewportSpec;
+} // namespace nandina::widget::internal
 
 namespace nandina::widget
 {
@@ -17,6 +24,7 @@ namespace nandina::widget
     class ScrollView final: public scene::NanControl {
     public:
         explicit ScrollView(ScrollAxis axis = ScrollAxis::vertical);
+        ~ScrollView() override;
         [[nodiscard]] static auto create(ScrollAxis axis = ScrollAxis::vertical)
             -> std::shared_ptr<ScrollView>;
 
@@ -25,6 +33,7 @@ namespace nandina::widget
         auto set_scroll_offset(foundation::NanPoint offset) -> ScrollView&;
         auto scroll_by(foundation::NanPoint delta) -> ScrollView&;
         auto set_wheel_step(float step) -> ScrollView&;
+        auto set_scrollbar_visibility(scene::ScrollbarVisibility visibility) -> ScrollView&;
 
         /// Scroll to the current content end after the next completed layout.
         /// Calls made while detached are remembered until the view enters a tree.
@@ -36,11 +45,16 @@ namespace nandina::widget
         [[nodiscard]] auto maximum_scroll_offset() const -> foundation::NanPoint;
         [[nodiscard]] auto content_size() const -> foundation::NanSize;
         [[nodiscard]] auto wheel_step() const -> float;
+        [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
         [[nodiscard]] auto
         child_axis_assignment(const scene::NanControl& child, bool horizontal) const
             -> scene::ChildAxisAssignment override;
 
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_draw_overlay(render::DrawContext& ctx) override;
+        void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
 
     protected:
         void on_enter_tree() override;
@@ -50,6 +64,7 @@ namespace nandina::widget
         auto on_layout() -> void override;
 
     private:
+        [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
         void clamp_offset();
         void apply_child_position();
         void schedule_scroll_to_end();
@@ -59,6 +74,10 @@ namespace nandina::widget
         foundation::NanPoint offset_ {};
         foundation::NanSize content_size_ {};
         float wheel_step_ = 40.0F;
+        scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
+        std::shared_ptr<const theme::DesignSystem> system_;
+        theme::ColorAppearance appearance_ = theme::ColorAppearance::light;
         bool scroll_to_end_requested_ = false;
         bool scroll_to_end_scheduled_ = false;
         std::uint64_t scroll_request_generation_ = 0;

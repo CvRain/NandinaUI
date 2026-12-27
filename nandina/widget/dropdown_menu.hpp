@@ -132,6 +132,8 @@ namespace nandina::widget
     private:
         friend struct ComponentTraits<DropdownMenu>;
         friend class ContextMenu;
+        friend class TextField;
+        friend class TextArea;
 
         /// Internal: bind the owning window's overlay portal. Called by
         /// `ComponentTraits<DropdownMenu>` so page authors never create an OverlayHost.

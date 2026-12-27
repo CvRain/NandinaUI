@@ -32,6 +32,12 @@
 #include <unordered_set>
 #include <vector>
 
+namespace nandina::widget::internal
+{
+    class ScrollbarOverlayController;
+    struct ScrollbarViewportSpec;
+} // namespace nandina::widget::internal
+
 namespace nandina::widget
 {
     class ItemHost;
@@ -108,6 +114,8 @@ namespace nandina::widget
         void set_scroll_offset(float offset);
         void scroll_to_row(std::size_t display_row);
         void set_wheel_step(float step);
+        void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
+        [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
 
         // ─── 激活 ──────────────────────────────────────────────────────
         [[nodiscard]] auto activated() const noexcept -> const reactive::Event<RowId>&;
@@ -121,8 +129,10 @@ namespace nandina::widget
         auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override;
         auto on_layout() -> void override;
+        auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
         auto on_draw(render::DrawContext& ctx) -> void override;
+        void on_draw_overlay(render::DrawContext& ctx) override;
         void on_enter_tree() override;
         void on_ready() override;
         void on_exit_tree() override;
@@ -165,6 +175,7 @@ namespace nandina::widget
         void move_current_to(std::size_t display_row, bool select_follows);
         [[nodiscard]] auto visible_order() const -> std::vector<RowId>;
 
+        [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
         [[nodiscard]] auto clamped_offset(float offset) const noexcept -> float;
         void refresh_window();
         void schedule_window_sync();
@@ -215,6 +226,8 @@ namespace nandina::widget
         float indent_width_ = 18.0F;
         float expander_gutter_ = 18.0F;
         theme::NanColor expander_color_ {};
+        scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
     };
 } // namespace nandina::widget
 

@@ -6,6 +6,8 @@
 
 #include "../scene/input_event.hpp"
 #include "../scene/scene_tree.hpp"
+#include "../theme/theme_manager.hpp"
+#include "internal/scrollbar_overlay.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -23,9 +25,14 @@ namespace nandina::widget
         }
     } // namespace
 
-    ScrollView::ScrollView(const ScrollAxis axis): axis_(axis) {
+    ScrollView::ScrollView(const ScrollAxis axis):
+        axis_(axis),
+        scrollbar_(std::make_unique<internal::ScrollbarOverlayController>()),
+        system_(theme::default_design_system_shared()) {
         set_overflow(scene::ControlOverflow::clip);
     }
+
+    ScrollView::~ScrollView() = default;
 
     auto ScrollView::create(const ScrollAxis axis) -> std::shared_ptr<ScrollView> {
         return std::make_shared<ScrollView>(axis);
@@ -50,9 +57,13 @@ namespace nandina::widget
     }
 
     auto ScrollView::set_scroll_offset(const foundation::NanPoint offset) -> ScrollView& {
+        const auto before = offset_;
         offset_ = offset;
         clamp_offset();
         apply_child_position();
+        if (offset_ != before) {
+            mark_paint_dirty();
+        }
         return *this;
     }
 
@@ -65,6 +76,19 @@ namespace nandina::widget
             throw std::invalid_argument("ScrollView wheel step must be finite and non-negative");
         }
         wheel_step_ = step;
+        return *this;
+    }
+
+    auto ScrollView::set_scrollbar_visibility(const scene::ScrollbarVisibility visibility)
+        -> ScrollView& {
+        if (scrollbar_visibility_ == visibility) {
+            return *this;
+        }
+        scrollbar_visibility_ = visibility;
+        if (visibility == scene::ScrollbarVisibility::hidden && scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        mark_paint_dirty();
         return *this;
     }
 
@@ -87,6 +111,9 @@ namespace nandina::widget
     }
     auto ScrollView::wheel_step() const -> float {
         return wheel_step_;
+    }
+    auto ScrollView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
+        return scrollbar_visibility_;
     }
 
     auto
@@ -116,7 +143,107 @@ namespace nandina::widget
         );
     }
 
+    auto ScrollView::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
+        return {
+            .viewport = local_rect(),
+            .content_size = content_size_,
+            .scroll_offset = offset_,
+            .vertical_enabled = axis_ != ScrollAxis::horizontal,
+            .horizontal_enabled = axis_ != ScrollAxis::vertical,
+            .visibility = scrollbar_visibility_,
+        };
+    }
+
+    auto ScrollView::on_input_capture(scene::InputEvent& event) -> bool {
+        if (!scrollbar_ || !system_) {
+            return false;
+        }
+        return scrollbar_->handle_capture_input(
+            *this,
+            event,
+            scrollbar_spec(),
+            *system_,
+            appearance_,
+            [this](const foundation::NanPoint next) { set_scroll_offset(next); }
+        );
+    }
+
     auto ScrollView::on_input(scene::InputEvent& event) -> bool {
+        if (event.type() == scene::EventType::key) {
+            const auto& key = static_cast<const scene::KeyEvent&>(event);
+            if (!key.is_press_or_repeat() || key.modifiers().ctrl || key.modifiers().alt
+                || key.modifiers().super)
+            {
+                return false;
+            }
+            const auto before = offset_;
+            const float page_y = std::max(wheel_step_, height() * 0.9F);
+            const float page_x = std::max(wheel_step_, width() * 0.9F);
+            using foundation::LogicalKey;
+            switch (key.logical_key()) {
+                case LogicalKey::page_up:
+                    if (axis_ != ScrollAxis::horizontal) {
+                        scroll_by(foundation::NanPoint(0.0F, -page_y));
+                    }
+                    else {
+                        scroll_by(foundation::NanPoint(-page_x, 0.0F));
+                    }
+                    break;
+                case LogicalKey::page_down:
+                    if (axis_ != ScrollAxis::horizontal) {
+                        scroll_by(foundation::NanPoint(0.0F, page_y));
+                    }
+                    else {
+                        scroll_by(foundation::NanPoint(page_x, 0.0F));
+                    }
+                    break;
+                case LogicalKey::home:
+                    set_scroll_offset(
+                        foundation::NanPoint(
+                            axis_ == ScrollAxis::horizontal ? 0.0F : offset_.get_x(),
+                            axis_ == ScrollAxis::horizontal ? offset_.get_y() : 0.0F
+                        )
+                    );
+                    break;
+                case LogicalKey::end: {
+                    const auto max_off = maximum_scroll_offset();
+                    set_scroll_offset(
+                        foundation::NanPoint(
+                            axis_ == ScrollAxis::horizontal ? max_off.get_x() : offset_.get_x(),
+                            axis_ == ScrollAxis::horizontal ? offset_.get_y() : max_off.get_y()
+                        )
+                    );
+                    break;
+                }
+                case LogicalKey::up:
+                    if (axis_ != ScrollAxis::horizontal) {
+                        scroll_by(foundation::NanPoint(0.0F, -wheel_step_));
+                    }
+                    break;
+                case LogicalKey::down:
+                    if (axis_ != ScrollAxis::horizontal) {
+                        scroll_by(foundation::NanPoint(0.0F, wheel_step_));
+                    }
+                    break;
+                case LogicalKey::left:
+                    if (axis_ != ScrollAxis::vertical) {
+                        scroll_by(foundation::NanPoint(-wheel_step_, 0.0F));
+                    }
+                    break;
+                case LogicalKey::right:
+                    if (axis_ != ScrollAxis::vertical) {
+                        scroll_by(foundation::NanPoint(wheel_step_, 0.0F));
+                    }
+                    break;
+                default:
+                    return false;
+            }
+            if (offset_ != before) {
+                event.accept();
+                return true;
+            }
+            return false;
+        }
         if (event.type() != scene::EventType::mouse_wheel) {
             return false;
         }
@@ -142,6 +269,25 @@ namespace nandina::widget
         return false;
     }
 
+    void ScrollView::on_draw_overlay(render::DrawContext& ctx) {
+        if (!scrollbar_ || !system_) {
+            return;
+        }
+        scrollbar_->paint(ctx, scrollbar_spec(), *system_, appearance_);
+    }
+
+    void ScrollView::on_theme_changed(const theme::ThemeManager& manager) {
+        system_ = manager.design_system_shared();
+        appearance_ = manager.appearance();
+        mark_paint_dirty();
+    }
+
+    void ScrollView::on_theme_context_removed() {
+        system_ = theme::default_design_system_shared();
+        appearance_ = theme::ColorAppearance::light;
+        mark_paint_dirty();
+    }
+
     void ScrollView::on_enter_tree() {
         scene::NanControl::on_enter_tree();
         schedule_scroll_to_end();
@@ -151,6 +297,9 @@ namespace nandina::widget
         scroll_to_end_requested_ = false;
         scroll_to_end_scheduled_ = false;
         ++scroll_request_generation_;
+        if (scrollbar_) {
+            scrollbar_->reset(this);
+        }
         scene::NanControl::on_exit_tree();
     }
 

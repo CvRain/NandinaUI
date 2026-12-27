@@ -6,7 +6,9 @@
 #include <nandina/reactive/scope.hpp>
 #include <nandina/render/draw_context.hpp>
 #include <nandina/render/render_device.hpp>
+#include <nandina/scene/clipboard.hpp>
 #include <nandina/scene/input_event.hpp>
+#include <nandina/scene/overlay_host.hpp>
 #include <nandina/scene/scene_tree.hpp>
 #include <nandina/semantics/semantics.hpp>
 #include <nandina/theme/design_system.hpp>
@@ -909,4 +911,254 @@ TEST_CASE(
     auto plain = ui.make<widget::TextArea>("literal", "Hint").build();
     REQUIRE(plain->value() == "literal");
     REQUIRE(plain->placeholder() == "Hint");
+}
+
+namespace
+{
+    class TestMemoryClipboard final: public scene::IClipboard {
+    public:
+        [[nodiscard]] auto read_text() const -> std::optional<std::string> override {
+            return content;
+        }
+
+        auto write_text(const std::string_view text) -> bool override {
+            content = std::string(text);
+            return true;
+        }
+
+        std::optional<std::string> content;
+    };
+} // namespace
+
+TEST_CASE(
+    "EditableText supports word navigation, word deletion, document edges, and password copy guard",
+    "[widget][editable-text][word][password]"
+) {
+    SECTION("Ctrl+Left/Right and Ctrl+Shift+Left/Right jump across English, CJK, and punctuation") {
+        auto edit = std::make_shared<widget::primitives::EditableText>("hello 世界 foo_bar!");
+        scene::NanSceneTree tree;
+        tree.set_root(edit);
+        tree.set_focus(edit.get());
+        edit->set_caret(0);
+
+        const scene::KeyModifiers ctrl {.ctrl = true};
+        const scene::KeyModifiers ctrl_shift {.shift = true, .ctrl = true};
+
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press, ctrl)
+        );
+        REQUIRE(edit->caret() == std::string_view("hello").size());
+
+        tree.dispatch_key(
+            scene::KeyEvent(
+                foundation::LogicalKey::right,
+                scene::KeyEvent::Action::press,
+                ctrl_shift
+            )
+        );
+        REQUIRE(edit->selected_text() == " 世界");
+
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::right, scene::KeyEvent::Action::press, ctrl)
+        );
+        REQUIRE(edit->caret() == std::string_view("hello 世界 foo_bar").size());
+
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::left, scene::KeyEvent::Action::press, ctrl)
+        );
+        REQUIRE(edit->caret() == std::string_view("hello 世界 ").size());
+
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::end, scene::KeyEvent::Action::press, ctrl)
+        );
+        REQUIRE(edit->caret() == edit->value().size());
+
+        tree.dispatch_key(
+            scene::KeyEvent(
+                foundation::LogicalKey::home,
+                scene::KeyEvent::Action::press,
+                ctrl_shift
+            )
+        );
+        REQUIRE(edit->selected_text() == edit->value());
+    }
+
+    SECTION("Ctrl+Backspace and Ctrl+Delete erase whole words with undo support") {
+        auto edit = std::make_shared<widget::primitives::EditableText>("alpha beta gamma");
+        scene::NanSceneTree tree;
+        tree.set_root(edit);
+        tree.set_focus(edit.get());
+        edit->set_caret(edit->value().size());
+
+        const scene::KeyModifiers ctrl {.ctrl = true};
+        tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::backspace, scene::KeyEvent::Action::press, ctrl)
+        );
+        REQUIRE(edit->value() == "alpha beta ");
+
+        edit->set_caret(0);
+        tree.dispatch_key(
+            scene::KeyEvent(
+                foundation::LogicalKey::delete_key,
+                scene::KeyEvent::Action::press,
+                ctrl
+            )
+        );
+        REQUIRE(edit->value() == " beta ");
+
+        REQUIRE(edit->execute_edit_command(scene::EditCommand::undo, nullptr));
+        REQUIRE(edit->value() == "alpha beta ");
+        REQUIRE(edit->execute_edit_command(scene::EditCommand::undo, nullptr));
+        REQUIRE(edit->value() == "alpha beta gamma");
+    }
+
+    SECTION("password fields block copy/cut and hide word boundaries") {
+        TestMemoryClipboard clipboard;
+        clipboard.content = "preexisting";
+        auto edit = std::make_shared<widget::primitives::EditableText>("secret pass");
+        edit->set_text_input_purpose(scene::TextInputPurpose::password);
+        edit->select_all();
+
+        REQUIRE(edit->execute_edit_command(scene::EditCommand::copy, &clipboard));
+        REQUIRE(clipboard.content == "preexisting");
+        REQUIRE(edit->execute_edit_command(scene::EditCommand::cut, &clipboard));
+        REQUIRE(clipboard.content == "preexisting");
+        REQUIRE(edit->value() == "secret pass");
+
+        const auto [begin, end] = edit->word_range_at(2);
+        REQUIRE(begin == 0);
+        REQUIRE(end == edit->value().size());
+    }
+}
+
+TEST_CASE(
+    "TextField and TextArea support double/triple click selection, drag auto-scroll, and context menu",
+    "[widget][text-field][text-area][desktop]"
+) {
+    SECTION(
+        "TextField double-click selects word, triple-click selects line, right-click opens menu"
+    ) {
+        auto host = scene::OverlayHost::create();
+        auto field = widget::TextField::create("hello world");
+        host->set_content(field);
+        scene::NanSceneTree tree;
+        TestMemoryClipboard clipboard;
+        tree.set_clipboard(clipboard);
+        tree.set_root(host);
+        REQUIRE(tree.layout_root(foundation::NanSize(320.0F, 120.0F)) >= 1);
+
+        const auto bounds = field->global_bounds();
+        const foundation::NanPoint click_pos(bounds.get_left() + 18.0F, bounds.get_top() + 14.0F);
+        const auto click = [&](const scene::MouseButtonEvent::Button button) {
+            tree.dispatch_mouse_button(
+                scene::MouseButtonEvent {
+                    button,
+                    scene::MouseButtonEvent::Action::press,
+                    click_pos,
+                    {}
+                }
+            );
+            tree.dispatch_mouse_button(
+                scene::MouseButtonEvent {
+                    button,
+                    scene::MouseButtonEvent::Action::release,
+                    click_pos,
+                    {},
+                }
+            );
+        };
+
+        click(scene::MouseButtonEvent::Button::left);
+        click(scene::MouseButtonEvent::Button::left);
+        REQUIRE(field->editable_text().selected_text() == "hello");
+
+        click(scene::MouseButtonEvent::Button::left);
+        REQUIRE(field->editable_text().selected_text() == "hello world");
+
+        tree.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::right,
+                scene::MouseButtonEvent::Action::press,
+                click_pos,
+                {},
+            }
+        );
+        REQUIRE(field->is_context_menu_open());
+
+        field->set_context_menu_enabled(false);
+        REQUIRE_FALSE(field->is_context_menu_open());
+    }
+
+    SECTION("TextArea triple-click selects single logical line and drag auto-scrolls vertically") {
+        auto host = scene::OverlayHost::create();
+        auto area = widget::TextArea::create(
+            "first line words\nsecond line here\nthird line\nfourth line\nfifth line\nsixth line"
+        );
+        area->set_rows(2);
+        area->editable_text().set_caret(0);
+        host->set_content(area);
+        scene::NanSceneTree tree;
+        TestMemoryClipboard clipboard;
+        tree.set_clipboard(clipboard);
+        tree.set_root(host);
+        REQUIRE(tree.layout_root(foundation::NanSize(240.0F, 80.0F)) >= 1);
+
+        const auto bounds = area->global_bounds();
+        const foundation::NanPoint top_point(bounds.get_left() + 16.0F, bounds.get_top() + 14.0F);
+        for (int i = 0; i < 3; ++i) {
+            tree.dispatch_mouse_button(
+                scene::MouseButtonEvent {
+                    scene::MouseButtonEvent::Button::left,
+                    scene::MouseButtonEvent::Action::press,
+                    top_point,
+                    {},
+                }
+            );
+            tree.dispatch_mouse_button(
+                scene::MouseButtonEvent {
+                    scene::MouseButtonEvent::Button::left,
+                    scene::MouseButtonEvent::Action::release,
+                    top_point,
+                    {},
+                }
+            );
+        }
+        REQUIRE(area->editable_text().selected_text() == "first line words");
+
+        // Drag past the bottom edge and process frames: viewport must auto-scroll down.
+        tree.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::press,
+                top_point,
+                {},
+            }
+        );
+        const foundation::NanPoint below_bottom(
+            bounds.get_left() + 16.0F,
+            bounds.get_bottom() + 40.0F
+        );
+        tree.dispatch_mouse_move(scene::MouseMoveEvent {below_bottom, foundation::NanPoint(0, 60)});
+        const float before_scroll = area->scroll_offset().get_y();
+        tree.process(0.1F);
+        REQUIRE(area->scroll_offset().get_y() > before_scroll);
+        tree.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::left,
+                scene::MouseButtonEvent::Action::release,
+                below_bottom,
+                {},
+            }
+        );
+
+        tree.dispatch_mouse_button(
+            scene::MouseButtonEvent {
+                scene::MouseButtonEvent::Button::right,
+                scene::MouseButtonEvent::Action::press,
+                top_point,
+                {},
+            }
+        );
+        REQUIRE(area->is_context_menu_open());
+    }
 }

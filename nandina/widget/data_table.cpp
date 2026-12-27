@@ -6,6 +6,7 @@
 #include "../scene/scene_tree.hpp"
 #include "../theme/nan_style.hpp"
 #include "internal/item_host.hpp"
+#include "internal/scrollbar_overlay.hpp"
 #include "internal/track_solver.hpp"
 #include "table.hpp"
 
@@ -477,7 +478,8 @@ namespace nandina::widget
         const SelectionBehavior selection_behavior
     ):
         ui_(ui),
-        selection_(selection_mode, selection_behavior) {
+        selection_(selection_mode, selection_behavior),
+        scrollbar_(std::make_unique<internal::ScrollbarOverlayController>()) {
         set_overflow(scene::ControlOverflow::clip);
         validate_columns(columns, nullptr);
         auto delegates = build_default_delegates(columns);
@@ -1114,6 +1116,7 @@ namespace nandina::widget
             return;
         }
         scroll_offset_ = clamped;
+        mark_paint_dirty();
         if (traversal_phase()) {
             // 当前帧先把已物化行平移到位；窗口的增删物化延迟到 post_layout。
             position_window();
@@ -1142,6 +1145,37 @@ namespace nandina::widget
         {
             set_scroll_offset(*target);
         }
+    }
+
+    void DataTable::set_scrollbar_visibility(const scene::ScrollbarVisibility visibility) {
+        if (scrollbar_visibility_ == visibility) {
+            return;
+        }
+        scrollbar_visibility_ = visibility;
+        if (visibility == scene::ScrollbarVisibility::hidden && scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        mark_paint_dirty();
+    }
+
+    auto DataTable::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
+        return scrollbar_visibility_;
+    }
+
+    auto DataTable::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
+        const float top = header_height();
+        const float body_h = body_viewport_height();
+        const float content_h = visible_columns_.empty()
+            ? 0.0F
+            : static_cast<float>(display_order_.size()) * row_height_;
+        return {
+            .viewport = foundation::NanRect::from_xywh(0.0F, top, std::max(0.0F, width()), body_h),
+            .content_size = foundation::NanSize(std::max(0.0F, width()), content_h),
+            .scroll_offset = foundation::NanPoint(0.0F, scroll_offset_),
+            .vertical_enabled = !visible_columns_.empty(),
+            .horizontal_enabled = false,
+            .visibility = scrollbar_visibility_,
+        };
     }
 
     // ─── 重建 / 布局 ────────────────────────────────────────────────────────
@@ -1870,6 +1904,21 @@ namespace nandina::widget
         return true;
     }
 
+    auto DataTable::on_input_capture(scene::InputEvent& event) -> bool {
+        if (!scrollbar_) {
+            return false;
+        }
+        const auto& manager = ui_.theme_manager();
+        return scrollbar_->handle_capture_input(
+            *this,
+            event,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { set_scroll_offset(next.get_y()); }
+        );
+    }
+
     auto DataTable::on_input(scene::InputEvent& event) -> bool {
         const auto keep_alive = weak_from_this().lock();
         if (event.type() == scene::EventType::mouse_button) {
@@ -2038,6 +2087,15 @@ namespace nandina::widget
         }
     }
 
+    void DataTable::on_draw_overlay(render::DrawContext& ctx) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_
+            ->paint(ctx, scrollbar_spec(), *manager.design_system_shared(), manager.appearance());
+    }
+
     // ─── 树生命周期 ────────────────────────────────────────────────────────
 
     void DataTable::on_enter_tree() {
@@ -2056,6 +2114,9 @@ namespace nandina::widget
         pending_reset_ = false;
         pending_ranges_.clear();
         pending_window_sync_ = false;
+        if (scrollbar_) {
+            scrollbar_->reset(this);
+        }
         if (host_) {
             host_->release_scopes();
         }
@@ -2071,6 +2132,7 @@ namespace nandina::widget
         // 作者单元格 delegate 通过新的 ItemState.theme_revision 感知主题变化；
         // Label 等自带主题的控件由场景树自身的主题传播更新。
         refresh_cell_states();
+        mark_paint_dirty();
         mark_layout_dirty();
     }
 

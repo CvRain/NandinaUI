@@ -4,6 +4,8 @@
 
 #include "text_area.hpp"
 
+#include "dropdown_menu.hpp"
+#include "internal/scrollbar_overlay.hpp"
 #include "internal/text_style_bridge.hpp"
 
 #include "../foundation/input.hpp"
@@ -26,9 +28,16 @@ namespace nandina::widget
     {
         /// 鼠标滚轮一格滚动的逻辑像素数；与 ScrollView 的默认 wheel_step 对齐。
         constexpr float wheel_step = 40.0F;
+        constexpr auto kMultiClickInterval = std::chrono::milliseconds(400);
+        constexpr float kMultiClickDistance = 6.0F;
+        constexpr float kAutoScrollMinSpeed = 120.0F;
+        constexpr float kAutoScrollMaxSpeed = 720.0F;
+        constexpr float kAutoScrollGain = 6.0F;
     } // namespace
 
-    TextArea::TextArea(std::string value, theme::NanTheme theme): edit_(std::move(value)) {
+    TextArea::TextArea(std::string value, theme::NanTheme theme):
+        edit_(std::move(value)),
+        scrollbar_(std::make_unique<internal::ScrollbarOverlayController>()) {
         edit_.set_text_input_multiline(true);
         system_ = theme::design_system_shared_from_theme(theme);
         theme_view_ = theme;
@@ -48,6 +57,8 @@ namespace nandina::widget
         apply_theme();
         (void)measure_layout(foundation::NanLayoutConstraints::loose());
     }
+
+    TextArea::~TextArea() = default;
 
     auto TextArea::create(std::string value, theme::NanTheme theme) -> std::shared_ptr<TextArea> {
         return std::make_shared<TextArea>(std::move(value), theme);
@@ -94,8 +105,13 @@ namespace nandina::widget
     void TextArea::set_disabled(const bool value) {
         disabled_ = value;
         dragging_ = false;
-        if (disabled_ && is_inside_tree() && get_tree()->focused_node() == this) {
-            get_tree()->set_focus(nullptr);
+        if (disabled_) {
+            if (scrollbar_) {
+                scrollbar_->reset(this);
+            }
+            if (is_inside_tree() && get_tree()->focused_node() == this) {
+                get_tree()->set_focus(nullptr);
+            }
         }
         apply_theme();
         mark_layout_dirty();
@@ -266,6 +282,21 @@ namespace nandina::widget
         return edit_.text_input_purpose();
     }
 
+    void TextArea::set_context_menu_enabled(const bool enabled) {
+        context_menu_enabled_ = enabled;
+        if (!enabled && context_menu_) {
+            context_menu_->close();
+        }
+    }
+
+    auto TextArea::context_menu_enabled() const noexcept -> bool {
+        return context_menu_enabled_;
+    }
+
+    auto TextArea::is_context_menu_open() const noexcept -> bool {
+        return context_menu_ != nullptr && context_menu_->is_open();
+    }
+
     void TextArea::set_caret_style(const CaretStyle style) {
         edit_.set_caret_style(style);
         mark_paint_dirty();
@@ -315,6 +346,53 @@ namespace nandina::widget
         if (const auto ms = edit_.ms_until_next_caret_blink()) {
             request_wakeup_after_ms(*ms);
         }
+        if (dragging_ && std::isfinite(dt) && dt > 0.0F) {
+            const float top_edge = padding_y_;
+            const float bottom_edge = padding_y_ + viewport_height();
+            const auto local = to_local(last_drag_screen_pos_);
+            float delta = 0.0F;
+            if (local.get_y() < top_edge) {
+                const float speed = std::clamp(
+                    (top_edge - local.get_y()) * kAutoScrollGain,
+                    kAutoScrollMinSpeed,
+                    kAutoScrollMaxSpeed
+                );
+                delta = -speed * dt;
+            }
+            else if (local.get_y() > bottom_edge) {
+                const float speed = std::clamp(
+                    (local.get_y() - bottom_edge) * kAutoScrollGain,
+                    kAutoScrollMinSpeed,
+                    kAutoScrollMaxSpeed
+                );
+                delta = speed * dt;
+            }
+            if (delta != 0.0F) {
+                const float next_scroll = std::clamp(scroll_y_ + delta, 0.0F, maximum_scroll_y());
+                if (next_scroll != scroll_y_) {
+                    scroll_y_ = next_scroll;
+                    wheel_caret_.reset();
+                    extend_drag_selection(last_drag_screen_pos_);
+                    mark_paint_dirty();
+                    request_next_frame();
+                }
+            }
+        }
+    }
+
+    void TextArea::on_exit_tree() {
+        dragging_ = false;
+        drag_mode_ = DragSelectionMode::character;
+        click_count_ = 0;
+        if (context_menu_) {
+            context_menu_->close();
+        }
+        if (scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        edit_.text_node().clear_font_context();
+        placeholder_.clear_font_context();
+        scene::NanControl::on_exit_tree();
     }
 
     auto TextArea::text_input_caret_rect() -> foundation::NanRect {
@@ -332,6 +410,56 @@ namespace nandina::widget
         return scene::FocusHintRequirement::always_required;
     }
 
+    void TextArea::set_scrollbar_visibility(const scene::ScrollbarVisibility visibility) {
+        if (scrollbar_visibility_ == visibility) {
+            return;
+        }
+        scrollbar_visibility_ = visibility;
+        if (visibility == scene::ScrollbarVisibility::hidden && scrollbar_) {
+            scrollbar_->reset(this);
+        }
+        mark_paint_dirty();
+    }
+
+    auto TextArea::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
+        return scrollbar_visibility_;
+    }
+
+    auto TextArea::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
+        const float vp_w = std::max(0.0F, width());
+        const float vp_h = viewport_height();
+        return {
+            .viewport = foundation::NanRect::from_xywh(0.0F, padding_y_, vp_w, vp_h),
+            .content_size = foundation::NanSize(vp_w, content_height()),
+            .scroll_offset = foundation::NanPoint(0.0F, scroll_y_),
+            .vertical_enabled = true,
+            .horizontal_enabled = false,
+            .visibility = scrollbar_visibility_,
+        };
+    }
+
+    auto TextArea::on_input_capture(scene::InputEvent& event) -> bool {
+        if (disabled_ || !scrollbar_ || !system_) {
+            return false;
+        }
+        return scrollbar_->handle_capture_input(
+            *this,
+            event,
+            scrollbar_spec(),
+            *system_,
+            appearance_,
+            [this](const foundation::NanPoint next) {
+                const float clamped = std::clamp(next.get_y(), 0.0F, maximum_scroll_y());
+                if (clamped != scroll_y_) {
+                    scroll_y_ = clamped;
+                    const auto caret = edit_.caret_geometry();
+                    wheel_caret_.emplace(caret.x, caret.top);
+                    mark_paint_dirty();
+                }
+            }
+        );
+    }
+
     auto TextArea::on_input(scene::InputEvent& event) -> bool {
         auto* clipboard = is_inside_tree() ? get_tree()->clipboard() : nullptr;
         if (event.type() == scene::EventType::focus_enter) {
@@ -344,6 +472,8 @@ namespace nandina::widget
         if (event.type() == scene::EventType::focus_leave) {
             focused_ = false;
             dragging_ = false;
+            drag_mode_ = DragSelectionMode::character;
+            click_count_ = 0;
             edit_.clear_composition();
             apply_theme();
             mark_paint_dirty();
@@ -373,29 +503,113 @@ namespace nandina::widget
         }
         if (event.type() == scene::EventType::mouse_button) {
             auto& mouse = static_cast<scene::MouseButtonEvent&>(event);
+            if (mouse.button() == scene::MouseButtonEvent::Button::right && mouse.is_pressed()) {
+                if (context_menu_enabled_) {
+                    if (is_inside_tree()) {
+                        get_tree()->set_focus(
+                            this,
+                            scene::FocusRequestContext {
+                                .reason = scene::FocusRequestReason::pointer,
+                                .modality = scene::InputModality::pointer,
+                            }
+                        );
+                    }
+                    open_context_menu(mouse.screen_pos());
+                    event.accept();
+                    return true;
+                }
+                return false;
+            }
             if (mouse.button() == scene::MouseButtonEvent::Button::left && mouse.is_pressed()) {
-                place_caret(mouse.screen_pos(), mouse.modifiers().shift);
+                if (context_menu_ && context_menu_->is_open()) {
+                    context_menu_->close();
+                }
+                const auto now = std::chrono::steady_clock::now();
+                const float dx = mouse.screen_pos().get_x() - last_click_pos_.get_x();
+                const float dy = mouse.screen_pos().get_y() - last_click_pos_.get_y();
+                const bool within_multi_click = click_count_ > 0 && !mouse.modifiers().shift
+                    && (now - last_click_time_) <= kMultiClickInterval
+                    && (dx * dx + dy * dy) <= kMultiClickDistance * kMultiClickDistance;
+                click_count_ = within_multi_click ? (click_count_ % 3) + 1 : 1;
+                last_click_time_ = now;
+                last_click_pos_ = mouse.screen_pos();
+                last_drag_screen_pos_ = mouse.screen_pos();
+
+                if (click_count_ == 2) {
+                    const auto local = to_local(mouse.screen_pos());
+                    const auto stop = edit_.caret_at(
+                        foundation::NanPoint(
+                            local.get_x() - padding_x_,
+                            local.get_y() - padding_y_ + scroll_y_
+                        )
+                    );
+                    drag_origin_range_ = edit_.word_range_at(stop.source_offset);
+                    edit_.select_word_at(stop.source_offset);
+                    drag_mode_ = DragSelectionMode::word;
+                }
+                else if (click_count_ == 3) {
+                    const auto local = to_local(mouse.screen_pos());
+                    const auto stop = edit_.caret_at(
+                        foundation::NanPoint(
+                            local.get_x() - padding_x_,
+                            local.get_y() - padding_y_ + scroll_y_
+                        )
+                    );
+                    drag_origin_range_ = edit_.line_range_at(stop.source_offset);
+                    edit_.select_line_at(stop.source_offset);
+                    drag_mode_ = DragSelectionMode::line;
+                }
+                else {
+                    place_caret(mouse.screen_pos(), mouse.modifiers().shift);
+                    drag_mode_ = DragSelectionMode::character;
+                }
                 dragging_ = true;
-                get_tree()->set_pointer_capture(this);
+                if (is_inside_tree()) {
+                    get_tree()->set_pointer_capture(this);
+                }
                 mark_paint_dirty();
                 event.accept();
                 return true;
             }
             if (mouse.button() == scene::MouseButtonEvent::Button::left) {
                 dragging_ = false;
-                get_tree()->release_pointer_capture(this);
+                drag_mode_ = DragSelectionMode::character;
+                if (is_inside_tree()) {
+                    get_tree()->release_pointer_capture(this);
+                }
                 event.accept();
                 return true;
             }
         }
         if (event.type() == scene::EventType::mouse_move && dragging_) {
-            place_caret(static_cast<scene::MouseMoveEvent&>(event).screen_pos(), true);
+            last_drag_screen_pos_ = static_cast<scene::MouseMoveEvent&>(event).screen_pos();
+            extend_drag_selection(last_drag_screen_pos_);
             mark_paint_dirty();
             event.accept();
             return true;
         }
         if (event.type() == scene::EventType::key) {
             const auto& key = static_cast<scene::KeyEvent&>(event);
+            if (key.is_pressed() && context_menu_enabled_
+                && (key.logical_key() == foundation::LogicalKey::menu
+                    || (key.logical_key() == foundation::LogicalKey::f10 && key.modifiers().shift)))
+            {
+                const auto bounds = global_bounds();
+                const auto caret = edit_.caret_geometry();
+                const float x = std::clamp(
+                    bounds.get_left() + padding_x_ + caret.x,
+                    bounds.get_left(),
+                    bounds.get_right()
+                );
+                const float y = std::clamp(
+                    bounds.get_top() + padding_y_ - scroll_y_ + caret.top + caret.height,
+                    bounds.get_top(),
+                    bounds.get_bottom()
+                );
+                open_context_menu(foundation::NanPoint(x, y));
+                event.accept();
+                return true;
+            }
             if (key.is_pressed() && (key.logical_key() == foundation::LogicalKey::enter)) {
                 // 多行输入：Enter 插入换行，不提交、不激活。
                 if (!read_only_) {
@@ -470,6 +684,13 @@ namespace nandina::widget
         edit_.draw_at(ctx, edit_origin);
     }
 
+    void TextArea::on_draw_overlay(render::DrawContext& ctx) {
+        if (!scrollbar_ || !system_) {
+            return;
+        }
+        scrollbar_->paint(ctx, scrollbar_spec(), *system_, appearance_);
+    }
+
     auto TextArea::on_measure(foundation::NanLayoutConstraints constraints) -> foundation::NanSize {
         const auto content = content_constraints(constraints);
         const auto edit_size = edit_.measure_layout(
@@ -504,6 +725,9 @@ namespace nandina::widget
         (void)edit_.measure_layout(content);
         (void)placeholder_.measure_layout(content);
         update_scroll(viewport_height());
+        if (context_menu_) {
+            context_menu_->layout_to(foundation::NanRect::empty());
+        }
     }
 
     auto TextArea::semantics_properties() const -> semantics::Properties {
@@ -621,6 +845,136 @@ namespace nandina::widget
         }
         else {
             edit_.set_caret(stop.source_offset, stop.affinity);
+        }
+    }
+
+    void TextArea::extend_drag_selection(const foundation::NanPoint screen_point) {
+        if (drag_mode_ == DragSelectionMode::character) {
+            place_caret(screen_point, true);
+            return;
+        }
+        const auto local = to_local(screen_point);
+        const auto stop = edit_.caret_at(
+            foundation::NanPoint(local.get_x() - padding_x_, local.get_y() - padding_y_ + scroll_y_)
+        );
+        const auto [hit_begin, hit_end] = drag_mode_ == DragSelectionMode::word
+            ? edit_.word_range_at(stop.source_offset)
+            : edit_.line_range_at(stop.source_offset);
+        const auto [origin_begin, origin_end] = drag_origin_range_;
+        if (hit_begin < origin_begin) {
+            edit_.set_selection(
+                primitives::TextSelection {
+                    .anchor = origin_end,
+                    .anchor_affinity = text::TextAffinity::downstream,
+                    .focus = hit_begin,
+                    .focus_affinity = text::TextAffinity::downstream,
+                }
+            );
+        }
+        else {
+            edit_.set_selection(
+                primitives::TextSelection {
+                    .anchor = origin_begin,
+                    .anchor_affinity = text::TextAffinity::downstream,
+                    .focus = std::max(origin_end, hit_end),
+                    .focus_affinity = text::TextAffinity::downstream,
+                }
+            );
+        }
+    }
+
+    void TextArea::open_context_menu(const foundation::NanPoint screen_point) {
+        if (!context_menu_enabled_ || disabled_ || !is_inside_tree()) {
+            return;
+        }
+        if (!context_menu_) {
+            context_menu_ = DropdownMenu::create(nullptr, {}, theme_view_);
+            context_menu_->set_gap(2.0F);
+            context_menu_->set_on_select([weak = std::weak_ptr<TextArea>(
+                                              std::static_pointer_cast<TextArea>(shared_from_this())
+                                          )](const std::string_view id) {
+                if (const auto self = weak.lock()) {
+                    self->execute_context_menu_command(id);
+                }
+            });
+            add_child(context_menu_);
+            context_menu_->layout_to(foundation::NanRect::empty());
+        }
+        const bool masked = edit_.text_input_purpose() == scene::TextInputPurpose::password;
+        const bool has_clipboard = get_tree()->clipboard() != nullptr;
+        context_menu_->set_items({
+            MenuItem {
+                .id = "undo",
+                .label = "Undo",
+                .shortcut = "Ctrl+Z",
+                .disabled = read_only_ || !edit_.can_undo(),
+            },
+            MenuItem {
+                .id = "redo",
+                .label = "Redo",
+                .shortcut = "Ctrl+Y",
+                .disabled = read_only_ || !edit_.can_redo(),
+            },
+            MenuItem {.kind = MenuItemKind::separator},
+            MenuItem {
+                .id = "cut",
+                .label = "Cut",
+                .shortcut = "Ctrl+X",
+                .disabled = masked || read_only_ || !edit_.has_selection() || !has_clipboard,
+            },
+            MenuItem {
+                .id = "copy",
+                .label = "Copy",
+                .shortcut = "Ctrl+C",
+                .disabled = masked || !edit_.has_selection() || !has_clipboard,
+            },
+            MenuItem {
+                .id = "paste",
+                .label = "Paste",
+                .shortcut = "Ctrl+V",
+                .disabled = read_only_ || !has_clipboard,
+            },
+            MenuItem {.kind = MenuItemKind::separator},
+            MenuItem {
+                .id = "select_all",
+                .label = "Select All",
+                .shortcut = "Ctrl+A",
+                .disabled = edit_.value().empty(),
+            },
+        });
+        context_menu_->set_external_anchor_rect(
+            std::static_pointer_cast<scene::NanControl>(shared_from_this()),
+            foundation::NanRect::from_xywh(screen_point.get_x(), screen_point.get_y(), 1.0F, 1.0F)
+        );
+        context_menu_->open();
+    }
+
+    void TextArea::execute_context_menu_command(const std::string_view command_id) {
+        if (disabled_) {
+            return;
+        }
+        auto* clipboard = is_inside_tree() ? get_tree()->clipboard() : nullptr;
+        std::optional<scene::EditCommand> command;
+        if (command_id == "undo") {
+            command = scene::EditCommand::undo;
+        }
+        else if (command_id == "redo") {
+            command = scene::EditCommand::redo;
+        }
+        else if (command_id == "cut") {
+            command = scene::EditCommand::cut;
+        }
+        else if (command_id == "copy") {
+            command = scene::EditCommand::copy;
+        }
+        else if (command_id == "paste") {
+            command = scene::EditCommand::paste;
+        }
+        else if (command_id == "select_all") {
+            command = scene::EditCommand::select_all;
+        }
+        if (command && edit_.execute_edit_command(*command, clipboard)) {
+            mark_paint_dirty();
         }
     }
 
