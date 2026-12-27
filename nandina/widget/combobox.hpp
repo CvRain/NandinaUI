@@ -108,7 +108,7 @@ namespace nandina::widget
         void clear_selection();
 
         /// 允许自由文本（默认 false）：true 时失焦 / 关闭不强制匹配，on_change 也会带出
-        /// 未匹配文本；false 时失焦 / 关闭会把未匹配文本回退到最后一次提交的标签。
+        /// 未匹配文本；false 时失焦 / 关闭会把未匹配文本回退到最后一次提交的条目。
         void set_allow_custom_value(bool allow);
         [[nodiscard]] auto allow_custom_value() const -> bool;
 
@@ -189,6 +189,8 @@ namespace nandina::widget
         void handle_closed();
         /// 失焦 / 关闭时的一致性收尾（见 allow_custom_value 的规则）。
         void commit_unmatched();
+        /// 确认精确匹配；编辑过程中暂时匹配不能覆盖回退目标。
+        [[nodiscard]] auto commit_matching_text() -> bool;
         /// 文本变化后重算选中：完全等于某个可激活条目的 label 才会重新选中。
         [[nodiscard]] auto sync_selected_from_text() -> bool;
         /// 静默把文本恢复到最近一次提交的标签。
@@ -202,8 +204,8 @@ namespace nandina::widget
         std::shared_ptr<internal::ComboboxListSurface> surface_;
 
         std::string selected_id_;
-        /// 最近一次提交的标签：未匹配文本在失焦 / 关闭时回退到它。
-        std::string committed_label_;
+        /// 最近一次确认的条目身份，独立于编辑中的临时匹配。
+        std::string committed_id_;
         /// 上一次通知的 (text, id)：输入与收尾都走 notify_change，用它去重。
         std::string last_change_text_;
         std::string last_change_id_;

@@ -1365,6 +1365,120 @@ TEST_CASE("combobox retains the chosen id for equal labels", "[combobox][value][
     CHECK(harness.combo->active_index() == 1);
 }
 
+TEST_CASE("combobox rolls back to the last confirmed match", "[combobox][value][regression]") {
+    ComboboxHarness harness;
+    REQUIRE(harness.combo->set_selected_id("apple"));
+    harness.focus_field();
+    harness.combo->set_text("Banana");
+    REQUIRE(harness.combo->selected_id() == "banana");
+
+    int changes = 0;
+    SECTION("Enter confirms the match without an extra rollback notification") {
+        harness.combo->set_on_change([&](std::string_view, std::string_view id) {
+            ++changes;
+            CHECK(id == "banana");
+        });
+        harness.tree.dispatch_key(
+            scene::KeyEvent(foundation::LogicalKey::enter, scene::KeyEvent::Action::press)
+        );
+        REQUIRE(changes == 1);
+        harness.combo->set_text("Banana!");
+        harness.tree.set_focus(nullptr);
+        CHECK(changes == 1);
+        harness.combo->set_on_change({});
+    }
+    SECTION("losing focus confirms an exact match") {
+        harness.tree.set_focus(nullptr);
+        harness.focus_field();
+        harness.combo->set_text("Banana!");
+        harness.tree.set_focus(nullptr);
+    }
+    SECTION("closing the list confirms an exact match") {
+        harness.combo->open();
+        harness.combo->close();
+        harness.combo->open();
+        harness.combo->set_text("Banana!");
+        harness.combo->close();
+    }
+    SECTION("a transient match while editing is not a commit") {
+        harness.combo->set_text("Banana!");
+        harness.tree.set_focus(nullptr);
+        CHECK(harness.combo->selected_id() == "apple");
+        return;
+    }
+
+    CHECK(harness.combo->text() == "Banana");
+    CHECK(harness.combo->selected_id() == "banana");
+    harness.combo->open();
+    CHECK(harness.combo->filtered_ids().size() == 4);
+    CHECK(harness.combo->active_index() == 1);
+}
+
+TEST_CASE("combobox rolls back by stable id across edits", "[combobox][value][regression]") {
+    ComboboxHarness harness({item("first", "Same"), item("second", "Same")});
+    REQUIRE(harness.combo->set_selected_id("second"));
+    REQUIRE(harness.open_and_layout() != nullptr);
+    harness.tree.dispatch_text_input(scene::TextInputEvent("!"));
+    REQUIRE(harness.combo->selected_id().empty());
+
+    SECTION("editing back to the original label keeps its identity") {
+        harness.combo->set_text("Same");
+        CHECK(harness.combo->selected_id() == "second");
+        harness.combo->close();
+        CHECK(harness.combo->selected_id() == "second");
+    }
+    SECTION("duplicate labels keep the selected identity") {
+        harness.combo->close();
+        CHECK(harness.combo->text() == "Same");
+        CHECK(harness.combo->selected_id() == "second");
+        harness.combo->open();
+        CHECK(harness.combo->active_index() == 1);
+    }
+    SECTION("renamed choices use their current label") {
+        harness.combo->set_items({item("first", "Same"), item("second", "Renamed")});
+        harness.combo->close();
+        CHECK(harness.combo->text() == "Renamed");
+        CHECK(harness.combo->selected_id() == "second");
+    }
+    SECTION("a removed choice cannot silently select a namesake") {
+        harness.combo->set_items({item("first", "Same")});
+        harness.combo->close();
+        CHECK(harness.combo->text().empty());
+        CHECK(harness.combo->selected_id().empty());
+    }
+    SECTION("a disabled choice cannot be restored") {
+        harness.combo->set_items({item("second", "Same", widget::MenuItemKind::action, true)});
+        harness.combo->close();
+        CHECK(harness.combo->text().empty());
+        CHECK(harness.combo->selected_id().empty());
+    }
+}
+
+TEST_CASE("combobox reconciles a committed choice on model replacement", "[combobox][mutation]") {
+    ComboboxHarness harness({item("first", "Same"), item("second", "Same")});
+    REQUIRE(harness.combo->set_selected_id("second"));
+    harness.combo->set_items({item("first", "Same"), item("second", "Renamed")});
+    CHECK(harness.combo->selected_id() == "second");
+    CHECK(harness.combo->text() == "Renamed");
+    harness.combo->set_items({item("first", "Renamed")});
+    CHECK(harness.combo->selected_id().empty());
+    CHECK(harness.combo->text().empty());
+}
+
+TEST_CASE("combobox refreshing the same choice keeps change deduplication", "[combobox][value]") {
+    int changes = 0;
+    ComboboxHarness harness;
+    harness.focus_field();
+    harness.combo->set_on_change([&](std::string_view, std::string_view) { ++changes; });
+    harness.tree.dispatch_text_input(scene::TextInputEvent("Banana"));
+    const scene::KeyEvent enter(foundation::LogicalKey::enter, scene::KeyEvent::Action::press);
+    harness.tree.dispatch_key(enter);
+    REQUIRE(changes == 1);
+    harness.combo->set_items(sample_items());
+    harness.tree.dispatch_key(enter);
+    CHECK(changes == 1);
+}
+
 TEST_CASE("combobox replaces open rows during process", "[combobox][mutation][regression]") {
     ComboboxHarness harness;
     REQUIRE(harness.open_and_layout() != nullptr);
