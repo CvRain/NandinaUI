@@ -1,0 +1,7 @@
+# Targeted LeakSanitizer suppressions for external OS libraries only.
+# Do NOT suppress NandinaUI symbols here; all project memory leaks must fail CI.
+#
+# fontconfig retains parsed system XML configuration and charset caches in
+# process-global state until FcFini(), which is unsafe to invoke across dlopen
+# / shared-process consumers.
+leak:libfontconfig.so

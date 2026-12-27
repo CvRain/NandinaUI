@@ -102,7 +102,7 @@ jobs:
       - name: Prewarm wrap dependencies
         run: meson subprojects download
       - name: Configure (explicit vendored SDL3, offline)
-        run: meson setup buildDir --wrap-mode=nodownload -Dlinux_window_system=x11 -Dsdl_backend=enabled -Dsdl3_source=vendored -Dsdl3_linkage=${{ matrix.sdl_linkage }} ${{ matrix.toolchain_args }}
+        run: meson setup buildDir --wrap-mode=nodownload -Dlinux_window_system=x11 -Dsdl_backend=enabled -Dsdl3_source=vendored -Dsdl3_linkage=${{ matrix.sdl_linkage }} -Ddoc_snapshots=true ${{ matrix.toolchain_args }}
       - name: Assert SDL3 comes from the pinned wrap
         run: |
           python3 - <<'PY'
@@ -121,6 +121,11 @@ jobs:
         run: python3 tools/check_test_suites.py buildDir
       - name: Build
         run: meson compile -C buildDir
+      # 补齐本地 release_check 的无 GPU 静态与构建门禁：头文件三档分类/符号泄露/独立包含、
+      # shader 产物哈希、golden 清单、docs 相对链接与锚点、nanres 依赖边界与空白检查。
+      # 格式化已由独立 format 任务以固定 clang-format 23.1.1 强门禁，故传 --skip-format。
+      - name: Release check CI gates (headers, docs, artifacts, manifest, tool boundaries)
+        run: python3 tools/release_check.py --ci --skip-format --build-dir buildDir
       - name: Test
         run: |
           set +e
@@ -138,16 +143,18 @@ jobs:
           exit "$code"
 
   sanitize:
-    name: sanitize (Clang 21, ASan + UBSan)
+    name: sanitize (Clang 21, ASan + UBSan + LSan)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    container: silkeh/clang:21-trixie
+    container:
+      image: silkeh/clang:21-trixie
+      # Docker 容器默认禁用 ptrace，LSan 需要 SYS_PTRACE 才能扫描堆内存泄漏。
+      options: --cap-add=SYS_PTRACE
     env:
       CC: clang
       CXX: clang++
-      # 字体管线泄漏属于测试局部资源（生产 teardown 由应用关闭流程覆盖），
-      # 暂关闭泄漏检测，保留 UAF/UB 检测。
-      LSAN_OPTIONS: detect_leaks=0
+      # 开启 LSan 拦截项目自身内存泄漏；仅经 tools/lsan.supp 精准豁免外部 libfontconfig 全局缓存。
+      LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan.supp
     steps:
       - name: Install dependencies
         run: |
@@ -345,12 +352,14 @@ jobs:
     name: sanitize vendored SDL3 with lld (experimental)
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    container: silkeh/clang:21-trixie
+    container:
+      image: silkeh/clang:21-trixie
+      options: --cap-add=SYS_PTRACE
     continue-on-error: true
     env:
       CC: clang
       CXX: clang++
-      LSAN_OPTIONS: detect_leaks=0
+      LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan.supp
     steps:
       - name: Install dependencies
         run: |
@@ -383,3 +392,61 @@ jobs:
         run: meson compile -C buildDir-asan-vendored
       - name: Test (unit suite)
         run: meson test -C buildDir-asan-vendored --suite unit --print-errorlogs
+
+  windows-msys2:
+    # Windows MSYS2 UCRT64（Clang C++26）构建与单测验证任务。
+    # 与 sanitize-vendored-lld / 早期 visual-golden 同口径：先以 continue-on-error: true
+    # 在 GitHub Actions windows-latest 收集连续 3 次绿跑证据，确认稳定后再升级为阻断门禁。
+    name: windows (MSYS2 UCRT64 Clang, experimental)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v5
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+      - name: Install pinned Meson
+        run: python3 -m pip install --break-system-packages --no-cache-dir "meson==${MESON_VERSION}"
+      - name: Report toolchain
+        run: |
+          "$CXX" --version
+          meson --version
+          ninja --version
+      - name: Restore wrap dependency cache
+        uses: actions/cache@v4
+        with:
+          path: subprojects
+          key: wraps-win-${{ hashFiles('subprojects/*.wrap') }}
+      - name: Prewarm wrap dependencies
+        run: meson subprojects download
+      - name: Configure (explicit vendored SDL3, offline)
+        run: |
+          meson setup buildDir-win --wrap-mode=nodownload \
+            -Dsdl_backend=enabled -Dsdl3_source=vendored -Dsdl3_linkage=static \
+            -Ddoc_snapshots=true -Dwindow_tests=disabled
+      - name: Build
+        run: meson compile -C buildDir-win
+      - name: Header surface check
+        run: python3 tools/check_headers.py --build-dir buildDir-win
+      - name: Test (unit suite)
+        run: meson test -C buildDir-win --suite unit --print-errorlogs

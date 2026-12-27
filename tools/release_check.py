@@ -128,23 +128,29 @@ def main() -> int:
     parser.add_argument("--report", type=pathlib.Path, help="GPU 性能采样报告 JSON")
     parser.add_argument("--baseline", type=pathlib.Path, default=DEFAULT_BASELINE)
     parser.add_argument("--ci", action="store_true", help="只跑无 GPU 检查")
+    parser.add_argument(
+        "--skip-format",
+        action="store_true",
+        help="跳过 clang-format 检查（用于已由独立 format 任务强门禁的 CI 构建容器）",
+    )
     parser.add_argument("--verbose", action="store_true")
     options = parser.parse_args()
     build_dir = options.build_dir.resolve()
 
     clang_format = shutil.which("clang-format")
     checks: list[tuple[str, str, callable]] = []
-    checks.append(
-        (
-            "format",
-            "clang-format 23.1.1",
-            lambda: (
-                Result("skip", "未安装固定版本 clang-format（pip install clang-format==23.1.1）")
-                if clang_format is None
-                else run([PYTHON, "tools/check_format.py"])
-            ),
+    if not options.skip_format:
+        checks.append(
+            (
+                "format",
+                "clang-format 23.1.1",
+                lambda: (
+                    Result("skip", "未安装固定版本 clang-format（pip install clang-format==23.1.1）")
+                    if clang_format is None
+                    else run([PYTHON, "tools/check_format.py"])
+                ),
+            )
         )
-    )
     checks.append(
         (
             "headers",
