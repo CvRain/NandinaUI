@@ -199,6 +199,20 @@ if build_ui and not sdl_backend_option.disabled()
         endif
         sdl3_subproject = cmake.subproject('SDL3', options: sdl3_cmake_options)
         sdl3_dep = sdl3_subproject.dependency('SDL3-' + sdl3_linkage_option)
+        # Meson 1.7.x 的 CMake subproject 翻译器在 MinGW/Windows 下不会自动传播
+        # SDL3-static 所需的 Win32 系统库；在 sdl3_dep 源头统一补齐，覆盖 nandina 与独立探针。
+        if host_machine.system() == 'windows' and sdl3_linkage_option == 'static'
+            sdl3_dep = declare_dependency(
+                dependencies: [
+                    sdl3_dep,
+                    cpp_compiler.find_library('winmm'),
+                    cpp_compiler.find_library('imm32'),
+                    cpp_compiler.find_library('version'),
+                    cpp_compiler.find_library('setupapi'),
+                    cpp_compiler.find_library('cfgmgr32'),
+                ],
+            )
+        endif
         sdl3_origin = 'vendored'
         sdl3_method = 'cmake'
         sdl3_resolved_by = 'cmake.subproject'

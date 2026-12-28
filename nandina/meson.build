@@ -410,17 +410,6 @@ elif host_machine.system() == 'windows'
         win_cpp.find_library('advapi32'),
         win_cpp.find_library('user32'),
     ]
-    # Meson 1.7.x 的 CMake subproject 翻译器在 MinGW/Windows 下不会自动传播
-    # SDL3-static 所需的系统库，显式补齐以兼容全版本 Meson 与 MSVC/MSYS2。
-    if sdl3_dep.found() and sdl3_linkage == 'static'
-        nandina_dependencies += [
-            win_cpp.find_library('winmm'),
-            win_cpp.find_library('imm32'),
-            win_cpp.find_library('version'),
-            win_cpp.find_library('setupapi'),
-            win_cpp.find_library('cfgmgr32'),
-        ]
-    endif
 endif
 nandina_cpp_args = []
 if box2d_dep.found()

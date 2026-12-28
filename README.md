@@ -271,6 +271,7 @@ meson compile -C buildDir
 - **[组件手册](docs/components/README.md)**：46 个内置组件的 API、交互规则与无障碍行为。
 - **[参考手册](docs/references/README.md)**：面向应用开发者的概念与机制参考（随 1.0 陆续手写完善）。
 - **[工程文档](docs/engineering/README.md)**：面向框架维护者的架构契约、开发流程与 1.0 路线图。
+- **[变更日志](CHANGELOG.md)**：版本演进、1.0 冻结能力摘要与已知边界。
 - **[开发故事](stories/README.md)**：项目开发过程中的踩坑复盘与设计演进记录。
 
 ## 迈向 1.0 的开发计划

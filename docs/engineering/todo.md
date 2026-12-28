@@ -1,6 +1,6 @@
 # 工程待办清单（TODO）
 
-> **更新时间**：2026-12-14（基线 `0ca94b3`）
+> **更新时间**：2026-12-27
 > **定位**：维护者与 AI 协作的活跃待办队列，按优先级分为 **1.0 前体验收口**、**1.0 发布前必办**、**1.1.0 增量特性** 与 **1.1+ 内部可读性债**。
 > 总体排期见 [开发路线](development_roadmap.md)，历史阶段与门禁状态见 [项目进度与下一步](project_status.md)。
 
@@ -22,6 +22,11 @@
 - [x] **4. 明确布局容器 `.add()` 与 `NanNode::add_child()` 的分工并核对回归**
   - 保留底层 `NanNode::add_child()`，在 `nandina/widget/layout.hpp` 为 `Column`/`Row`/`Flex`/`Wrap`/`Stack` 明确 `.add()`（类型安全、链式返回容器自身）与 `add_child()`（通用场景树原语、返回子节点）的分工，并在 `layout_convergence_tests` 新增 `[layout][containers][add_child]` 确认动态挂载同样触发布局脏标记且与 `.add()` 几何完全一致。
 
+- [x] **5. 1.0 前稳定性、桌面交互与 CI 硬化收口（2026-12-27）**
+  - **P0 稳定性与打包（`2601ad8b`）**：`IRenderDevice` 存活令牌彻底消除控件晚于窗口关闭析构的 GPU 纹理 UAF；Wayland 剪贴板增加 500 ms 超时与 16 MiB 上限；修复 `FrameMode::on_demand` 提前唤醒双重 `process()` 与多窗口 `UiDispatcher` 唤醒隔离；`tools/sdk_bundle.py` 裁剪开发期目录与 `Catch2` 并补齐 Windows 运行时 DLL 复制依赖。
+  - **批 A 桌面文本编辑与原生覆盖式滚动条（`e107e98f`）**：补齐按词/按行编辑快捷键、密码防复制剪切、双击选词/三击选行/拖拽自动滚动与内置右键编辑菜单；落地 `NanNode::on_draw_overlay()`、`ScrollbarRecipe` 与 5 大可滚动控件（`ScrollView`/`ListView`/`DataTable`/`TreeView`/`TextArea`）覆盖式滚动条及 12 项受影响 Linux CPU+SDF golden 重批（26/26 零差异）。
+  - **批 B CI 硬化与 LSan 门禁（`339e8223` / `79b7b055`）**：将 `release_check.py --ci` 与 `-Ddoc_snapshots=true` 纳入 CI 阻断门禁；以 `tools/lsan.supp`（仅豁免 `libfontconfig.so`）恢复 CI LSan 泄漏检测；新增实验性 `windows-msys2` CI 任务并补齐 `pilot_scenes` 无 RTTI 修复与 Windows 静态 `SDL3-static` 系统库链接。
+
 ---
 
 ## 二、阶段 3 / 阶段 4：1.0.0 发布前必办项
@@ -35,7 +40,7 @@
   - Windows 真机复验：2026-12-13 已完成 MSYS2 双屏混合 DPI（100% ↔ 200%）+ DXIL/D3D12 与全量 136/136 复验；2026-12-14 已打通原生 **MSVC（VS 2026 / 19.52）零外部依赖构建**（1,241/1,241 目标 0 警告、133/133 非 Session-0 测试通过、桌面 `nandina_showcase.exe` 观感验收通过）及 13 页 CPU golden 双采确定性校验；2026-12-20 已实机验证 Windows DirectWrite 默认字体发现（默认 `Microsoft YaHei UI` + `Cascadia Mono`，环境变量覆盖 `Segoe UI` + `Consolas`，`system-fonts` 10/10 与 `header-surface` 229 头通过，MSVC `/W4 /WX` 零警告）；**剩余**：13 页新版 showcase CPU+SDF 共 26 条 golden 采集审批、桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
   - P3.3b2b 平台 IME 验收：独立 Xorg / 支持 on-the-spot 的 X11 inline preedit、Windows 交互桌面真实 IME 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。
   - P4.5 高 DPI 残余验收：Linux Wayland 分数缩放、显示器热插拔与系统缩放在线变化（见 [高 DPI 与多显示器](high_dpi_and_multi_display.md)）。
-  - 发版工程收尾：同步 `meson.build`、`release-metadata.toml`、联动测试（`release_metadata_test.py` / `nandina_subproject_fixture_test.py`）与 `CHANGELOG.md`，执行完整 `python3 tools/release_check.py --build-dir <release-dir> --report <perf.json>`、Linux 13 页 GPU/SDF golden 复验与多配置矩阵，正式发布 `1.0.0`。
+  - 发版工程收尾：`CHANGELOG.md` 与版本通道一致校验（`tests/release_metadata_test.py`）已就绪；待上述实机验收与阶段 3 文档收口后，同步 `meson.build` 与 `release-metadata.toml` 版本号/通道，执行完整 `python3 tools/release_check.py --build-dir <release-dir> --report <perf.json>`、Linux 13 页 GPU/SDF golden 复验与多配置矩阵，正式发布 `1.0.0`。
 
 ---
 
@@ -54,7 +59,7 @@
   - [ ] 探索与 `NodePresentation` 表现层的联动（弹簧阻尼、按钮点击冲击波震荡周围组件等生动 UI 效果）及 2D 小游戏场景。
 - [ ] **其余既定 1.1+ 增量方向**（详见 [开发路线](development_roadmap.md#明确留给-11-的增量能力不阻塞-10)）
   - [x] 动画 L2 语法糖首批：同树跨节点编排、浮点 `Spring` 进组、`Keyframes` DSL、以及 `Popover` 过渡动画（2026-12-13 PR #38 已提前合入 `main`，其余组件/浮层过渡按需扩展）。
-  - [ ] 数据视图 v2（变高行、滚动条、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽）。
+  - [ ] 数据视图 v2（变高行、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽；基础覆盖式滚动条已于 2026-12-27 批 A 提前落入 1.0）。
   - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪）。
   - [ ] 构建与分发扩展（一等 CMake package + `nandina_add_resources()` + vcpkg port、C++ Modules、后端拆库、发行版打包；1.0 保持 Meson 源码静态集成，不承诺预编译 C++ DLL ABI）。
 
