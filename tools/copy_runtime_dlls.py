@@ -162,11 +162,11 @@ def main() -> int:
         )
     elif sdl is None:
         print(
-            "windows runtime: SDL3 共享库还没生成，下次构建会补上（SDL3 链接完成之前本步骤会跳过）",
+            "windows runtime: shared SDL3 library not built yet; skipping until linked",
             file=sys.stderr,
         )
     if not sources:
-        print("windows runtime: 没找到任何运行时 DLL，跳过", file=sys.stderr)
+        print("windows runtime: no runtime DLLs found; skipping", file=sys.stderr)
         return 0
 
     copied = 0
@@ -179,9 +179,9 @@ def main() -> int:
                 shutil.copy2(source, target)
                 copied += 1
             except OSError as error:
-                print(f"windows runtime: 复制 {name} 到 {destination} 失败: {error}", file=sys.stderr)
+                print(f"windows runtime: failed to copy {name} to {destination}: {error}", file=sys.stderr)
                 return 1
-    print(f"windows runtime: {len(destinations)} 个可执行文件目录，复制 {copied} 个 DLL")
+    print(f"windows runtime: {len(destinations)} executable dirs, copied {copied} DLL(s)")
     return 0
 
 

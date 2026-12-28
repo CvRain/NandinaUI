@@ -77,7 +77,7 @@ jobs:
       - name: Install the pinned CJK fallback font
         run: |
           mkdir -p "$HOME/.fonts"
-          curl -fsSL "$CJK_FONT_URL" -o "$HOME/.fonts/NotoSansCJK-Black.ttc"
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$CJK_FONT_URL" -o "$HOME/.fonts/NotoSansCJK-Black.ttc"
           echo "${CJK_FONT_SHA256}  $HOME/.fonts/NotoSansCJK-Black.ttc" | sha256sum -c -
       - name: Configure (probe only, explicit vendored SDL3)
         run: |
