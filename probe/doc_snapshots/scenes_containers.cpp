@@ -1093,7 +1093,7 @@ namespace nandina::doc_snapshots
                 ui.surface(ui.center(ui.make<widget::Label>("AnchorCanvas 叠层画布")
                                          .typography_role(TypographyRole::caption)
                                          .color_token(ColorToken::muted_foreground)))
-                    .bind(base_ref)
+                    .ref(base_ref)
                     .box_style(
                         theme::BoxStyle {
                             .fill = ThemeColor::token(ColorToken::muted),
@@ -1114,7 +1114,7 @@ namespace nandina::doc_snapshots
             auto tl_badge = ui.make<widget::Badge>("TOP-LEFT")
                                 .tone(BadgeTone::neutral)
                                 .treatment(BadgeTreatment::outlined)
-                                .bind(tl_ref)
+                                .ref(tl_ref)
                                 .anchor_to({
                                     .left = tl_ref.parent.anchor.left + 8.0F,
                                     .top = tl_ref.parent.anchor.top + 8.0F,
@@ -1124,7 +1124,7 @@ namespace nandina::doc_snapshots
             auto tr_badge = ui.make<widget::Badge>("LIVE")
                                 .tone(BadgeTone::success)
                                 .treatment(BadgeTreatment::filled)
-                                .bind(tr_ref)
+                                .ref(tr_ref)
                                 .anchor_to({
                                     .right = tr_ref.parent.anchor.right - 8.0F,
                                     .top = tr_ref.parent.anchor.top + 8.0F,
@@ -1134,7 +1134,7 @@ namespace nandina::doc_snapshots
             auto br_badge = ui.make<widget::Badge>("OVERLAY")
                                 .tone(BadgeTone::primary)
                                 .treatment(BadgeTreatment::filled)
-                                .bind(br_ref)
+                                .ref(br_ref)
                                 .anchor_to({
                                     .right = br_ref.parent.anchor.right - 8.0F,
                                     .bottom = br_ref.parent.anchor.bottom - 8.0F,

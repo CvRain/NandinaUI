@@ -57,7 +57,7 @@ namespace nandina::widget
         require_text(text);
         trigger_ = std::make_shared<Trigger>(std::move(text), std::move(theme), state_);
         trigger_->set_treatment(theme::ButtonTreatment::ghost);
-        trigger_->set_label_align(theme::TextAlign::start);
+        trigger_->set_text_align(theme::TextAlign::start);
         trigger_->set_on_click([this, lifetime = std::weak_ptr<State>(state_)] {
             if (!lifetime.expired()) {
                 toggle();

@@ -75,7 +75,7 @@ namespace nandina::widget
         /// `style.label.align` 重新写入（默认配方写的是 `center`），直接改文本节点会在下一次
         /// 状态或外观变化时被盖掉 —— 那就是"设置成功但不生效"。导航条目这类需要左对齐的
         /// 用法走这条入口。
-        void set_label_align(theme::TextAlign align);
+        void set_text_align(theme::TextAlign align);
 
         void set_tone(theme::ButtonTone tone);
         [[nodiscard]] auto tone() const -> theme::ButtonTone;

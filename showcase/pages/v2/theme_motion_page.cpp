@@ -561,7 +561,7 @@ namespace nandina::showcase
                     .treatment(
                         i == 0 ? theme::ButtonTreatment::filled : theme::ButtonTreatment::ghost
                     )
-                    .label_align(theme::TextAlign::start)
+                    .text_align(theme::TextAlign::start)
                     .configure([i](widget::Button& b) {
                         b.set_name("theme-cat-" + std::to_string(i));
                         b.set_button_size(theme::ButtonSize::small);

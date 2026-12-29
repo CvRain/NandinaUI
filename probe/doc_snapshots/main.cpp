@@ -606,7 +606,7 @@ namespace
             for (const auto& scene: nandina::doc_snapshots::all_scenes()) {
                 auto btn = ui.make<nandina::widget::Button>(scene.title)
                                .treatment(nandina::theme::ButtonTreatment::ghost)
-                               .label_align(nandina::theme::TextAlign::start)
+                               .text_align(nandina::theme::TextAlign::start)
                                .width(nandina::widget::authoring::fill)
                                .on_click([this, id = scene.id] { load_scene(id); })
                                .build();

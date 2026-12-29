@@ -965,7 +965,7 @@ TEST_CASE(
     first.set("old source");
     REQUIRE(label->text() == "source");
     REQUIRE_FALSE(label->text_is_bound());
-    builder.bind_text(second);
+    builder.text(second);
     REQUIRE(label->text() == "second");
     ui.bind(label, &widget::Label::set_text, first);
     REQUIRE(label->text() == "old source");
@@ -974,10 +974,11 @@ TEST_CASE(
     label->text_property().set("literal");
     first.set("never revived");
     REQUIRE(label->text() == "literal");
-    builder.bind_text(second).unbind_text();
+    builder.text(second);
+    label->unbind_text();
     second.set("ignored after builder unbind");
     REQUIRE(label->text() == "old second");
-    builder.bind_text(first);
+    builder.text(first);
     scene::NanSceneTree tree;
     tree.set_root(label);
     tree.set_root(nullptr);
@@ -1068,7 +1069,7 @@ namespace
 TEST_CASE("plain Label builders use the control binding scope", "[authoring][label-contract]") {
     reactive::Graph graph;
     reactive::Signal<std::string> source(graph, "initial");
-    auto builder = widget::authoring::make<widget::Label>(graph).bind_text(source);
+    auto builder = widget::authoring::make<widget::Label>(graph).text(source);
     auto label = builder.build();
     REQUIRE(label->text() == "initial");
     REQUIRE(label->text_is_bound());
@@ -1590,4 +1591,192 @@ TEST_CASE(
     auto bound_area = ui.make<widget::TextArea>(text).build();
     CHECK(bound_area->value() == "hello");
     CHECK(bound_area->placeholder().empty());
+}
+
+namespace
+{
+    class CustomExtendedWidget final: public scene::NanControl {
+    public:
+        explicit CustomExtendedWidget(widget::BuildContext) {}
+
+        void set_custom_tag(std::string tag) {
+            tag_ = std::move(tag);
+        }
+
+        [[nodiscard]] auto custom_tag() const -> std::string_view {
+            return tag_;
+        }
+
+    private:
+        std::string tag_;
+    };
+} // namespace
+
+template<typename Derived>
+struct nandina::widget::authoring::BuilderExtension<Derived, CustomExtendedWidget> {
+    auto custom_tag(std::string tag) -> Derived& {
+        auto& self = static_cast<Derived&>(*this);
+        self.get().set_custom_tag(std::move(tag));
+        return self;
+    }
+};
+
+namespace
+{
+    template<typename B>
+    concept HasBuilderOnClick = requires(B& b) { b.on_click([] {}); };
+    template<typename B>
+    concept HasBuilderLabelAlign = requires(B& b) { b.label_align(theme::TextAlign::center); };
+    template<typename B>
+    concept HasBuilderTextAlign = requires(B& b) { b.text_align(theme::TextAlign::center); };
+    template<typename B>
+    concept HasBuilderTextVerticalAlign =
+        requires(B& b) { b.text_vertical_align(theme::TextVerticalAlign::center); };
+    template<typename B, typename T>
+    concept HasBuilderTone = requires(B& b, T tone) { b.tone(tone); };
+    template<typename B>
+    concept HasBuilderIndeterminate = requires(B& b) { b.indeterminate(true); };
+    template<typename B>
+    concept HasBuilderRatio = requires(B& b) { b.ratio(0.5F); };
+    template<typename B>
+    concept HasBuilderPlacement = requires(B& b) { b.placement(widget::OverlayPlacement::top); };
+    template<typename B>
+    concept HasBuilderOverlayAlignment =
+        requires(B& b) { b.alignment(widget::OverlayAlignment::center); };
+    template<typename B>
+    concept HasBuilderLayoutAlignment =
+        requires(B& b) { b.alignment(widget::LayoutAlignment::center); };
+    template<typename B>
+    concept HasBuilderBindText =
+        requires(B& b, reactive::Signal<std::string>& s) { b.bind_text(s); };
+    template<typename B>
+    concept HasBuilderBindRef =
+        requires(B& b, const scene::NodeRef<scene::NanControl>& r) { b.bind(r); };
+    template<typename B>
+    concept HasBuilderRef =
+        requires(B& b, const scene::NodeRef<scene::NanControl>& r) { b.ref(r); };
+    template<typename B>
+    concept HasBuilderCustomTag = requires(B& b) { b.custom_tag("ok"); };
+    template<typename B>
+    concept HasBuilderRvalueSignalText =
+        requires(B& b, reactive::Signal<std::string>&& s) { b.text(std::move(s)); };
+    template<typename B>
+    concept HasBuilderOrientationAxis =
+        requires(B& b) { b.orientation(widget::LayoutAxis::vertical); };
+
+    using LabelBuilder = widget::authoring::NodeBuilder<widget::Label>;
+    using ButtonBuilder = widget::authoring::NodeBuilder<widget::Button>;
+    using BadgeBuilder = widget::authoring::NodeBuilder<widget::Badge>;
+    using AlertBuilder = widget::authoring::NodeBuilder<widget::Alert>;
+    using TooltipBuilder = widget::authoring::NodeBuilder<widget::Tooltip>;
+    using DividerBuilder = widget::authoring::NodeBuilder<widget::Divider>;
+    using CustomBuilder = widget::authoring::NodeBuilder<CustomExtendedWidget>;
+
+    // Label only sees text capabilities, never button/overlay/checkbox/resizable methods.
+    static_assert(HasBuilderTextAlign<LabelBuilder>);
+    static_assert(HasBuilderTextVerticalAlign<LabelBuilder>);
+    static_assert(HasBuilderRef<LabelBuilder>);
+    static_assert(!HasBuilderOnClick<LabelBuilder>);
+    static_assert(!HasBuilderLabelAlign<LabelBuilder>);
+    static_assert(!HasBuilderTone<LabelBuilder, theme::ButtonTone>);
+    static_assert(!HasBuilderIndeterminate<LabelBuilder>);
+    static_assert(!HasBuilderRatio<LabelBuilder>);
+    static_assert(!HasBuilderPlacement<LabelBuilder>);
+    static_assert(!HasBuilderOverlayAlignment<LabelBuilder>);
+    static_assert(!HasBuilderLayoutAlignment<LabelBuilder>);
+    static_assert(!HasBuilderBindText<LabelBuilder>);
+    static_assert(!HasBuilderBindRef<LabelBuilder>);
+    static_assert(!HasBuilderCustomTag<LabelBuilder>);
+    static_assert(!HasBuilderRvalueSignalText<LabelBuilder>);
+
+    // Button shares unified text_align, gets only ButtonTone, never vertical align or label_align.
+    static_assert(HasBuilderOnClick<ButtonBuilder>);
+    static_assert(HasBuilderTextAlign<ButtonBuilder>);
+    static_assert(HasBuilderTone<ButtonBuilder, theme::ButtonTone>);
+    static_assert(!HasBuilderTone<ButtonBuilder, theme::BadgeTone>);
+    static_assert(!HasBuilderLabelAlign<ButtonBuilder>);
+    static_assert(!HasBuilderTextVerticalAlign<ButtonBuilder>);
+    static_assert(!HasBuilderIndeterminate<ButtonBuilder>);
+    static_assert(!HasBuilderPlacement<ButtonBuilder>);
+
+    // Non-monopolistic mixins work uniformly across Badge, Alert, Tooltip, Divider.
+    static_assert(HasBuilderTone<BadgeBuilder, theme::BadgeTone>);
+    static_assert(!HasBuilderTone<BadgeBuilder, theme::ButtonTone>);
+    static_assert(HasBuilderTone<AlertBuilder, theme::AlertTone>);
+    static_assert(HasBuilderPlacement<TooltipBuilder>);
+    static_assert(HasBuilderOrientationAxis<DividerBuilder>);
+
+    // Third-party BuilderExtension attaches only to its target widget.
+    static_assert(HasBuilderCustomTag<CustomBuilder>);
+} // namespace
+
+TEST_CASE(
+    "NodeBuilder unified reactive property overloads and BuilderExtension",
+    "[authoring][mixins][reactive]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope(graph);
+    theme_test::Manager themes;
+    widget::BuildContext ui(graph, scope, themes);
+
+    auto& count = ui.signal<int>(10);
+    auto& text = ui.computed([&count] { return std::to_string(count.get()); });
+    auto& disabled = ui.signal<bool>(false);
+    auto& checked = ui.signal<bool>(true);
+    auto& slider_val = ui.signal<float>(0.25F);
+    auto& field_val = ui.signal<std::string>("init");
+    auto& align = ui.signal<theme::TextAlign>(theme::TextAlign::center);
+    auto& valign = ui.signal<theme::TextVerticalAlign>(theme::TextVerticalAlign::center);
+    auto& btn_tone = ui.signal<theme::ButtonTone>(theme::ButtonTone::primary);
+
+    auto label = ui.make<widget::Label>()
+                     .width(50)
+                     .height(50)
+                     .text(text)
+                     .text_align(align)
+                     .text_vertical_align(valign)
+                     .build();
+
+    auto button = ui.make<widget::Button>()
+                      .text(text)
+                      .tone(btn_tone)
+                      .text_align(theme::TextAlign::start)
+                      .disabled(disabled)
+                      .build();
+
+    auto checkbox = ui.make<widget::Checkbox>("Accept").checked(checked).build();
+    auto slider = ui.make<widget::Slider>("Level").value(slider_val).build();
+    auto field = ui.make<widget::TextField>().value(field_val).build();
+    auto custom = ui.make<CustomExtendedWidget>().width(40).custom_tag("ext").build();
+
+    CHECK(label->text() == "10");
+    CHECK(label->align() == theme::TextAlign::center);
+    CHECK(label->vertical_align() == theme::TextVerticalAlign::center);
+    CHECK(button->text() == "10");
+    CHECK(button->tone() == theme::ButtonTone::primary);
+    CHECK(button->resolved_style().label.align == theme::TextAlign::start);
+    CHECK_FALSE(button->disabled());
+    CHECK(checkbox->checked());
+    CHECK(slider->value() == Catch::Approx(0.25F));
+    CHECK(field->value() == "init");
+    CHECK(custom->custom_tag() == "ext");
+
+    count.set(42);
+    disabled.set(true);
+    checked.set(false);
+    slider_val.set(0.75F);
+    field_val.set("updated");
+    align.set(theme::TextAlign::end);
+    valign.set(theme::TextVerticalAlign::bottom);
+    btn_tone.set(theme::ButtonTone::danger);
+
+    CHECK(label->text() == "42");
+    CHECK(label->align() == theme::TextAlign::end);
+    CHECK(label->vertical_align() == theme::TextVerticalAlign::bottom);
+    CHECK(button->text() == "42");
+    CHECK(button->tone() == theme::ButtonTone::danger);
+    CHECK(button->disabled());
+    CHECK_FALSE(checkbox->checked());
+    CHECK(slider->value() == Catch::Approx(0.75F));
+    CHECK(field->value() == "updated");
 }

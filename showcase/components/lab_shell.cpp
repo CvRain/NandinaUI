@@ -153,7 +153,7 @@ namespace nandina::showcase
                         .height(kNavItemHeight)
                         .tone(theme::ButtonTone::primary)
                         .treatment(theme::ButtonTreatment::ghost)
-                        .label_align(theme::TextAlign::start)
+                        .text_align(theme::TextAlign::start)
                         .configure([](widget::Button& btn) {
                             btn.set_button_size(theme::ButtonSize::small);
                         })

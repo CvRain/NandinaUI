@@ -354,14 +354,14 @@ namespace nandina::showcase
             scene::NodeRef<widget::Surface> bottom_ref;
 
             auto top_left = ui.make<widget::Badge>("top + left (16px)")
-                                .bind(tl_ref)
+                                .ref(tl_ref)
                                 .anchor_to({
                                     .left = tl_ref.parent.anchor.left + 16.0F,
                                     .top = tl_ref.parent.anchor.top + 16.0F,
                                 })
                                 .build();
             auto top_right = ui.make<widget::Badge>("top + right (16px)")
-                                 .bind(tr_ref)
+                                 .ref(tr_ref)
                                  .anchor_to({
                                      .right = tr_ref.parent.anchor.right - 16.0F,
                                      .top = tr_ref.parent.anchor.top + 16.0F,
@@ -369,7 +369,7 @@ namespace nandina::showcase
                                  .build();
             auto center_card =
                 ui.surface()
-                    .bind(center_ref)
+                    .ref(center_ref)
                     .configure([chrome](widget::Surface& box) {
                         box.set_padding(foundation::NanInsets::symmetric(chrome.lg, chrome.md));
                         box.set_box_style(
@@ -394,7 +394,7 @@ namespace nandina::showcase
                     .build();
             auto bottom_bar =
                 ui.surface()
-                    .bind(bottom_ref)
+                    .ref(bottom_ref)
                     .configure([chrome](widget::Surface& box) {
                         box.set_padding(foundation::NanInsets::symmetric(chrome.md, chrome.xs));
                         box.set_box_style(
@@ -564,7 +564,7 @@ namespace nandina::showcase
                     .treatment(
                         i == 0 ? theme::ButtonTreatment::filled : theme::ButtonTreatment::ghost
                     )
-                    .label_align(theme::TextAlign::start)
+                    .text_align(theme::TextAlign::start)
                     .configure([i](widget::Button& b) {
                         b.set_name("layout-cat-" + std::to_string(i));
                         b.set_button_size(theme::ButtonSize::small);

@@ -211,7 +211,7 @@ namespace nandina::widget
         mark_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::layout);
     }
 
-    void Button::set_label_align(const theme::TextAlign align) {
+    void Button::set_text_align(const theme::TextAlign align) {
         // 合并而不是整体替换：调用方可能已经覆盖了别的字段，只改对齐不该把它们抹掉。
         auto rule = override_.value_or(theme::ButtonRecipeRule {});
         rule.label_align = align;
