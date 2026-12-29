@@ -14,12 +14,12 @@ platform = "linux"
 image = "candidates/actions-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "c1e428455cada21b6d5ac740a1379032c4882f772c91e77aec34078de9b59144"
+sha256 = "9acc72fbe9a8a189e7b5b1da4674fd3a2166bfbb523bc5642be4fddd2901df29"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "actions"
@@ -70,12 +70,12 @@ platform = "linux"
 image = "candidates/data_views-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "dff8327a75e724ac8b6ab81b3dba6cd12396d3ec0d3b59c3c8e3cad59acac9bd"
+sha256 = "9ef44239d94386a6450ac2f381c605ecc11d9d940c735ab7a6d265f15eb2b9d2"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "data_views"
@@ -126,12 +126,12 @@ platform = "linux"
 image = "candidates/dialogs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "94551c07aa6ccfd044705ac89b31abbc45c88388fbf09ead46c00b5777256400"
+sha256 = "1836668433e83a085fcabfac19aeb16285bb6110ae2804deb9371ab279ad298f"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "dialogs"
@@ -182,12 +182,12 @@ platform = "linux"
 image = "candidates/display-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "ad0c02907953e5b6027d6c355ce7e74a64f52870540b60f52c6ee1afa53a70ee"
+sha256 = "f77d0b427ea01ee5aa0a4cb109b88d3024a8ae1c4b095053cad3a0d2b53e38d5"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "display"
@@ -238,12 +238,12 @@ platform = "linux"
 image = "candidates/feedback-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "3f217b60e1f36d5fcaa36e50d34f87d34bc0ac44262ce504a6c95cb58578576c"
+sha256 = "7021370395bdf8c16e8d265ed5bef36a2e85406f21614f042b99412fa1296297"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "feedback"
@@ -294,12 +294,12 @@ platform = "linux"
 image = "candidates/foundations-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "530bb1f617cb5235aa7526dfa3bf1cf1a6f46deecf027f31530444ecf704c0c4"
+sha256 = "58628a4c184efe85ed1e2c74e5259702b80d74a9cfc0482a6bcdeeb604ab6177"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "foundations"
@@ -350,12 +350,12 @@ platform = "linux"
 image = "candidates/inputs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "36b60a8b5db9c3d5870f0d6e464d7ae1ba16c6e481ca603142b0a4bcf80d344f"
+sha256 = "a61184ceea8273a88c76836b5ed659e2923b791c3b09074be1ea3cd2cf38ab52"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "inputs"
@@ -406,12 +406,12 @@ platform = "linux"
 image = "candidates/interaction-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "d3190515688dfa0ba0af12f95ba0851adecda92c9f451ab5c07797fa170886aa"
+sha256 = "e50621ba055453fc9489ae645fc10283c88868e3d5a8b9df6ccf1b59953f8556"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "interaction"
@@ -462,12 +462,12 @@ platform = "linux"
 image = "candidates/layout-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "e318876803b1bd76bcd177103c2da0e5389842a7b2cb54e3589e63c6abe0a2e9"
+sha256 = "226dd67a28163e696b6bfb30e4df865925f9de1359199d5faf4d2029699a4762"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "layout"
@@ -518,12 +518,12 @@ platform = "linux"
 image = "candidates/navigation-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "15f42a8bb87a695fc8e83e243564c870bd0531d3ca5859f42822589e1ba93c9b"
+sha256 = "95f7c0fce6e0801ff809222e698b240514a3e4cb36492e01069eabf2e57c20c4"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "navigation"
@@ -574,12 +574,12 @@ platform = "linux"
 image = "candidates/overlays-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "8eacfaf5468c7c6d6e67afbeb84ab0d041773b38a6510a8e4a3e5eb1fa7f9e67"
+sha256 = "e5f35cf0004628a04bd62de76b7773f5309dec5bfc7f50849c7fdc31c70ca197"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "overlays"
@@ -630,12 +630,12 @@ platform = "linux"
 image = "candidates/overview-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "eda03a21e1b85d5de5f877042002132f2b4540eb4bf7ed2f4bc2fbb4b0f66c01"
+sha256 = "8ddc1871c19391e181000c45975113192b6032663b3b6b38c22366b80f2a61ad"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "overview"
@@ -686,12 +686,12 @@ platform = "linux"
 image = "candidates/theme_motion-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "497a5f7f13fba79a8c8a16104c191a4690944e0269808dd8424f77ac739bdc00"
+sha256 = "39ddbd790b0eeec9e552bb8c1d909ed20d996a1d1686bb181664ff7c3722fcae"
 status = "approved"
 captured = "2026-12-29"
 reviewed_by = "ClaudeRainer"
 reviewed_on = "2026-12-29"
-review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+review_note = "Maintainer approved Linux 13 CPU baselines captured with headless sdl2d software renderer (matching visual-golden CI protocol, 1200x800 default light, double-capture deterministic=True, 0-diff)."
 
 [[entries]]
 page = "theme_motion"
