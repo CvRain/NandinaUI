@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+---
+
+## [1.0.0-rc.1] - 2026-12-29
+
 ### 新增（1.0.0 收口）
 
 - **1.0 公开 API 冻结与模块分层**：
@@ -17,9 +21,9 @@
   - `EditableText`、`TextField`、`TextArea` 补齐按词/按行选区与编辑（`Ctrl+Left/Right`、`Ctrl+Backspace/Delete`、`Ctrl+Home/End`、`Shift` 扩选）、双击选词、三击选行、拖拽自动滚动，以及内置惰性右键 / `Menu` / `Shift+F10` 编辑菜单（支持 `.context_menu_enabled(bool)`）。
   - 密码掩码模式（`TextInputPurpose::password`）禁止 `copy`/`cut` 并以不透明词块与掩码语义值保护输入内容。
   - 统一文本换行与溢出正交枚举（`TextWrap::{no_wrap, wrap}`、`TextOverflow::{clip, ellipsis}`、`max_lines = 0`），支持光标形状（`bar`/`outline`/`block`）与闪烁动画、IME 预编辑下划线与 `notify_text_input_config_changed()` 实时同步。
-- **原生覆盖式滚动条体系**：
-  - 新增 `NanNode::on_draw_overlay()`、`scene::ScrollbarVisibility::{automatic, always, hidden}` 与主题配方 `theme::ScrollbarRecipe`（`resolve_scrollbar()`、`ComponentRecipes::scrollbar`）。
-  - `ScrollView`、`ListView`、`DataTable`（限定于 sticky 表头下方的 body 视口）、`TreeView`、`TextArea` 全面接入覆盖式滚动条（支持捕获阶段滑块拖拽、轨道翻页点击、悬停/按压视觉态与 `.scrollbar_visibility(...)`）；`ScrollView` 补齐 `PageUp`/`PageDown`/`Home`/`End`/方向键冒泡滚动。
+- **原生覆盖式滚动条体系与平滑滚轮体验**：
+  - 新增 `NanNode::on_draw_overlay()`、`scene::ScrollbarVisibility::{automatic, always, hidden}`、`scene::ScrollBehavior::{automatic, stepped, smooth}` 与主题配方 `theme::ScrollbarRecipe`（含 `ScrollbarBehavior` 空闲透明度、悬停防抖延迟、自动隐藏延迟/淡出时长与平滑滚动刚度）。
+  - `ScrollView`、`ListView`、`DataTable`（限定于 sticky 表头下方的 body 视口）、`TreeView`、`TextArea` 全面接入覆盖式滚动条（默认空闲自动隐藏、悬停防抖避免快速扫过误闪、滑块拖拽/点击直达、轨道翻页与阻尼平滑滚轮，支持 `reduced_motion` 自动退化及 `.scrollbar_visibility(...)` / `.scroll_behavior(...)`）；`ScrollView` 补齐 `PageUp`/`PageDown`/`Home`/`End`/方向键冒泡滚动。
 - **46 个内置组件、布局与数据虚拟化**：
   - 覆盖基础展示、表单输入、反馈提示、导航、浮层菜单、模态抽屉（`Dialog` / `AlertDialog` / `Sheet` / `Popover` / `DropdownMenu` / `ContextMenu` / `Combobox` / `CommandPalette` / `HoverCard` / `Tooltip`）、布局容器（`Column` / `Row` / `Flex` / `Wrap` / `Grid` / `Stack` / `AnchorCanvas` / `AspectRatio` / `Resizable` / `Accordion` / `Collapsible`）与窗口化虚拟数据视图（`DataTable` / `ListView` / `TreeView`）。
   - 全部 `33` 个 `semantics::Role`、集合元数据 `semantics::CollectionInfo` 与 `on_semantics_action()` 均已完成接线。
@@ -32,8 +36,16 @@
   - 独立 `nanres` CLI 与 `resources.toml` 声明式打包工作流，支持 SQLite / 目录 / 内存三类后端、作用域缓存回收、相对路径可重定位 `resource-location.json` 与 C++ 常量头生成。
 - **CI 与发布质量门禁**：
   - CI 全量纳入 `release_check.py --ci`（头文件边界、文档链接、shader 产物哈希、golden 清单、测试套件、`nanres` 边界）、`-Ddoc_snapshots=true`、固定 `clang-format 23.1.1`、无 GPU Linux 13 页 CPU 视觉回归阻断门禁、ASan+UBSan+LSan（配合 `tools/lsan.supp` 仅豁免系统 `libfontconfig.so`）及实验性 Windows MSYS2 UCRT64 CI 任务。
+  - 完成 Linux 26 项（13 页 × CPU/SDF）与 Windows 26 项（13 页 × CPU/SDF，D3D12 实机采集）共 52 项视觉回归金标准审批入库。
 
 ### 修复（1.0.0 稳定化）
+
+- **文字排版垂直居中与横向亚像素字距**：
+  - `HarfBuzzTextLayoutBackend` 对显式 `line_height` 锚定主字体 strut 并计算对称 half-leading，消除按钮/徽章/标签页等控件文字轻微下沉与降部裁切问题。
+  - FreeType 字形栅格化切换至垂直微调 `FT_LOAD_TARGET_LIGHT` / `FT_RENDER_MODE_LIGHT`，`GlyphAtlas` 与 `GlyphRunRenderer` 接入 4 档四分之一像素水平亚像素相位，消除 1× 缩放下英文字母粘连与间距抖动。
+- **文本编辑与多选模型边界修复**：
+  - 修复密码掩码与 IME 预编辑状态下光标偏移映射错位，减少高频文本编辑时的冗余内存分配（PR #45）。
+  - 修复 `SelectionModel` 借用选中项引用时的锚点错位，并抑制去重后选区未变化时的重复通知（PR #44）。
 
 - **GPU / 字体生命周期安全**：`IRenderDevice` 新增存活令牌（`lifetime_token()` / `invalidate_resources()`），`CachedTexture` / `GlyphAtlasTexture` 与 `SdlRenderDevice::~SdlRenderDevice()` 彻底消除控件晚于窗口关闭析构导致的 UAF；`Text` / `Select` / `Tabs` / `Breadcrumb` / `Pagination` / `TextField` / `TextArea` 在 `on_exit_tree()` 自动解绑窗口级 `FontContext*`。
 - **Wayland 剪贴板与事件循环健壮性**：为 Linux 剪贴板子进程读写增加 500 ms 超时与 16 MiB 字节上限，避免 UI 线程阻塞；修复 `FrameMode::on_demand` 提前唤醒时的双重 `process()` 与 `dt = 0`；修复 `RadioGroup` 初始化互斥、`EditableText` 字素拼接光标定位、虚拟数据视图同帧滚动偏移与 `Combobox` 模型替换回滚。

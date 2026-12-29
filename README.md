@@ -7,7 +7,7 @@
 **一个面向 Linux 桌面的 C++26 原生 GUI 框架 —— 让用 C++ 写桌面应用变得顺手。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-blue.svg)](release-metadata.toml)
+[![Version](https://img.shields.io/badge/version-1.0.0--rc.1-blue.svg)](release-metadata.toml)
 [![C++](https://img.shields.io/badge/C%2B%2B-26-00599C.svg)]()
 [![CI](https://github.com/CvRain/NandinaUI/actions/workflows/ci.yml/badge.svg)](https://github.com/CvRain/NandinaUI/actions/workflows/ci.yml)
 
@@ -19,7 +19,7 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 
 设计上吸取了多个成熟生态的优点：类似 Angular 的页面与响应式思路、Shadcn 风格的语义配色与组件配方、Slint 的脏区局部更新机制，以及 Qt 风格的信号交互体验。
 
-> **当前阶段**：项目处于迈向 **1.0.0** 的最后收口阶段（当前版本 `0.1.0-alpha.1`；阶段 1 核心 API 冻结与阶段 2 新版 `showcase` 已完成，当前正推进阶段 3 文档/生态与阶段 4 平台验收）。正式支持 **Linux 桌面（Wayland / X11）**源码集成；**Windows（原生 MSVC 与 MSYS2 UCRT64）**已实测可完整构建运行（尚无 Windows CI 自动门禁，暂列实验性/预览支持）；暂不支持 macOS。
+> **当前阶段**：项目已进入 **`1.0.0-rc.1`** 发布候选阶段（1.0 核心公开 API 已冻结，新版 13 页 `showcase` 与双端 52 项视觉回归金标准已完成，当前聚焦缺陷修复、阶段 3 人类可读文档/示例完善与阶段 4 残余实机验收）。正式支持 **Linux 桌面（Wayland / X11）**源码集成；**Windows（原生 MSVC 与 MSYS2 UCRT64）**已通过实体机验证并接入实验性 MSYS2 CI（暂列实验性/预览支持）；暂不支持 macOS。
 
 ## 核心特性
 

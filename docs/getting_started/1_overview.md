@@ -78,7 +78,7 @@ Element UI、Ant Design、shadcn/ui、PrimeNG、Skeleton……不同设计体系
 
 ## 当前阶段与边界
 
-NandinaUI 当前版本为 `0.1.0-alpha.1`。这意味着核心结构已经可以用于实验和开发，但 API 仍可能随着设计演进发生变化。现阶段需要特别注意以下边界：
+NandinaUI 当前版本为 `1.0.0-rc.1`（发布候选版）。1.0 的核心架构与公开 API 已经冻结并趋于稳定，RC 阶段主要聚焦缺陷修复、教程文档完善与跨平台边角验收。现阶段需要特别注意以下边界：
 
 - 当前正式支持的是 Linux 桌面源码分发模式，即 `linux-desktop-source` profile。
 - Windows 与 macOS 尚不在当前版本的支持承诺内。

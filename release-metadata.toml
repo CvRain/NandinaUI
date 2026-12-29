@@ -1,8 +1,8 @@
 schema = 1
 name = "NandinaUI"
-sdk_version = "0.1.0-alpha.1"
+sdk_version = "1.0.0-rc.1"
 minimum_cli = "0.2.0"
-release_channel = "alpha"
+release_channel = "rc"
 support_profile = "linux-desktop-source"
 revision = "unreleased"
 license = "MIT"

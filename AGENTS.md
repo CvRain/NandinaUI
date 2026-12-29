@@ -10,7 +10,7 @@
 NandinaUI is a C++26 native desktop GUI framework built with Meson. It provides a retained-mode
 scene tree, a signal-based reactive layer, a declarative builder DSL, themes/design tokens, text
 shaping (FreeType + HarfBuzz + FriBidi), resource packaging (`nanres`), and a Router/Page
-application shell. Version `0.1.0-alpha.1`.
+application shell. Version `1.0.0-rc.1`.
 
 - Formally supported: **Linux desktop source integration** (X11/Wayland, SDL3 backend).
 - Experimental: Windows (MSYS2 UCRT64). Unsupported: macOS.

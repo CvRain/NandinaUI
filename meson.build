@@ -4,7 +4,7 @@ project(
     # `c` 只服务于 SQLite 的 vendored amalgamation（third_party/sqlite3/sqlite3.c）：
     # 它是 C 源码，必须由 C 编译器编译。任何提供 C++ 编译器的工具链都同时提供 C 编译器。
     'c',
-    version: '0.1.0-alpha.1',
+    version: '1.0.0-rc.1',
     default_options: ['default_library=static', 'cpp_std=c++26,c++latest'],
 )
 

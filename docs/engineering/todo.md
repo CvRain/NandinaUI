@@ -1,7 +1,7 @@
 # 工程待办清单（TODO）
 
-> **更新时间**：2026-12-27
-> **定位**：维护者与 AI 协作的活跃待办队列，按优先级分为 **1.0 前体验收口**、**1.0 发布前必办**、**1.1.0 增量特性** 与 **1.1+ 内部可读性债**。
+> **更新时间**：2026-12-29
+> **定位**：维护者与 AI 协作的活跃待办队列，按优先级分为 **1.0 前体验收口**、**1.0.0 正式版阻断项（RC → GA）**、**1.1.0 增量特性**、**远期构想池（1.2+ / Backlog）** 与 **1.1+ 内部可读性债**。
 > 总体排期见 [开发路线](development_roadmap.md)，历史阶段与门禁状态见 [项目进度与下一步](project_status.md)。
 
 ---
@@ -27,9 +27,16 @@
   - **批 A 桌面文本编辑与原生覆盖式滚动条（`e107e98f`）**：补齐按词/按行编辑快捷键、密码防复制剪切、双击选词/三击选行/拖拽自动滚动与内置右键编辑菜单；落地 `NanNode::on_draw_overlay()`、`ScrollbarRecipe` 与 5 大可滚动控件（`ScrollView`/`ListView`/`DataTable`/`TreeView`/`TextArea`）覆盖式滚动条及 12 项受影响 Linux CPU+SDF golden 重批（26/26 零差异）。
   - **批 B CI 硬化与 LSan 门禁（`339e8223` / `79b7b055`）**：将 `release_check.py --ci` 与 `-Ddoc_snapshots=true` 纳入 CI 阻断门禁；以 `tools/lsan.supp`（仅豁免 `libfontconfig.so`）恢复 CI LSan 泄漏检测；新增实验性 `windows-msys2` CI 任务并补齐 `pilot_scenes` 无 RTTI 修复与 Windows 静态 `SDL3-static` 系统库链接。
 
+- [x] **6. 1.0.0-rc.1 排版精度、滚动条手感与双端 52 项金标准收口（2026-12-29）**
+  - **文字垂直居中与横向亚像素字距（`e06e434e`）**：显式 `line_height` 锚定主字体 strut 对称 half-leading 解决组件文字轻微下沉与降部裁切；FreeType 切换 `FT_LOAD_TARGET_LIGHT` + 4 档四分之一像素水平亚像素字形图集消除 1× 缩放下英文字母粘连与间距抖动。
+  - **滚动条自动隐藏、悬停防抖与平滑滚轮（`e06e434e`）**：5 大可滚动组件统一接入空闲自动隐藏、悬停意图防抖、可配置阻尼平滑滚轮（`reduced_motion` 自动退化）。
+  - **社区 PR 吸收与双端 52 项金标准审批**：合入 PR #44（`SelectionModel` 锚点与去重通知）与 PR #45（密码/预编辑光标映射与内存分配优化）；完成 Linux 26 项（`sdl2d` CPU + Vulkan SDF）与 Windows 26 项（D3D12 实机 CPU + SDF）共 52 项视觉回归基线审批并切入 `1.0.0-rc.1`。
+
 ---
 
-## 二、阶段 3 / 阶段 4：1.0.0 发布前必办项
+## 二、阶段 3 / 阶段 4：`1.0.0-rc.1` → `1.0.0` 正式版必办项
+
+> **RC 纪律**：本节仅保留 `1.0.0` 正式版退出所需的文档补全、实机残余验收与缺陷修复；所有新功能构想统一记入下方「第三节（1.1.0）」或「远期构想池（1.2+）」，不向 1.0 冻结期扩张范围。
 
 - [ ] **阶段 3：人类友好文档与外部生态（维护者主导）**
   - 补全 [docs/getting_started/](../getting_started/README.md) 剩余 5 章正文（`4_more_complete_window.md` 撰写中，`5_layout_system.md`、`6_signal_system.md`、`7_page_and_navigation.md`、`8_theme_and_resources.md` 当前仍为提纲）。
@@ -37,7 +44,7 @@
   - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
   - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
 - [ ] **阶段 4：跨平台验收与 `1.0.0` 发布**
-  - Windows 真机复验：2026-12-13 已完成 MSYS2 双屏混合 DPI（100% ↔ 200%）+ DXIL/D3D12 与全量 136/136 复验；2026-12-14 已打通原生 **MSVC（VS 2026 / 19.52）零外部依赖构建**（1,241/1,241 目标 0 警告、133/133 非 Session-0 测试通过、桌面 `nandina_showcase.exe` 观感验收通过）及 13 页 CPU golden 双采确定性校验；2026-12-20 已实机验证 Windows DirectWrite 默认字体发现（默认 `Microsoft YaHei UI` + `Cascadia Mono`，环境变量覆盖 `Segoe UI` + `Consolas`，`system-fonts` 10/10 与 `header-surface` 229 头通过，MSVC `/W4 /WX` 零警告）；**剩余**：13 页新版 showcase CPU+SDF 共 26 条 golden 采集审批、桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
+  - Windows 真机复验：MSYS2 双屏混合 DPI + D3D12/DXIL、原生 **MSVC（VS 2026）**零外部依赖构建、DirectWrite 默认字体发现，以及 **13 页新版 showcase CPU+SDF 共 26 条 Windows golden 采集审批**（2026-12-29，详见 [Windows 人工验收清单 §16](windows_acceptance.md)）均已完成；**剩余**：桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
   - P3.3b2b 平台 IME 验收：独立 Xorg / 支持 on-the-spot 的 X11 inline preedit、Windows 交互桌面真实 IME 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。
   - P4.5 高 DPI 残余验收：Linux Wayland 分数缩放、显示器热插拔与系统缩放在线变化（见 [高 DPI 与多显示器](high_dpi_and_multi_display.md)）。
   - 发版工程收尾：`CHANGELOG.md` 与版本通道一致校验（`tests/release_metadata_test.py`）已就绪；待上述实机验收与阶段 3 文档收口后，同步 `meson.build` 与 `release-metadata.toml` 版本号/通道，执行完整 `python3 tools/release_check.py --build-dir <release-dir> --report <perf.json>`、Linux 13 页 GPU/SDF golden 复验与多配置矩阵，正式发布 `1.0.0`。
@@ -62,6 +69,12 @@
   - [ ] 数据视图 v2（变高行、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽；基础覆盖式滚动条已于 2026-12-27 批 A 提前落入 1.0）。
   - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪）。
   - [ ] 构建与分发扩展（一等 CMake package + `nandina_add_resources()` + vcpkg port、C++ Modules、后端拆库、发行版打包；1.0 保持 Meson 源码静态集成，不承诺预编译 C++ DLL ABI）。
+
+### 远期构想 / 待评估池（1.2+ / Backlog）
+
+> 记录尚未排期或仍需调研的灵感与长期方向，不构成版本承诺；待某一特性正式进入某次 minor 周期时，再升格至上方版本清单并补充专题设计文档。
+
+- （按需追加：每条建议用 1–2 句话记录目标与动机即可）
 
 ---
 
