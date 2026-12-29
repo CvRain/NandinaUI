@@ -49,7 +49,7 @@ TEST_CASE(
     REQUIRE(pipeline.renderer == nullptr);
     text::TextLayoutInput input {.text = "CAT"};
     input.style.font_size = 10.0F;
-    input.style.overflow = text::TextOverflow::clip;
+    input.style.overflow = theme::TextOverflow::clip;
     const auto result = pipeline.backend->layout(input);
     REQUIRE(result.size.get_width() == Catch::Approx(16.8F));
     REQUIRE(result.size.get_height() == Catch::Approx(12.0F));
@@ -109,8 +109,8 @@ TEST_CASE("deterministic wrap splits a long run into bounded lines", "[text][hea
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 100000,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -181,8 +181,8 @@ TEST_CASE("deterministic wrap breaks at word boundaries", "[text][header][wrap]"
                 .style =
                     text::TextStyle {
                         .font_size = 10.0F,
-                        .wrap = text::TextWrap::wrap,
-                        .overflow = text::TextOverflow::clip,
+                        .wrap = theme::TextWrap::wrap,
+                        .overflow = theme::TextOverflow::clip,
                         .max_lines = 10,
                     },
                 .constraints = foundation::NanLayoutConstraints {
@@ -218,13 +218,13 @@ TEST_CASE(
     const auto& backend = text::deterministic_text_layout_backend();
     text::TextLayoutInput input {
         .text = "abcde",
-        .style = {.font_size = 12, .wrap = text::TextWrap::wrap}
+        .style = {.font_size = 12, .wrap = theme::TextWrap::wrap}
     };
     input.constraints.max_width = backend.layout(input).size.get_width();
     CHECK(backend.layout(input).lines.size() == 1);
     input.text = "e\u0301👩‍💻abcdef";
     input.style.max_lines = 1;
-    for (const auto wrap: {text::TextWrap::wrap, text::TextWrap::no_wrap}) {
+    for (const auto wrap: {theme::TextWrap::wrap, theme::TextWrap::no_wrap}) {
         input.style.wrap = wrap;
         const auto result = backend.layout(input);
         CHECK(result.lines.front().visible_text == "e\u0301👩‍💻...");
@@ -239,7 +239,7 @@ TEST_CASE(
     const auto& backend = text::deterministic_text_layout_backend();
     text::TextLayoutInput input {
         .text = "a\nb\nc",
-        .style = {.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip},
+        .style = {.wrap = theme::TextWrap::wrap, .overflow = theme::TextOverflow::clip},
         .constraints = foundation::NanLayoutConstraints::tight(foundation::NanSize(80, 10)),
     };
     const auto result = backend.layout(input);
@@ -256,7 +256,7 @@ TEST_CASE(
     text::TextLayoutInput input {
         .text = "a",
         .style =
-            {.font_size = 1, .wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip},
+            {.font_size = 1, .wrap = theme::TextWrap::wrap, .overflow = theme::TextOverflow::clip},
     };
     const auto natural = backend.layout(input);
     CHECK(natural.lines.front().caret_stops.back().x == natural.size.get_width());
@@ -274,7 +274,7 @@ TEST_CASE(
     const auto& backend = text::deterministic_text_layout_backend();
     const float width = backend.layout({.text = "..."}).size.get_width();
     const float below = std::nextafter(width, 0.0F);
-    for (const auto wrap: {text::TextWrap::no_wrap, text::TextWrap::wrap}) {
+    for (const auto wrap: {theme::TextWrap::no_wrap, theme::TextWrap::wrap}) {
         text::TextLayoutInput input {
             .text = "abcd",
             .style = {.wrap = wrap, .max_lines = 1},
@@ -300,8 +300,8 @@ TEST_CASE(
             .text = "line1\nline2\nline3",
             .style =
                 {
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 0,
                 },
             .constraints = {.max_width = 200.0F, .max_height = mh},
@@ -316,8 +316,8 @@ TEST_CASE(
             .text = "hello world",
             .style =
                 {
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 1,
                 },
             .constraints = {.max_width = mw},

@@ -103,11 +103,11 @@ namespace nandina::text
                 // splits extra/deficit space symmetrically via half-leading.
                 result.baseline = (line_height + result.font_size * 0.8F) * 0.5F;
 
-                if (input.style.wrap == TextWrap::wrap) {
+                if (input.style.wrap == theme::TextWrap::wrap) {
                     const std::size_t style_max_lines = input.style.max_lines > 0
                         ? static_cast<std::size_t>(input.style.max_lines)
                         : std::numeric_limits<std::size_t>::max();
-                    const bool ellipsis = input.style.overflow == TextOverflow::ellipsis;
+                    const bool ellipsis = input.style.overflow == theme::TextOverflow::ellipsis;
                     // 用与结果高度相同的乘法比较，避免整行高度除回行数时向下舍入。
                     const auto fits_lines = [&](std::size_t count) {
                         return count <= style_max_lines
@@ -191,7 +191,7 @@ namespace nandina::text
                     return result;
                 }
 
-                // TextWrap::no_wrap: strictly single-line (truncate at first '\n' if any).
+                // theme::TextWrap::no_wrap: strictly single-line (truncate at first '\n' if any).
                 const auto newline = input.text.find('\n');
                 auto single_source = input.text.substr(0, newline);
                 result.overflowed = newline != std::string_view::npos;
@@ -202,7 +202,8 @@ namespace nandina::text
                     estimated_text_width(single_source, input.style.font_size);
                 const bool too_wide = has_width_limit && unconstrained_width > width_limit;
                 result.overflowed = result.overflowed || too_wide;
-                auto laid_out_text = too_wide && input.style.overflow == TextOverflow::ellipsis
+                auto laid_out_text =
+                    too_wide && input.style.overflow == theme::TextOverflow::ellipsis
                     ? ellipsize(single_source, result.font_size, width_limit, false)
                     : std::string(single_source);
 

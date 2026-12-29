@@ -332,8 +332,8 @@ TEST_CASE(
     auto* wrap_label =
         static_cast<widget::Label*>(find_named(router.outlet().get(), "display-wrap-demo-label"));
     REQUIRE(wrap_label != nullptr);
-    CHECK(wrap_label->wrap() == text::TextWrap::wrap);
-    CHECK(wrap_label->overflow() == text::TextOverflow::ellipsis);
+    CHECK(wrap_label->wrap() == theme::TextWrap::wrap);
+    CHECK(wrap_label->overflow() == theme::TextOverflow::ellipsis);
 
     mode_prim->toggle();
     graph.flush();

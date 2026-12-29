@@ -430,7 +430,7 @@ namespace nandina::doc_snapshots
                 ui.make<widget::Label>(
                       "当前文档有 3 处尚未保存的编辑。如果现在关闭页面，这些修改将被永久丢弃且无法恢复。"
                 )
-                    .text_wrap(text::TextWrap::wrap)
+                    .text_wrap(theme::TextWrap::wrap)
                     .color_token(ColorToken::muted_foreground)
                     .width(fill)
                     .build()
@@ -461,7 +461,7 @@ namespace nandina::doc_snapshots
                       ui.make<widget::Label>(
                             "Dialog 打开后由窗口级 OverlayHost 居中承载，并铺设半透明遮罩阻断底层页面输入。"
                       )
-                          .text_wrap(text::TextWrap::wrap)
+                          .text_wrap(theme::TextWrap::wrap)
                           .color_token(ColorToken::muted_foreground),
                       ui.make<widget::Button>("重新打开对话框")
                           .treatment(ButtonTreatment::outlined)

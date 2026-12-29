@@ -246,7 +246,7 @@ namespace nandina::showcase
             auto body_label = ui.make<widget::Label>(body_text.get())
                                   .typography_role(theme::TypographyRole::body)
                                   .color_token(theme::ColorToken::foreground)
-                                  .text_wrap(text::TextWrap::wrap)
+                                  .text_wrap(theme::TextWrap::wrap)
                                   .width(widget::authoring::fill)
                                   .build();
             ui.bind(body_label, &widget::Label::set_text, body_text);
@@ -303,7 +303,7 @@ namespace nandina::showcase
                     .child(ui.make<widget::Label>(std::string(text))
                                .typography_role(theme::TypographyRole::body)
                                .color_token(theme::ColorToken::foreground)
-                               .text_wrap(text::TextWrap::wrap)
+                               .text_wrap(theme::TextWrap::wrap)
                                .width(widget::authoring::fill))
                     .build();
             };
@@ -389,7 +389,7 @@ namespace nandina::showcase
                     .child(ui.make<widget::Label>(std::string(text))
                                .typography_role(theme::TypographyRole::body)
                                .color_token(theme::ColorToken::muted_foreground)
-                               .text_wrap(text::TextWrap::wrap)
+                               .text_wrap(theme::TextWrap::wrap)
                                .width(widget::authoring::fill))
                     .build();
             };

@@ -388,7 +388,7 @@ namespace nandina::widget
                     context_,
                     kind_ == MenuItemKind::label ? style_.group_label : style_.item_label,
                     label_text_.font(),
-                    text::TextOverflow::ellipsis
+                    theme::TextOverflow::ellipsis
                 );
                 if (disabled_ && kind_ != MenuItemKind::label) {
                     label_style.color = style_.disabled_label;
@@ -405,7 +405,7 @@ namespace nandina::widget
                         context_,
                         style_.item_shortcut,
                         shortcut_text_.font(),
-                        text::TextOverflow::ellipsis
+                        theme::TextOverflow::ellipsis
                     );
                     if (disabled_) {
                         shortcut_style.color = style_.disabled_label;
@@ -958,7 +958,7 @@ namespace nandina::widget
                     context_,
                     style_.empty,
                     hint_text_.font(),
-                    text::TextOverflow::ellipsis
+                    theme::TextOverflow::ellipsis
                 );
             }
 

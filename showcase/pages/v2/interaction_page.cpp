@@ -455,8 +455,8 @@ namespace nandina::showcase
                             ui.expanded(ui.make<widget::Label>(std::string(row.contract))
                                             .typography_role(theme::TypographyRole::caption)
                                             .color_token(theme::ColorToken::muted_foreground)
-                                            .text_wrap(text::TextWrap::wrap)
-                                            .text_overflow(text::TextOverflow::clip)
+                                            .text_wrap(theme::TextWrap::wrap)
+                                            .text_overflow(theme::TextOverflow::clip)
                                             .width(widget::authoring::fill))
                         )
                 );

@@ -521,7 +521,7 @@ namespace nandina::showcase
                     .color_token(
                         header ? theme::ColorToken::muted_foreground : theme::ColorToken::foreground
                     )
-                    .text_wrap(text::TextWrap::wrap)
+                    .text_wrap(theme::TextWrap::wrap)
                     .width(widget::authoring::fill)
                     .build();
             };

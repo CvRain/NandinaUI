@@ -617,7 +617,7 @@ namespace nandina::widget
                         .font_size = context.font_size_from_context ? context.font_size
                                                                     : style_.title.font_size,
                         .font = context.font_from_context ? context.font : title_text_->font(),
-                        .overflow = text::TextOverflow::ellipsis,
+                        .overflow = theme::TextOverflow::ellipsis,
                         .max_lines = 1,
                     };
                     apply_type_metrics(title_style, style_.title, context.font_from_context);
@@ -634,8 +634,8 @@ namespace nandina::widget
                                                                     : style_.description.font_size,
                         .font =
                             context.font_from_context ? context.font : description_text_->font(),
-                        .wrap = text::TextWrap::wrap,
-                        .overflow = text::TextOverflow::clip,
+                        .wrap = theme::TextWrap::wrap,
+                        .overflow = theme::TextOverflow::clip,
                         .max_lines = kDescriptionMaxLines,
                     };
                     apply_type_metrics(desc_style, style_.description, context.font_from_context);

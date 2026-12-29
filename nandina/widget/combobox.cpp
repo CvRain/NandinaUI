@@ -209,7 +209,7 @@ namespace nandina::widget
                     context_,
                     style_.option,
                     label_text_.font(),
-                    text::TextOverflow::ellipsis
+                    theme::TextOverflow::ellipsis
                 );
                 if (disabled_) {
                     style.color = style_.disabled_label;

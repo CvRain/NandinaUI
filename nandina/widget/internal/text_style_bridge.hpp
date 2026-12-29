@@ -32,7 +32,7 @@ namespace nandina::widget::internal
         const theme::ResolvedStyleContext& context,
         const theme::ResolvedTypeStyle& type,
         const theme::FontRequest& fallback_font,
-        const text::TextOverflow overflow = text::TextOverflow::clip,
+        const theme::TextOverflow overflow = theme::TextOverflow::clip,
         const int max_lines = 1
     ) -> text::TextStyle {
         auto font = context.font_from_context ? context.font : fallback_font;

@@ -326,7 +326,7 @@ namespace nandina::showcase
         auto divider = ui.make<widget::Divider>()
                            .height(widget::authoring::fill)
                            .configure([](widget::Divider& d) {
-                               d.set_orientation(widget::Divider::Orientation::vertical);
+                               d.set_orientation(widget::LayoutAxis::vertical);
                            });
 
         auto viewport =

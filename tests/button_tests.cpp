@@ -1164,14 +1164,14 @@ TEST_CASE("button text overflow controls its internal text primitive", "[widget]
     RecordingDevice dev;
     scene::NanSceneTree tree;
     auto button = std::make_shared<widget::Button>("A very long button label");
-    button->set_text_overflow(text::TextOverflow::clip);
+    button->set_text_overflow(theme::TextOverflow::clip);
     button->layout_to(foundation::NanRect::from_xywh(0.0F, 0.0F, 72.0F, button->height()));
     tree.set_root(button);
 
     tree.draw(dev);
 
-    REQUIRE(button->text_overflow() == text::TextOverflow::clip);
-    REQUIRE(button->text_node().overflow() == text::TextOverflow::clip);
+    REQUIRE(button->text_overflow() == theme::TextOverflow::clip);
+    REQUIRE(button->text_node().overflow() == theme::TextOverflow::clip);
     REQUIRE(button->text_node().layout_result().overflowed);
     REQUIRE(dev.texts.size() == 1);
     REQUIRE_FALSE(dev.texts[0].text.ends_with("..."));
@@ -1325,13 +1325,13 @@ TEST_CASE(
 
 TEST_CASE("button exposes orthogonal text wrap and overflow controls", "[widget][button][text]") {
     auto button = std::make_shared<widget::Button>("Long Action Button Label");
-    CHECK(button->text_wrap() == text::TextWrap::no_wrap);
-    CHECK(button->text_overflow() == text::TextOverflow::ellipsis);
+    CHECK(button->text_wrap() == theme::TextWrap::no_wrap);
+    CHECK(button->text_overflow() == theme::TextOverflow::ellipsis);
 
-    button->set_text_wrap(text::TextWrap::wrap);
-    button->set_text_overflow(text::TextOverflow::clip);
-    CHECK(button->text_wrap() == text::TextWrap::wrap);
-    CHECK(button->text_overflow() == text::TextOverflow::clip);
-    CHECK(button->text_node().wrap() == text::TextWrap::wrap);
-    CHECK(button->text_node().overflow() == text::TextOverflow::clip);
+    button->set_text_wrap(theme::TextWrap::wrap);
+    button->set_text_overflow(theme::TextOverflow::clip);
+    CHECK(button->text_wrap() == theme::TextWrap::wrap);
+    CHECK(button->text_overflow() == theme::TextOverflow::clip);
+    CHECK(button->text_node().wrap() == theme::TextWrap::wrap);
+    CHECK(button->text_node().overflow() == theme::TextOverflow::clip);
 }

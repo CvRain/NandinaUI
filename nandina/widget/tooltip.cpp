@@ -190,13 +190,13 @@ namespace nandina::widget
         return *this;
     }
 
-    void Tooltip::set_placement(const Placement placement) {
+    void Tooltip::set_placement(const OverlayPlacement placement) {
         placement_ = placement;
         sync_portal();
         mark_dirty(scene::DirtyFlags::paint);
     }
 
-    auto Tooltip::placement() const -> Placement {
+    auto Tooltip::placement() const -> OverlayPlacement {
         return placement_;
     }
 
@@ -527,26 +527,14 @@ namespace nandina::widget
         portal_bubble_.reset();
         portal_anchor_ = foundation::NanRect {};
         portal_viewport_ = foundation::NanSize {};
-        portal_placement_ = Placement::top;
+        portal_placement_ = OverlayPlacement::top;
     }
 
     auto Tooltip::placement_options() const -> internal::AnchoredPositionOptions {
-        internal::AnchoredPositionOptions options {.gap = resolved_style().metrics.gap};
-        switch (placement_) {
-            case Placement::top:
-                options.placement = OverlayPlacement::top;
-                break;
-            case Placement::bottom:
-                options.placement = OverlayPlacement::bottom;
-                break;
-            case Placement::left:
-                options.placement = OverlayPlacement::left;
-                break;
-            case Placement::right:
-                options.placement = OverlayPlacement::right;
-                break;
-        }
-        return options;
+        return {
+            .placement = placement_,
+            .gap = resolved_style().metrics.gap,
+        };
     }
 
     void Tooltip::set_overlay_service(scene::OverlayHost* host) noexcept {
@@ -594,16 +582,16 @@ namespace nandina::widget
         float bubble_x = (width() - bubble_w) * 0.5F;
         float bubble_y = (height() - bubble_h) * 0.5F;
         switch (placement_) {
-            case Placement::top:
+            case OverlayPlacement::top:
                 bubble_y = -(style.metrics.gap + bubble_h);
                 break;
-            case Placement::bottom:
+            case OverlayPlacement::bottom:
                 bubble_y = height() + style.metrics.gap;
                 break;
-            case Placement::left:
+            case OverlayPlacement::left:
                 bubble_x = -(style.metrics.gap + bubble_w);
                 break;
-            case Placement::right:
+            case OverlayPlacement::right:
                 bubble_x = width() + style.metrics.gap;
                 break;
         }
@@ -657,9 +645,9 @@ namespace nandina::widget
             .color = context.text_color_from_context ? context.text_color : style.label.color,
             .font_size = context.font_size_from_context ? context.font_size : style.label.font_size,
             .font = context.font_from_context ? context.font : text_.font(),
-            .wrap = wrap ? text::TextWrap::wrap : text::TextWrap::no_wrap,
-            .overflow =
-                bubble_max_width_ > 0.0F ? text::TextOverflow::ellipsis : text::TextOverflow::clip,
+            .wrap = wrap ? theme::TextWrap::wrap : theme::TextWrap::no_wrap,
+            .overflow = bubble_max_width_ > 0.0F ? theme::TextOverflow::ellipsis
+                                                 : theme::TextOverflow::clip,
             .max_lines = wrap ? max_lines_ : 1,
         };
         internal::apply_type_metrics(text_style, style.label, context.font_from_context);

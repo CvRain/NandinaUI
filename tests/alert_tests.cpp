@@ -543,7 +543,7 @@ TEST_CASE(
     tree.set_root(alert);
     const auto style = alert->resolved_style();
     CHECK(style.description_max_lines == 4);
-    CHECK(style.description_overflow == theme::AlertDescriptionOverflow::clip);
+    CHECK(style.description_overflow == theme::TextOverflow::clip);
     const auto check_description = [&](int lines, std::string_view last) {
         const auto size = alert->measure_layout({.max_width = 160.0F});
         const float line_height = style.description.font_size * style.description.line_height;
@@ -560,8 +560,7 @@ TEST_CASE(
     alert->set_override({.description_max_lines = 2});
     check_description(2, "two");
     alert->set_override(
-        {.description_max_lines = 2,
-         .description_overflow = theme::AlertDescriptionOverflow::ellipsis}
+        {.description_max_lines = 2, .description_overflow = theme::TextOverflow::ellipsis}
     );
     check_description(2, "two...");
     alert->set_override({.description_max_lines = 0});
@@ -608,7 +607,7 @@ TEST_CASE("alert ellipsis uses the height left for the description", "[alert][la
     alert->set_description("one\ntwo\nthree\nfour\nfive");
     alert->set_override({
         .description_max_lines = 0,
-        .description_overflow = theme::AlertDescriptionOverflow::ellipsis,
+        .description_overflow = theme::TextOverflow::ellipsis,
     });
     scene::NanSceneTree tree;
     tree.set_root(alert);

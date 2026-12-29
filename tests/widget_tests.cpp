@@ -944,7 +944,7 @@ TEST_CASE(
 ) {
     auto root = std::make_shared<scene::NanControl>();
     auto text = std::make_shared<widget::primitives::Text>("a very long line of text");
-    text->set_overflow(text::TextOverflow::ellipsis);
+    text->set_overflow(theme::TextOverflow::ellipsis);
 
     auto padding = widget::Padding::create(foundation::NanInsets::all(10.0F));
     padding->set_child(text);
@@ -1103,7 +1103,7 @@ TEST_CASE("TextStyle updates text measurement and drawing style", "[widget][text
         text::TextStyle {
             .color = opaque_color(0.7F).with_alpha(0.5F),
             .font_size = 20.0F,
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         }
     );
@@ -1120,7 +1120,7 @@ TEST_CASE("TextStyle updates text measurement and drawing style", "[widget][text
     tree.draw(dev);
 
     REQUIRE(text->font_size() == Catch::Approx(20.0F));
-    REQUIRE(text->overflow() == text::TextOverflow::clip);
+    REQUIRE(text->overflow() == theme::TextOverflow::clip);
     REQUIRE(text->width() <= 40.0F);
     REQUIRE(text->layout_result().lines.front().text_length == text->text().size());
     REQUIRE(text->layout_result().lines.front().visible_text == text->text());
@@ -1268,8 +1268,8 @@ TEST_CASE(
         .style =
             text::TextStyle {
                 .font_size = 20.0F,
-                .wrap = text::TextWrap::wrap,
-                .overflow = text::TextOverflow::clip,
+                .wrap = theme::TextWrap::wrap,
+                .overflow = theme::TextOverflow::clip,
                 .max_lines = 3,
             },
         .constraints = foundation::NanLayoutConstraints {
@@ -1369,7 +1369,7 @@ TEST_CASE("Text clip intersects and restores an ancestor clip", "[widget][text][
     text.set_style(
         text::TextStyle {
             .font_size = 20.0F,
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         }
     );
@@ -1537,7 +1537,7 @@ TEST_CASE("Text exposes a layout result shared by measure and draw", "[widget][t
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .overflow = text::TextOverflow::ellipsis,
+            .overflow = theme::TextOverflow::ellipsis,
             .max_lines = 1,
         }
     );
@@ -1568,7 +1568,7 @@ TEST_CASE("Text overflow preserves UTF-8 codepoint boundaries", "[widget][text][
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .overflow = text::TextOverflow::ellipsis,
+            .overflow = theme::TextOverflow::ellipsis,
             .max_lines = 1,
         }
     );
@@ -1596,7 +1596,7 @@ TEST_CASE("deterministic caret geometry follows grapheme boundaries", "[widget][
     text.set_style(
         text::TextStyle {
             .font_size = 10.0F,
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         }
     );
@@ -1639,8 +1639,8 @@ TEST_CASE("Text wrap produces and draws actual UTF-8 lines", "[widget][text][wra
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .wrap = text::TextWrap::wrap,
-            .overflow = text::TextOverflow::clip,
+            .wrap = theme::TextWrap::wrap,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 3,
         }
     );
@@ -1677,8 +1677,8 @@ TEST_CASE("Text wrap honors explicit newlines and max lines", "[widget][text][wr
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 10.0F,
-            .wrap = text::TextWrap::wrap,
-            .overflow = text::TextOverflow::clip,
+            .wrap = theme::TextWrap::wrap,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 2,
         }
     );
@@ -2416,7 +2416,7 @@ TEST_CASE(
     "[widget][editable-text][composition][caret]"
 ) {
     widget::primitives::EditableText edit("a中c");
-    edit.set_style({.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip});
+    edit.set_style({.wrap = theme::TextWrap::wrap, .overflow = theme::TextOverflow::clip});
     edit.set_text_input_purpose(
         GENERATE(scene::TextInputPurpose::text, scene::TextInputPurpose::password)
     );
@@ -2467,7 +2467,7 @@ TEST_CASE(
     "[widget][editable-text][caret][wrap]"
 ) {
     widget::primitives::EditableText edit("ab\ncd");
-    edit.set_style({.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip});
+    edit.set_style({.wrap = theme::TextWrap::wrap, .overflow = theme::TextOverflow::clip});
     (void)edit.measure_layout(foundation::NanLayoutConstraints::loose());
     edit.set_caret(3);
     const auto caret = edit.caret_geometry();
@@ -2501,7 +2501,7 @@ TEST_CASE("EditableText draws text and focused caret", "[widget][editable-text]"
         text::TextStyle {
             .color = opaque_color(0.8F),
             .font_size = 16.0F,
-            .overflow = text::TextOverflow::ellipsis,
+            .overflow = theme::TextOverflow::ellipsis,
             .max_lines = 1,
         }
     );
@@ -3457,7 +3457,7 @@ TEST_CASE("Text draws each line at its aligned origin", "[widget][text][align][r
     text.set_style(
         text::TextStyle {
             .font_size = 12.0F,
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         }
     );
@@ -3707,8 +3707,8 @@ TEST_CASE(
     text_node.set_style(
         text::TextStyle {
             .font_size = 16.0F,
-            .wrap = text::TextWrap::wrap,
-            .overflow = text::TextOverflow::clip,
+            .wrap = theme::TextWrap::wrap,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 8,
         }
     );
@@ -3786,9 +3786,9 @@ TEST_CASE("Text aligns and clips its screen-space box exactly once", "[widget][t
         {.logical_to_screen = scale, .screen_to_physical = dpi}
     );
     widget::primitives::Text value("fixed", backend);
-    value.set_overflow(text::TextOverflow::clip);
+    value.set_overflow(theme::TextOverflow::clip);
     value.set_align(theme::TextAlign::center);
-    value.set_vertical_align(text::TextVerticalAlign::center);
+    value.set_vertical_align(theme::TextVerticalAlign::center);
     value.draw_in(ctx, foundation::NanRect::from_xywh(50, 70, 100 * scale, 60 * scale));
     REQUIRE(device.texts.size() == 1);
     CHECK(device.texts[0].position.get_x() == Catch::Approx(50 + 29 * scale));
@@ -3801,7 +3801,7 @@ TEST_CASE("Text aligns and clips its screen-space box exactly once", "[widget][t
     CHECK(device.clip_clears == 1);
     // An unboxed primitive keeps its specified origin at any viewport/DPI scale.
     value.set_align(theme::TextAlign::end);
-    value.set_vertical_align(text::TextVerticalAlign::bottom);
+    value.set_vertical_align(theme::TextVerticalAlign::bottom);
     value.draw_at(ctx, foundation::NanPoint(5, 7));
     REQUIRE(device.texts.size() == 2);
     CHECK(device.texts.back().position.get_x() == Catch::Approx(5));
@@ -3817,8 +3817,8 @@ TEST_CASE(
     widget::primitives::Text value("ab\ncd");
     value.set_style(
         {.font_size = 10,
-         .wrap = text::TextWrap::wrap,
-         .overflow = text::TextOverflow::clip,
+         .wrap = theme::TextWrap::wrap,
+         .overflow = theme::TextOverflow::clip,
          .max_lines = 3}
     );
     (void)value.measure_layout(foundation::NanLayoutConstraints {.max_width = 100});
@@ -3827,9 +3827,9 @@ TEST_CASE(
     const auto baseline = value.layout_result().lines.front().baseline;
     const auto caret = value.layout_result().lines.back().caret_for_source(5);
     for (const auto& [align, y]:
-         {std::pair {text::TextVerticalAlign::top, 0.0F},
-          std::pair {text::TextVerticalAlign::center, 18.0F},
-          std::pair {text::TextVerticalAlign::bottom, 36.0F}})
+         {std::pair {theme::TextVerticalAlign::top, 0.0F},
+          std::pair {theme::TextVerticalAlign::center, 18.0F},
+          std::pair {theme::TextVerticalAlign::bottom, 36.0F}})
     {
         value.set_vertical_align(align);
         device.texts.clear();
@@ -3860,7 +3860,7 @@ TEST_CASE(
     const auto calls = backend.calls;
     const auto natural = label->layout_result().size;
     label->clear_dirty(scene::DirtyFlags::paint | scene::DirtyFlags::semantics);
-    label->set_vertical_align(text::TextVerticalAlign::center);
+    label->set_vertical_align(theme::TextVerticalAlign::center);
     label->set_align(theme::TextAlign::end);
     CHECK(label->is_dirty(scene::DirtyFlags::paint));
     CHECK_FALSE(label->layout_dirty());
@@ -3874,7 +3874,7 @@ TEST_CASE(
     CHECK(label->layout_result().size == natural);
     CHECK(backend.calls == calls);
     label->clear_dirty(scene::DirtyFlags::paint);
-    label->set_vertical_align(text::TextVerticalAlign::center);
+    label->set_vertical_align(theme::TextVerticalAlign::center);
     label->set_align(theme::TextAlign::end);
     CHECK_FALSE(label->is_dirty(scene::DirtyFlags::paint));
 }
@@ -3892,7 +3892,7 @@ TEST_CASE(
     const auto calls = backend.calls;
     auto style = value->style();
     style.align = theme::TextAlign::end;
-    style.vertical_align = text::TextVerticalAlign::bottom;
+    style.vertical_align = theme::TextVerticalAlign::bottom;
     style.color =
         foundation::NanColor::from(foundation::NanHexRgb {.red = 10, .green = 20, .blue = 30});
     value->set_style(style);
@@ -3902,7 +3902,7 @@ TEST_CASE(
     (void)value->measure_layout(foundation::NanLayoutConstraints::tight(size));
     CHECK(backend.calls == calls);
     value->set_align(theme::TextAlign::center);
-    value->set_vertical_align(text::TextVerticalAlign::center);
+    value->set_vertical_align(theme::TextVerticalAlign::center);
     (void)value->measure_layout(foundation::NanLayoutConstraints::tight(size));
     CHECK(backend.calls == calls);
     auto changed = value->style();
@@ -3915,7 +3915,7 @@ TEST_CASE(
 TEST_CASE("TextStyle comparison detects vertical alignment", "[widget][text-box][style]") {
     text::TextStyle top;
     auto centered = top;
-    centered.vertical_align = text::TextVerticalAlign::center;
+    centered.vertical_align = theme::TextVerticalAlign::center;
     CHECK_FALSE(top.approx_equals(centered));
     CHECK(centered.approx_equals(centered));
 }
@@ -3951,7 +3951,7 @@ TEST_CASE(
     widget::primitives::Text value("text", backend);
     value.set_layout_renderer(&renderer);
     value.set_align(theme::TextAlign::end);
-    value.set_vertical_align(text::TextVerticalAlign::bottom);
+    value.set_vertical_align(theme::TextVerticalAlign::bottom);
     value.draw_in(ctx, foundation::NanRect::from_xywh(30, 40, 200, 120));
     CHECK(renderer.position.get_x() == Catch::Approx(30));
     CHECK(renderer.position.get_y() == Catch::Approx(124));
@@ -3971,8 +3971,8 @@ TEST_CASE(
         "constraints as the surrounding card, without a fixed label height."
     );
     label->set_font_size(10);
-    label->set_wrap(text::TextWrap::wrap);
-    label->set_overflow(text::TextOverflow::clip);
+    label->set_wrap(theme::TextWrap::wrap);
+    label->set_overflow(theme::TextOverflow::clip);
     label->set_max_lines(100);
     auto column = widget::Column::create();
     column->set_cross_alignment(widget::LayoutAlignment::stretch).add(label);
@@ -4008,7 +4008,7 @@ TEST_CASE(
             CHECK(lines == wide_lines);
             CHECK(label->height() == Catch::Approx(wide_height));
         }
-        label->set_vertical_align(text::TextVerticalAlign::bottom);
+        label->set_vertical_align(theme::TextVerticalAlign::bottom);
         CHECK(tree.layout_root(viewport) == 0);
     }
 }
@@ -4027,12 +4027,12 @@ TEST_CASE(
     widget::primitives::Text value("abcd\nx");
     value.set_style(
         {.font_size = 10,
-         .wrap = text::TextWrap::wrap,
-         .overflow = text::TextOverflow::clip,
+         .wrap = theme::TextWrap::wrap,
+         .overflow = theme::TextOverflow::clip,
          .max_lines = 3}
     );
     value.set_align(theme::TextAlign::end);
-    value.set_vertical_align(text::TextVerticalAlign::bottom);
+    value.set_vertical_align(theme::TextVerticalAlign::bottom);
     value.draw_at(ctx, foundation::NanPoint(10, 20));
     REQUIRE(device.texts.size() == 2);
     CHECK(device.texts[0].position.get_x() == Catch::Approx(10));
@@ -4045,7 +4045,7 @@ TEST_CASE("a tightly assigned Label centers its natural line height", "[widget][
     reactive::Graph graph;
     auto label = widget::Label::create(graph, "Natural line");
     label->set_font_size(10);
-    label->set_vertical_align(text::TextVerticalAlign::center);
+    label->set_vertical_align(theme::TextVerticalAlign::center);
     scene::NanSceneTree tree;
     tree.set_root(label);
     REQUIRE(tree.layout_root(foundation::NanSize(200, 80)) == 1);
@@ -4096,8 +4096,8 @@ TEST_CASE(
 ) {
     reactive::Graph graph;
     auto label = widget::Label::create(graph, "one two three four five 中文 日本語");
-    label->set_wrap(text::TextWrap::wrap);
-    label->set_overflow(text::TextOverflow::clip);
+    label->set_wrap(theme::TextWrap::wrap);
+    label->set_overflow(theme::TextOverflow::clip);
     label->set_font_size(10);
     label->set_max_lines(20);
     (void)label->measure_layout(foundation::NanLayoutConstraints {.max_width = 70});
@@ -4363,11 +4363,11 @@ TEST_CASE(
                 .weight = 500,
                 .slant = theme::FontSlant::normal,
             },
-        .wrap = text::TextWrap::wrap,
-        .overflow = text::TextOverflow::clip,
+        .wrap = theme::TextWrap::wrap,
+        .overflow = theme::TextOverflow::clip,
         .max_lines = 4,
         .align = theme::TextAlign::center,
-        .vertical_align = text::TextVerticalAlign::center,
+        .vertical_align = theme::TextVerticalAlign::center,
     };
     value->apply_derived_style(derived);
     REQUIRE(value->has_derived_style());
@@ -4379,8 +4379,8 @@ TEST_CASE(
     CHECK(value->line_height() == Catch::Approx(1.4F));
     CHECK(value->font().family == resource::ResourceKey("fonts/derived"));
     CHECK(value->font().weight == 500);
-    CHECK(value->wrap() == text::TextWrap::wrap);
-    CHECK(value->overflow() == text::TextOverflow::clip);
+    CHECK(value->wrap() == theme::TextWrap::wrap);
+    CHECK(value->overflow() == theme::TextOverflow::clip);
     CHECK(value->max_lines() == 4);
     CHECK(value->align() == theme::TextAlign::center);
 
@@ -4481,8 +4481,8 @@ TEST_CASE(
     CHECK_FALSE(value->has_font_override());
     CHECK(value->font_size() == Catch::Approx(15.0F));
     CHECK(value->line_height() == Catch::Approx(1.25F));
-    CHECK(value->wrap() == text::TextWrap::wrap);
-    CHECK(value->overflow() == text::TextOverflow::clip);
+    CHECK(value->wrap() == theme::TextWrap::wrap);
+    CHECK(value->overflow() == theme::TextOverflow::clip);
     CHECK(value->max_lines() == 4);
 
     // Clear box overrides set by set_style(snapshot) so clear_derived_style() unwinds to
@@ -4497,11 +4497,11 @@ TEST_CASE(
     CHECK(value->font_size() == Catch::Approx(16.0F));
     CHECK(value->line_height() == Catch::Approx(0.0F));
     CHECK_FALSE(value->font().family.has_value());
-    CHECK(value->wrap() == text::TextWrap::no_wrap);
-    CHECK(value->overflow() == text::TextOverflow::ellipsis);
+    CHECK(value->wrap() == theme::TextWrap::no_wrap);
+    CHECK(value->overflow() == theme::TextOverflow::ellipsis);
     CHECK(value->max_lines() == 0);
     CHECK(value->align() == theme::TextAlign::start);
-    CHECK(value->vertical_align() == text::TextVerticalAlign::top);
+    CHECK(value->vertical_align() == theme::TextVerticalAlign::top);
 
     // Invalid inputs throw without poisoning explicit flags.
     auto bad_style = value->style();
@@ -4693,8 +4693,8 @@ TEST_CASE(
 ) {
     const auto& backend = text::deterministic_text_layout_backend();
     const text::TextStyle default_style {};
-    CHECK(default_style.wrap == text::TextWrap::no_wrap);
-    CHECK(default_style.overflow == text::TextOverflow::ellipsis);
+    CHECK(default_style.wrap == theme::TextWrap::no_wrap);
+    CHECK(default_style.overflow == theme::TextOverflow::ellipsis);
     CHECK(default_style.max_lines == 0);
 
     // 1. no_wrap ignores max_lines and remains single-line; ellipsis vs clip.
@@ -4705,8 +4705,8 @@ TEST_CASE(
                 .style =
                     text::TextStyle {
                         .font_size = 12.0F,
-                        .wrap = text::TextWrap::no_wrap,
-                        .overflow = text::TextOverflow::ellipsis,
+                        .wrap = theme::TextWrap::no_wrap,
+                        .overflow = theme::TextOverflow::ellipsis,
                         .max_lines = 5,
                     },
                 .constraints =
@@ -4724,8 +4724,8 @@ TEST_CASE(
                 .style =
                     text::TextStyle {
                         .font_size = 12.0F,
-                        .wrap = text::TextWrap::no_wrap,
-                        .overflow = text::TextOverflow::clip,
+                        .wrap = theme::TextWrap::no_wrap,
+                        .overflow = theme::TextOverflow::clip,
                         .max_lines = 5,
                     },
                 .constraints =
@@ -4745,8 +4745,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 80.0F},
@@ -4763,8 +4763,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -4785,8 +4785,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 2,
                 },
             .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 80.0F},
@@ -4804,8 +4804,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -4826,8 +4826,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -4849,8 +4849,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 2,
                 },
             .constraints =
@@ -4868,8 +4868,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 12.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 1,
                 },
             .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 4.0F},
@@ -4883,13 +4883,13 @@ TEST_CASE(
     //    and set_wrap/clear_wrap/has_wrap_override behave orthogonally.
     widget::primitives::Text text_node(paragraph, backend);
     CHECK_FALSE(text_node.has_wrap_override());
-    CHECK(text_node.wrap() == text::TextWrap::no_wrap);
+    CHECK(text_node.wrap() == theme::TextWrap::no_wrap);
     text_node.set_font_size(12.0F);
-    text_node.set_wrap(text::TextWrap::wrap);
-    text_node.set_overflow(text::TextOverflow::ellipsis);
+    text_node.set_wrap(theme::TextWrap::wrap);
+    text_node.set_overflow(theme::TextOverflow::ellipsis);
     text_node.set_max_lines(0);
     CHECK(text_node.has_wrap_override());
-    CHECK(text_node.wrap() == text::TextWrap::wrap);
+    CHECK(text_node.wrap() == theme::TextWrap::wrap);
 
     const auto tall_measure = text_node.measure_layout(
         foundation::NanLayoutConstraints {
@@ -4912,7 +4912,7 @@ TEST_CASE(
 
     text_node.clear_wrap();
     CHECK_FALSE(text_node.has_wrap_override());
-    CHECK(text_node.wrap() == text::TextWrap::no_wrap);
+    CHECK(text_node.wrap() == theme::TextWrap::no_wrap);
 }
 
 TEST_CASE(
@@ -4920,7 +4920,7 @@ TEST_CASE(
     "[widget][text][cache][regression]"
 ) {
     widget::primitives::Text node("a\nb\nc\nd\ne\nf");
-    node.set_wrap(text::TextWrap::wrap);
+    node.set_wrap(theme::TextWrap::wrap);
     REQUIRE(node.line_count() == 6);
     const float height = node.layout_result().size.get_height();
     CHECK(node.measured_text_height() == height);
@@ -4939,7 +4939,7 @@ TEST_CASE(
     "[widget][text][wrap][clip][regression]"
 ) {
     widget::primitives::Text node("ab");
-    node.set_wrap(text::TextWrap::wrap);
+    node.set_wrap(theme::TextWrap::wrap);
     (void)node.measure_layout({.max_width = 1});
     RecordingDevice device;
     render::DrawContext context(device);

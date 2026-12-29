@@ -288,7 +288,7 @@ namespace nandina::widget
                 text_width = std::max(text_width, title_text_.width());
             }
             if (has_description) {
-                if (style.description_overflow == theme::AlertDescriptionOverflow::ellipsis) {
+                if (style.description_overflow == theme::TextOverflow::ellipsis) {
                     const float used = 2 * padding_y + title_height + (has_title ? gap : 0.0F);
                     text_constraints.max_height = std::max(0.0F, available_height - used);
                 }
@@ -430,8 +430,8 @@ namespace nandina::widget
         const auto& context = resolved_style_context();
         const auto apply = [&](primitives::Text& text,
                                const theme::ResolvedTypeStyle& type,
-                               const text::TextWrap wrap,
-                               const text::TextOverflow overflow,
+                               const theme::TextWrap wrap,
+                               const theme::TextOverflow overflow,
                                const int max_lines) {
             text::TextStyle text_style {
                 .color = context.text_color_from_context ? context.text_color : type.color,
@@ -446,14 +446,12 @@ namespace nandina::widget
                 text.set_style(text_style);
             }
         };
-        apply(title_text_, style.title, text::TextWrap::no_wrap, text::TextOverflow::clip, 1);
+        apply(title_text_, style.title, theme::TextWrap::no_wrap, theme::TextOverflow::clip, 1);
         apply(
             description_text_,
             style.description,
-            text::TextWrap::wrap,
-            style.description_overflow == theme::AlertDescriptionOverflow::ellipsis
-                ? text::TextOverflow::ellipsis
-                : text::TextOverflow::clip,
+            theme::TextWrap::wrap,
+            style.description_overflow,
             style.description_max_lines
         );
     }

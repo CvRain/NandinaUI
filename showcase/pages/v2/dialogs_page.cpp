@@ -104,7 +104,7 @@ namespace nandina::showcase
                         )
                             .typography_role(theme::TypographyRole::body)
                             .color_token(theme::ColorToken::muted_foreground)
-                            .text_wrap(text::TextWrap::wrap)
+                            .text_wrap(theme::TextWrap::wrap)
                             .width(widget::authoring::fill),
                         ui.column()
                             .gap(chrome.xs)
@@ -266,7 +266,7 @@ namespace nandina::showcase
                         )
                             .typography_role(theme::TypographyRole::body)
                             .color_token(theme::ColorToken::muted_foreground)
-                            .text_wrap(text::TextWrap::wrap)
+                            .text_wrap(theme::TextWrap::wrap)
                             .width(widget::authoring::fill),
                         ui.make<widget::TextField>("inspector-panel", "抽屉内输入焦点测试…")
                             .width(widget::authoring::fill),

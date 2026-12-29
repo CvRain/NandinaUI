@@ -79,8 +79,8 @@ namespace nandina::showcase
             ui.make<widget::Label>(std::string(summary))
                 .typography_role(theme::TypographyRole::label)
                 .color_token(theme::ColorToken::muted_foreground)
-                .text_wrap(text::TextWrap::no_wrap)
-                .text_overflow(text::TextOverflow::ellipsis)
+                .text_wrap(theme::TextWrap::no_wrap)
+                .text_overflow(theme::TextOverflow::ellipsis)
                 .width(widget::authoring::fill),
             ui.make<widget::Divider>().width(widget::authoring::fill)
         );
@@ -96,8 +96,8 @@ namespace nandina::showcase
         return ui.make<widget::Label>(std::string(text))
             .typography_role(theme::TypographyRole::caption)
             .color_token(theme::ColorToken::muted_foreground)
-            .text_wrap(text::TextWrap::no_wrap)
-            .text_overflow(text::TextOverflow::ellipsis);
+            .text_wrap(theme::TextWrap::no_wrap)
+            .text_overflow(theme::TextOverflow::ellipsis);
     }
 
     /// 居中舒展的组件演示舞台：浅色柔和底面 + 大留白内边距，让视线第一时间聚焦在组件本体。
@@ -149,8 +149,8 @@ namespace nandina::showcase
             head.children(ui.make<widget::Label>(std::string(description))
                               .typography_role(theme::TypographyRole::label)
                               .color_token(theme::ColorToken::muted_foreground)
-                              .text_wrap(text::TextWrap::wrap)
-                              .text_overflow(text::TextOverflow::clip)
+                              .text_wrap(theme::TextWrap::wrap)
+                              .text_overflow(theme::TextOverflow::clip)
                               .width(widget::authoring::fill));
         }
         section.children(std::move(head), std::forward<Content>(content));
@@ -177,8 +177,8 @@ namespace nandina::showcase
                 head.children(ui.make<widget::Label>(std::string(subtitle))
                                   .typography_role(theme::TypographyRole::caption)
                                   .color_token(theme::ColorToken::muted_foreground)
-                                  .text_wrap(text::TextWrap::wrap)
-                                  .text_overflow(text::TextOverflow::clip)
+                                  .text_wrap(theme::TextWrap::wrap)
+                                  .text_overflow(theme::TextOverflow::clip)
                                   .width(widget::authoring::fill));
             }
             body.children(std::move(head));
@@ -215,8 +215,8 @@ namespace nandina::showcase
         auto label = ui.make<widget::Label>(std::string(initial_text))
                          .typography_role(theme::TypographyRole::caption)
                          .color_token(theme::ColorToken::muted_foreground)
-                         .text_wrap(text::TextWrap::no_wrap)
-                         .text_overflow(text::TextOverflow::ellipsis)
+                         .text_wrap(theme::TextWrap::no_wrap)
+                         .text_overflow(theme::TextOverflow::ellipsis)
                          .width(widget::authoring::fill)
                          .build();
         if (!label_name.empty()) {

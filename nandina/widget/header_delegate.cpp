@@ -20,7 +20,7 @@ namespace nandina::widget
                 label_ = Label::create(graph, {}, theme);
                 label_->set_typography_role(theme::TypographyRole::label);
                 label_->set_max_lines(1);
-                label_->set_overflow(text::TextOverflow::ellipsis);
+                label_->set_overflow(theme::TextOverflow::ellipsis);
                 add_child(label_);
                 apply(theme, {}, false);
             }

@@ -22,12 +22,12 @@ namespace nandina::widget
         return std::make_shared<Divider>(theme);
     }
 
-    void Divider::set_orientation(const Orientation orientation) {
+    void Divider::set_orientation(const LayoutAxis orientation) {
         orientation_ = orientation;
         mark_layout_dirty();
     }
 
-    auto Divider::orientation() const -> Orientation {
+    auto Divider::orientation() const -> LayoutAxis {
         return orientation_;
     }
 
@@ -103,7 +103,7 @@ namespace nandina::widget
         }
         const auto color = style.color.with_alpha(style.color.alpha() * context.opacity());
 
-        const bool horizontal = orientation_ == Orientation::horizontal;
+        const bool horizontal = orientation_ == LayoutAxis::horizontal;
         const bool solid = pattern_ == Pattern::solid || pattern_ == Pattern::double_line;
         const int line_count =
             (pattern_ == Pattern::double_line || pattern_ == Pattern::double_dashed) ? 2 : 1;
@@ -179,7 +179,7 @@ namespace nandina::widget
         const bool double_line =
             pattern_ == Pattern::double_line || pattern_ == Pattern::double_dashed;
         const float cross_extent = std::max(0.0F, style.thickness) * (double_line ? 3.0F : 1.0F);
-        if (orientation_ == Orientation::horizontal) {
+        if (orientation_ == LayoutAxis::horizontal) {
             const float width = std::isfinite(constraints.max_width) ? constraints.max_width
                                                                      : style.preferred_length;
             return constraints.constrain(foundation::NanSize(width, cross_extent));

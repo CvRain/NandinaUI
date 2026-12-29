@@ -142,7 +142,7 @@ namespace nandina::showcase
                                   )
                                       .typography_role(theme::TypographyRole::caption)
                                       .color_token(theme::ColorToken::muted_foreground)
-                                      .text_wrap(text::TextWrap::wrap)
+                                      .text_wrap(theme::TextWrap::wrap)
                                       .width(widget::authoring::fill)
                               ),
                               ui.column().gap(chrome.sm).children(
@@ -227,7 +227,7 @@ namespace nandina::showcase
                               )
                                   .typography_role(theme::TypographyRole::caption)
                                   .color_token(theme::ColorToken::muted_foreground)
-                                  .text_wrap(text::TextWrap::wrap)
+                                  .text_wrap(theme::TextWrap::wrap)
                                   .width(widget::authoring::fill),
                               ui.make<widget::Divider>(),
                               ui.row()

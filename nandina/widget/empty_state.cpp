@@ -285,8 +285,8 @@ namespace nandina::widget
         const auto& context = resolved_style_context();
         const auto apply = [&](primitives::Text& text,
                                const theme::ResolvedTypeStyle& type,
-                               const text::TextWrap wrap,
-                               const text::TextOverflow overflow,
+                               const theme::TextWrap wrap,
+                               const theme::TextOverflow overflow,
                                const int max_lines) {
             text::TextStyle text_style {
                 .color = context.text_color_from_context ? context.text_color : type.color,
@@ -301,12 +301,12 @@ namespace nandina::widget
                 text.set_style(text_style);
             }
         };
-        apply(title_text_, style.title, text::TextWrap::no_wrap, text::TextOverflow::clip, 1);
+        apply(title_text_, style.title, theme::TextWrap::no_wrap, theme::TextOverflow::clip, 1);
         apply(
             description_text_,
             style.description,
-            text::TextWrap::wrap,
-            text::TextOverflow::clip,
+            theme::TextWrap::wrap,
+            theme::TextOverflow::clip,
             kDescriptionMaxLines
         );
     }

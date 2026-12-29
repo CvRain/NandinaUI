@@ -403,8 +403,8 @@ namespace nandina::widget
             .color = context.text_color_from_context ? context.text_color : style.label.color,
             .font_size = context.font_size_from_context ? context.font_size : style.label.font_size,
             .font = context.font_from_context ? context.font : text_.font(),
-            .wrap = label_max_lines_ == 1 ? text::TextWrap::no_wrap : text::TextWrap::wrap,
-            .overflow = text::TextOverflow::clip,
+            .wrap = label_max_lines_ == 1 ? theme::TextWrap::no_wrap : theme::TextWrap::wrap,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = label_max_lines_,
         };
         internal::apply_type_metrics(text_style, style.label, context.font_from_context);

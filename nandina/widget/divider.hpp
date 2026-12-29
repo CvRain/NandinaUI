@@ -7,6 +7,7 @@
 
 #include "../scene/control.hpp"
 #include "../theme/design_system.hpp"
+#include "layout.hpp"
 
 #include <memory>
 #include <optional>
@@ -15,11 +16,6 @@ namespace nandina::widget
 {
     class Divider: public scene::NanControl {
     public:
-        enum class Orientation {
-            horizontal,
-            vertical,
-        };
-
         enum class Pattern {
             solid,
             dashed,
@@ -32,8 +28,9 @@ namespace nandina::widget
         [[nodiscard]] static auto create(theme::NanTheme theme = theme::default_theme())
             -> std::shared_ptr<Divider>;
 
-        void set_orientation(Orientation orientation);
-        [[nodiscard]] auto orientation() const -> Orientation;
+        /// 分割线方向；复用布局系统的 `LayoutAxis`（horizontal / vertical）。
+        void set_orientation(LayoutAxis orientation);
+        [[nodiscard]] auto orientation() const -> LayoutAxis;
         void set_pattern(Pattern pattern);
         [[nodiscard]] auto pattern() const -> Pattern;
         /// 虚线每段的长度（逻辑单位）；≤0 时按厚度 ×4 推导。双线的间距 = 厚度。
@@ -54,7 +51,7 @@ namespace nandina::widget
         [[nodiscard]] auto semantics_properties() const -> semantics::Properties override;
 
     private:
-        Orientation orientation_ = Orientation::horizontal;
+        LayoutAxis orientation_ = LayoutAxis::horizontal;
         Pattern pattern_ = Pattern::solid;
         float dash_length_ = 0.0F;
         std::shared_ptr<const theme::DesignSystem> system_;

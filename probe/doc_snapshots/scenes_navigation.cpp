@@ -102,7 +102,7 @@ namespace nandina::doc_snapshots
                       "set_tab_disabled() 单项禁用；选中下划线会平滑过渡到当前激活标签。"
                 )
                     .color_token(ColorToken::muted_foreground)
-                    .text_wrap(text::TextWrap::wrap)
+                    .text_wrap(theme::TextWrap::wrap)
                     .width(fill)
                     .build();
 
@@ -317,7 +317,7 @@ namespace nandina::doc_snapshots
                             "触发器复用 Button 的键盘焦点与按压状态，并通过语义树暴露 expanded 状态。"
                       )
                           .color_token(ColorToken::muted_foreground)
-                          .text_wrap(text::TextWrap::wrap)
+                          .text_wrap(theme::TextWrap::wrap)
                           .width(fill)
                 )
                     .box_style(make_bordered_box_style(ColorToken::surface, ScalarToken::radius_sm))
@@ -371,7 +371,7 @@ namespace nandina::doc_snapshots
                         NanInsets(12.0F, 12.0F, 4.0F, 10.0F),
                         ui.make<widget::Label>(std::move(text))
                             .color_token(ColorToken::muted_foreground)
-                            .text_wrap(text::TextWrap::wrap)
+                            .text_wrap(theme::TextWrap::wrap)
                             .width(fill)
                     )
                     .width(fill)
@@ -461,7 +461,7 @@ namespace nandina::doc_snapshots
                                   "以捕获阶段监听指针进入、离开、移动与按下/抬起，不破坏子控件常规交互。"
                             )
                                 .color_token(ColorToken::muted_foreground)
-                                .text_wrap(text::TextWrap::wrap)
+                                .text_wrap(theme::TextWrap::wrap)
                                 .width(fill),
                             ui.surface(pointer_readout)
                                 .box_style(make_bordered_box_style(
@@ -565,7 +565,7 @@ namespace nandina::doc_snapshots
                                   "基于 PointerArea 扩展单击、双击、长按与拖拽手势，可按需配置阈值与时窗。"
                             )
                                 .color_token(ColorToken::muted_foreground)
-                                .text_wrap(text::TextWrap::wrap)
+                                .text_wrap(theme::TextWrap::wrap)
                                 .width(fill),
                             ui.surface(gesture_readout)
                                 .box_style(make_bordered_box_style(

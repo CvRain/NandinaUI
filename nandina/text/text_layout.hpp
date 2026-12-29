@@ -20,50 +20,31 @@
 namespace nandina::text
 {
 
-    /// `TextAlign` 保留现有 theme 定义；共享文本布局值重导出同一个类型，
-    /// 不为迁移协议另造一个对齐枚举。
-    using theme::TextAlign;
-
     /// 一行在盒子内的水平偏移量。
     ///
-    /// @param align      对齐方式。
+    /// @param align      对齐方式（统一定义在 `nandina::theme` 层）。
     /// @param box_width  可用宽度（被指派的盒子宽度）。
     /// @param line_width 该行自身的测量宽度。
     /// @return 相对盒子左边缘的偏移；盒子比行还窄时返回 0（宁可贴左，也不要把文字推出盒子）。
-    [[nodiscard]] inline auto
-    text_align_offset(const TextAlign align, const float box_width, const float line_width) noexcept
-        -> float {
+    [[nodiscard]] inline auto text_align_offset(
+        const theme::TextAlign align,
+        const float box_width,
+        const float line_width
+    ) noexcept -> float {
         const float slack = box_width - line_width;
         if (slack <= 0.0F) {
             return 0.0F;
         }
         switch (align) {
-            case TextAlign::center:
+            case theme::TextAlign::center:
                 return slack * 0.5F;
-            case TextAlign::end:
+            case theme::TextAlign::end:
                 return slack;
-            case TextAlign::start:
+            case theme::TextAlign::start:
                 break;
         }
         return 0.0F;
     }
-
-    /// Placement of the whole text block inside its assigned box; does not change shaping.
-    enum class TextVerticalAlign {
-        top,
-        center,
-        bottom,
-    };
-
-    enum class TextWrap : std::uint8_t {
-        no_wrap,
-        wrap,
-    };
-
-    enum class TextOverflow : std::uint8_t {
-        clip,
-        ellipsis,
-    };
 
     /// 允许字形墨迹在 measured advance 之外悬垂的余量（逻辑 px）。
     ///
@@ -87,15 +68,15 @@ namespace nandina::text
         theme::FontRequest font;
         /// Whether text wraps across lines at finite `max_width`. `no_wrap` stays single-line
         /// and ignores `max_lines`.
-        TextWrap wrap = TextWrap::no_wrap;
-        TextOverflow overflow = TextOverflow::ellipsis;
-        /// Maximum line count when `wrap == TextWrap::wrap`. `0` means unlimited; ignored when
-        /// `wrap == TextWrap::no_wrap`.
+        theme::TextWrap wrap = theme::TextWrap::no_wrap;
+        theme::TextOverflow overflow = theme::TextOverflow::ellipsis;
+        /// Maximum line count when `wrap == theme::TextWrap::wrap`. `0` means unlimited; ignored
+        /// when `wrap == theme::TextWrap::no_wrap`.
         int max_lines = 0;
         /// 在给定宽度内的水平对齐；见 text_align_offset()。默认 `start`，与加入之前的行为一致。
-        TextAlign align = TextAlign::start;
+        theme::TextAlign align = theme::TextAlign::start;
         /// Vertical placement of the natural text block; insufficient space keeps the top visible.
-        TextVerticalAlign vertical_align = TextVerticalAlign::top;
+        theme::TextVerticalAlign vertical_align = theme::TextVerticalAlign::top;
 
         /// 逐字段比较（浮点按 `nan_epsilon` 容差，颜色按 `NanColor::approx_equals`）。
         ///

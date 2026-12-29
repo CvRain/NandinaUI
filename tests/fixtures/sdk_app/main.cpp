@@ -259,15 +259,15 @@ namespace
         nandina::reactive::ReactiveScope scope {application.graph()};
         nandina::widget::BuildContext ui {application.graph(), scope, application.theme_manager()};
         auto label = ui.make<nandina::widget::Label>("SDK wrapped text")
-                         .text_wrap(nandina::text::TextWrap::wrap)
-                         .text_overflow(nandina::text::TextOverflow::ellipsis)
+                         .text_wrap(nandina::theme::TextWrap::wrap)
+                         .text_overflow(nandina::theme::TextOverflow::ellipsis)
                          .max_lines(2)
                          .build();
         auto empty_button = ui.make<nandina::widget::Button>().build();
         empty_button->set_text("SDK button");
-        return label->wrap() == nandina::text::TextWrap::wrap
-            && label->overflow() == nandina::text::TextOverflow::ellipsis && label->max_lines() == 2
-            && empty_button->text() == "SDK button"
+        return label->wrap() == nandina::theme::TextWrap::wrap
+            && label->overflow() == nandina::theme::TextOverflow::ellipsis
+            && label->max_lines() == 2 && empty_button->text() == "SDK button"
             && nandina::semantics::role_name(nandina::semantics::Role::menu) == "menu"
             && nandina::semantics::role_name(nandina::semantics::Role::alert) == "alert";
     }

@@ -86,8 +86,8 @@ namespace nandina::showcase
                                ui.make<widget::Label>(std::string(spec.usage))
                                    .typography_role(theme::TypographyRole::caption)
                                    .color_token(theme::ColorToken::muted_foreground)
-                                   .text_wrap(text::TextWrap::no_wrap)
-                                   .text_overflow(text::TextOverflow::ellipsis)
+                                   .text_wrap(theme::TextWrap::no_wrap)
+                                   .text_overflow(theme::TextOverflow::ellipsis)
                                    .width(widget::authoring::fill)
                            )
                            .build())
@@ -266,8 +266,8 @@ namespace nandina::showcase
                             ui.expanded(ui.make<widget::Label>(std::string(r.sample))
                                             .typography_role(r.role)
                                             .color_token(theme::ColorToken::foreground)
-                                            .text_wrap(text::TextWrap::wrap)
-                                            .text_overflow(text::TextOverflow::clip)
+                                            .text_wrap(theme::TextWrap::wrap)
+                                            .text_overflow(theme::TextOverflow::clip)
                                             .width(widget::authoring::fill))
                         )
                 );
@@ -280,8 +280,8 @@ namespace nandina::showcase
                 "多行折行配合 max_lines=2 与 ellipsis 时会在末行精准省略，而单行保持单行省略。";
 
             auto make_overflow_box = [&](const std::string_view title,
-                                         const text::TextWrap wrap,
-                                         const text::TextOverflow overflow,
+                                         const theme::TextWrap wrap,
+                                         const theme::TextOverflow overflow,
                                          const int max_lines) {
                 auto label =
                     ui.make<widget::Label>(std::string(kSampleParagraph))
@@ -358,20 +358,20 @@ namespace nandina::showcase
                             .children(
                                 make_overflow_box(
                                     "no_wrap + ellipsis（单行省略）",
-                                    text::TextWrap::no_wrap,
-                                    text::TextOverflow::ellipsis,
+                                    theme::TextWrap::no_wrap,
+                                    theme::TextOverflow::ellipsis,
                                     1
                                 ),
                                 make_overflow_box(
                                     "wrap + ellipsis + max_lines=2（多行末行省略）",
-                                    text::TextWrap::wrap,
-                                    text::TextOverflow::ellipsis,
+                                    theme::TextWrap::wrap,
+                                    theme::TextOverflow::ellipsis,
                                     2
                                 ),
                                 make_overflow_box(
                                     "wrap + clip + max_lines=0（自然完整折行）",
-                                    text::TextWrap::wrap,
-                                    text::TextOverflow::clip,
+                                    theme::TextWrap::wrap,
+                                    theme::TextOverflow::clip,
                                     0
                                 )
                             )

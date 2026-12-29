@@ -273,8 +273,8 @@ namespace nandina::showcase
                                            ui.make<widget::Label>(std::string(spec.subtitle))
                                                .typography_role(theme::TypographyRole::caption)
                                                .color_token(theme::ColorToken::muted_foreground)
-                                               .text_wrap(text::TextWrap::no_wrap)
-                                               .text_overflow(text::TextOverflow::ellipsis)
+                                               .text_wrap(theme::TextWrap::no_wrap)
+                                               .text_overflow(theme::TextOverflow::ellipsis)
                                                .width(widget::authoring::fill)
                                        )),
                                        std::move(apply_btn)

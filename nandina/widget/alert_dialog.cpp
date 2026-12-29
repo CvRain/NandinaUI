@@ -37,21 +37,6 @@ namespace nandina::widget
                 );
             }
         }
-
-        [[nodiscard]] constexpr auto to_dialog_overflow(const text::TextOverflow overflow) noexcept
-            -> theme::DialogDescriptionOverflow {
-            return overflow == text::TextOverflow::ellipsis
-                ? theme::DialogDescriptionOverflow::ellipsis
-                : theme::DialogDescriptionOverflow::clip;
-        }
-
-        [[nodiscard]] constexpr auto
-        to_text_overflow(const theme::DialogDescriptionOverflow overflow) noexcept
-            -> text::TextOverflow {
-            return overflow == theme::DialogDescriptionOverflow::ellipsis
-                ? text::TextOverflow::ellipsis
-                : text::TextOverflow::clip;
-        }
     } // namespace
 
     // Keep the normal Text pipeline and semantics. DialogPanel measures the title first,
@@ -72,7 +57,7 @@ namespace nandina::widget
                 return;
             }
             // The text backend retains one ellipsized line even for a partial line box.
-            if (overflow() == text::TextOverflow::ellipsis && measured_text_height() > height()) {
+            if (overflow() == theme::TextOverflow::ellipsis && measured_text_height() > height()) {
                 const auto world =
                     render::world_bounds_from_local(context.world_transform(), local_rect());
                 const float overhang =
@@ -93,8 +78,9 @@ namespace nandina::widget
     protected:
         [[nodiscard]] auto on_measure(foundation::NanLayoutConstraints constraints)
             -> foundation::NanSize override {
-            if (overflow() != text::TextOverflow::ellipsis || !std::isfinite(constraints.max_height)
-                || parent() == nullptr || parent()->child_count() == 0 || footer_ == nullptr)
+            if (overflow() != theme::TextOverflow::ellipsis
+                || !std::isfinite(constraints.max_height) || parent() == nullptr
+                || parent()->child_count() == 0 || footer_ == nullptr)
             {
                 return Text::on_measure(constraints);
             }
@@ -293,12 +279,11 @@ namespace nandina::widget
         return resolved_style().description_max_lines;
     }
 
-    void AlertDialog::set_description_overflow(const text::TextOverflow overflow) {
-        const auto mapped = to_dialog_overflow(overflow);
-        if (description_overflow_.has_value() && *description_overflow_ == mapped) {
+    void AlertDialog::set_description_overflow(const theme::TextOverflow overflow) {
+        if (description_overflow_.has_value() && *description_overflow_ == overflow) {
             return;
         }
-        description_overflow_ = mapped;
+        description_overflow_ = overflow;
         sync_dialog_override();
     }
 
@@ -310,8 +295,8 @@ namespace nandina::widget
         sync_dialog_override();
     }
 
-    auto AlertDialog::description_overflow() const -> text::TextOverflow {
-        return to_text_overflow(resolved_style().description_overflow);
+    auto AlertDialog::description_overflow() const -> theme::TextOverflow {
+        return resolved_style().description_overflow;
     }
 
     void AlertDialog::set_panel_width(const float width) {
@@ -488,8 +473,8 @@ namespace nandina::widget
             .font_size =
                 context.font_size_from_context ? context.font_size : style.description.font_size,
             .font = context.font_from_context ? context.font : description_text_->font(),
-            .wrap = text::TextWrap::wrap,
-            .overflow = to_text_overflow(style.description_overflow),
+            .wrap = theme::TextWrap::wrap,
+            .overflow = style.description_overflow,
             .max_lines = style.description_max_lines,
         };
         internal::apply_type_metrics(text_style, style.description, context.font_from_context);

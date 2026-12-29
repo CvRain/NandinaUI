@@ -129,7 +129,7 @@ namespace nandina::doc_snapshots
                               )
                                   .typography_role(TypographyRole::body)
                                   .color_token(ColorToken::muted_foreground)
-                                  .text_wrap(text::TextWrap::wrap)
+                                  .text_wrap(theme::TextWrap::wrap)
                                   .width(fill),
                               std::move(left_actions)
                         )
@@ -150,7 +150,7 @@ namespace nandina::doc_snapshots
                             )
                                 .typography_role(TypographyRole::caption)
                                 .color_token(ColorToken::muted_foreground)
-                                .text_wrap(text::TextWrap::wrap)
+                                .text_wrap(theme::TextWrap::wrap)
                                 .width(fill)
                       )
                           .gap(6.0F)
@@ -418,7 +418,7 @@ namespace nandina::doc_snapshots
                            )
                                .typography_role(TypographyRole::caption)
                                .color_token(ColorToken::muted_foreground)
-                               .text_wrap(text::TextWrap::wrap)
+                               .text_wrap(theme::TextWrap::wrap)
                                .width(fill))
                     .box_style(
                         theme::BoxStyle {
@@ -442,7 +442,7 @@ namespace nandina::doc_snapshots
                           )
                               .typography_role(TypographyRole::body)
                               .color_token(ColorToken::muted_foreground)
-                              .text_wrap(text::TextWrap::wrap)
+                              .text_wrap(theme::TextWrap::wrap)
                               .width(fill),
                           std::move(meta_strip)
                     )
@@ -496,7 +496,7 @@ namespace nandina::doc_snapshots
                 return ui.make<widget::Label>(std::move(text))
                     .typography_role(bold_name ? TypographyRole::label : TypographyRole::body)
                     .color_token(bold_name ? ColorToken::foreground : ColorToken::muted_foreground)
-                    .text_wrap(text::TextWrap::wrap)
+                    .text_wrap(theme::TextWrap::wrap)
                     .width(fill)
                     .build();
             };
@@ -824,7 +824,7 @@ namespace nandina::doc_snapshots
                             )
                                 .typography_role(TypographyRole::caption)
                                 .color_token(ColorToken::muted_foreground)
-                                .text_wrap(text::TextWrap::wrap)
+                                .text_wrap(theme::TextWrap::wrap)
                                 .width(fill)
                       )
                           .gap(8.0F)
@@ -857,7 +857,7 @@ namespace nandina::doc_snapshots
                             )
                                 .typography_role(TypographyRole::caption)
                                 .color_token(ColorToken::accent_foreground)
-                                .text_wrap(text::TextWrap::wrap)
+                                .text_wrap(theme::TextWrap::wrap)
                                 .width(fill)
                       )
                           .gap(8.0F)

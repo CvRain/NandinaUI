@@ -214,7 +214,7 @@ namespace nandina::widget
             .color = context.text_color_from_context ? context.text_color : style.label.color,
             .font_size = context.font_size_from_context ? context.font_size : style.label.font_size,
             .font = context.font_from_context ? context.font : text_.font(),
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         };
         internal::apply_type_metrics(text_style, style.label, context.font_from_context);

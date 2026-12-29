@@ -484,7 +484,7 @@ TEST_CASE("HarfBuzz backend produces glyph runs with source clusters", "[text][h
             .style =
                 text::TextStyle {
                     .font_size = 24.0F,
-                    .overflow = text::TextOverflow::clip,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 1,
                 },
             .constraints = foundation::NanLayoutConstraints::loose(),
@@ -544,7 +544,7 @@ TEST_CASE("HarfBuzz caret stops dedupe a long line", "[text][harfbuzz][caret]") 
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .overflow = text::TextOverflow::clip,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 1,
                 },
             .constraints = foundation::NanLayoutConstraints::loose(),
@@ -640,8 +640,8 @@ TEST_CASE("HarfBuzz backend honors explicit line limits", "[text][harfbuzz]") {
             .style =
                 text::TextStyle {
                     .font_size = 24.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 2,
                 },
             .constraints = foundation::NanLayoutConstraints::loose(),
@@ -755,8 +755,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 4,
                 },
             .constraints = constraints,
@@ -779,7 +779,7 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .overflow = text::TextOverflow::clip,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 1,
                 },
             .constraints = constraints,
@@ -798,7 +798,7 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 1,
                 },
             .constraints = constraints,
@@ -818,8 +818,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 32.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 12,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -1073,7 +1073,7 @@ TEST_CASE("Clipped text leaves room for the last glyph's ink overhang", "[text][
     // 输入框 value text 使用 TextOverflow::clip；若把 text 裁剪到 measured advance，
     // 最后一个字形超出 advance 的 1~2px 墨迹（全宽 CJK 与比例窄字符混排）会被裁。
     widget::primitives::Text control("1f中文");
-    control.set_overflow(text::TextOverflow::clip);
+    control.set_overflow(theme::TextOverflow::clip);
     control.set_font_size(24.0F);
     (void)control.measure_layout(foundation::NanLayoutConstraints::loose());
     const float measured_width = control.measured_text_width();
@@ -1224,7 +1224,7 @@ TEST_CASE("synthetic bold widens shaped HarfBuzz advances", "[text][synthesis][h
                 .style =
                     text::TextStyle {
                         .font_size = 32.0F,
-                        .overflow = text::TextOverflow::clip,
+                        .overflow = theme::TextOverflow::clip,
                         .max_lines = 1,
                     },
                 .constraints = foundation::NanLayoutConstraints::loose(),
@@ -1266,8 +1266,8 @@ TEST_CASE(
         "actually moves between adjacent lines.";
     const text::TextStyle wrap_style {
         .font_size = 18.0F,
-        .wrap = text::TextWrap::wrap,
-        .overflow = text::TextOverflow::clip,
+        .wrap = theme::TextWrap::wrap,
+        .overflow = theme::TextOverflow::clip,
         .max_lines = 8,
     };
 
@@ -1359,7 +1359,7 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 18.0F,
-                    .overflow = text::TextOverflow::clip,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 1,
                 },
             .constraints =
@@ -1480,8 +1480,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 0,
                 },
             .constraints =
@@ -1500,8 +1500,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 2,
                 },
             .constraints =
@@ -1521,8 +1521,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -1545,8 +1545,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -1568,8 +1568,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::clip,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::clip,
                     .max_lines = 0,
                 },
             .constraints = foundation::NanLayoutConstraints {
@@ -1590,8 +1590,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 3,
                 },
             .constraints =
@@ -1612,8 +1612,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 1,
                 },
             .constraints = foundation::NanLayoutConstraints {.min_width = 0.0F, .max_width = 4.0F},
@@ -1630,8 +1630,8 @@ TEST_CASE(
             .style =
                 text::TextStyle {
                     .font_size = 16.0F,
-                    .wrap = text::TextWrap::wrap,
-                    .overflow = text::TextOverflow::ellipsis,
+                    .wrap = theme::TextWrap::wrap,
+                    .overflow = theme::TextOverflow::ellipsis,
                     .max_lines = 2,
                 },
             .constraints =
@@ -1655,8 +1655,8 @@ TEST_CASE(
                 .style =
                     text::TextStyle {
                         .font_size = 16.0F,
-                        .wrap = text::TextWrap::wrap,
-                        .overflow = text::TextOverflow::ellipsis,
+                        .wrap = theme::TextWrap::wrap,
+                        .overflow = theme::TextOverflow::ellipsis,
                         .max_lines = 1,
                     },
                 .constraints =
@@ -1683,7 +1683,7 @@ TEST_CASE(
             .style = {
                 .font_size = 11,
                 .line_height = 1.2F,
-                .wrap = text::TextWrap::wrap,
+                .wrap = theme::TextWrap::wrap,
                 .max_lines = 5
             },
         };
@@ -1714,7 +1714,7 @@ TEST_CASE(
         const auto single = backend.layout(input);
         CHECK(single.overflowed);
         CHECK(single.lines.front().visible_text == "a");
-        input.style.wrap = text::TextWrap::wrap;
+        input.style.wrap = theme::TextWrap::wrap;
         const auto wrapped = backend.layout(input);
         CHECK(wrapped.lines.size() == 4);
         CHECK(wrapped.lines.front().visible_text == "a");
@@ -1739,13 +1739,13 @@ TEST_CASE(
     );
     text::TextLayoutInput input {
         .text = "ab  \nab ab  ",
-        .style = {.wrap = text::TextWrap::wrap},
+        .style = {.wrap = theme::TextWrap::wrap},
         .constraints = {.max_width = 36},
     };
     const auto wrapped = backend.layout(input);
     REQUIRE_FALSE(wrapped.overflowed);
     CHECK_FALSE(wrapped.has_wrap_width_range());
-    input.style.overflow = text::TextOverflow::clip;
+    input.style.overflow = theme::TextOverflow::clip;
     const auto clipped = backend.layout(input);
     REQUIRE(clipped.has_wrap_width_range());
     for (const float width:
@@ -1851,7 +1851,7 @@ TEST_CASE(
     const auto check = [](const text::ITextLayoutBackend& backend) {
         text::TextLayoutInput input {
             .text = "ab",
-            .style = {.wrap = text::TextWrap::wrap},
+            .style = {.wrap = theme::TextWrap::wrap},
             .constraints = {.max_width = 1}
         };
         const auto wrapped = backend.layout(input);

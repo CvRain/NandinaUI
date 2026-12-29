@@ -7,6 +7,7 @@
 
 #include "../scene/control.hpp"
 #include "../theme/design_system.hpp"
+#include "overlay_placement.hpp"
 #include "primitives/text.hpp"
 
 #include <memory>
@@ -32,13 +33,6 @@ namespace nandina::widget
 
     class Tooltip: public scene::NanControl {
     public:
-        enum class Placement {
-            top,
-            bottom,
-            left,
-            right,
-        };
-
         explicit Tooltip(
             std::string text,
             std::shared_ptr<scene::NanControl> trigger = nullptr,
@@ -56,8 +50,8 @@ namespace nandina::widget
         [[nodiscard]] auto text() const -> std::string_view;
         /// 替换触发控件（单子；空指针仅允许作为内部状态，公开接口拒绝）。
         auto set_trigger(std::shared_ptr<scene::NanControl> trigger) -> Tooltip&;
-        void set_placement(Placement placement);
-        [[nodiscard]] auto placement() const -> Placement;
+        void set_placement(OverlayPlacement placement);
+        [[nodiscard]] auto placement() const -> OverlayPlacement;
         /// 气泡外宽上限（含水平内边距），0 为不限宽并保持单行。
         auto set_bubble_max_width(float width) -> Tooltip&;
         [[nodiscard]] auto bubble_max_width() const -> float;
@@ -120,7 +114,7 @@ namespace nandina::widget
 
         primitives::Text text_;
         std::weak_ptr<scene::NanControl> trigger_;
-        Placement placement_ = Placement::top;
+        OverlayPlacement placement_ = OverlayPlacement::top;
         float bubble_max_width_ = 0.0F;
         int max_lines_ = 1;
         float delay_ = 0.4F;
@@ -150,7 +144,7 @@ namespace nandina::widget
         /// The placement must be part of the key: `set_placement()` only changes it.
         foundation::NanRect portal_anchor_ {};
         foundation::NanSize portal_viewport_ {};
-        Placement portal_placement_ = Placement::top;
+        OverlayPlacement portal_placement_ = OverlayPlacement::top;
     };
 } // namespace nandina::widget
 

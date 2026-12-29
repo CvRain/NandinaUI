@@ -115,15 +115,15 @@ namespace nandina::widget::primitives
         /// `vertical_align`) and semantic component tokens are preserved.
         void clear_style_overrides();
 
-        void set_wrap(text::TextWrap wrap);
+        void set_wrap(theme::TextWrap wrap);
         void clear_wrap();
         [[nodiscard]] auto has_wrap_override() const noexcept -> bool;
-        [[nodiscard]] auto wrap() const -> text::TextWrap;
+        [[nodiscard]] auto wrap() const -> theme::TextWrap;
 
-        void set_overflow(text::TextOverflow overflow);
+        void set_overflow(theme::TextOverflow overflow);
         void clear_overflow();
         [[nodiscard]] auto has_overflow_override() const noexcept -> bool;
-        [[nodiscard]] auto overflow() const -> text::TextOverflow;
+        [[nodiscard]] auto overflow() const -> theme::TextOverflow;
 
         void set_max_lines(int lines);
         void clear_max_lines();
@@ -140,10 +140,10 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto align() const -> theme::TextAlign;
 
         /// Place the natural text block inside its assigned height. Paint-only; draw_at ignores it.
-        void set_vertical_align(text::TextVerticalAlign align);
+        void set_vertical_align(theme::TextVerticalAlign align);
         void clear_vertical_align();
         [[nodiscard]] auto has_vertical_align_override() const noexcept -> bool;
-        [[nodiscard]] auto vertical_align() const -> text::TextVerticalAlign;
+        [[nodiscard]] auto vertical_align() const -> theme::TextVerticalAlign;
 
         [[nodiscard]] auto measured_text_width() const -> float;
         [[nodiscard]] auto measured_text_height() const -> float;

@@ -718,14 +718,14 @@ namespace nandina::widget
             .color = text_color,
             .font_size = font_size,
             .font = font,
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         };
         text::TextStyle placeholder_style {
             .color = context.text_color_from_context ? context.text_color : style.placeholder.color,
             .font_size = font_size,
             .font = font,
-            .overflow = text::TextOverflow::ellipsis,
+            .overflow = theme::TextOverflow::ellipsis,
             .max_lines = 1,
         };
         internal::apply_type_metrics(

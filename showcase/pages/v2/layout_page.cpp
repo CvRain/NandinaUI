@@ -76,7 +76,7 @@ namespace nandina::showcase
                                              ui.make<widget::Label>(std::string(title))
                                                  .typography_role(theme::TypographyRole::subtitle)
                                                  .color_token(theme::ColorToken::foreground)
-                                                 .text_overflow(text::TextOverflow::clip),
+                                                 .text_overflow(theme::TextOverflow::clip),
                                              std::move(detail)
                                          )
                                          .build()))

@@ -427,7 +427,7 @@ namespace nandina::showcase
                                  )
                                      .typography_role(theme::TypographyRole::body)
                                      .color_token(theme::ColorToken::foreground)
-                                     .text_wrap(text::TextWrap::wrap)
+                                     .text_wrap(theme::TextWrap::wrap)
                                      .width(widget::authoring::fill)
                       )
                           .build();

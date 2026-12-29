@@ -485,7 +485,7 @@ namespace nandina::showcase
                     .children(
                         std::move(align_row),
                         ui.make<widget::Divider>().height(24.0F).configure([](widget::Divider& d) {
-                            d.set_orientation(widget::Divider::Orientation::vertical);
+                            d.set_orientation(widget::LayoutAxis::vertical);
                         }),
                         std::move(format_row)
                     );

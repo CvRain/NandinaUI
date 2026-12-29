@@ -403,7 +403,7 @@ namespace nandina::doc_snapshots
                       ui.make<widget::Label>(
                             "CommandPalette 以模态浮层呈现查询框与分组命令列表，焦点始终留在输入框并实时过滤结果。"
                       )
-                          .text_wrap(text::TextWrap::wrap)
+                          .text_wrap(theme::TextWrap::wrap)
                           .color_token(ColorToken::muted_foreground),
                       ui.make<widget::Button>("打开命令面板（Ctrl+K）")
                           .treatment(ButtonTreatment::outlined)
@@ -461,7 +461,7 @@ namespace nandina::doc_snapshots
                 ui.make<widget::Label>(
                       "基于 C++26 的保留模式桌面 GUI 框架，提供声明式构图 DSL、语义主题令牌与文本排版管线。"
                 )
-                    .text_wrap(text::TextWrap::wrap)
+                    .text_wrap(theme::TextWrap::wrap)
                     .color_token(ColorToken::muted_foreground)
                     .width(fill)
                     .build();
@@ -547,7 +547,7 @@ namespace nandina::doc_snapshots
                       ui.make<widget::Label>(
                             "AlertDialog 固定不可外部点击或 Escape 关闭，并暴露 alertdialog 断言语义，要求用户明确选择。"
                       )
-                          .text_wrap(text::TextWrap::wrap)
+                          .text_wrap(theme::TextWrap::wrap)
                           .color_token(ColorToken::muted_foreground),
                       ui.make<widget::Button>("重新触发删除确认")
                           .tone(ButtonTone::danger)
@@ -646,7 +646,7 @@ namespace nandina::doc_snapshots
                       ui.make<widget::Label>(
                             "Sheet 贴靠视口边缘展开，适合承载不打断主画布心智的侧边配置表单与检查器。"
                       )
-                          .text_wrap(text::TextWrap::wrap)
+                          .text_wrap(theme::TextWrap::wrap)
                           .color_token(ColorToken::muted_foreground)
                           .max_width(360.0F),
                       ui.make<widget::Button>("打开右侧设置抽屉")
@@ -682,7 +682,7 @@ namespace nandina::doc_snapshots
 
             auto tooltip =
                 ui.make<widget::Tooltip>("立即同步本地资源索引并刷新缓存（Ctrl+R）", sync_btn)
-                    .placement(widget::Tooltip::Placement::bottom)
+                    .placement(widget::OverlayPlacement::bottom)
                     .build();
             tooltip->set_delay(0.15F);
 

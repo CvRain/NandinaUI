@@ -249,7 +249,7 @@ TEST_CASE(
     auto host = scene::OverlayHost::create();
     auto trigger = widget::Button::create("Save");
     auto tooltip = widget::Tooltip::create("Saves preferences", trigger);
-    tooltip->set_placement(widget::Tooltip::Placement::top);
+    tooltip->set_placement(widget::OverlayPlacement::top);
     host->set_content(tooltip);
 
     scene::NanSceneTree tree;
@@ -496,14 +496,14 @@ TEST_CASE("tooltip places its bubble above or below the trigger", "[tooltip][ove
     REQUIRE(trigger_bounds.get_top() > 0.0F);
     REQUIRE(trigger_bounds.get_bottom() < harness.viewport.get_height());
 
-    harness.tooltip->set_placement(widget::Tooltip::Placement::bottom);
+    harness.tooltip->set_placement(widget::OverlayPlacement::bottom);
     harness.tooltip->show();
     auto* bubble = overlay_bubble(*harness.host);
     REQUIRE(bubble != nullptr);
     REQUIRE(bubble->global_bounds().get_top() >= trigger_bounds.get_bottom());
 
     // Switching placement while visible re-anchors without leaking a portal.
-    harness.tooltip->set_placement(widget::Tooltip::Placement::top);
+    harness.tooltip->set_placement(widget::OverlayPlacement::top);
     REQUIRE(harness.host->overlay_count() == 1);
     REQUIRE(bubble->global_bounds().get_bottom() <= trigger_bounds.get_top());
 }
@@ -651,7 +651,7 @@ TEST_CASE(
     };
     const auto anchor = h.trigger->global_bounds();
     const float gap = h.tooltip->resolved_style().metrics.gap;
-    h.tooltip->set_placement(widget::Tooltip::Placement::left);
+    h.tooltip->set_placement(widget::OverlayPlacement::left);
     h.tooltip->show();
     (void)h.tree.layout_root(h.viewport);
     auto* bubble = overlay_bubble(*h.host);
@@ -660,7 +660,7 @@ TEST_CASE(
     CHECK(left.get_right() == Catch::Approx(anchor.get_left() - gap));
     CHECK(left.get_center().get_y() == Catch::Approx(anchor.get_center().get_y()));
 
-    h.tooltip->set_placement(widget::Tooltip::Placement::right);
+    h.tooltip->set_placement(widget::OverlayPlacement::right);
     const auto right = bubble->global_bounds();
     CHECK(right.get_left() == Catch::Approx(anchor.get_right() + gap));
     CHECK(right.get_center().get_y() == Catch::Approx(anchor.get_center().get_y()));
@@ -677,7 +677,7 @@ TEST_CASE(
     h.tooltip->set_text("abcdefghijklmnop");
     h.tooltip->set_bubble_max_width(50.0F);
     h.tooltip->set_max_lines(0);
-    h.tooltip->set_placement(widget::Tooltip::Placement::left);
+    h.tooltip->set_placement(widget::OverlayPlacement::left);
     h.tooltip->show();
     (void)h.tree.layout_root(h.viewport);
     auto* bubble = overlay_bubble(*h.host);
@@ -695,7 +695,7 @@ TEST_CASE(
             h.viewport.get_height() - h.trigger->height()
         }
     );
-    h.tooltip->set_placement(widget::Tooltip::Placement::right);
+    h.tooltip->set_placement(widget::OverlayPlacement::right);
     CHECK(
         bubble->global_bounds().get_right()
         == Catch::Approx(h.trigger->global_bounds().get_left() - gap)
@@ -762,7 +762,7 @@ TEST_CASE(
     scene::NanSceneTree tree;
     tree.set_root(tip);
     (void)tree.layout_root(foundation::NanSize(80.0F, 36.0F));
-    tip->set_placement(widget::Tooltip::Placement::left);
+    tip->set_placement(widget::OverlayPlacement::left);
     tip->show();
     RecordingDevice left;
     tree.draw(left);
@@ -774,7 +774,7 @@ TEST_CASE(
     );
     CHECK(left.last_fill.get_right() == Catch::Approx(-style.metrics.gap));
     CHECK(left.last_fill.get_center().get_y() == Catch::Approx(18.0F));
-    tip->set_placement(widget::Tooltip::Placement::right);
+    tip->set_placement(widget::OverlayPlacement::right);
     RecordingDevice right;
     tree.draw(right);
     CHECK(right.last_fill.get_left() == Catch::Approx(80.0F + style.metrics.gap));
@@ -790,11 +790,11 @@ TEST_CASE(
     widget::BuildContext ui {graph, scope, themes};
     auto trigger = std::make_shared<scene::NanControl>(foundation::NanSize(120.0F, 40.0F));
     auto tip = ui.make<widget::Tooltip>("Hint", trigger)
-                   .placement(widget::Tooltip::Placement::right)
+                   .placement(widget::OverlayPlacement::right)
                    .bubble_max_width(60.0F)
                    .max_lines(3)
                    .build();
-    CHECK(tip->placement() == widget::Tooltip::Placement::right);
+    CHECK(tip->placement() == widget::OverlayPlacement::right);
     CHECK(tip->bubble_max_width() == 60.0F);
     CHECK(tip->max_lines() == 3);
     CHECK(tip->measure_layout({}).get_width() == Catch::Approx(120.0F));

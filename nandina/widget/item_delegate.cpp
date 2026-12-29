@@ -25,8 +25,8 @@ namespace nandina::widget
                 theme_(std::move(theme)) {
                 set_typography_role(theme::TypographyRole::label);
                 set_max_lines(1);
-                primitives::Text::set_overflow(text::TextOverflow::ellipsis);
-                set_vertical_align(text::TextVerticalAlign::center);
+                primitives::Text::set_overflow(theme::TextOverflow::ellipsis);
+                set_vertical_align(theme::TextVerticalAlign::center);
                 scene::NanControl::set_overflow(scene::ControlOverflow::clip);
                 resolve_colors();
             }

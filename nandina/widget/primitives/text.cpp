@@ -466,7 +466,7 @@ namespace nandina::widget::primitives
         }
     }
 
-    void Text::set_wrap(const text::TextWrap wrap) {
+    void Text::set_wrap(const theme::TextWrap wrap) {
         wrap_explicit_ = true;
         if (style_.wrap == wrap) {
             return;
@@ -488,11 +488,11 @@ namespace nandina::widget::primitives
         return wrap_explicit_;
     }
 
-    auto Text::wrap() const -> text::TextWrap {
+    auto Text::wrap() const -> theme::TextWrap {
         return style_.wrap;
     }
 
-    void Text::set_overflow(const text::TextOverflow overflow) {
+    void Text::set_overflow(const theme::TextOverflow overflow) {
         overflow_explicit_ = true;
         if (style_.overflow == overflow) {
             return;
@@ -514,7 +514,7 @@ namespace nandina::widget::primitives
         return overflow_explicit_;
     }
 
-    auto Text::overflow() const -> text::TextOverflow {
+    auto Text::overflow() const -> theme::TextOverflow {
         return style_.overflow;
     }
 
@@ -694,7 +694,7 @@ namespace nandina::widget::primitives
         return style_.align;
     }
 
-    void Text::set_vertical_align(const text::TextVerticalAlign align) {
+    void Text::set_vertical_align(const theme::TextVerticalAlign align) {
         vertical_align_explicit_ = true;
         if (style_.vertical_align == align) {
             return;
@@ -715,7 +715,7 @@ namespace nandina::widget::primitives
         return vertical_align_explicit_;
     }
 
-    auto Text::vertical_align() const -> text::TextVerticalAlign {
+    auto Text::vertical_align() const -> theme::TextVerticalAlign {
         return style_.vertical_align;
     }
 
@@ -759,13 +759,13 @@ namespace nandina::widget::primitives
         }
         const float vertical_slack =
             std::max(0.0F, rect.get_height() - ctx.logical_to_screen(measured_text_height()));
-        const float offset_y = !align_to_box                           ? 0.0F
-            : style_.vertical_align == text::TextVerticalAlign::center ? vertical_slack * 0.5F
-            : style_.vertical_align == text::TextVerticalAlign::bottom ? vertical_slack
-                                                                       : 0.0F;
+        const float offset_y = !align_to_box                            ? 0.0F
+            : style_.vertical_align == theme::TextVerticalAlign::center ? vertical_slack * 0.5F
+            : style_.vertical_align == theme::TextVerticalAlign::bottom ? vertical_slack
+                                                                        : 0.0F;
 
-        const bool clip = style_.overflow == text::TextOverflow::clip;
-        const bool oversized = align_to_box && style_.wrap == text::TextWrap::wrap
+        const bool clip = style_.overflow == theme::TextOverflow::clip;
+        const bool oversized = align_to_box && style_.wrap == theme::TextWrap::wrap
             && layout_.overflowed
             && ctx.logical_to_screen(measured_text_width()) > rect.get_width();
         // 普通 clip 留出字形墨迹悬垂余量。省略模式下独占一行的超宽簇严格裁到盒内。
@@ -994,8 +994,8 @@ namespace nandina::widget::primitives
             }
             // 后端整形与断行通常只依赖 max_width；但 `wrap + ellipsis` 在有限 `max_height` 下
             // 会触发高度驱动的末行省略，此时 `max_height` 变化必须纳入命中判定。
-            const bool height_sensitive = input.style.wrap == text::TextWrap::wrap
-                && input.style.overflow == text::TextOverflow::ellipsis;
+            const bool height_sensitive = input.style.wrap == theme::TextWrap::wrap
+                && input.style.overflow == theme::TextOverflow::ellipsis;
             const bool height_matches = !height_sensitive
                 || entry.constraints.max_height == input.constraints.max_height
                 || (!entry.result.overflowed
@@ -1044,8 +1044,8 @@ namespace nandina::widget::primitives
         }
         const float natural_height = static_cast<float>(height);
         const auto newline_count = static_cast<std::size_t>(std::ranges::count(input.text, '\n'));
-        const bool height_sensitive = input.style.wrap == text::TextWrap::wrap
-            && input.style.overflow == text::TextOverflow::ellipsis;
+        const bool height_sensitive = input.style.wrap == theme::TextWrap::wrap
+            && input.style.overflow == theme::TextOverflow::ellipsis;
         const bool unwrapped = !result.overflowed && result.lines.size() == newline_count + 1
             && (!std::isfinite(input.constraints.max_width)
                 || natural_width + 1.0F <= input.constraints.max_width)

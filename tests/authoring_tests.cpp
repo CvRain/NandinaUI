@@ -926,7 +926,7 @@ namespace
     template<typename T>
     concept TextBoxBuilder = requires(T& builder) {
         builder.text_align(theme::TextAlign::end);
-        builder.text_vertical_align(text::TextVerticalAlign::bottom);
+        builder.text_vertical_align(theme::TextVerticalAlign::bottom);
     };
     static_assert(TextBoxBuilder<widget::authoring::NodeBuilder<widget::Label>>);
     static_assert(TextBoxBuilder<widget::authoring::NodeBuilder<widget::primitives::Text>>);
@@ -941,12 +941,12 @@ TEST_CASE("Label builder exposes both text alignment axes", "[authoring][text-bo
     widget::BuildContext ui(graph, scope, themes);
     const auto label = ui.make<widget::Label>("Aligned")
                            .text_align(theme::TextAlign::end)
-                           .text_vertical_align(text::TextVerticalAlign::bottom)
+                           .text_vertical_align(theme::TextVerticalAlign::bottom)
                            .height(60)
                            .build();
     CHECK(label->align() == theme::TextAlign::end);
-    CHECK(label->vertical_align() == text::TextVerticalAlign::bottom);
-    CHECK(label->style().vertical_align == text::TextVerticalAlign::bottom);
+    CHECK(label->vertical_align() == theme::TextVerticalAlign::bottom);
+    CHECK(label->style().vertical_align == theme::TextVerticalAlign::bottom);
 }
 
 TEST_CASE(
@@ -1020,16 +1020,16 @@ TEST_CASE(
                      .font_slant(theme::FontSlant::italic)
                      .font_family(resource::ResourceKey("fonts/body"))
                      .font_size(12)
-                     .text_wrap(text::TextWrap::wrap)
-                     .text_overflow(text::TextOverflow::clip)
+                     .text_wrap(theme::TextWrap::wrap)
+                     .text_overflow(theme::TextOverflow::clip)
                      .max_lines(2)
                      .width(50)
                      .build();
     REQUIRE(label->font().weight == 650);
     REQUIRE(label->font().slant == theme::FontSlant::italic);
     REQUIRE(label->font().family == resource::ResourceKey("fonts/body"));
-    REQUIRE(label->wrap() == text::TextWrap::wrap);
-    REQUIRE(label->overflow() == text::TextOverflow::clip);
+    REQUIRE(label->wrap() == theme::TextWrap::wrap);
+    REQUIRE(label->overflow() == theme::TextOverflow::clip);
     REQUIRE(label->max_lines() == 2);
     (void)label->measure_layout(foundation::NanLayoutConstraints {.max_width = 50});
     REQUIRE(label->line_count() == 2);
@@ -1056,8 +1056,8 @@ namespace
     concept LabelTypographyBuilder = requires(T& builder) {
         builder.font_weight(400);
         builder.font_slant(theme::FontSlant::normal);
-        builder.text_wrap(text::TextWrap::wrap);
-        builder.text_overflow(text::TextOverflow::clip);
+        builder.text_wrap(theme::TextWrap::wrap);
+        builder.text_overflow(theme::TextOverflow::clip);
         builder.max_lines(3);
     };
     static_assert(LabelTypographyBuilder<widget::authoring::NodeBuilder<widget::Label>>);
@@ -1504,20 +1504,20 @@ TEST_CASE(
     widget::BuildContext ui {graph, scope, themes};
 
     auto label = ui.make<widget::Label>("Multi-line text")
-                     .text_wrap(text::TextWrap::wrap)
-                     .text_overflow(text::TextOverflow::ellipsis)
+                     .text_wrap(theme::TextWrap::wrap)
+                     .text_overflow(theme::TextOverflow::ellipsis)
                      .max_lines(2)
                      .build();
-    CHECK(label->wrap() == text::TextWrap::wrap);
-    CHECK(label->overflow() == text::TextOverflow::ellipsis);
+    CHECK(label->wrap() == theme::TextWrap::wrap);
+    CHECK(label->overflow() == theme::TextOverflow::ellipsis);
     CHECK(label->max_lines() == 2);
 
     auto button = ui.make<widget::Button>("Wrapped Button")
-                      .text_wrap(text::TextWrap::wrap)
-                      .text_overflow(text::TextOverflow::clip)
+                      .text_wrap(theme::TextWrap::wrap)
+                      .text_overflow(theme::TextOverflow::clip)
                       .build();
-    CHECK(button->text_wrap() == text::TextWrap::wrap);
-    CHECK(button->text_overflow() == text::TextOverflow::clip);
+    CHECK(button->text_wrap() == theme::TextWrap::wrap);
+    CHECK(button->text_overflow() == theme::TextOverflow::clip);
 }
 
 TEST_CASE(

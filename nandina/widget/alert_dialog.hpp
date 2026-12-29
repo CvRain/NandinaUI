@@ -113,9 +113,9 @@ namespace nandina::widget
         [[nodiscard]] auto description_max_lines() const -> int;
 
         /// 描述达到行数或可用高度上限时的溢出策略；覆盖配方中的 `description_overflow`。
-        void set_description_overflow(text::TextOverflow overflow);
+        void set_description_overflow(theme::TextOverflow overflow);
         void clear_description_overflow();
-        [[nodiscard]] auto description_overflow() const -> text::TextOverflow;
+        [[nodiscard]] auto description_overflow() const -> theme::TextOverflow;
 
         /// 实例级面板宽度覆盖（需为有限正数，否则抛 `std::invalid_argument`）。
         /// 优先于 `DialogRecipe` 与 `set_override` 的 `metrics_panel_width`；仍受视口边距与
@@ -184,7 +184,7 @@ namespace nandina::widget
 
         theme::DialogRecipeRule override_;
         std::optional<int> description_max_lines_;
-        std::optional<theme::DialogDescriptionOverflow> description_overflow_;
+        std::optional<theme::TextOverflow> description_overflow_;
         std::optional<float> panel_width_;
         std::optional<float> panel_max_width_;
 

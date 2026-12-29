@@ -526,8 +526,8 @@ TEST_CASE(
                 ),
                 widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
                     .bind(desc)
-                    .text_wrap(text::TextWrap::wrap)
-                    .text_overflow(text::TextOverflow::clip)
+                    .text_wrap(theme::TextWrap::wrap)
+                    .text_overflow(theme::TextOverflow::clip)
                     .max_lines(8)
                     .anchor_to(
                         {.left = avatar.anchor.right + 12.0F,
@@ -554,8 +554,8 @@ TEST_CASE(
     auto row_canvas = ctx.ui.anchor_canvas(
         widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
             .bind(row_lbl)
-            .text_wrap(text::TextWrap::wrap)
-            .text_overflow(text::TextOverflow::clip)
+            .text_wrap(theme::TextWrap::wrap)
+            .text_overflow(theme::TextOverflow::clip)
             .max_lines(8)
             .anchor_to(
                 {.left = row_lbl.parent.anchor.left,
@@ -680,8 +680,8 @@ TEST_CASE(
             ),
         widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
             .bind(stretch_desc)
-            .text_wrap(text::TextWrap::wrap)
-            .text_overflow(text::TextOverflow::clip)
+            .text_wrap(theme::TextWrap::wrap)
+            .text_overflow(theme::TextOverflow::clip)
             .max_lines(8)
             .anchor_to(
                 {.left = stretch_avatar.anchor.right + 12.0F,
@@ -725,8 +725,8 @@ TEST_CASE(
             .anchor_canvas(
                 widget::authoring::from(widget::Label::create(ctx.graph, std::string(kWrapSample)))
                     .bind(basis_lbl)
-                    .text_wrap(text::TextWrap::wrap)
-                    .text_overflow(text::TextOverflow::clip)
+                    .text_wrap(theme::TextWrap::wrap)
+                    .text_overflow(theme::TextOverflow::clip)
                     .max_lines(8)
                     .anchor_to(
                         {.left = basis_lbl.parent.anchor.left,

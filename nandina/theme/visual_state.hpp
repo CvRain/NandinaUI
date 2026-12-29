@@ -140,6 +140,25 @@ namespace nandina::theme
         end,
     };
 
+    /// 文本块在被指派盒子内的垂直对齐方式；不改变文本整形结果。
+    enum class TextVerticalAlign : std::uint8_t {
+        top,
+        center,
+        bottom,
+    };
+
+    /// 文本在有限宽度下是否自动换行；`no_wrap` 保持单行并忽略 `max_lines`。
+    enum class TextWrap : std::uint8_t {
+        no_wrap,
+        wrap,
+    };
+
+    /// 文本超出可用宽度或行数上限时的溢出策略。
+    enum class TextOverflow : std::uint8_t {
+        clip,
+        ellipsis,
+    };
+
     enum class ButtonTone : std::uint8_t {
         primary,
         secondary,
@@ -174,18 +193,6 @@ namespace nandina::theme
         success,
         warning,
         error,
-    };
-
-    /// Alert 描述达到行数上限时的显示方式。
-    enum class AlertDescriptionOverflow : std::uint8_t {
-        clip,
-        ellipsis,
-    };
-
-    /// Dialog / AlertDialog 描述达到行数上限时的显示方式。
-    enum class DialogDescriptionOverflow : std::uint8_t {
-        clip,
-        ellipsis,
     };
 
     /// 静态徽章的语义色，默认 neutral 沿用 secondary。

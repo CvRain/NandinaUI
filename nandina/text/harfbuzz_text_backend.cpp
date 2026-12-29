@@ -1107,8 +1107,9 @@ namespace nandina::text
             ? font_size * input.style.line_height
             : (metrics.line_height > 0.0F ? metrics.line_height : font_size * 1.2F);
         const float baseline = (line_height + metrics.ascender + metrics.descender) * 0.5F;
-        const bool wrapping = input.style.wrap == TextWrap::wrap;
-        const bool wrap_ellipsis = wrapping && input.style.overflow == TextOverflow::ellipsis;
+        const bool wrapping = input.style.wrap == theme::TextWrap::wrap;
+        const bool wrap_ellipsis =
+            wrapping && input.style.overflow == theme::TextOverflow::ellipsis;
         const auto max_lines = input.style.max_lines > 0
             ? static_cast<std::size_t>(input.style.max_lines)
             : std::numeric_limits<std::size_t>::max();
@@ -1307,7 +1308,7 @@ namespace nandina::text
                 bool line_ellipsized = false;
                 if (has_width_limit && shaped.size.get_width() > width_limit) {
                     result.overflowed = true;
-                    if (input.style.overflow == TextOverflow::ellipsis) {
+                    if (input.style.overflow == theme::TextOverflow::ellipsis) {
                         ellipsize_line(shaped, paragraph, false);
                         line_ellipsized = true;
                     }

@@ -301,8 +301,7 @@ TEST_CASE("avatar handles CJK initials without corrupting bytes", "[avatar]") {
 }
 
 TEST_CASE("divider double patterns reserve 3x cross-axis extent", "[divider][layout]") {
-    const auto measure = [](widget::Divider::Pattern pattern,
-                            widget::Divider::Orientation orientation) {
+    const auto measure = [](widget::Divider::Pattern pattern, widget::LayoutAxis orientation) {
         auto divider = widget::Divider::create();
         divider->set_override(
             theme::DividerRecipeRule {
@@ -314,14 +313,13 @@ TEST_CASE("divider double patterns reserve 3x cross-axis extent", "[divider][lay
         return divider->measure_layout(foundation::NanLayoutConstraints::loose());
     };
 
-    const auto single =
-        measure(widget::Divider::Pattern::solid, widget::Divider::Orientation::horizontal);
+    const auto single = measure(widget::Divider::Pattern::solid, widget::LayoutAxis::horizontal);
     REQUIRE(single.get_height() == Catch::Approx(2.0F));
     const auto double_line =
-        measure(widget::Divider::Pattern::double_line, widget::Divider::Orientation::horizontal);
+        measure(widget::Divider::Pattern::double_line, widget::LayoutAxis::horizontal);
     REQUIRE(double_line.get_height() == Catch::Approx(6.0F));
     const auto double_dashed =
-        measure(widget::Divider::Pattern::double_dashed, widget::Divider::Orientation::vertical);
+        measure(widget::Divider::Pattern::double_dashed, widget::LayoutAxis::vertical);
     REQUIRE(double_dashed.get_width() == Catch::Approx(6.0F));
 
     // 已布局的场景树里切换 pattern 必须标脏 layout 并更新交叉轴尺寸。

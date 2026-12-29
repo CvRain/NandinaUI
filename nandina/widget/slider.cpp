@@ -287,7 +287,7 @@ namespace nandina::widget
                 : system_->palette(appearance_).surface_variant_foreground,
             .font_size = 12.0F,
             .font = context.font_from_context ? context.font : value_text_.font(),
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         };
         const auto& current = value_text_.style();

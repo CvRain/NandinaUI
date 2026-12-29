@@ -416,7 +416,7 @@ namespace nandina::widget::authoring
             return *this;
         }
 
-        auto description_overflow(text::TextOverflow overflow) -> NodeBuilder&
+        auto description_overflow(theme::TextOverflow overflow) -> NodeBuilder&
             requires requires(Node& node) { node.set_description_overflow(overflow); }
         {
             node_->set_description_overflow(overflow);
@@ -917,7 +917,7 @@ namespace nandina::widget::authoring
             return *this;
         }
 
-        auto text_wrap(text::TextWrap wrap) -> NodeBuilder&
+        auto text_wrap(theme::TextWrap wrap) -> NodeBuilder&
             requires requires(Node& node) { node.set_wrap(wrap); }
         || requires(Node& node) { node.set_text_wrap(wrap); }
         {
@@ -930,7 +930,7 @@ namespace nandina::widget::authoring
             return *this;
         }
 
-        auto text_overflow(text::TextOverflow overflow) -> NodeBuilder&
+        auto text_overflow(theme::TextOverflow overflow) -> NodeBuilder&
             requires requires(Node& node) { node.set_overflow(overflow); }
         || requires(Node& node) { node.set_text_overflow(overflow); }
         {
@@ -1047,7 +1047,7 @@ namespace nandina::widget::authoring
             return *this;
         }
 
-        auto text_vertical_align(text::TextVerticalAlign align) -> NodeBuilder&
+        auto text_vertical_align(theme::TextVerticalAlign align) -> NodeBuilder&
             requires requires(Node& node) { node.set_vertical_align(align); }
         {
             node_->set_vertical_align(align);

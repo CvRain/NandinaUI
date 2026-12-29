@@ -123,7 +123,7 @@ namespace nandina::widget::internal
             .font_size =
                 context.font_size_from_context ? context.font_size : style_.title.font_size,
             .font = context.font_from_context ? context.font : title_->font(),
-            .overflow = text::TextOverflow::clip,
+            .overflow = theme::TextOverflow::clip,
             .max_lines = 1,
         };
         internal::apply_type_metrics(style, style_.title, context.font_from_context);

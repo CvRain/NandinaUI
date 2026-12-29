@@ -57,10 +57,10 @@ namespace nandina::widget
         /// 当前生效的字号（最近一次样式应用后文本原语实际持有的值）。
         [[nodiscard]] auto font_size() const -> float;
 
-        void set_text_wrap(text::TextWrap wrap);
-        [[nodiscard]] auto text_wrap() const -> text::TextWrap;
-        void set_text_overflow(text::TextOverflow overflow);
-        [[nodiscard]] auto text_overflow() const -> text::TextOverflow;
+        void set_text_wrap(theme::TextWrap wrap);
+        [[nodiscard]] auto text_wrap() const -> theme::TextWrap;
+        void set_text_overflow(theme::TextOverflow overflow);
+        [[nodiscard]] auto text_overflow() const -> theme::TextOverflow;
 
         /// 高级接口：以完整 NanTheme 覆盖控件主题（等价整份快照覆盖，不再跟随系统切换）。
         void set_theme(theme::NanTheme theme);
@@ -128,8 +128,8 @@ namespace nandina::widget
         theme::ButtonTone tone_ = theme::ButtonTone::primary;
         theme::ButtonTreatment treatment_ = theme::ButtonTreatment::filled;
         theme::ButtonSize size_ = theme::ButtonSize::medium;
-        text::TextWrap text_wrap_ = text::TextWrap::no_wrap;
-        text::TextOverflow text_overflow_ = text::TextOverflow::ellipsis;
+        theme::TextWrap text_wrap_ = theme::TextWrap::no_wrap;
+        theme::TextOverflow text_overflow_ = theme::TextOverflow::ellipsis;
         std::optional<foundation::NanPoint> ripple_origin_local_;
         float ripple_progress_ = 1.0F;
         bool reduced_motion_ = false;

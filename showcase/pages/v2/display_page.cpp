@@ -302,8 +302,8 @@ namespace nandina::showcase
                 ui.make<widget::Label>(std::string(kSpecimen))
                     .typography_role(theme::TypographyRole::body)
                     .color_token(theme::ColorToken::foreground)
-                    .text_wrap(text::TextWrap::wrap)
-                    .text_overflow(text::TextOverflow::ellipsis)
+                    .text_wrap(theme::TextWrap::wrap)
+                    .text_overflow(theme::TextOverflow::ellipsis)
                     .max_lines(2)
                     .width(widget::authoring::fill)
                     .configure([](widget::Label& lbl) { lbl.set_name("display-wrap-demo-label"); })
@@ -312,7 +312,7 @@ namespace nandina::showcase
             ui.bind(
                 demo_label,
                 [](widget::Label& lbl, const bool wrap) {
-                    lbl.set_wrap(wrap ? text::TextWrap::wrap : text::TextWrap::no_wrap);
+                    lbl.set_wrap(wrap ? theme::TextWrap::wrap : theme::TextWrap::no_wrap);
                 },
                 wrap_sig
             );
@@ -320,7 +320,7 @@ namespace nandina::showcase
                 demo_label,
                 [](widget::Label& lbl, const bool ellipsis) {
                     lbl.set_overflow(
-                        ellipsis ? text::TextOverflow::ellipsis : text::TextOverflow::clip
+                        ellipsis ? theme::TextOverflow::ellipsis : theme::TextOverflow::clip
                     );
                 },
                 ellipsis_sig

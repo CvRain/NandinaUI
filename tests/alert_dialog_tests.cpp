@@ -519,9 +519,9 @@ TEST_CASE(
 
     const auto initial = harness.alert->resolved_style();
     CHECK(initial.description_max_lines == 4);
-    CHECK(initial.description_overflow == theme::DialogDescriptionOverflow::clip);
+    CHECK(initial.description_overflow == theme::TextOverflow::clip);
     CHECK(harness.alert->description_max_lines() == 4);
-    CHECK(harness.alert->description_overflow() == text::TextOverflow::clip);
+    CHECK(harness.alert->description_overflow() == theme::TextOverflow::clip);
 
     auto* panel = harness.panel();
     REQUIRE(panel != nullptr);
@@ -556,7 +556,7 @@ TEST_CASE(
     // 2 行 ellipsis。
     harness.alert->set_override({
         .description_max_lines = 2,
-        .description_overflow = theme::DialogDescriptionOverflow::ellipsis,
+        .description_overflow = theme::TextOverflow::ellipsis,
     });
     check_description(2, "two...");
 
@@ -574,7 +574,7 @@ TEST_CASE(
     design.components.dialog.base.description_max_lines = -7;
     CHECK(theme::resolve_dialog(design, theme::ColorAppearance::light).description_max_lines == 0);
     design.components.dialog.base.description_max_lines = 3;
-    design.components.dialog.base.description_overflow = theme::DialogDescriptionOverflow::ellipsis;
+    design.components.dialog.base.description_overflow = theme::TextOverflow::ellipsis;
     harness.alert->set_override({});
     harness.themes.apply(std::make_shared<const theme::DesignSystem>(design));
     check_description(3, "three...");
@@ -582,7 +582,7 @@ TEST_CASE(
     // 实例级 setter 优先于配方，clear_* 恢复配方值。
     harness.alert->set_description_max_lines(-2);
     CHECK(harness.alert->description_max_lines() == 0);
-    harness.alert->set_description_overflow(text::TextOverflow::clip);
+    harness.alert->set_description_overflow(theme::TextOverflow::clip);
     check_description(5, "five");
 
     harness.alert->clear_description_max_lines();
@@ -598,7 +598,7 @@ TEST_CASE(
     harness.alert->apply_default_text_pipeline(text::TextPipeline {});
     harness.alert->set_override({
         .description_max_lines = 0,
-        .description_overflow = theme::DialogDescriptionOverflow::ellipsis,
+        .description_overflow = theme::TextOverflow::ellipsis,
     });
     harness.open();
 
@@ -779,7 +779,7 @@ TEST_CASE(
                      .panel_width(460.0F)
                      .panel_max_width(420.0F)
                      .description_max_lines(2)
-                     .description_overflow(text::TextOverflow::ellipsis)
+                     .description_overflow(theme::TextOverflow::ellipsis)
                      .build();
     REQUIRE(alert != nullptr);
     CHECK(alert->has_panel_width_override());
@@ -787,11 +787,11 @@ TEST_CASE(
     CHECK(*alert->panel_max_width() == Catch::Approx(420.0F));
     CHECK(alert->panel_width() == Catch::Approx(420.0F));
     CHECK(alert->description_max_lines() == 2);
-    CHECK(alert->description_overflow() == text::TextOverflow::ellipsis);
+    CHECK(alert->description_overflow() == theme::TextOverflow::ellipsis);
     const auto style = alert->resolved_style();
     CHECK(style.metrics.panel_width == Catch::Approx(420.0F));
     CHECK(style.description_max_lines == 2);
-    CHECK(style.description_overflow == theme::DialogDescriptionOverflow::ellipsis);
+    CHECK(style.description_overflow == theme::TextOverflow::ellipsis);
 }
 
 TEST_CASE(

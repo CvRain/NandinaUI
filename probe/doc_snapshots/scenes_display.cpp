@@ -37,8 +37,6 @@ namespace nandina::doc_snapshots
     namespace
     {
         using foundation::NanInsets;
-        using text::TextOverflow;
-        using text::TextWrap;
         using theme::BadgeTone;
         using theme::BadgeTreatment;
         using theme::ButtonTone;
@@ -46,6 +44,8 @@ namespace nandina::doc_snapshots
         using theme::ColorToken;
         using theme::ScalarToken;
         using theme::TextAlign;
+        using theme::TextOverflow;
+        using theme::TextWrap;
         using theme::ThemeColor;
         using theme::ThemeScalar;
         using theme::TypographyRole;
@@ -433,7 +433,7 @@ namespace nandina::doc_snapshots
             auto pattern_row = [&](std::string label, const Divider::Pattern pattern) {
                 auto line =
                     ui.make<widget::Divider>().width(fill).configure([pattern](widget::Divider& d) {
-                        d.set_orientation(Divider::Orientation::horizontal);
+                        d.set_orientation(widget::LayoutAxis::horizontal);
                         d.set_pattern(pattern);
                     });
                 return ui
@@ -454,7 +454,7 @@ namespace nandina::doc_snapshots
                 return ui.make<widget::Divider>()
                     .height(18.0F)
                     .configure([pattern](widget::Divider& d) {
-                        d.set_orientation(Divider::Orientation::vertical);
+                        d.set_orientation(widget::LayoutAxis::vertical);
                         d.set_pattern(pattern);
                     })
                     .build();
@@ -493,7 +493,7 @@ namespace nandina::doc_snapshots
                       )
                           .gap(12.0F)
                           .width(fill),
-                      section_caption(ui, "垂直工具栏分隔（Divider::Orientation::vertical）"),
+                      section_caption(ui, "垂直工具栏分隔（LayoutAxis::vertical）"),
                       std::move(toolbar)
                 )
                     .gap(12.0F)
