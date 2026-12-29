@@ -56,7 +56,7 @@ namespace nandina::widget
         return *this;
     }
 
-    auto ScrollView::set_scroll_offset(const foundation::NanPoint offset) -> ScrollView& {
+    void ScrollView::apply_scroll_offset_internal(const foundation::NanPoint offset) {
         const auto before = offset_;
         offset_ = offset;
         clamp_offset();
@@ -64,6 +64,13 @@ namespace nandina::widget
         if (offset_ != before) {
             mark_paint_dirty();
         }
+    }
+
+    auto ScrollView::set_scroll_offset(const foundation::NanPoint offset) -> ScrollView& {
+        if (scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+        apply_scroll_offset_internal(offset);
         return *this;
     }
 
@@ -92,6 +99,17 @@ namespace nandina::widget
         return *this;
     }
 
+    auto ScrollView::set_scroll_behavior(const scene::ScrollBehavior behavior) -> ScrollView& {
+        if (scroll_behavior_ == behavior) {
+            return *this;
+        }
+        scroll_behavior_ = behavior;
+        if (behavior == scene::ScrollBehavior::stepped && scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+        return *this;
+    }
+
     void ScrollView::request_scroll_to_end() {
         scroll_to_end_requested_ = true;
         schedule_scroll_to_end();
@@ -114,6 +132,9 @@ namespace nandina::widget
     }
     auto ScrollView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
         return scrollbar_visibility_;
+    }
+    auto ScrollView::scroll_behavior() const noexcept -> scene::ScrollBehavior {
+        return scroll_behavior_;
     }
 
     auto
@@ -239,6 +260,9 @@ namespace nandina::widget
                     return false;
             }
             if (offset_ != before) {
+                if (scrollbar_ && system_) {
+                    scrollbar_->notify_scrolled(*this, *system_, appearance_);
+                }
                 event.accept();
                 return true;
             }
@@ -260,6 +284,23 @@ namespace nandina::widget
         if (axis_ == ScrollAxis::horizontal) {
             dy = 0.0F;
         }
+        if (scrollbar_ && system_) {
+            const bool consumed = scrollbar_->apply_wheel_delta(
+                *this,
+                offset_,
+                maximum_scroll_offset(),
+                foundation::NanPoint(dx, dy),
+                scroll_behavior_,
+                *system_,
+                appearance_,
+                [this](const foundation::NanPoint next) { apply_scroll_offset_internal(next); }
+            );
+            if (consumed) {
+                event.accept();
+                return true;
+            }
+            return false;
+        }
         const auto before = offset_;
         scroll_by(foundation::NanPoint(dx, dy));
         if (offset_ != before) {
@@ -267,6 +308,20 @@ namespace nandina::widget
             return true;
         }
         return false;
+    }
+
+    void ScrollView::on_process(const float dt) {
+        if (!scrollbar_ || !system_) {
+            return;
+        }
+        scrollbar_->tick(
+            *this,
+            dt,
+            scrollbar_spec(),
+            *system_,
+            appearance_,
+            [this](const foundation::NanPoint next) { apply_scroll_offset_internal(next); }
+        );
     }
 
     void ScrollView::on_draw_overlay(render::DrawContext& ctx) {
@@ -279,12 +334,24 @@ namespace nandina::widget
     void ScrollView::on_theme_changed(const theme::ThemeManager& manager) {
         system_ = manager.design_system_shared();
         appearance_ = manager.appearance();
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         mark_paint_dirty();
+    }
+
+    void ScrollView::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
     }
 
     void ScrollView::on_theme_context_removed() {
         system_ = theme::default_design_system_shared();
         appearance_ = theme::ColorAppearance::light;
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(false, this);
+        }
         mark_paint_dirty();
     }
 

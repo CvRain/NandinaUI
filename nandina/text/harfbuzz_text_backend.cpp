@@ -208,8 +208,14 @@ namespace nandina::text
             fonts.push_back(FontSlot {.face = std::move(face), .font = font});
         }
 
-        [[nodiscard]] auto combined_metrics(float pixel_size) const -> FontMetrics {
+        [[nodiscard]] auto primary_metrics(float pixel_size) const -> FontMetrics {
             auto result = fonts.front().face->metrics(pixel_size);
+            result.line_height = std::max(result.line_height, result.ascender - result.descender);
+            return result;
+        }
+
+        [[nodiscard]] auto combined_metrics(float pixel_size) const -> FontMetrics {
+            auto result = primary_metrics(pixel_size);
             for (std::size_t index = 1; index < fonts.size(); ++index) {
                 const auto current = fonts[index].face->metrics(pixel_size);
                 result.ascender = std::max(result.ascender, current.ascender);
@@ -1089,13 +1095,18 @@ namespace nandina::text
 
         const float font_size = std::max(1.0F, input.style.font_size);
 
-        const auto metrics = impl_->combined_metrics(font_size);
-        // TextStyle carries an explicit multiplier when a theme/author leading wins; otherwise
-        // keep the previous font-metric default (1.2x fallback) untouched.
-        const float line_height = input.style.line_height > 0.0F
+        const bool explicit_line_height = input.style.line_height > 0.0F;
+        // TextStyle carries an explicit multiplier when a theme/author leading wins; anchor its
+        // baseline to the primary font strut with symmetric half-leading (CSS/Skia/Flutter model)
+        // so dormant fallback faces cannot shift unrelated lines downward or clip descenders.
+        // When line_height is automatic (0), keep combined fallback metrics so auto-sized lines
+        // accommodate fallback scripts, while still centering any line gap with half-leading.
+        const auto metrics = explicit_line_height ? impl_->primary_metrics(font_size)
+                                                  : impl_->combined_metrics(font_size);
+        const float line_height = explicit_line_height
             ? font_size * input.style.line_height
             : (metrics.line_height > 0.0F ? metrics.line_height : font_size * 1.2F);
-        const float baseline = metrics.ascender;
+        const float baseline = (line_height + metrics.ascender + metrics.descender) * 0.5F;
         const bool wrapping = input.style.wrap == TextWrap::wrap;
         const bool wrap_ellipsis = wrapping && input.style.overflow == TextOverflow::ellipsis;
         const auto max_lines = input.style.max_lines > 0

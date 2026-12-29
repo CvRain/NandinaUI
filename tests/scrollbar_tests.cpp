@@ -209,15 +209,26 @@ TEST_CASE("resolve_scrollbar resolves state rules and overrides", "[scrollbar][t
     REQUIRE(hovered.track_fill.alpha() > 0.0F);
     REQUIRE(hovered.thumb_fill.alpha() > normal.thumb_fill.alpha());
     REQUIRE(pressed.thumb_fill.alpha() > hovered.thumb_fill.alpha());
-    REQUIRE(normal.metrics.thickness == Catch::Approx(8.0F));
-    REQUIRE(normal.metrics.inset == Catch::Approx(2.0F));
+    REQUIRE(normal.metrics.thickness == Catch::Approx(6.0F));
+    REQUIRE(normal.metrics.inset == Catch::Approx(3.0F));
+    REQUIRE(hovered.metrics.thickness == Catch::Approx(8.0F));
+    REQUIRE(hovered.metrics.inset == Catch::Approx(2.0F));
     REQUIRE(normal.metrics.min_thumb_length == Catch::Approx(28.0F));
+    REQUIRE(normal.behavior.idle_opacity == Catch::Approx(0.0F));
+    REQUIRE(normal.behavior.hover_delay == Catch::Approx(0.12F));
+    REQUIRE(normal.behavior.hide_delay == Catch::Approx(0.80F));
+    REQUIRE(normal.behavior.fade_duration == Catch::Approx(0.18F));
+    REQUIRE(normal.behavior.smooth_scroll);
+    REQUIRE(normal.behavior.smooth_stiffness == Catch::Approx(14.0F));
 
     auto custom = theme::default_design_system();
     custom.components.scrollbar.rules.push_back(
         theme::ScrollbarRecipeRule {
             .metrics_thickness = theme::ThemeScalar::literal(12.0F),
             .metrics_inset = theme::ThemeScalar::literal(4.0F),
+            .idle_opacity = theme::ThemeScalar::literal(0.18F),
+            .hover_delay = theme::ThemeScalar::literal(0.25F),
+            .smooth_scroll = false,
         }
     );
     const auto overridden = theme::resolve_scrollbar(
@@ -227,6 +238,9 @@ TEST_CASE("resolve_scrollbar resolves state rules and overrides", "[scrollbar][t
     );
     REQUIRE(overridden.metrics.thickness == Catch::Approx(12.0F));
     REQUIRE(overridden.metrics.inset == Catch::Approx(4.0F));
+    REQUIRE(overridden.behavior.idle_opacity == Catch::Approx(0.18F));
+    REQUIRE(overridden.behavior.hover_delay == Catch::Approx(0.25F));
+    REQUIRE_FALSE(overridden.behavior.smooth_scroll);
 }
 
 TEST_CASE(
@@ -329,15 +343,26 @@ TEST_CASE(
 
     REQUIRE(scroll->maximum_scroll_offset().get_y() == Catch::Approx(450.0F));
 
-    // Overlay draws visible thumb rect.
+    // Idle automatic scrollbar hides cleanly (idle_opacity == 0) until interaction.
+    const auto has_thumb_draw = [](const RecordingDevice& dev) {
+        return std::ranges::any_of(dev.rounded_rects, [](const auto& call) {
+            return call.rect.get_left() >= 188.0F && call.rect.get_width() <= 10.0F
+                && call.rect.get_height() >= 28.0F && call.color.alpha() > 0.0F;
+        });
+    };
     RecordingDevice device;
     tree.draw(device);
-    REQUIRE_FALSE(device.rounded_rects.empty());
-    const bool has_thumb = std::ranges::any_of(device.rounded_rects, [](const auto& call) {
-        return call.rect.get_left() >= 188.0F && call.rect.get_width() <= 10.0F
-            && call.rect.get_height() >= 28.0F;
-    });
-    REQUIRE(has_thumb);
+    REQUIRE_FALSE(has_thumb_draw(device));
+
+    // Entering the viewport fades in the slim thumb.
+    tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(foundation::NanPoint(50.0F, 50.0F), foundation::NanPoint::zero())
+    );
+    tree.process(0.10F);
+    tree.process(0.10F);
+    device.rounded_rects.clear();
+    tree.draw(device);
+    REQUIRE(has_thumb_draw(device));
 
     // Dragging scrollbar thumb scrolls content WITHOUT clicking the Button underneath.
     drag_left(tree, foundation::NanPoint(194.0F, 15.0F), foundation::NanPoint(194.0F, 95.0F));
@@ -470,10 +495,174 @@ TEST_CASE(
         REQUIRE(area->scroll_offset().get_y() == Catch::Approx(dragged_y));
     }
 
-    SECTION("authoring shorthand configures scrollbar visibility") {
+    SECTION("authoring shorthand configures scrollbar visibility and scroll behavior") {
         auto built = widget::authoring::scroll_view()
                          .scrollbar_visibility(scene::ScrollbarVisibility::always)
+                         .scroll_behavior(scene::ScrollBehavior::stepped)
                          .build();
         REQUIRE(built->scrollbar_visibility() == scene::ScrollbarVisibility::always);
+        REQUIRE(built->scroll_behavior() == scene::ScrollBehavior::stepped);
     }
+}
+
+TEST_CASE(
+    "Scrollbar auto-hide fades out when idle and honors custom idle_opacity",
+    "[scrollbar][auto-hide]"
+) {
+    scene::NanSceneTree tree;
+    theme::ThemeManager themes;
+    tree.set_theme_manager(themes);
+
+    auto scroll = widget::ScrollView::create(widget::ScrollAxis::vertical);
+    auto content = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 600.0F));
+    scroll->set_child(content);
+    tree.set_root(scroll);
+    tree.layout_root(foundation::NanSize(200.0F, 150.0F));
+
+    const auto max_thumb_alpha = [&](RecordingDevice& dev) {
+        dev.rounded_rects.clear();
+        tree.draw(dev);
+        float best = 0.0F;
+        for (const auto& call: dev.rounded_rects) {
+            if (call.rect.get_left() >= 188.0F && call.rect.get_height() >= 28.0F) {
+                best = std::max(best, call.color.alpha());
+            }
+        }
+        return best;
+    };
+
+    RecordingDevice device;
+    // Starts completely hidden when idle.
+    REQUIRE(max_thumb_alpha(device) == Catch::Approx(0.0F));
+
+    // Wheel scroll reveals the scrollbar, then holds for hide_delay and fades out.
+    tree.dispatch_mouse_wheel(
+        scene::MouseWheelEvent(
+            foundation::NanPoint(50.0F, 50.0F),
+            foundation::NanPoint(0.0F, -1.0F)
+        )
+    );
+    for (int i = 0; i < 4; ++i) {
+        tree.process(0.05F);
+    }
+    REQUIRE(max_thumb_alpha(device) > 0.25F);
+
+    // Advance past smooth convergence + hide_delay (0.8s) + fade_duration (0.18s).
+    for (int i = 0; i < 30; ++i) {
+        tree.process(0.08F);
+    }
+    REQUIRE(max_thumb_alpha(device) == Catch::Approx(0.0F));
+
+    // Always mode ignores idle auto-hide.
+    scroll->set_scrollbar_visibility(scene::ScrollbarVisibility::always);
+    REQUIRE(max_thumb_alpha(device) > 0.25F);
+}
+
+TEST_CASE(
+    "Scrollbar hover-intent debounce ignores quick sweeps and expands on sustained hover",
+    "[scrollbar][hover-intent]"
+) {
+    scene::NanSceneTree tree;
+    auto scroll = widget::ScrollView::create(widget::ScrollAxis::vertical);
+    auto content = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 600.0F));
+    scroll->set_child(content);
+    scroll->set_scrollbar_visibility(scene::ScrollbarVisibility::always);
+    tree.set_root(scroll);
+    tree.layout_root(foundation::NanSize(200.0F, 150.0F));
+
+    const auto max_bar_width = [&]() {
+        RecordingDevice dev;
+        tree.draw(dev);
+        float widest = 0.0F;
+        for (const auto& call: dev.rounded_rects) {
+            if (call.rect.get_left() >= 188.0F) {
+                widest = std::max(widest, call.rect.get_width());
+            }
+        }
+        return widest;
+    };
+
+    // Baseline normal state is slim (6px).
+    REQUIRE(max_bar_width() == Catch::Approx(6.0F));
+
+    // Quick sweep across track (50ms < 120ms hover_delay) must NOT highlight/expand.
+    tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(foundation::NanPoint(195.0F, 50.0F), foundation::NanPoint(1.0F, 0.0F))
+    );
+    tree.process(0.05F);
+    REQUIRE(max_bar_width() == Catch::Approx(6.0F));
+
+    // Moving away cancels the pending hover timer.
+    tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(
+            foundation::NanPoint(100.0F, 50.0F),
+            foundation::NanPoint(-95.0F, 0.0F)
+        )
+    );
+    tree.process(0.10F);
+    tree.process(0.10F);
+    REQUIRE(max_bar_width() == Catch::Approx(6.0F));
+
+    // Sustained hover (>= 120ms) expands to 8px and highlights.
+    tree.dispatch_mouse_move(
+        scene::MouseMoveEvent(
+            foundation::NanPoint(195.0F, 50.0F),
+            foundation::NanPoint(95.0F, 0.0F)
+        )
+    );
+    tree.process(0.07F);
+    REQUIRE(max_bar_width() == Catch::Approx(6.0F));
+    tree.process(0.07F);
+    REQUIRE(max_bar_width() == Catch::Approx(8.0F));
+}
+
+TEST_CASE(
+    "Smooth scroll accumulates wheel momentum, snaps cleanly, cancels on drag, and honors reduced_motion",
+    "[scrollbar][smooth-scroll]"
+) {
+    scene::NanSceneTree tree;
+    theme::ThemeManager themes;
+    tree.set_theme_manager(themes);
+
+    auto scroll = widget::ScrollView::create(widget::ScrollAxis::vertical);
+    auto content = std::make_shared<scene::NanControl>(foundation::NanSize(200.0F, 1200.0F));
+    scroll->set_child(content).set_wheel_step(40.0F);
+    tree.set_root(scroll);
+    tree.layout_root(foundation::NanSize(200.0F, 200.0F));
+
+    // Default automatic resolves to smooth: 2 rapid wheel notches accumulate to 80px target.
+    const foundation::NanPoint inside(80.0F, 80.0F);
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -1.0F)));
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -1.0F)));
+    REQUIRE(scroll->scroll_offset().get_y() == Catch::Approx(0.0F));
+
+    // First frame advances smoothly part-way (not jumping all 80px in one frame).
+    tree.process(0.016F);
+    const float first_step = scroll->scroll_offset().get_y();
+    REQUIRE(first_step > 5.0F);
+    REQUIRE(first_step < 40.0F);
+
+    // Subsequent frames converge smoothly to exact 80px target.
+    for (int i = 0; i < 40; ++i) {
+        tree.process(0.032F);
+    }
+    REQUIRE(scroll->scroll_offset().get_y() == Catch::Approx(80.0F));
+
+    // Programmatic set_scroll_offset immediately cancels any in-flight smooth animation.
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -2.0F)));
+    tree.process(0.016F);
+    scroll->set_scroll_offset(foundation::NanPoint(0.0F, 20.0F));
+    tree.process(0.05F);
+    REQUIRE(scroll->scroll_offset().get_y() == Catch::Approx(20.0F));
+
+    // System reduced_motion automatically degrades smooth scrolling to immediate stepped.
+    themes.set_system_reduced_motion(true);
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -1.0F)));
+    REQUIRE(scroll->scroll_offset().get_y() == Catch::Approx(60.0F));
+
+    // Explicit stepped works even when reduced_motion is false.
+    themes.set_system_reduced_motion(false);
+    scroll->set_scroll_behavior(scene::ScrollBehavior::stepped);
+    tree.dispatch_mouse_wheel(scene::MouseWheelEvent(inside, foundation::NanPoint(0.0F, -1.0F)));
+    REQUIRE(scroll->scroll_offset().get_y() == Catch::Approx(100.0F));
 }

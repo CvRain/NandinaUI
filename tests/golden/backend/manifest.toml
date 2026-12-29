@@ -14,12 +14,26 @@ platform = "linux"
 image = "candidates/actions-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "4de11091ee82fc2616ae4a3b6db89afb2e51fe697b304bd1dfb75bb8b9f0b0b2"
+sha256 = "c1e428455cada21b6d5ac740a1379032c4882f772c91e77aec34078de9b59144"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "actions"
+backend = "cpu"
+platform = "windows"
+image = "candidates/actions-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "af6d6754ef233c306ed1b14a6b548f52148a0bdea9c94a55b196fee43de42555"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "actions"
@@ -28,12 +42,26 @@ platform = "linux"
 image = "candidates/actions-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "e7ec95c318740e1fbff0454654eeb452b12693b4b9121e891a310eb3d755616f"
+sha256 = "02fc0238ab2544d2dafbb5322811891091d0dbd71075424907b0ea82bbb6b011"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "actions"
+backend = "sdf"
+platform = "windows"
+image = "candidates/actions-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "4150aed3c508156b2ac945a75475b33e683e65515f4f531b380da1b44acfed70"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "data_views"
@@ -42,12 +70,26 @@ platform = "linux"
 image = "candidates/data_views-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "6a1ba63bd684906cffb870f01d81e321faa65ed6bd7c8eae74d622eb32ba540c"
+sha256 = "dff8327a75e724ac8b6ab81b3dba6cd12396d3ec0d3b59c3c8e3cad59acac9bd"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "data_views"
+backend = "cpu"
+platform = "windows"
+image = "candidates/data_views-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "dda3c43fd49d1e8f657d36edda0e9cc51136f43a00e71acaca6aa5e3ea89b5d9"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "data_views"
@@ -56,12 +98,26 @@ platform = "linux"
 image = "candidates/data_views-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "6394a91617d367b3494efde3533ce76206d8a545e824b492e6abed22edc7cb9d"
+sha256 = "0191bfece0ec55f52f9841b223f6dde3c149efd7be62b63702fe06b7d6bc41dd"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "data_views"
+backend = "sdf"
+platform = "windows"
+image = "candidates/data_views-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "f8843b20d28382487e4c8d282f30832569369d885b5fc5ce75ec57a4700b1da1"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "dialogs"
@@ -70,12 +126,26 @@ platform = "linux"
 image = "candidates/dialogs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "b96c1d55fe7847d37c2dbae8a5121129427403c4a6014b7924070f160b9abc8a"
+sha256 = "94551c07aa6ccfd044705ac89b31abbc45c88388fbf09ead46c00b5777256400"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "dialogs"
+backend = "cpu"
+platform = "windows"
+image = "candidates/dialogs-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "65214e5b973aeb510629c6e3c6daaf9b6b12a4acdecd367372125dab806627ec"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "dialogs"
@@ -84,12 +154,26 @@ platform = "linux"
 image = "candidates/dialogs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "facf8f6c0c33a8356a105eed5a2c89b5d5c6d60597090707f309f15e7603615d"
+sha256 = "047caa4dfd37041d32d4288f0964cfccb8e5c5a1715623fb107900c327cdf874"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "dialogs"
+backend = "sdf"
+platform = "windows"
+image = "candidates/dialogs-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "79abf81cc7be4bb1e9adfe6a37b99b14bb4844b7fe3a760a601c40d43fc4dada"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "display"
@@ -98,12 +182,26 @@ platform = "linux"
 image = "candidates/display-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "79d7d3b944be1afafb9181f0aed35c74e462ae6ad3436e418cf70ea5bebefffc"
+sha256 = "ad0c02907953e5b6027d6c355ce7e74a64f52870540b60f52c6ee1afa53a70ee"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "display"
+backend = "cpu"
+platform = "windows"
+image = "candidates/display-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "6763ad51642b1bd41043674826d518417ac6fa5ffff1523ffeb2f2a5cb743967"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "display"
@@ -112,12 +210,26 @@ platform = "linux"
 image = "candidates/display-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "1038c8fe593c1ec22de385b737f3f5835351b2eb57507d2163e66deed3b7e9ed"
+sha256 = "0de31ed9c1d4080a41d576b11430866ba278009bb6a6bf28861b7f1ef5c8c567"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "display"
+backend = "sdf"
+platform = "windows"
+image = "candidates/display-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "5015b39358cc6da4fc43de71f64c3bae62047ba8ff7202d413dbf0ab73e6226a"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "feedback"
@@ -126,12 +238,26 @@ platform = "linux"
 image = "candidates/feedback-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "3082f436f6ee939209d49255df97c824b0f2b41d58d9e708c728b6718202a725"
+sha256 = "3f217b60e1f36d5fcaa36e50d34f87d34bc0ac44262ce504a6c95cb58578576c"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "feedback"
+backend = "cpu"
+platform = "windows"
+image = "candidates/feedback-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "e49c5156ac21cb5174146bc306617bd9d609b64ba9e0328dac57b4ee64b58f38"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "feedback"
@@ -140,12 +266,26 @@ platform = "linux"
 image = "candidates/feedback-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "3cc8097bcfc6d85f76e38ff398641cf5639ce87d90ea38e10fe4e07ca0e1fdf3"
+sha256 = "6b015ba1d11a2aaa171b629c7341ab0f1c7fbe58cfd6c2a7ebfd7fd84b952481"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "feedback"
+backend = "sdf"
+platform = "windows"
+image = "candidates/feedback-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "8e14f18e4a7588ec1068e2ecfbe7af605e5d42900a3d511ddcd589489b81ed8f"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "foundations"
@@ -154,12 +294,26 @@ platform = "linux"
 image = "candidates/foundations-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "12097acdaed85b4f600e8dbc2dbc1f2428b86d4ded67879ed012c98cc1fd3bc5"
+sha256 = "530bb1f617cb5235aa7526dfa3bf1cf1a6f46deecf027f31530444ecf704c0c4"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "foundations"
+backend = "cpu"
+platform = "windows"
+image = "candidates/foundations-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "683e6991f6ac6255e1d6359823be82ad4105bd2f80f93938d49efc6cb4a0e649"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "foundations"
@@ -168,12 +322,26 @@ platform = "linux"
 image = "candidates/foundations-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "2dd0aa1b37512249400c6799d8f68c410fe7ee8109b12853cb8e3a87d6201eef"
+sha256 = "b7a7c208068f39551bc5aadb181d65fcd0e454fd30c25b3d0b647be4d83fdfcc"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "foundations"
+backend = "sdf"
+platform = "windows"
+image = "candidates/foundations-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "43e150bbf3ae0bfb0ad8bfb31eb7edc9a6dc69429918d4da2beda698509581c4"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "inputs"
@@ -182,12 +350,26 @@ platform = "linux"
 image = "candidates/inputs-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "b3344d325a9ebd79e335bd1f38fbd02b8ff7b400d603b6d6dc127e48c6711c39"
+sha256 = "36b60a8b5db9c3d5870f0d6e464d7ae1ba16c6e481ca603142b0a4bcf80d344f"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "inputs"
+backend = "cpu"
+platform = "windows"
+image = "candidates/inputs-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "4d236ba5768e90d9f2d56879dc188ce6331d2a1245c2a6f3b4325f26db79cfad"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "inputs"
@@ -196,12 +378,26 @@ platform = "linux"
 image = "candidates/inputs-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "561f881c298a51d656217409e7085a7660f9c8c65c337f65dac06aff2c47c430"
+sha256 = "754f1a6fa4dccf335d2b10676627e15efc7c2751503be74ce4c3596599b4fa19"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "inputs"
+backend = "sdf"
+platform = "windows"
+image = "candidates/inputs-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "84dac88c5e4333d60f13fa091dd4df4e9f6c23189b2f23511c1d571f2c3df1ad"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "interaction"
@@ -210,12 +406,26 @@ platform = "linux"
 image = "candidates/interaction-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "35dca4107f0d252a4dd9834433da9d74a6afa7133e9d378fa49a591585923bc9"
+sha256 = "d3190515688dfa0ba0af12f95ba0851adecda92c9f451ab5c07797fa170886aa"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "interaction"
+backend = "cpu"
+platform = "windows"
+image = "candidates/interaction-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "9e75f1760f77a24dcb04dfe81979df7b9ccfe4617acacf630b468e6f0afff3cf"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "interaction"
@@ -224,12 +434,26 @@ platform = "linux"
 image = "candidates/interaction-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "a4796a92f52bf7b78ee7fb521bafc38b2fcda2df82e846702555fc94e460c972"
+sha256 = "539868f5ed634208507583d8f499e39970538be0cf625a791c7e49b92223b501"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "interaction"
+backend = "sdf"
+platform = "windows"
+image = "candidates/interaction-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "5c582d15dd186c8d9b3897b4e855388d6b993e0b321d0c129dc3e9714d632e9d"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "layout"
@@ -238,12 +462,26 @@ platform = "linux"
 image = "candidates/layout-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "93fa1a26d0131825d274942591929a5eac3235d012b91412cd6afe867f6af8ed"
+sha256 = "e318876803b1bd76bcd177103c2da0e5389842a7b2cb54e3589e63c6abe0a2e9"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "layout"
+backend = "cpu"
+platform = "windows"
+image = "candidates/layout-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "23c62f67360155c311efe88c4d0638955414068d24f6d577d61ea179cfd22f49"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "layout"
@@ -252,12 +490,26 @@ platform = "linux"
 image = "candidates/layout-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "1e29a0f1c4d3f7efc10e433b98358c85522ce142425c979de5712e84b11c0980"
+sha256 = "eae182ecc075c3636c3e79a954408ce3d498877ead24c4f9e6b7723e7e573e79"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "layout"
+backend = "sdf"
+platform = "windows"
+image = "candidates/layout-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "6d989c0554ac9a4206b1c3279480e6c3ae0239778f5a4d6e872290bf105d5f4d"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "navigation"
@@ -266,12 +518,26 @@ platform = "linux"
 image = "candidates/navigation-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "cdec1bc7df4c5cff65b2fa8132b5137dff4fc06854a6c8dd59a0b4a5b755dee1"
+sha256 = "15f42a8bb87a695fc8e83e243564c870bd0531d3ca5859f42822589e1ba93c9b"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "navigation"
+backend = "cpu"
+platform = "windows"
+image = "candidates/navigation-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "d8d2f0e8550e22e6444cddc7a1e2aee56513e0aec91f2bdd43f2d50612ec3296"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "navigation"
@@ -280,12 +546,26 @@ platform = "linux"
 image = "candidates/navigation-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "2447e55dd69fc4544c67c4b39445f0f2af2c1eae91a0675b3ed5e054ed141009"
+sha256 = "83aa19a810598901d2f2489257399716cb108fd1e3e12b0ef0d14708cece6516"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review 2026-12-10)"
-reviewed_on = "2026-10-20"
-review_note = "Maintainer approved Stage 2 S2-E cutover baselines: 13 component lab pages x Linux CPU+SDF (26 entries, 46/46 public catalog coverage, 1200x800 default light, double-capture deterministic=True, 0-diff). Legacy 9 pages and 32 historical entries (18 Linux + 14 Windows) removed; Windows baselines stay at 0 pending Stage 4 native Windows recapture."
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "navigation"
+backend = "sdf"
+platform = "windows"
+image = "candidates/navigation-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "95d6633d29e6a2bc39e44d72e2f42e2de636ccf604e3d35a15b15469913ba7e2"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "overlays"
@@ -294,12 +574,26 @@ platform = "linux"
 image = "candidates/overlays-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "5d870f06594584ff1763a0ea7431766b48aa1c42b33868883c32ceea48160653"
+sha256 = "8eacfaf5468c7c6d6e67afbeb84ab0d041773b38a6510a8e4a3e5eb1fa7f9e67"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "overlays"
+backend = "cpu"
+platform = "windows"
+image = "candidates/overlays-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "55a91880a78040a248fca49e8e239c5729541a00d9b96cb1745a4f294b3ea67a"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "overlays"
@@ -308,12 +602,26 @@ platform = "linux"
 image = "candidates/overlays-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "42e5aef0c070a7593ce51042889814b1e3f48a605c5178ac8523f9b1937e2ab2"
+sha256 = "df62c56b23d1a97b80f96205bcd88866bbb21817738512c37039bc64ef693705"
 status = "approved"
-captured = "2026-12-10"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-10"
-review_note = "Butter 2D flat warm paper redesign and removal of showcase lab_philosophy_note callouts; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "overlays"
+backend = "sdf"
+platform = "windows"
+image = "candidates/overlays-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "500dce46040d7951ee30d2c4a9796f84d53b810ef9952008a6eaba83a0d73b28"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "overview"
@@ -322,12 +630,26 @@ platform = "linux"
 image = "candidates/overview-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "8b7a89cead74bb12e0e71031ba32c6076e20287a593af228190eb64bc69ff96e"
+sha256 = "eda03a21e1b85d5de5f877042002132f2b4540eb4bf7ed2f4bc2fbb4b0f66c01"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "overview"
+backend = "cpu"
+platform = "windows"
+image = "candidates/overview-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "d2e0b4ff3a8096d068799afd14df2e52dde893f4d04be1ad6e413da65a74f74f"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "overview"
@@ -336,12 +658,26 @@ platform = "linux"
 image = "candidates/overview-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "c1f5521ca069a35f9168f900f1e3fd71d6d7ce7b840b5b9e80e5367a4b52aaeb"
+sha256 = "168271db9c2011ece4416ec3540ea825844d6493a409134ddb87dcd475a93568"
 status = "approved"
-captured = "2026-12-27"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-27"
-review_note = "Batch A2 native overlay scrollbar thumb across ScrollView/DataTable/ListView/TreeView/TextArea; Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "overview"
+backend = "sdf"
+platform = "windows"
+image = "candidates/overview-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "d634b019e1a92f481cf001583b77f593cc46cc9dffee18d6048f939aa7444d7b"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "theme_motion"
@@ -350,12 +686,26 @@ platform = "linux"
 image = "candidates/theme_motion-cpu-linux.png"
 width = 1200
 height = 800
-sha256 = "1e20dfc8d496fb8898cbf5a6f965e67dd36165e2a6e5424868425556d6ee036c"
+sha256 = "497a5f7f13fba79a8c8a16104c191a4690944e0269808dd8424f77ac739bdc00"
 status = "approved"
-captured = "2026-12-13"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-13"
-review_note = "PR #29 Butter palette contrast & 1px border refinement; diff isolated to Butter preview card, Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "theme_motion"
+backend = "cpu"
+platform = "windows"
+image = "candidates/theme_motion-cpu-windows.png"
+width = 1200
+height = 800
+sha256 = "b2b0dae6412f9fd4c32d5a1bd5b77e5cfe42cdc1367a718231d4289b6a74161d"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
 
 [[entries]]
 page = "theme_motion"
@@ -364,9 +714,23 @@ platform = "linux"
 image = "candidates/theme_motion-sdf-linux.png"
 width = 1200
 height = 800
-sha256 = "b6f5711d69a7fc3369669834d3af12bc14c7bc7452daa22bb52c01a1af30ec26"
+sha256 = "b536d0fd938a2ed80d02a45de2d3674f8e8fd142e766556c662ce17a1ad95b26"
 status = "approved"
-captured = "2026-12-13"
-reviewed_by = "cvrain (maintainer visual review)"
-reviewed_on = "2026-12-13"
-review_note = "PR #29 Butter palette contrast & 1px border refinement; diff isolated to Butter preview card, Linux CPU+SDF 1200x800 approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."
+
+[[entries]]
+page = "theme_motion"
+backend = "sdf"
+platform = "windows"
+image = "candidates/theme_motion-sdf-windows.png"
+width = 1200
+height = 800
+sha256 = "7ebebb41625cf9c1a860d0f7f19bf6effb8f9c8766be205be8bb192114f870e3"
+status = "approved"
+captured = "2026-12-29"
+reviewed_by = "ClaudeRainer"
+reviewed_on = "2026-12-29"
+review_note = "Maintainer approved Linux+Windows 52 baselines (13 lab pages x CPU+SDF x Linux+Windows, 1200x800 default light, double-capture deterministic=True, 0-diff) after half-leading vertical centering, FT_LOAD_TARGET_LIGHT 4-bin subpixel positioning, and idle auto-hide scrollbar refinements."

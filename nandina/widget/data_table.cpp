@@ -1108,7 +1108,7 @@ namespace nandina::widget
             .maximum_scroll_offset();
     }
 
-    void DataTable::set_scroll_offset(const float offset) {
+    void DataTable::apply_scroll_offset_internal(const float offset) {
         // 显式 offset / 滚轮操作取消尚未落位的 scroll_to_row 目标。
         pending_scroll_row_.reset();
         const float clamped = clamped_offset(offset);
@@ -1124,6 +1124,13 @@ namespace nandina::widget
             return;
         }
         refresh_window();
+    }
+
+    void DataTable::set_scroll_offset(const float offset) {
+        if (scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+        apply_scroll_offset_internal(offset);
     }
 
     void DataTable::scroll_to_row(const std::size_t display_row) {
@@ -1160,6 +1167,20 @@ namespace nandina::widget
 
     auto DataTable::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
         return scrollbar_visibility_;
+    }
+
+    void DataTable::set_scroll_behavior(const scene::ScrollBehavior behavior) {
+        if (scroll_behavior_ == behavior) {
+            return;
+        }
+        scroll_behavior_ = behavior;
+        if (behavior == scene::ScrollBehavior::stepped && scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+    }
+
+    auto DataTable::scroll_behavior() const noexcept -> scene::ScrollBehavior {
+        return scroll_behavior_;
     }
 
     auto DataTable::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
@@ -1960,6 +1981,26 @@ namespace nandina::widget
         }
         auto& wheel = static_cast<scene::MouseWheelEvent&>(event);
         const float dy = -wheel.delta().get_y() * wheel_step_;
+        if (scrollbar_) {
+            const auto& manager = ui_.theme_manager();
+            const bool consumed = scrollbar_->apply_wheel_delta(
+                *this,
+                foundation::NanPoint(0.0F, scroll_offset_),
+                foundation::NanPoint(0.0F, maximum_scroll_offset()),
+                foundation::NanPoint(0.0F, dy),
+                scroll_behavior_,
+                *manager.design_system_shared(),
+                manager.appearance(),
+                [this](const foundation::NanPoint next) {
+                    apply_scroll_offset_internal(next.get_y());
+                }
+            );
+            if (!consumed) {
+                return false;
+            }
+            event.accept();
+            return true;
+        }
         const float before = scroll_offset_;
         set_scroll_offset(scroll_offset_ + dy);
         if (scroll_offset_ == before) {
@@ -2087,6 +2128,21 @@ namespace nandina::widget
         }
     }
 
+    void DataTable::on_process(const float dt) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_->tick(
+            *this,
+            dt,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { apply_scroll_offset_internal(next.get_y()); }
+        );
+    }
+
     void DataTable::on_draw_overlay(render::DrawContext& ctx) {
         if (!scrollbar_) {
             return;
@@ -2100,6 +2156,9 @@ namespace nandina::widget
 
     void DataTable::on_enter_tree() {
         scene::NanControl::on_enter_tree();
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(ui_.theme_manager().reduced_motion(), this);
+        }
         subscribe_model();
     }
 
@@ -2124,6 +2183,9 @@ namespace nandina::widget
     }
 
     void DataTable::on_theme_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         const auto& theme = manager.theme();
         if (header_) {
             header_->set_theme(theme, manager.revision());
@@ -2134,6 +2196,18 @@ namespace nandina::widget
         refresh_cell_states();
         mark_paint_dirty();
         mark_layout_dirty();
+    }
+
+    void DataTable::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
+    }
+
+    void DataTable::on_theme_context_removed() {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(false, this);
+        }
     }
 
     auto DataTable::visible_window_count() const noexcept -> std::size_t {

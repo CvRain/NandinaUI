@@ -142,7 +142,13 @@ def run_capture(
     environment = golden_compare.probe_environment(page, backend, frames, target, renderer)
     started = time.monotonic()
     completed = subprocess.run(
-        [str(probe)], capture_output=True, text=True, timeout=600, env=environment
+        [str(probe)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,
+        env=environment,
     )
     elapsed = time.monotonic() - started
     log_path.write_text(

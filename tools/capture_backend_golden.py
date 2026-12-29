@@ -118,7 +118,13 @@ def main() -> int:
                     page, backend, options.frames, bmp, options.renderer
                 )
                 result = subprocess.run(
-                    [str(options.probe)], capture_output=True, text=True, timeout=300, env=environment
+                    [str(options.probe)],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=300,
+                    env=environment,
                 )
                 if result.returncode != 0:
                     raise RuntimeError(
@@ -144,6 +150,7 @@ def main() -> int:
     manifest.write_text(
         render_manifest(entries, f"{options.frames} frames, dt=1/60, 1200x800 window"),
         encoding="utf-8",
+        newline="\n",
     )
     print(f"wrote {manifest}")
     return 0

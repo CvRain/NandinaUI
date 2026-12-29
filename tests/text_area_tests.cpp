@@ -509,6 +509,7 @@ TEST_CASE("text area scrolls vertically to keep the caret visible", "[text-area]
     const auto measured = area->measure_layout(foundation::NanLayoutConstraints::loose());
 
     scene::NanSceneTree tree;
+    area->set_scroll_behavior(scene::ScrollBehavior::stepped);
     tree.set_root(area);
     const auto viewport = foundation::NanSize(160.0F, measured.get_height());
     REQUIRE(tree.layout_root(viewport) >= 1);
@@ -549,6 +550,7 @@ TEST_CASE("text area wheel scrolls within the overflow range", "[text-area][scro
     const auto measured = area->measure_layout(foundation::NanLayoutConstraints::loose());
 
     scene::NanSceneTree tree;
+    area->set_scroll_behavior(scene::ScrollBehavior::stepped);
     tree.set_root(area);
     const auto viewport = foundation::NanSize(160.0F, measured.get_height());
     REQUIRE(tree.layout_root(viewport) >= 1);
@@ -586,6 +588,7 @@ TEST_CASE(
     "[text-area][scroll][wheel]"
 ) {
     auto area = widget::TextArea::create("one\ntwo\nthree\nfour\nfive\nsix");
+    area->set_scroll_behavior(scene::ScrollBehavior::stepped);
     scene::NanSceneTree tree;
     tree.set_root(area);
     tree.set_focus(area.get());

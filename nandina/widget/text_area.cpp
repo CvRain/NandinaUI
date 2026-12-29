@@ -222,17 +222,26 @@ namespace nandina::widget
             theme_view_ = theme::NanTheme {system_->tokens, system_->palette(appearance_)};
         }
         (void)edit_.set_reduced_motion(manager.reduced_motion());
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         apply_theme();
         mark_layout_dirty();
     }
 
     void TextArea::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         if (edit_.set_reduced_motion(manager.reduced_motion())) {
             mark_paint_dirty();
         }
     }
 
     void TextArea::on_theme_context_removed() {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(false, this);
+        }
         if (edit_.set_reduced_motion(false)) {
             mark_paint_dirty();
         }
@@ -370,6 +379,9 @@ namespace nandina::widget
             if (delta != 0.0F) {
                 const float next_scroll = std::clamp(scroll_y_ + delta, 0.0F, maximum_scroll_y());
                 if (next_scroll != scroll_y_) {
+                    if (scrollbar_) {
+                        scrollbar_->cancel_smooth_scroll();
+                    }
                     scroll_y_ = next_scroll;
                     wheel_caret_.reset();
                     extend_drag_selection(last_drag_screen_pos_);
@@ -377,6 +389,24 @@ namespace nandina::widget
                     request_next_frame();
                 }
             }
+        }
+        if (scrollbar_ && system_) {
+            scrollbar_->tick(
+                *this,
+                dt,
+                scrollbar_spec(),
+                *system_,
+                appearance_,
+                [this](const foundation::NanPoint next) {
+                    const float clamped = std::clamp(next.get_y(), 0.0F, maximum_scroll_y());
+                    if (clamped != scroll_y_) {
+                        scroll_y_ = clamped;
+                        const auto caret = edit_.caret_geometry();
+                        wheel_caret_.emplace(caret.x, caret.top);
+                        mark_paint_dirty();
+                    }
+                }
+            );
         }
     }
 
@@ -423,6 +453,20 @@ namespace nandina::widget
 
     auto TextArea::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
         return scrollbar_visibility_;
+    }
+
+    void TextArea::set_scroll_behavior(const scene::ScrollBehavior behavior) {
+        if (scroll_behavior_ == behavior) {
+            return;
+        }
+        scroll_behavior_ = behavior;
+        if (behavior == scene::ScrollBehavior::stepped && scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+    }
+
+    auto TextArea::scroll_behavior() const noexcept -> scene::ScrollBehavior {
+        return scroll_behavior_;
     }
 
     auto TextArea::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
@@ -485,12 +529,36 @@ namespace nandina::widget
         }
         if (event.type() == scene::EventType::mouse_wheel) {
             auto& wheel = static_cast<scene::MouseWheelEvent&>(event);
+            const float dy = -wheel.delta().get_y() * wheel_step;
+            if (scrollbar_ && system_) {
+                const bool consumed = scrollbar_->apply_wheel_delta(
+                    *this,
+                    foundation::NanPoint(0.0F, scroll_y_),
+                    foundation::NanPoint(0.0F, maximum_scroll_y()),
+                    foundation::NanPoint(0.0F, dy),
+                    scroll_behavior_,
+                    *system_,
+                    appearance_,
+                    [this](const foundation::NanPoint next) {
+                        const float clamped = std::clamp(next.get_y(), 0.0F, maximum_scroll_y());
+                        if (clamped != scroll_y_) {
+                            scroll_y_ = clamped;
+                            const auto caret = edit_.caret_geometry();
+                            wheel_caret_.emplace(caret.x, caret.top);
+                            mark_paint_dirty();
+                        }
+                    }
+                );
+                if (consumed) {
+                    const auto caret = edit_.caret_geometry();
+                    wheel_caret_.emplace(caret.x, caret.top);
+                    event.accept();
+                    return true;
+                }
+                return false;
+            }
             const float before = scroll_y_;
-            scroll_y_ = std::clamp(
-                scroll_y_ - wheel.delta().get_y() * wheel_step,
-                0.0F,
-                maximum_scroll_y()
-            );
+            scroll_y_ = std::clamp(scroll_y_ + dy, 0.0F, maximum_scroll_y());
             // 与 ScrollView 同款：到边界不消费，让父级滚动容器接手。
             if (scroll_y_ != before) {
                 const auto caret = edit_.caret_geometry();
@@ -990,6 +1058,9 @@ namespace nandina::widget
             return;
         }
         wheel_caret_.reset();
+        if (scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
         // 垂直轴版的 TextField::update_scroll：先把插入符拉进视口，再夹到内容范围。
         if (geometry.top < scroll_y_) {
             scroll_y_ = geometry.top;

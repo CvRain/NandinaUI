@@ -22,6 +22,7 @@ namespace nandina::text
     struct GlyphAtlasEntry {
         char32_t codepoint = 0;
         float pixel_size = 0.0F;
+        std::uint8_t subpixel_x = 0;
         GlyphMetrics metrics;
         foundation::NanRect pixel_bounds;
     };
@@ -37,12 +38,16 @@ namespace nandina::text
             FontSynthesis synthesis = {}
         );
 
-        [[nodiscard]] auto cache(char32_t codepoint, float pixel_size) -> const GlyphAtlasEntry&;
-        [[nodiscard]] auto cache_glyph(std::uint32_t glyph_index, float pixel_size)
+        [[nodiscard]] auto cache(char32_t codepoint, float pixel_size, std::uint8_t subpixel_x = 0)
             -> const GlyphAtlasEntry&;
-        [[nodiscard]] auto find(char32_t codepoint, float pixel_size) const
+        [[nodiscard]] auto
+        cache_glyph(std::uint32_t glyph_index, float pixel_size, std::uint8_t subpixel_x = 0)
+            -> const GlyphAtlasEntry&;
+        [[nodiscard]] auto
+        find(char32_t codepoint, float pixel_size, std::uint8_t subpixel_x = 0) const
             -> const GlyphAtlasEntry*;
-        [[nodiscard]] auto find_glyph(std::uint32_t glyph_index, float pixel_size) const
+        [[nodiscard]] auto
+        find_glyph(std::uint32_t glyph_index, float pixel_size, std::uint8_t subpixel_x = 0) const
             -> const GlyphAtlasEntry*;
 
         [[nodiscard]] auto width() const -> int;
@@ -68,6 +73,7 @@ namespace nandina::text
         struct Key {
             std::uint32_t glyph_index = 0;
             std::uint32_t pixel_size = 0;
+            std::uint8_t subpixel_x = 0;
 
             auto operator==(const Key&) const -> bool = default;
         };
@@ -76,7 +82,8 @@ namespace nandina::text
             [[nodiscard]] auto operator()(const Key& key) const noexcept -> std::size_t;
         };
 
-        [[nodiscard]] static auto key_for(std::uint32_t glyph_index, float pixel_size) -> Key;
+        [[nodiscard]] static auto
+        key_for(std::uint32_t glyph_index, float pixel_size, std::uint8_t subpixel_x = 0) -> Key;
         [[nodiscard]] auto allocate(int width, int height) -> foundation::NanRect;
         void mark_dirty(const foundation::NanRect& bounds);
 

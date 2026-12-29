@@ -229,6 +229,7 @@ TEST_CASE(
     }
 
     SECTION("wheel and subsequent input share a frame") {
+        harness.list->set_scroll_behavior(scene::ScrollBehavior::stepped);
         {
             auto phase = tree->enter_phase(scene::FramePhase::input);
             tree->dispatch_mouse_wheel(
@@ -870,6 +871,7 @@ TEST_CASE(
     CHECK_FALSE(harness.delegate->states.at(2).hovered);
 
     // 5b. Wheel scrolling shifts hover to the new row under the pointer.
+    harness.list->set_scroll_behavior(scene::ScrollBehavior::stepped);
     row2 = harness.list->row_node(row_id(2));
     REQUIRE(row2 != nullptr);
     const auto wheel_pos = row2->global_bounds().get_center();
@@ -1010,6 +1012,7 @@ TEST_CASE(
     Fixture fixture;
     TestModel model;
     auto harness = make_harness(fixture, model, 40);
+    harness.list->set_scroll_behavior(scene::ScrollBehavior::stepped);
     auto tree = mount(harness.list);
 
     auto* row2 = harness.list->row_node(row_id(2));

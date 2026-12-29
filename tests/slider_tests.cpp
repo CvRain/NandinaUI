@@ -708,7 +708,7 @@ TEST_CASE(
 TEST_CASE("slider wheel hands scrolling back to its ScrollView", "[slider][wheel][scroll]") {
     auto slider = widget::Slider::create("Volume", 1, 0, 2, 1);
     auto scroll = widget::ScrollView::create();
-    scroll->set_child(slider).set_wheel_step(4);
+    scroll->set_child(slider).set_wheel_step(4).set_scroll_behavior(scene::ScrollBehavior::stepped);
     scene::NanSceneTree tree;
     tree.set_root(scroll);
     REQUIRE(tree.layout_root(foundation::NanSize(240, 16)) >= 1);

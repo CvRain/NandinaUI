@@ -82,6 +82,8 @@ namespace nandina::widget
         [[nodiscard]] auto scroll_offset() const -> foundation::NanPoint;
         void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
         [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
+        void set_scroll_behavior(scene::ScrollBehavior behavior);
+        [[nodiscard]] auto scroll_behavior() const noexcept -> scene::ScrollBehavior;
 
         void set_text_pipeline(text::TextPipeline pipeline);
         [[nodiscard]] auto text_pipeline() const -> text::TextPipeline;
@@ -180,6 +182,7 @@ namespace nandina::widget
         float scroll_y_ = 0.0F;
         std::optional<foundation::NanPoint> wheel_caret_;
         scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        scene::ScrollBehavior scroll_behavior_ = scene::ScrollBehavior::automatic;
         std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
         bool focused_ = false;
         bool dragging_ = false;

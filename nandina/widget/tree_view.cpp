@@ -469,7 +469,7 @@ namespace nandina::widget
             .maximum_scroll_offset();
     }
 
-    void TreeView::set_scroll_offset(const float offset) {
+    void TreeView::apply_scroll_offset_internal(const float offset) {
         pending_scroll_row_.reset();
         pending_select_row_.reset();
         const float clamped = clamped_offset(offset);
@@ -484,6 +484,13 @@ namespace nandina::widget
             return;
         }
         refresh_window();
+    }
+
+    void TreeView::set_scroll_offset(const float offset) {
+        if (scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+        apply_scroll_offset_internal(offset);
     }
 
     void TreeView::scroll_to_row(const std::size_t display_row) {
@@ -525,6 +532,20 @@ namespace nandina::widget
 
     auto TreeView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
         return scrollbar_visibility_;
+    }
+
+    void TreeView::set_scroll_behavior(const scene::ScrollBehavior behavior) {
+        if (scroll_behavior_ == behavior) {
+            return;
+        }
+        scroll_behavior_ = behavior;
+        if (behavior == scene::ScrollBehavior::stepped && scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+    }
+
+    auto TreeView::scroll_behavior() const noexcept -> scene::ScrollBehavior {
+        return scroll_behavior_;
     }
 
     auto TreeView::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
@@ -1352,6 +1373,26 @@ namespace nandina::widget
         if (event.type() == scene::EventType::mouse_wheel) {
             auto& wheel = static_cast<scene::MouseWheelEvent&>(event);
             const float dy = -wheel.delta().get_y() * wheel_step_;
+            if (scrollbar_) {
+                const auto& manager = ui_.theme_manager();
+                const bool consumed = scrollbar_->apply_wheel_delta(
+                    *this,
+                    foundation::NanPoint(0.0F, scroll_offset_),
+                    foundation::NanPoint(0.0F, maximum_scroll_offset()),
+                    foundation::NanPoint(0.0F, dy),
+                    scroll_behavior_,
+                    *manager.design_system_shared(),
+                    manager.appearance(),
+                    [this](const foundation::NanPoint next) {
+                        apply_scroll_offset_internal(next.get_y());
+                    }
+                );
+                if (!consumed) {
+                    return false;
+                }
+                event.accept();
+                return true;
+            }
             const float before = scroll_offset_;
             set_scroll_offset(scroll_offset_ + dy);
             if (scroll_offset_ == before) {
@@ -1411,6 +1452,21 @@ namespace nandina::widget
         }
     }
 
+    void TreeView::on_process(const float dt) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_->tick(
+            *this,
+            dt,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { apply_scroll_offset_internal(next.get_y()); }
+        );
+    }
+
     void TreeView::on_draw_overlay(render::DrawContext& ctx) {
         if (!scrollbar_) {
             return;
@@ -1422,6 +1478,9 @@ namespace nandina::widget
 
     void TreeView::on_enter_tree() {
         scene::NanControl::on_enter_tree();
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(ui_.theme_manager().reduced_motion(), this);
+        }
         subscribe_model();
     }
 
@@ -1446,7 +1505,10 @@ namespace nandina::widget
         scene::NanControl::on_exit_tree();
     }
 
-    void TreeView::on_theme_changed(const theme::ThemeManager&) {
+    void TreeView::on_theme_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         expander_color_ = theme::resolve_theme_color(
             ui_.theme(),
             theme::ThemeColor::token(theme::ColorToken::muted_foreground)
@@ -1454,6 +1516,18 @@ namespace nandina::widget
         refresh_item_states();
         mark_dirty(scene::DirtyFlags::paint);
         mark_layout_dirty();
+    }
+
+    void TreeView::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
+    }
+
+    void TreeView::on_theme_context_removed() {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(false, this);
+        }
     }
 
     auto TreeView::visible_window_empty() const noexcept -> bool {

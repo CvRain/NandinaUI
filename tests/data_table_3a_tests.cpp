@@ -363,6 +363,7 @@ TEST_CASE("DataTable wheel scrolls the body viewport", "[data-table][3a][input]"
     Fixture fixture;
     TestModel model;
     auto table = make_large_table(fixture, model);
+    table->set_scroll_behavior(scene::ScrollBehavior::stepped);
     auto tree = mount(fixture, table);
 
     tree->dispatch_mouse_wheel(

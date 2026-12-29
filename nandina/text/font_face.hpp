@@ -59,13 +59,17 @@ namespace nandina::text
             -> GlyphMetrics;
         [[nodiscard]] auto glyph_metrics_by_index(std::uint32_t glyph_index, float pixel_size) const
             -> GlyphMetrics;
-        [[nodiscard]] auto
-        rasterize(char32_t codepoint, float pixel_size, FontSynthesis synthesis = {}) const
-            -> GlyphBitmap;
+        [[nodiscard]] auto rasterize(
+            char32_t codepoint,
+            float pixel_size,
+            FontSynthesis synthesis = {},
+            std::uint8_t subpixel_x = 0
+        ) const -> GlyphBitmap;
         [[nodiscard]] auto rasterize_glyph(
             std::uint32_t glyph_index,
             float pixel_size,
-            FontSynthesis synthesis = {}
+            FontSynthesis synthesis = {},
+            std::uint8_t subpixel_x = 0
         ) const -> GlyphBitmap;
 
         /// Internal integration handle for shaping backends. The pointer is an FT_Face.

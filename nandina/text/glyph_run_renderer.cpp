@@ -6,7 +6,9 @@
 
 #include "../render/draw_context.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
@@ -97,26 +99,51 @@ namespace nandina::text
             throw std::invalid_argument("GlyphRunRenderer scales must be finite and positive");
         }
         const float raster_pixel_size = logical_pixel_size * logical_to_screen * screen_to_physical;
+        // Quarter-pixel horizontal subpixel positioning eliminates ±1px rounding collisions
+        // between adjacent glyphs at UI sizes without GPU bilinear blur; large display glyphs
+        // (> 48 physical px) collapse to bin 0 to keep atlas occupancy compact.
+        constexpr float kSubpixelMaxRasterSize = 48.0F;
+        const auto subpixel_bin_for = [raster_pixel_size](float physical_x) -> std::uint8_t {
+            if (raster_pixel_size > kSubpixelMaxRasterSize || !std::isfinite(physical_x)) {
+                return 0U;
+            }
+            const float quantized_quarters = std::floor(physical_x * 4.0F + 0.5F);
+            const float base_px = std::floor(quantized_quarters * 0.25F);
+            const float remainder = quantized_quarters - base_px * 4.0F;
+            return static_cast<std::uint8_t>(std::clamp(static_cast<int>(remainder), 0, 3));
+        };
+
         struct CachedGlyph {
             std::size_t binding = 0;
             const GlyphAtlasEntry* entry = nullptr;
+            foundation::NanPoint origin;
         };
 
         std::vector<CachedGlyph> glyphs;
         glyphs.reserve(line.glyphs.size());
         std::vector<bool> used_bindings(bindings_.size(), false);
+        float pen_x = baseline_origin.get_x();
+        float pen_y = baseline_origin.get_y();
         for (const auto& shaped: line.glyphs) {
             if (shaped.font_index >= bindings_.size()) {
                 throw std::out_of_range("Glyph font index has no atlas binding");
             }
+            const float draw_x = pen_x + shaped.x_offset * logical_to_screen;
+            const float draw_y = pen_y - shaped.y_offset * logical_to_screen;
+            const std::uint8_t subpixel_bin = subpixel_bin_for(draw_x * screen_to_physical);
             auto& binding = bindings_[shaped.font_index];
             glyphs.push_back(
                 CachedGlyph {
                     .binding = shaped.font_index,
-                    .entry = &binding.atlas->cache_glyph(shaped.glyph_index, raster_pixel_size),
+                    .entry =
+                        &binding.atlas
+                             ->cache_glyph(shaped.glyph_index, raster_pixel_size, subpixel_bin),
+                    .origin = foundation::NanPoint(draw_x, draw_y),
                 }
             );
             used_bindings[shaped.font_index] = true;
+            pen_x += shaped.x_advance * logical_to_screen;
+            pen_y -= shaped.y_advance * logical_to_screen;
         }
         for (std::size_t index = 0; index < bindings_.size(); ++index) {
             if (used_bindings[index]) {
@@ -124,22 +151,9 @@ namespace nandina::text
             }
         }
 
-        float pen_x = baseline_origin.get_x();
-        float pen_y = baseline_origin.get_y();
-        for (std::size_t index = 0; index < line.glyphs.size(); ++index) {
-            const auto& shaped = line.glyphs[index];
-            const auto& cached = glyphs[index];
-            bindings_[cached.binding].texture->draw(
-                *cached.entry,
-                foundation::NanPoint(
-                    pen_x + shaped.x_offset * logical_to_screen,
-                    pen_y - shaped.y_offset * logical_to_screen
-                ),
-                color,
-                screen_to_physical
-            );
-            pen_x += shaped.x_advance * logical_to_screen;
-            pen_y -= shaped.y_advance * logical_to_screen;
+        for (const auto& cached: glyphs) {
+            bindings_[cached.binding]
+                .texture->draw(*cached.entry, cached.origin, color, screen_to_physical);
         }
     }
 

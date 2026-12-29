@@ -103,6 +103,8 @@ namespace nandina::widget
         void set_wheel_step(float step);
         void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
         [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
+        void set_scroll_behavior(scene::ScrollBehavior behavior);
+        [[nodiscard]] auto scroll_behavior() const noexcept -> scene::ScrollBehavior;
 
         // ─── 激活 ──────────────────────────────────────────────────────
         [[nodiscard]] auto activated() const noexcept -> const reactive::Event<RowId>&;
@@ -122,11 +124,14 @@ namespace nandina::widget
         auto on_layout() -> void override;
         auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_process(float dt) override;
         void on_draw_overlay(render::DrawContext& ctx) override;
         void on_enter_tree() override;
         void on_ready() override;
         void on_exit_tree() override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
 
     private:
         void subscribe_model();
@@ -149,6 +154,7 @@ namespace nandina::widget
         auto handle_key(scene::KeyEvent& key_event) -> bool;
 
         [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
+        void apply_scroll_offset_internal(float offset);
         [[nodiscard]] auto clamped_offset(float offset) const noexcept -> float;
         void refresh_window();
         void schedule_window_sync();
@@ -185,6 +191,7 @@ namespace nandina::widget
         float wheel_step_ = 40.0F;
         float row_height_ = 36.0F;
         scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        scene::ScrollBehavior scroll_behavior_ = scene::ScrollBehavior::automatic;
         std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
 
         std::vector<RowId> ordered_rows_;

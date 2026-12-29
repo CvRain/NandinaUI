@@ -196,6 +196,7 @@ TEST_CASE(
     }
 
     SECTION("wheel and subsequent input share a frame") {
+        table->set_scroll_behavior(scene::ScrollBehavior::stepped);
         {
             auto phase = tree->enter_phase(scene::FramePhase::input);
             tree->dispatch_mouse_wheel(

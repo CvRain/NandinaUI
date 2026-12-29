@@ -1077,6 +1077,13 @@ namespace nandina::widget::authoring
             return *this;
         }
 
+        auto scroll_behavior(scene::ScrollBehavior behavior) -> NodeBuilder&
+            requires requires(Node& node) { node.set_scroll_behavior(behavior); }
+        {
+            node_->set_scroll_behavior(behavior);
+            return *this;
+        }
+
         auto context_menu_enabled(bool enabled) -> NodeBuilder&
             requires requires(Node& node) { node.set_context_menu_enabled(enabled); }
         {

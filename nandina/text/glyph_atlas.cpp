@@ -39,27 +39,33 @@ namespace nandina::text
         pixels_.resize(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0);
     }
 
-    auto GlyphAtlas::cache(char32_t codepoint, float pixel_size) -> const GlyphAtlasEntry& {
+    auto GlyphAtlas::cache(char32_t codepoint, float pixel_size, std::uint8_t subpixel_x)
+        -> const GlyphAtlasEntry& {
         const auto glyph_index = face_->glyph_index(codepoint);
-        const auto key = key_for(glyph_index, pixel_size);
+        const auto key = key_for(glyph_index, pixel_size, subpixel_x);
         if (const auto found = entries_.find(key); found != entries_.end()) {
             return found->second;
         }
 
-        const auto& entry = cache_glyph(glyph_index, pixel_size);
+        const auto& entry = cache_glyph(glyph_index, pixel_size, subpixel_x);
         entries_.find(key)->second.codepoint = codepoint;
         return entry;
     }
 
-    auto GlyphAtlas::cache_glyph(std::uint32_t glyph_index, float pixel_size)
+    auto
+    GlyphAtlas::cache_glyph(std::uint32_t glyph_index, float pixel_size, std::uint8_t subpixel_x)
         -> const GlyphAtlasEntry& {
-        const auto key = key_for(glyph_index, pixel_size);
+        const auto key = key_for(glyph_index, pixel_size, subpixel_x);
         if (const auto found = entries_.find(key); found != entries_.end()) {
             return found->second;
         }
 
-        const auto bitmap =
-            face_->rasterize_glyph(glyph_index, static_cast<float>(key.pixel_size), synthesis_);
+        const auto bitmap = face_->rasterize_glyph(
+            glyph_index,
+            static_cast<float>(key.pixel_size),
+            synthesis_,
+            key.subpixel_x
+        );
         auto bounds = foundation::NanRect::empty();
         if (bitmap.width > 0 && bitmap.height > 0) {
             bounds = allocate(bitmap.width, bitmap.height);
@@ -86,6 +92,7 @@ namespace nandina::text
             GlyphAtlasEntry {
                 .codepoint = 0,
                 .pixel_size = static_cast<float>(key.pixel_size),
+                .subpixel_x = key.subpixel_x,
                 .metrics = bitmap.metrics,
                 .pixel_bounds = bounds,
             }
@@ -95,13 +102,17 @@ namespace nandina::text
         return inserted->second;
     }
 
-    auto GlyphAtlas::find(char32_t codepoint, float pixel_size) const -> const GlyphAtlasEntry* {
-        return find_glyph(face_->glyph_index(codepoint), pixel_size);
+    auto GlyphAtlas::find(char32_t codepoint, float pixel_size, std::uint8_t subpixel_x) const
+        -> const GlyphAtlasEntry* {
+        return find_glyph(face_->glyph_index(codepoint), pixel_size, subpixel_x);
     }
 
-    auto GlyphAtlas::find_glyph(std::uint32_t glyph_index, float pixel_size) const
-        -> const GlyphAtlasEntry* {
-        const auto found = entries_.find(key_for(glyph_index, pixel_size));
+    auto GlyphAtlas::find_glyph(
+        std::uint32_t glyph_index,
+        float pixel_size,
+        std::uint8_t subpixel_x
+    ) const -> const GlyphAtlasEntry* {
+        const auto found = entries_.find(key_for(glyph_index, pixel_size, subpixel_x));
         return found != entries_.end() ? &found->second : nullptr;
     }
 
@@ -166,15 +177,20 @@ namespace nandina::text
     }
 
     auto GlyphAtlas::KeyHash::operator()(const Key& key) const noexcept -> std::size_t {
-        const auto first = std::hash<std::uint32_t> {}(key.glyph_index);
-        const auto second = std::hash<std::uint32_t> {}(key.pixel_size);
-        return first ^ (second + 0x9E3779B9U + (first << 6U) + (first >> 2U));
+        std::size_t seed = std::hash<std::uint32_t> {}(key.glyph_index);
+        seed ^=
+            std::hash<std::uint32_t> {}(key.pixel_size) + 0x9E3779B9U + (seed << 6U) + (seed >> 2U);
+        seed ^=
+            std::hash<std::uint8_t> {}(key.subpixel_x) + 0x9E3779B9U + (seed << 6U) + (seed >> 2U);
+        return seed;
     }
 
-    auto GlyphAtlas::key_for(std::uint32_t glyph_index, float pixel_size) -> Key {
+    auto GlyphAtlas::key_for(std::uint32_t glyph_index, float pixel_size, std::uint8_t subpixel_x)
+        -> Key {
         return {
             .glyph_index = glyph_index,
             .pixel_size = static_cast<std::uint32_t>(std::max(1.0F, std::round(pixel_size))),
+            .subpixel_x = static_cast<std::uint8_t>(subpixel_x & 3U),
         };
     }
 
@@ -368,16 +384,18 @@ namespace nandina::text
             );
         }
         sync();
-        // FreeType 已在整像素网格生成 grayscale-AA bitmap。HarfBuzz 的 advance、
-        // kerning 与 caret 仍保留亚像素精度，但最终 bitmap 左上角吸附到像素，
-        // 避免 GPU 再把一张已抗锯齿的字形分摊到相邻像素。
+        // FreeType 已在整像素网格生成灰度抗锯齿 bitmap，并把 subpixel_x * 0.25 物理像素
+        // 的水平亚像素偏移烘焙进位图与 bitmap_left。绘制时扣除该亚像素相位后再吸附到
+        // 物理整像素网格，既消除 ±1px 的字距碰撞/粘连，又避免 GPU 采样引入额外模糊。
         // 字形 bitmap 和 bearing 使用物理像素；目标矩形使用 screen-space 单位。
         // 先在物理像素网格吸附，再除以 DPI，可让 2x framebuffer 得到 0.5
         // screen-unit 的精确位置，而不是把高分屏字形错误放大两次。
         const float physical_baseline_x = baseline_origin.get_x() * screen_to_physical;
         const float physical_baseline_y = baseline_origin.get_y() * screen_to_physical;
+        const float subpixel_shift_x = static_cast<float>(glyph.subpixel_x & 3U) * 0.25F;
         const float destination_x =
-            std::round(physical_baseline_x + glyph.metrics.bearing_x) / screen_to_physical;
+            std::round(physical_baseline_x - subpixel_shift_x + glyph.metrics.bearing_x)
+            / screen_to_physical;
         const float destination_y =
             std::round(physical_baseline_y - glyph.metrics.bearing_y) / screen_to_physical;
         const auto destination = foundation::NanRect::from_xywh(

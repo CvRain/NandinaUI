@@ -493,6 +493,7 @@ TEST_CASE(
     tree.dispatch_mouse_wheel(
         scene::MouseWheelEvent(wheel_point, foundation::NanPoint(0.0F, -1.0F))
     );
+    tree.process(0.016F);
     REQUIRE(scroll->scroll_offset().get_y() > 0.0F);
 }
 

@@ -6,6 +6,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_OUTLINE_H
 #include FT_RENDER_H
 #include FT_SYNTHESIS_H
 
@@ -171,7 +172,9 @@ namespace nandina::text
 
     auto FreeTypeFontFace::glyph_metrics_by_index(std::uint32_t index, float pixel_size) const
         -> GlyphMetrics {
-        const auto glyph = impl_->load_glyph(index, pixel_size, FT_LOAD_DEFAULT);
+        // Light hinting hints vertically only so horizontal metrics stay faithful to
+        // HarfBuzz's unhinted linear advances.
+        const auto glyph = impl_->load_glyph(index, pixel_size, FT_LOAD_TARGET_LIGHT);
         return {
             .glyph_index = index,
             .advance_x = pixels(glyph->advance.x),
@@ -182,20 +185,31 @@ namespace nandina::text
         };
     }
 
-    auto
-    FreeTypeFontFace::rasterize(char32_t codepoint, float pixel_size, FontSynthesis synthesis) const
-        -> GlyphBitmap {
-        return rasterize_glyph(glyph_index(codepoint), pixel_size, synthesis);
+    auto FreeTypeFontFace::rasterize(
+        char32_t codepoint,
+        float pixel_size,
+        FontSynthesis synthesis,
+        std::uint8_t subpixel_x
+    ) const -> GlyphBitmap {
+        return rasterize_glyph(glyph_index(codepoint), pixel_size, synthesis, subpixel_x);
     }
 
     auto FreeTypeFontFace::rasterize_glyph(
         std::uint32_t index,
         float pixel_size,
-        FontSynthesis synthesis
+        FontSynthesis synthesis,
+        std::uint8_t subpixel_x
     ) const -> GlyphBitmap {
-        const auto glyph = impl_->load_glyph(index, pixel_size, FT_LOAD_DEFAULT, synthesis);
+        // FT_LOAD_TARGET_LIGHT keeps vertical stems/baselines crisp while preserving unhinted
+        // horizontal outline geometry so glyphs match HarfBuzz's fractional advances.
+        const auto glyph = impl_->load_glyph(index, pixel_size, FT_LOAD_TARGET_LIGHT, synthesis);
         if (glyph->format == FT_GLYPH_FORMAT_OUTLINE) {
-            if (const auto error = FT_Render_Glyph(glyph, FT_RENDER_MODE_NORMAL); error != 0) {
+            const auto bin = static_cast<FT_Pos>(subpixel_x & 3U);
+            if (bin != 0) {
+                // Quarter-pixel horizontal subpixel phase: 1/4 px = 16 in 26.6 fixed-point units.
+                FT_Outline_Translate(&glyph->outline, bin * 16, 0);
+            }
+            if (const auto error = FT_Render_Glyph(glyph, FT_RENDER_MODE_LIGHT); error != 0) {
                 throw_freetype_error("FT_Render_Glyph", error);
             }
         }

@@ -327,3 +327,31 @@ TEST_CASE(
         CHECK_FALSE(res.overflowed);
     }
 }
+
+TEST_CASE(
+    "Deterministic backend centers baseline with half-leading for custom line heights",
+    "[text][header][baseline]"
+) {
+    const auto& backend = text::deterministic_text_layout_backend();
+    const auto default_res = backend.layout({
+        .text = "Hi",
+        .style = {.font_size = 10.0F, .line_height = 0.0F},
+    });
+    CHECK(default_res.baseline == Catch::Approx(10.0F));
+
+    const auto loose_res = backend.layout({
+        .text = "Hi",
+        .style = {.font_size = 10.0F, .line_height = 1.6F},
+    });
+    CHECK(loose_res.size.get_height() == Catch::Approx(16.0F));
+    CHECK(loose_res.baseline == Catch::Approx(12.0F));
+    CHECK(loose_res.lines.front().baseline == Catch::Approx(12.0F));
+
+    const auto tight_res = backend.layout({
+        .text = "Hi",
+        .style = {.font_size = 10.0F, .line_height = 1.0F},
+    });
+    CHECK(tight_res.size.get_height() == Catch::Approx(10.0F));
+    CHECK(tight_res.baseline == Catch::Approx(9.0F));
+    CHECK(tight_res.lines.front().baseline == Catch::Approx(9.0F));
+}

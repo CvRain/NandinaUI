@@ -96,11 +96,14 @@ namespace nandina::text
                     && input.constraints.max_width >= 0.0F;
                 const float width_limit = has_width_limit ? input.constraints.max_width
                                                           : std::numeric_limits<float>::infinity();
-                result.baseline = result.font_size;
+                const float line_height = result.font_size
+                    * (input.style.line_height > 0.0F ? input.style.line_height : 1.2F);
+                // Synthetic fallback font metrics: ascender = 1.0 * em, descender = -0.2 * em,
+                // so default 1.2x line_height keeps baseline == font_size while custom leading
+                // splits extra/deficit space symmetrically via half-leading.
+                result.baseline = (line_height + result.font_size * 0.8F) * 0.5F;
 
                 if (input.style.wrap == TextWrap::wrap) {
-                    const float line_height = result.font_size
-                        * (input.style.line_height > 0.0F ? input.style.line_height : 1.2F);
                     const std::size_t style_max_lines = input.style.max_lines > 0
                         ? static_cast<std::size_t>(input.style.max_lines)
                         : std::numeric_limits<std::size_t>::max();
@@ -204,9 +207,6 @@ namespace nandina::text
                     : std::string(single_source);
 
                 const float line_width = estimated_text_width(laid_out_text, result.font_size);
-                const float line_height = result.font_size
-                    * (input.style.line_height > 0.0F ? input.style.line_height : 1.2F);
-                result.baseline = result.font_size;
 
                 result.size =
                     input.constraints.constrain(foundation::NanSize(line_width, line_height));

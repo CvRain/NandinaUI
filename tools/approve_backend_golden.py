@@ -88,7 +88,7 @@ def main() -> int:
             changed += 1
     if changed == 0:
         raise SystemExit("no matching entries")
-    options.manifest.write_text(render(entries), encoding="utf-8")
+    options.manifest.write_text(render(entries), encoding="utf-8", newline="\n")
     print(f"{'revoked' if options.revoke else 'approved'} {changed} entries in {options.manifest}")
     return 0
 

@@ -288,3 +288,35 @@ python tools\release_check.py --ci --build-dir buildDir
   - Windows 全量 `unit` 套件：**115 OK / 0 FAIL / 1 SKIP**（唯一 SKIP 为 SSH Session 0 预期的 `window-lifecycle`）；含新增 `[radio][group][checked]`、`[app][resource][d2]`（相对 `"."` 与失效绝对路径回落）与 `[app][window][idle]`（`on_demand`/`continuous`/`GpuPowerPreference`）。
   - 集成测试：`nanres-build-workflow`、`portable-stage` 均通过；确认 `buildDir\showcase\resources\resource-location.json` 输出 `"package_root": "."`（无构建机绝对路径）。
 - **桌面目检（已通过 2026-12-21）**：维护者在 Windows 真实桌面实测最新 `buildDir\showcase\nandina_showcase.exe`，确认静置 CPU 常驻 0%、风扇稳定静音，单选组首次点击切换无双选，且直接复制 `buildDir\showcase\` 到无关目录后图片加载正常。
+
+## 15. 1.0.0 发布前综合实机验收（2026-12-28，基线 `91346a87`）
+
+- **环境**：Windows 11 桌面主机 `DESKTOP-ANR3RJI`（活跃控制台会话 `console 1`，175% 显示缩放，Direct3D 12 GPU）；同机验证两套工具链：
+  - **原生 MSVC**：Visual Studio Community 2026（`cl.exe 19.52.37032` x64，Meson 1.12.1，Ninja 1.13.2，`--buildtype=release -Ddoc_snapshots=true`）
+  - **MSYS2 UCRT64**：Clang `23.1.3`（Meson 1.12.1，Ninja 1.13.2，`-Dsdl_page_probe=true -Ddoc_snapshots=true`）
+- **构建、测试与头文件门禁**：
+  - 原生 MSVC（`buildDir-msvc`）：全量构建通过（含 `nandina_doc_snapshots.exe`），`unit` 套件 **116 OK / 0 FAIL / 1 SKIP**（`window-lifecycle` 为 SSH Session 0 预期跳过；含新增 `scrollbar` 与扩展 `text-area` / `window-backend`），`check_headers.py` 经 `cl.exe /Zs` 独立包含校验 **230 / 230 通过**（178 public / 22 experimental / 30 internal）。
+  - MSYS2 UCRT64 Clang（`buildDir`）：全量构建通过（含 `nandina_sdl_page_probe.exe` 与 `nandina_doc_snapshots.exe`），`unit` 套件 **116 OK / 0 FAIL / 1 SKIP**（其中 `foundation_tests.exe` 须使用可写 `TMP` 目录以避开该机 `%TEMP%` 目录权限拒绝，17 用例 / 10137 断言全部通过），`check_headers.py` **230 / 230 通过**，`release_metadata_test.py` 通过。
+- **真实桌面会话（`console 1`）Direct3D 12 GPU 与窗口验收**：
+  - `sdf_device_test.exe --require-gpu --expect-format dxil`：**PASS（退出码 0）**，离屏目标与默认 swapchain 编码 sRGB 合成读回（±4）与全部像素/缩放/回退/驱逐断言通过；
+  - `sdl_visual_tests.exe "[compositor]"`：**PASS（退出码 0，11 断言）**；
+  - `sdf_state_probe.exe`：**PASS（退出码 0）**，`scale=1 / 1.25 / 1.5`、`budget verified_bytes=4096` 与纹理复用断言通过；
+  - `window_lifecycle_tests.exe`：**PASS（退出码 0，3 用例 / 26 断言）**，确认 `gpu_driver=direct3d12`、`content_scale=1.75`。
+- **新版 13 页 Windows Golden 采集与双采确定性**：
+  - 在真实桌面会话经 `capture_backend_golden.py --platform windows --modes sdf,cpu` 完成全部 13 页 ×（SDF + CPU）共 **26 张 `1200×800` 候选图**采集（CJK 回退字体 `C:\WINDOWS\Fonts\msyh.ttc`，`RC=0`）；
+  - 经 `visual_golden_ci.py --platform windows --renderer gpu --backends sdf,cpu --report-only` 复跑双采校验：**26 / 26 `deterministic=True`，0 像素差异**；全部 26 条已同步至仓库 `tests/golden/backend/manifest.toml`（保持 `status = "candidate"` 待维护者目检后批准）。
+  - 顺带修复 `tools/capture_backend_golden.py` 与 `tools/visual_golden_ci.py` 在中文 Windows GBK 环境下读取 UTF-8 子进程输出的 `UnicodeDecodeError`（显式指定 `encoding="utf-8", errors="replace"`）。
+- **待维护者确认与残余人工目检**：
+  - 审阅并批准上述 26 条 Windows golden 候选基线；
+  - 在桌面窗口交互目检新增的右键编辑菜单、滚动条拖拽、真实中文 IME 候选窗位置及系统文字缩放实时重排。
+
+## 16. 排版基线/亚像素字距与覆盖式滚动条 UX 升级后双端复验与 52 条基线核准（2026-12-29）
+
+- **本批变更**：修复 HarfBuzz 显式行高缺失对称 half-leading 与回退字体拉低基线问题（消除中英文视觉下沉及 `g` 下伸部裁剪）；FreeType 切换 `FT_LOAD_TARGET_LIGHT` 纵向微调并接入 4 档 1/4 像素水平亚像素定位（消除 1× DPI 字母粘连与字距抖动）；覆盖式滚动条新增空闲自动隐藏/可配 `idle_opacity`、120 ms 悬停防误触计时器及可配帧率无关指数阻尼丝滑滚动（`scene::ScrollBehavior`，覆盖 `ScrollView`/`ListView`/`DataTable`/`TreeView`/`TextArea` 且遵守 `reduced_motion`）。
+- **Windows 实体机复验（`DESKTOP-ANR3RJI` / Direct3D 12 / 175% DPI）**：
+  - MSYS2 UCRT64 Clang（`buildDir`）：全量构建通过（含 `nandina_sdl_page_probe`、`nandina_showcase`），`unit` 套件 **116 OK / 0 FAIL / 1 SKIP**。
+  - 原生 MSVC VS 2026（`buildDir-msvc`）：Release 全量构建通过，`unit` 套件 **116 OK / 0 FAIL / 1 SKIP**。
+  - 桌面会话（`console 1`）：`window_lifecycle_tests.exe` **3/3 用例（26 断言）PASS**，`sdf_device_test.exe --require-gpu --expect-format dxil` **PASS**；重采 13 页 ×（SDF + CPU）共 **26 张 Windows 基线**，双采校验 **26 / 26 `deterministic=True`，0 像素差异**。
+- **Linux 复验与维护者核准**：
+  - Linux 本机 `unit` **118/118 OK**、ASan/UBSan/LSan 滚动与文字套件全绿、`release_check --ci` **8/8 PASSED**；重采 13 页 ×（SDF + CPU）共 **26 张 Linux 基线**，双采校验 **26 / 26 `deterministic=True`，0 像素差异**。
+  - 维护者目检确认双端文字居中、字距均匀度及自动隐藏/丝滑滚动手感后，已通过 `tools/approve_backend_golden.py` 统一核准 **Linux 26 + Windows 26 = 52 条**黄金基线（`status = "approved"`）。

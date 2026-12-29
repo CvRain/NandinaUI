@@ -39,12 +39,23 @@ namespace nandina::scene
 
     /// 滚动条可见性策略（`ScrollView` / `ListView` / `DataTable` / `TreeView` / `TextArea` 共用）。
     enum class ScrollbarVisibility : std::uint8_t {
-        /// 内容超出视口时自动显示，未超出时隐藏（默认）。
+        /// 内容超出视口时按交互自动显隐（默认：空闲时渐隐至主题 `idle_opacity`，悬停/滚动时淡入）。
         automatic,
-        /// 始终绘制轨道（仅在可滚动时绘制滑块）。
+        /// 始终绘制轨道与滑块（不受空闲自动隐藏影响）。
         always,
         /// 始终隐藏滚动条，仍保留滚轮与键盘滚动。
         hidden,
+    };
+
+    /// 滚轮滚动物理策略（`ScrollView` / `ListView` / `DataTable` / `TreeView` / `TextArea` 共用）。
+    enum class ScrollBehavior : std::uint8_t {
+        /// 跟随主题默认策略（默认主题为丝滑阻尼滚动，开启 `reduced_motion` 时自动退化为 `stepped`）。
+        automatic,
+        /// 步进模式：每次滚轮输入立即到位，无缓动惯性。
+        stepped,
+        /// 丝滑惯性模式：滚轮输入累加到目标偏移并以帧率无关的指数阻尼平滑追随；
+        /// 开启系统 `reduced_motion` 时自动退化为 `stepped`。
+        smooth,
     };
 
     struct LayoutFlexPolicy {

@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -1868,4 +1870,247 @@ TEST_CASE(
     };
     check(text::deterministic_text_layout_backend());
     check(harfbuzz);
+}
+
+TEST_CASE(
+    "HarfBuzz centers baseline with symmetric half-leading for explicit line heights",
+    "[text][harfbuzz][baseline][regression]"
+) {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    text::HarfBuzzTextLayoutBackend backend(face);
+    constexpr float kFontSize = 20.0F;
+    const auto metrics = face->metrics(kFontSize);
+
+    for (const float factor: {1.0F, 1.25F, 1.8F}) {
+        const auto layout = backend.layout(
+            text::TextLayoutInput {
+                .text = "Medium",
+                .style =
+                    text::TextStyle {
+                        .font_size = kFontSize,
+                        .line_height = factor,
+                    },
+                .constraints = foundation::NanLayoutConstraints::loose(),
+            }
+        );
+        const float expected_line_height = kFontSize * factor;
+        const float expected_baseline =
+            (expected_line_height + metrics.ascender + metrics.descender) * 0.5F;
+        REQUIRE(layout.lines.size() == 1);
+        CHECK(layout.lines.front().size.get_height() == Catch::Approx(expected_line_height));
+        CHECK(layout.baseline == Catch::Approx(expected_baseline));
+        CHECK(layout.lines.front().baseline == Catch::Approx(expected_baseline));
+    }
+}
+
+TEST_CASE(
+    "Explicit line height anchors baseline to the primary font strut instead of fallback metrics",
+    "[text][harfbuzz][baseline][fallback][regression]"
+) {
+    // Load the test font bytes and synthesize a fallback face whose hhea ascender is heavily
+    // inflated (mirroring CJK fallback fonts such as Noto Sans CJK / Microsoft YaHei).
+    std::ifstream input(test_font_path(), std::ios::binary);
+    REQUIRE(input.good());
+    std::vector<std::uint8_t> bytes;
+    {
+        std::vector<char> raw(
+            (std::istreambuf_iterator<char>(input)),
+            std::istreambuf_iterator<char>()
+        );
+        REQUIRE(raw.size() > 64);
+        bytes.resize(raw.size());
+        std::transform(raw.begin(), raw.end(), bytes.begin(), [](char ch) {
+            return static_cast<std::uint8_t>(static_cast<unsigned char>(ch));
+        });
+    }
+
+    auto read_u16 = [&](std::size_t off) -> std::uint16_t {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(bytes[off]) << 8U) | bytes[off + 1]
+        );
+    };
+    auto read_u32 = [&](std::size_t off) -> std::uint32_t {
+        return (static_cast<std::uint32_t>(bytes[off]) << 24U)
+            | (static_cast<std::uint32_t>(bytes[off + 1]) << 16U)
+            | (static_cast<std::uint32_t>(bytes[off + 2]) << 8U) | bytes[off + 3];
+    };
+    auto write_i16 = [&](std::size_t off, std::int16_t value) {
+        const auto bits = static_cast<std::uint16_t>(value);
+        bytes[off] = static_cast<std::uint8_t>((bits >> 8U) & 0xFFU);
+        bytes[off + 1] = static_cast<std::uint8_t>(bits & 0xFFU);
+    };
+    auto write_u16 = [&](std::size_t off, std::uint16_t value) {
+        bytes[off] = static_cast<std::uint8_t>((value >> 8U) & 0xFFU);
+        bytes[off + 1] = static_cast<std::uint8_t>(value & 0xFFU);
+    };
+
+    const std::uint16_t num_tables = read_u16(4);
+    std::size_t hhea_offset = 0;
+    std::size_t os2_offset = 0;
+    for (std::uint16_t i = 0; i < num_tables; ++i) {
+        const std::size_t rec = 12 + static_cast<std::size_t>(i) * 16;
+        const std::uint32_t tag = read_u32(rec);
+        const std::uint32_t table_offset = read_u32(rec + 8);
+        if (tag == 0x68686561U) { // 'hhea'
+            hhea_offset = table_offset;
+        }
+        else if (tag == 0x4F532F32U) { // 'OS/2'
+            os2_offset = table_offset;
+        }
+    }
+    REQUIRE(hhea_offset > 0);
+    REQUIRE(os2_offset > 0);
+
+    // Inflate hhea ascender/descender and clear USE_TYPO_METRICS on the synthesized fallback.
+    const auto orig_hhea_asc = static_cast<std::int16_t>(read_u16(hhea_offset + 4));
+    const auto orig_hhea_desc = static_cast<std::int16_t>(read_u16(hhea_offset + 6));
+    const auto orig_fs_sel = read_u16(os2_offset + 62);
+    write_i16(hhea_offset + 4, static_cast<std::int16_t>(orig_hhea_asc + 600));
+    write_i16(hhea_offset + 6, static_cast<std::int16_t>(orig_hhea_desc - 200));
+    write_u16(os2_offset + 62, static_cast<std::uint16_t>(orig_fs_sel & ~0x0080U));
+
+    auto inflated_resource = std::make_shared<resource::Resource>(
+        resource::ResourceId::random(),
+        resource::ResourceKey("fonts/inflated-fallback.ttf"),
+        "font/ttf",
+        resource::ResourceStorage::memory,
+        bytes
+    );
+    auto primary = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    auto inflated_fallback = std::make_shared<text::FreeTypeFontFace>(inflated_resource);
+
+    constexpr float kFontSize = 14.0F;
+    const auto primary_metrics = primary->metrics(kFontSize);
+    const auto fallback_metrics = inflated_fallback->metrics(kFontSize);
+    REQUIRE(fallback_metrics.ascender > primary_metrics.ascender + 2.0F);
+
+    text::HarfBuzzTextLayoutBackend primary_only(primary);
+    text::HarfBuzzTextLayoutBackend with_fallback(primary, {inflated_fallback});
+
+    const text::TextLayoutInput explicit_input {
+        .text = "Medium",
+        .style = {.font_size = kFontSize, .line_height = 1.25F},
+        .constraints = foundation::NanLayoutConstraints::loose(),
+    };
+    const auto alone_layout = primary_only.layout(explicit_input);
+    const auto fallback_layout = with_fallback.layout(explicit_input);
+    CHECK(fallback_layout.baseline == Catch::Approx(alone_layout.baseline));
+    CHECK(fallback_layout.lines.front().baseline == Catch::Approx(alone_layout.baseline));
+
+    // When OS/2 USE_TYPO_METRICS (bit 7) is set, FreeTypeFontFace::metrics() must honor
+    // sTypoAscender/sTypoDescender/sTypoLineGap rather than the inflated hhea values.
+    write_u16(os2_offset + 62, static_cast<std::uint16_t>(orig_fs_sel | 0x0080U));
+    auto typo_resource = std::make_shared<resource::Resource>(
+        resource::ResourceId::random(),
+        resource::ResourceKey("fonts/use-typo-metrics.ttf"),
+        "font/ttf",
+        resource::ResourceStorage::memory,
+        bytes
+    );
+    text::FreeTypeFontFace typo_face(typo_resource);
+    const auto typo_metrics = typo_face.metrics(kFontSize);
+    CHECK(typo_metrics.ascender < fallback_metrics.ascender - 2.0F);
+    CHECK(typo_metrics.ascender == Catch::Approx(primary_metrics.ascender).margin(0.15F));
+}
+
+TEST_CASE(
+    "FreeTypeFontFace quarter-pixel subpixel rasterization shifts ink horizontally",
+    "[text][freetype][subpixel]"
+) {
+    text::FreeTypeFontFace face(test_font_path());
+    const auto ink_center_x = [](const text::GlyphBitmap& bitmap) -> double {
+        double weighted = 0.0;
+        double total = 0.0;
+        for (int row = 0; row < bitmap.height; ++row) {
+            for (int col = 0; col < bitmap.width; ++col) {
+                const double alpha = static_cast<double>(
+                    bitmap.alpha[static_cast<std::size_t>(row * bitmap.pitch + col)]
+                );
+                weighted += alpha * (static_cast<double>(bitmap.metrics.bearing_x) + col + 0.5);
+                total += alpha;
+            }
+        }
+        REQUIRE(total > 0.0);
+        return weighted / total;
+    };
+
+    std::array<double, 4> centers {};
+    for (std::uint8_t bin = 0; bin < 4; ++bin) {
+        const auto bitmap = face.rasterize(U'a', 14.0F, {}, bin);
+        REQUIRE(bitmap.width > 0);
+        centers[bin] = ink_center_x(bitmap);
+    }
+    for (std::size_t bin = 1; bin < 4; ++bin) {
+        CHECK(centers[bin] - centers[bin - 1] == Catch::Approx(0.25).margin(0.08));
+    }
+    CHECK(centers[3] - centers[0] == Catch::Approx(0.75).margin(0.12));
+}
+
+TEST_CASE(
+    "GlyphAtlas and GlyphRunRenderer apply quarter-pixel subpixel bins without double shifting",
+    "[text][atlas][subpixel][render]"
+) {
+    auto face = std::make_shared<text::FreeTypeFontFace>(test_font_path());
+    text::GlyphAtlas atlas(face, 128, 128);
+    TextureRecordingDevice device;
+    text::GlyphAtlasTexture texture(device, atlas);
+
+    const auto& bin0 = atlas.cache(U'a', 14.0F, 0);
+    const auto& bin2 = atlas.cache(U'a', 14.0F, 2);
+    REQUIRE(&bin0 != &bin2);
+    CHECK(bin0.subpixel_x == 0);
+    CHECK(bin2.subpixel_x == 2);
+    CHECK(atlas.find(U'a', 14.0F, 2) == &bin2);
+
+    // At x = 10.60, quantized position is 10.50 = base 10 + bin 2 (0.50).
+    // Draw must anchor at base 10 (not 11), since the +0.50 shift is baked into the bitmap.
+    texture.draw(
+        bin2,
+        foundation::NanPoint(10.60F, 20.0F),
+        foundation::NanColor::from(foundation::NanOklch {})
+    );
+    CHECK(device.last_destination.get_left() == Catch::Approx(10.0F + bin2.metrics.bearing_x));
+
+    // Negative coordinates follow the same floor-based phase rule: -3.60 -> -3.50 = -4 + 0.50.
+    texture.draw(
+        bin2,
+        foundation::NanPoint(-3.60F, 20.0F),
+        foundation::NanColor::from(foundation::NanOklch {})
+    );
+    CHECK(device.last_destination.get_left() == Catch::Approx(-4.0F + bin2.metrics.bearing_x));
+
+    // GlyphRunRenderer populates the quantized subpixel bin at UI sizes and collapses to bin 0
+    // above the 48px raster threshold.
+    text::HarfBuzzTextLayoutBackend backend(face);
+    const auto small_layout = backend.layout({
+        .text = "a",
+        .style = {.font_size = 14.0F},
+        .constraints = foundation::NanLayoutConstraints::loose(),
+    });
+    text::GlyphAtlas run_atlas(face, 128, 128);
+    text::GlyphAtlasTexture run_texture(device, run_atlas);
+    text::GlyphRunRenderer renderer(run_atlas, run_texture);
+    renderer.draw_line(
+        small_layout.lines.front(),
+        foundation::NanPoint(10.50F, 20.0F),
+        foundation::NanColor::from(foundation::NanOklch {}),
+        14.0F
+    );
+    const auto glyph_index = small_layout.lines.front().glyphs.front().glyph_index;
+    CHECK(run_atlas.find_glyph(glyph_index, 14.0F, 2) != nullptr);
+    CHECK(run_atlas.find_glyph(glyph_index, 14.0F, 0) == nullptr);
+
+    const auto large_layout = backend.layout({
+        .text = "a",
+        .style = {.font_size = 64.0F},
+        .constraints = foundation::NanLayoutConstraints::loose(),
+    });
+    renderer.draw_line(
+        large_layout.lines.front(),
+        foundation::NanPoint(10.50F, 80.0F),
+        foundation::NanColor::from(foundation::NanOklch {}),
+        64.0F
+    );
+    CHECK(run_atlas.find_glyph(glyph_index, 64.0F, 0) != nullptr);
+    CHECK(run_atlas.find_glyph(glyph_index, 64.0F, 2) == nullptr);
 }

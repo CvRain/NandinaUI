@@ -696,11 +696,28 @@ namespace nandina::theme
         ThemeScalar radius;
     };
 
-    /** Scrollbar 配方：覆盖式滚动条轨道与滑块填充 + 度量。 */
+    /** Scrollbar 交互与动效行为配置（由主题配方解析，可被规则覆盖）。 */
+    using ScrollbarBehavior = struct ScrollbarBehavior {
+        /// 指针不在滚动区域且未滚动时的目标不透明度（`0.0` = 自动隐藏，如 `0.15` = 极淡常驻提示）。
+        ThemeScalar idle_opacity = ThemeScalar::literal(0.0F);
+        /// 指针进入滑轨命中区后触发悬停高亮/展开的防误触延时（秒；快速扫过不触发）。
+        ThemeScalar hover_delay = ThemeScalar::literal(0.12F);
+        /// 滚轮停止或离开滚动区后保持可见的停留时长（秒）。
+        ThemeScalar hide_delay = ThemeScalar::literal(0.80F);
+        /// 滚动条显隐淡入/淡出时长（秒；`reduced_motion` 下瞬切）。
+        ThemeScalar fade_duration = ThemeScalar::literal(0.18F);
+        /// `ScrollBehavior::automatic` 下是否默认启用丝滑阻尼滚动（`false` = 步进）。
+        bool smooth_scroll = true;
+        /// 丝滑滚动指数阻尼刚度（1/s，越大越跟手，越小惯性越绵长；默认 `14.0`）。
+        ThemeScalar smooth_stiffness = ThemeScalar::literal(14.0F);
+    };
+
+    /** Scrollbar 配方：覆盖式滚动条轨道与滑块填充 + 度量 + 交互行为。 */
     using ScrollbarRecipe = struct ScrollbarRecipe {
         ThemeColor track_fill;
         ThemeColor thumb_fill;
         ScrollbarMetrics metrics;
+        ScrollbarBehavior behavior {};
     };
 
     // ─── 配方规则覆盖（selector 增量） ────────────────────────────────────────
@@ -1292,7 +1309,7 @@ namespace nandina::theme
         std::optional<DialogDescriptionOverflow> description_overflow;
     };
 
-    /** Scrollbar 规则：支持交互状态选择器，覆盖轨道/滑块填充与度量字段。 */
+    /** Scrollbar 规则：支持交互状态选择器，覆盖轨道/滑块填充、度量与交互行为字段。 */
     using ScrollbarRecipeRule = struct ScrollbarRecipeRule {
         std::optional<ScrollbarVisualState> state; // nullopt = 任意
         std::optional<ThemeColor> track_fill;
@@ -1301,6 +1318,12 @@ namespace nandina::theme
         std::optional<ThemeScalar> metrics_inset;
         std::optional<ThemeScalar> metrics_min_thumb_length;
         std::optional<ThemeScalar> metrics_radius;
+        std::optional<ThemeScalar> idle_opacity;
+        std::optional<ThemeScalar> hover_delay;
+        std::optional<ThemeScalar> hide_delay;
+        std::optional<ThemeScalar> fade_duration;
+        std::optional<bool> smooth_scroll;
+        std::optional<ThemeScalar> smooth_stiffness;
     };
 
     // ─── 解析后的配方（控件绘制时消费） ──────────────────────────────────────
@@ -1688,10 +1711,20 @@ namespace nandina::theme
         float radius = 4.0F;
     };
 
+    using ResolvedScrollbarBehavior = struct ResolvedScrollbarBehavior {
+        float idle_opacity = 0.0F;
+        float hover_delay = 0.12F;
+        float hide_delay = 0.80F;
+        float fade_duration = 0.18F;
+        bool smooth_scroll = true;
+        float smooth_stiffness = 14.0F;
+    };
+
     using ResolvedScrollbarStyle = struct ResolvedScrollbarStyle {
         NanColor track_fill;
         NanColor thumb_fill;
         ResolvedScrollbarMetrics metrics;
+        ResolvedScrollbarBehavior behavior;
     };
 
     // ─── Typography 角色 ──────────────────────────────────────────────────────

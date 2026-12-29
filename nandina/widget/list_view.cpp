@@ -296,7 +296,7 @@ namespace nandina::widget
             .maximum_scroll_offset();
     }
 
-    void ListView::set_scroll_offset(const float offset) {
+    void ListView::apply_scroll_offset_internal(const float offset) {
         // 显式 offset / 滚轮操作取消尚未落位的 scroll_to_row 目标。
         pending_scroll_row_.reset();
         const float clamped = clamped_offset(offset);
@@ -312,6 +312,13 @@ namespace nandina::widget
             return;
         }
         refresh_window();
+    }
+
+    void ListView::set_scroll_offset(const float offset) {
+        if (scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+        apply_scroll_offset_internal(offset);
     }
 
     void ListView::scroll_to_row(const std::size_t display_row) {
@@ -352,6 +359,20 @@ namespace nandina::widget
 
     auto ListView::scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility {
         return scrollbar_visibility_;
+    }
+
+    void ListView::set_scroll_behavior(const scene::ScrollBehavior behavior) {
+        if (scroll_behavior_ == behavior) {
+            return;
+        }
+        scroll_behavior_ = behavior;
+        if (behavior == scene::ScrollBehavior::stepped && scrollbar_) {
+            scrollbar_->cancel_smooth_scroll();
+        }
+    }
+
+    auto ListView::scroll_behavior() const noexcept -> scene::ScrollBehavior {
+        return scroll_behavior_;
     }
 
     auto ListView::scrollbar_spec() const -> internal::ScrollbarViewportSpec {
@@ -1046,6 +1067,27 @@ namespace nandina::widget
         if (event.type() == scene::EventType::mouse_wheel) {
             auto& wheel = static_cast<scene::MouseWheelEvent&>(event);
             const float dy = -wheel.delta().get_y() * wheel_step_;
+            if (scrollbar_) {
+                const auto& manager = ui_.theme_manager();
+                const bool consumed = scrollbar_->apply_wheel_delta(
+                    *this,
+                    foundation::NanPoint(0.0F, scroll_offset_),
+                    foundation::NanPoint(0.0F, maximum_scroll_offset()),
+                    foundation::NanPoint(0.0F, dy),
+                    scroll_behavior_,
+                    *manager.design_system_shared(),
+                    manager.appearance(),
+                    [this](const foundation::NanPoint next) {
+                        apply_scroll_offset_internal(next.get_y());
+                    }
+                );
+                if (!consumed) {
+                    return false;
+                }
+                set_hovered_row(row_at(to_local(wheel.screen_pos())));
+                event.accept();
+                return true;
+            }
             const float before = scroll_offset_;
             set_scroll_offset(scroll_offset_ + dy);
             if (scroll_offset_ == before) {
@@ -1066,6 +1108,21 @@ namespace nandina::widget
         return false;
     }
 
+    void ListView::on_process(const float dt) {
+        if (!scrollbar_) {
+            return;
+        }
+        const auto& manager = ui_.theme_manager();
+        scrollbar_->tick(
+            *this,
+            dt,
+            scrollbar_spec(),
+            *manager.design_system_shared(),
+            manager.appearance(),
+            [this](const foundation::NanPoint next) { apply_scroll_offset_internal(next.get_y()); }
+        );
+    }
+
     void ListView::on_draw_overlay(render::DrawContext& ctx) {
         if (!scrollbar_) {
             return;
@@ -1077,6 +1134,9 @@ namespace nandina::widget
 
     void ListView::on_enter_tree() {
         scene::NanControl::on_enter_tree();
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(ui_.theme_manager().reduced_motion(), this);
+        }
         subscribe_model();
     }
 
@@ -1101,12 +1161,27 @@ namespace nandina::widget
         scene::NanControl::on_exit_tree();
     }
 
-    void ListView::on_theme_changed(const theme::ThemeManager&) {
+    void ListView::on_theme_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
         // 作者 delegate 通过新的 ItemState.theme_revision 感知主题变化；控件自身的主题
         // 由场景树传播更新。
         refresh_item_states();
         mark_paint_dirty();
         mark_layout_dirty();
+    }
+
+    void ListView::on_theme_motion_changed(const theme::ThemeManager& manager) {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(manager.reduced_motion(), this);
+        }
+    }
+
+    void ListView::on_theme_context_removed() {
+        if (scrollbar_) {
+            scrollbar_->set_reduced_motion(false, this);
+        }
     }
 
     auto ListView::visible_window_empty() const noexcept -> bool {

@@ -776,12 +776,24 @@ namespace nandina::theme
             return {
                 .track_fill = resolve_color(system, appearance, recipe.track_fill),
                 .thumb_fill = resolve_color(system, appearance, recipe.thumb_fill),
-                .metrics = ResolvedScrollbarMetrics {
-                    .thickness = resolve_scalar(system, appearance, recipe.metrics.thickness),
-                    .inset = resolve_scalar(system, appearance, recipe.metrics.inset),
-                    .min_thumb_length =
-                        resolve_scalar(system, appearance, recipe.metrics.min_thumb_length),
-                    .radius = resolve_scalar(system, appearance, recipe.metrics.radius),
+                .metrics =
+                    ResolvedScrollbarMetrics {
+                        .thickness = resolve_scalar(system, appearance, recipe.metrics.thickness),
+                        .inset = resolve_scalar(system, appearance, recipe.metrics.inset),
+                        .min_thumb_length =
+                            resolve_scalar(system, appearance, recipe.metrics.min_thumb_length),
+                        .radius = resolve_scalar(system, appearance, recipe.metrics.radius),
+                    },
+                .behavior = ResolvedScrollbarBehavior {
+                    .idle_opacity =
+                        resolve_scalar(system, appearance, recipe.behavior.idle_opacity),
+                    .hover_delay = resolve_scalar(system, appearance, recipe.behavior.hover_delay),
+                    .hide_delay = resolve_scalar(system, appearance, recipe.behavior.hide_delay),
+                    .fade_duration =
+                        resolve_scalar(system, appearance, recipe.behavior.fade_duration),
+                    .smooth_scroll = recipe.behavior.smooth_scroll,
+                    .smooth_stiffness =
+                        resolve_scalar(system, appearance, recipe.behavior.smooth_stiffness),
                 },
             };
         }
@@ -2994,6 +3006,25 @@ namespace nandina::theme
         if (rule.metrics_radius) {
             style.metrics.radius = resolve_scalar(system, appearance, *rule.metrics_radius);
         }
+        if (rule.idle_opacity) {
+            style.behavior.idle_opacity = resolve_scalar(system, appearance, *rule.idle_opacity);
+        }
+        if (rule.hover_delay) {
+            style.behavior.hover_delay = resolve_scalar(system, appearance, *rule.hover_delay);
+        }
+        if (rule.hide_delay) {
+            style.behavior.hide_delay = resolve_scalar(system, appearance, *rule.hide_delay);
+        }
+        if (rule.fade_duration) {
+            style.behavior.fade_duration = resolve_scalar(system, appearance, *rule.fade_duration);
+        }
+        if (rule.smooth_scroll) {
+            style.behavior.smooth_scroll = *rule.smooth_scroll;
+        }
+        if (rule.smooth_stiffness) {
+            style.behavior.smooth_stiffness =
+                resolve_scalar(system, appearance, *rule.smooth_stiffness);
+        }
     }
 
     /** @return 框架默认 Button 配方（normal 态通用语义；treatment/size 由规则覆盖）。 */
@@ -4183,18 +4214,28 @@ namespace nandina::theme
     }
 
     /**
-     * @return 框架默认 Scrollbar 配方（normal 态透明轨道 + 半透明 muted_foreground 滑块）。
+     * @return 框架默认 Scrollbar 配方（normal 态纤细 6px 透明轨道 + 半透明滑块，
+     *         空闲自动隐藏、120ms 悬停防误触、默认丝滑阻尼滚轮）。
      */
     auto default_scrollbar_recipe() -> ScrollbarRecipe {
         return {
             .track_fill = ThemeColor::transparent(ColorToken::muted),
             .thumb_fill =
-                ThemeColor::with_alpha(ColorToken::muted_foreground, ThemeScalar::literal(0.35F)),
-            .metrics = ScrollbarMetrics {
-                .thickness = ThemeScalar::literal(8.0F),
-                .inset = ThemeScalar::literal(2.0F),
-                .min_thumb_length = ThemeScalar::literal(28.0F),
-                .radius = ThemeScalar::token(ScalarToken::radius_full),
+                ThemeColor::with_alpha(ColorToken::muted_foreground, ThemeScalar::literal(0.34F)),
+            .metrics =
+                ScrollbarMetrics {
+                    .thickness = ThemeScalar::literal(6.0F),
+                    .inset = ThemeScalar::literal(3.0F),
+                    .min_thumb_length = ThemeScalar::literal(28.0F),
+                    .radius = ThemeScalar::token(ScalarToken::radius_full),
+                },
+            .behavior = ScrollbarBehavior {
+                .idle_opacity = ThemeScalar::literal(0.0F),
+                .hover_delay = ThemeScalar::literal(0.12F),
+                .hide_delay = ThemeScalar::literal(0.80F),
+                .fade_duration = ThemeScalar::literal(0.18F),
+                .smooth_scroll = true,
+                .smooth_stiffness = ThemeScalar::literal(14.0F),
             },
         };
     }
@@ -4822,23 +4863,27 @@ namespace nandina::theme
                             .state = ScrollbarVisualState::hovered,
                             .track_fill = ThemeColor::with_alpha(
                                 ColorToken::muted,
-                                ThemeScalar::literal(0.45F)
+                                ThemeScalar::literal(0.38F)
                             ),
                             .thumb_fill = ThemeColor::with_alpha(
                                 ColorToken::muted_foreground,
                                 ThemeScalar::literal(0.58F)
                             ),
+                            .metrics_thickness = ThemeScalar::literal(8.0F),
+                            .metrics_inset = ThemeScalar::literal(2.0F),
                         },
                         ScrollbarRecipeRule {
                             .state = ScrollbarVisualState::pressed,
                             .track_fill = ThemeColor::with_alpha(
                                 ColorToken::muted,
-                                ThemeScalar::literal(0.60F)
+                                ThemeScalar::literal(0.52F)
                             ),
                             .thumb_fill = ThemeColor::with_alpha(
                                 ColorToken::muted_foreground,
                                 ThemeScalar::literal(0.78F)
                             ),
+                            .metrics_thickness = ThemeScalar::literal(8.0F),
+                            .metrics_inset = ThemeScalar::literal(2.0F),
                         },
                     },
                 },

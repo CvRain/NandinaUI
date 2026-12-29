@@ -126,6 +126,8 @@ namespace nandina::widget
         void scroll_to_row(std::size_t display_row);
         void set_scrollbar_visibility(scene::ScrollbarVisibility visibility);
         [[nodiscard]] auto scrollbar_visibility() const noexcept -> scene::ScrollbarVisibility;
+        void set_scroll_behavior(scene::ScrollBehavior behavior);
+        [[nodiscard]] auto scroll_behavior() const noexcept -> scene::ScrollBehavior;
 
         // ─── 通知状态机（诊断）─────────────────────────────────────────
         [[nodiscard]] auto has_pending_notifications() const noexcept -> bool;
@@ -138,11 +140,14 @@ namespace nandina::widget
         auto on_layout() -> void override;
         auto on_input_capture(scene::InputEvent& event) -> bool override;
         auto on_input(scene::InputEvent& event) -> bool override;
+        void on_process(float dt) override;
         void on_draw_overlay(render::DrawContext& ctx) override;
         void on_enter_tree() override;
         void on_ready() override;
         void on_exit_tree() override;
         void on_theme_changed(const theme::ThemeManager& manager) override;
+        void on_theme_motion_changed(const theme::ThemeManager& manager) override;
+        void on_theme_context_removed() override;
 
     private:
         void
@@ -181,6 +186,7 @@ namespace nandina::widget
 
         // ─── 窗口 / 视口────────────────────────────────────────────────
         [[nodiscard]] auto scrollbar_spec() const -> internal::ScrollbarViewportSpec;
+        void apply_scroll_offset_internal(float offset);
         [[nodiscard]] auto header_height() const noexcept -> float;
         [[nodiscard]] auto body_viewport_height() const noexcept -> float;
         /// 无可见列时没有 body 视口：offset 恒为 0（零视口仍会算出内容高度，
@@ -257,6 +263,7 @@ namespace nandina::widget
         float row_height_ = 32.0F;
         bool show_header_ = true;
         scene::ScrollbarVisibility scrollbar_visibility_ = scene::ScrollbarVisibility::automatic;
+        scene::ScrollBehavior scroll_behavior_ = scene::ScrollBehavior::automatic;
         std::unique_ptr<internal::ScrollbarOverlayController> scrollbar_;
     };
 } // namespace nandina::widget
