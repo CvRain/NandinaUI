@@ -1032,6 +1032,61 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "Password shortcuts use committed offsets and visual arrows move by one grapheme",
+    "[widget][text-field][editable-text][password]"
+) {
+    const std::string value = GENERATE("abcdef", "A中e\xCC\x81!");
+    auto field = std::make_shared<widget::TextField>(value);
+    field->set_input_purpose(scene::TextInputPurpose::password);
+    scene::NanSceneTree tree;
+    tree.set_root(field);
+    tree.set_focus(field.get());
+    auto& edit = field->editable_text();
+    const auto press = [&](foundation::LogicalKey key, scene::KeyModifiers modifiers) {
+        tree.dispatch_key(scene::KeyEvent(key, scene::KeyEvent::Action::press, modifiers));
+    };
+
+    edit.set_caret(1);
+    press(foundation::LogicalKey::end, {.shift = true, .ctrl = true});
+    CHECK(edit.selection().anchor == 1);
+    CHECK(edit.selected_text() == value.substr(1));
+    press(foundation::LogicalKey::home, {.ctrl = true});
+    CHECK(edit.caret() == 0);
+    press(foundation::LogicalKey::right, {.ctrl = true});
+    CHECK(edit.caret() == value.size());
+    CHECK_FALSE(edit.has_selection());
+    press(foundation::LogicalKey::left, {});
+    CHECK(edit.caret() == value.size() - 1);
+    press(foundation::LogicalKey::left, {.shift = true, .ctrl = true});
+    CHECK(edit.selected_text() == value.substr(0, value.size() - 1));
+}
+
+TEST_CASE(
+    "TextArea navigation repositions preedit without committing it",
+    "[widget][text-area][editable-text][composition]"
+) {
+    auto area = std::make_shared<widget::TextArea>("ab cd");
+    scene::NanSceneTree tree;
+    tree.set_root(area);
+    tree.set_focus(area.get());
+    auto& edit = area->editable_text();
+    edit.set_caret(1);
+    edit.text_input_set_composition("中文", 1, 1);
+    REQUIRE(edit.text_node().text() == "a中文b cd");
+
+    const auto key = GENERATE(foundation::LogicalKey::end, foundation::LogicalKey::right);
+    tree.dispatch_key(scene::KeyEvent(key, scene::KeyEvent::Action::press, {.ctrl = true}));
+    const bool to_end = key == foundation::LogicalKey::end;
+    CHECK(edit.caret() == (to_end ? 5 : 2));
+    CHECK(edit.value() == "ab cd");
+    CHECK(edit.text_node().text() == (to_end ? "ab cd中文" : "ab中文 cd"));
+    CHECK_FALSE(edit.can_undo());
+    edit.text_input_commit("字");
+    CHECK(edit.value() == (to_end ? "ab cd字" : "ab字 cd"));
+    CHECK_FALSE(edit.composition());
+}
+
+TEST_CASE(
     "TextField and TextArea support double/triple click selection, drag auto-scroll, and context menu",
     "[widget][text-field][text-area][desktop]"
 ) {

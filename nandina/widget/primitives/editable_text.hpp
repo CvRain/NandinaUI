@@ -47,6 +47,7 @@ namespace nandina::widget
 
 namespace nandina::widget::primitives
 {
+    /// Anchor and focus are UTF-8 byte offsets in the committed value, excluding preedit.
     struct TextSelection {
         std::size_t anchor = 0;
         text::TextAffinity anchor_affinity = text::TextAffinity::downstream;
@@ -84,7 +85,7 @@ namespace nandina::widget::primitives
         void set_value(std::string value);
         [[nodiscard]] auto value() const -> std::string_view;
 
-        /// committed 值在密码 purpose 下的掩码文本（每个字形一个 U+2022 BULLET），
+        /// committed 值在密码 purpose 下的掩码文本（每个字素簇一个 U+2022 BULLET），
         /// 非密码 purpose 返回原值。不含未提交的组合文本；供无障碍语义等只读消费方使用。
         [[nodiscard]] auto masked_value() const -> std::string;
 
@@ -145,6 +146,7 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto caret_at(foundation::NanPoint point) const -> text::TextCaretStop;
 
         /// 在插入符处插入文本（替换选区，记录撤销，发出 change）。
+        /// text 可引用当前 value() 的子串。
         /// 多行输入（TextArea 的 Enter）与单行输入共用这一条写入路径。
         void insert_text(std::string_view text);
 
@@ -235,7 +237,7 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto value_offset(std::size_t visual_offset) const -> std::size_t;
         [[nodiscard]] auto visual_caret() const -> std::size_t;
         [[nodiscard]] auto visual_selection() const -> TextSelection;
-        void rebuild_visual();
+        [[nodiscard]] auto rebuild_visual() -> std::string;
         void record_undo();
         void restore(EditSnapshot snapshot);
         void undo();
@@ -249,6 +251,8 @@ namespace nandina::widget::primitives
         void move_caret_to_visual_edge(bool end, bool extend);
         void move_caret_to_document_edge(bool end, bool extend);
         void update_selection_focus(text::TextCaretStop stop, bool extend);
+        void move_caret_to(std::size_t offset, text::TextAffinity affinity, bool extend);
+        void apply_selection(TextSelection selection);
         void sync_text();
         void emit_change();
         /// 交互（移动/编辑/聚焦）后把闪烁相位重置为“立即可见”，避免点击后光标先隐藏。
@@ -274,12 +278,8 @@ namespace nandina::widget::primitives
         bool caret_blink_visible_ = true;
         float caret_blink_elapsed_ = 0.0F;
         bool reduced_motion_ = false;
-        /// Visual string used for layout/drawing. It equals `value_` unless a composition is
-        /// active or the purpose masks the password; the maps keep caret/selection in value
-        /// offsets while the text pipeline operates on the visual offsets.
-        std::string visual_text_;
-        std::vector<std::size_t> value_to_visual_;
-        std::vector<std::size_t> visual_to_value_;
+        /// End byte in value_ of each password grapheme. Plain text needs no offset table.
+        std::vector<std::size_t> masked_ends_;
         std::size_t composition_visual_begin_ = 0;
         std::size_t composition_visual_end_ = 0;
         std::size_t composition_visual_caret_ = 0;

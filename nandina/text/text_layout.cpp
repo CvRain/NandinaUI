@@ -86,7 +86,8 @@ namespace nandina::text
         float line_top = 0.0F;
         for (const auto& line: lines) {
             const float line_bottom = line_top + line.size.get_height();
-            if (point.get_y() <= line_bottom) {
+            // A caret at the top of a line belongs to that line, including after a wrap.
+            if (point.get_y() < line_bottom) {
                 return line.caret_for_x(point.get_x());
             }
             line_top = line_bottom;
