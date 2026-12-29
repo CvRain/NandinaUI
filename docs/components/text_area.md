@@ -91,7 +91,7 @@ auto form_field = ui.column(
 
 ### 只读文本块（允许选区与复制）vs 禁用态
 
-`read_only` 允许用户聚焦、滚动查看、拖拽选区与 `Ctrl+C` 复制，适合展示多行日志、证书或配置片段；`disabled` 则禁止聚焦并忽略所有键鼠与滚轮输入：
+`read_only` 允许用户聚焦、滚动查看和拖拽选区。非密码用途还可用 `Ctrl+C` 复制，适合展示多行日志或配置片段。`disabled` 会禁止聚焦并忽略键鼠与滚轮输入。
 
 ```cpp
 auto cert_preview = ui.make<widget::TextArea>(pem_text, "SSH 公钥")
@@ -141,7 +141,8 @@ auto secret_area = ui.make<widget::TextArea>("", "输入多行密钥…")
 ### 只读态与输入用途
 
 - **只读态（`read_only`）**：不在 `TextAreaVisualState` 枚举中，而是通过 `TextAreaRecipeRule::read_only` 布尔选择器独立匹配（默认 `read_only = true` 规则排在 `focused` 规则之前，将容器底色切至 `ColorToken::muted`，且聚焦时仍保留焦点环）。
-- **输入用途（`scene::TextInputPurpose`）**：支持 `text`（默认）、`password`、`email`、`number`。会话启动时同时传递用途与多行提示（`multiline = true`）。`email`、`number` 不限制可输入字符；切换到 `password` 时立即刷新布局、绘制与无障碍语义，按字素簇显示 `•`（`U+2022`），而 `value()`、选区与剪贴板仍保持原文。
+- **输入用途（`scene::TextInputPurpose`）** 支持 `text`（默认）、`password`、`email`、`number`。会话启动时同时传递用途与多行提示（`multiline = true`）。`email`、`number` 不限制可输入字符。
+- **密码用途** 每个字素簇显示为一个 `•`（`U+2022`）。无障碍值仅包含已提交文本的掩码。`value()` 与 `editable_text().selected_text()` 可读取原文。复制和剪切不会改变选区或系统剪贴板，可编辑时仍可粘贴。
 
 ---
 
@@ -204,12 +205,14 @@ auto secret_area = ui.make<widget::TextArea>("", "输入多行密钥…")
 | `set_rows(int rows)` / `rows() const` | `void` / `int` | 设置或查询默认可见行数（最小夹取为 `1`；默认取配方 `metrics.rows = 3`）；显式调用后锁定不再随主题配方行数变更 |
 | `set_input_purpose(scene::TextInputPurpose)` / `input_purpose() const` | `void` / `scene::TextInputPurpose` | 设置或查询输入法用途（默认 `text`）；切换 `password` 即时刷新掩码与语义 |
 | `scroll_offset() const` | `foundation::NanPoint` | 查询当前逻辑像素滚动偏移（`x` 恒为 `0.0F`，`y` 为纵向滚动量） |
+| `set_scrollbar_visibility(scene::ScrollbarVisibility)` / `scrollbar_visibility() const` | `void` / `scene::ScrollbarVisibility` | 纵向覆盖式滚动条默认 `automatic`，内容溢出时显示。可设为 `always` 或 `hidden` |
 
 #### 状态与光标配置
 
 | 函数 | 返回值 | 说明 |
 | --- | --- | --- |
-| `set_read_only(bool value)` / `read_only() const` | `void` / `bool` | 只读态（默认 `false`）；允许聚焦、滚动、选区与复制，禁止编辑与 `Enter` 换行 |
+| `set_read_only(bool value)` / `read_only() const` | `void` / `bool` | 只读态（默认 `false`）允许聚焦、滚动和选区，非密码用途还可复制。禁止编辑与 `Enter` 换行 |
+| `set_context_menu_enabled(bool)` / `context_menu_enabled() const` | `void` / `bool` | 开关内置编辑菜单，默认开启。可用 `is_context_menu_open()` 查询菜单是否已打开 |
 | `set_disabled(bool value)` / `disabled() const` | `void` / `bool` | 禁用态（默认 `false`）；设为 `true` 时取消拖拽并在持有场景树焦点时释放焦点 |
 | `set_caret_style(CaretStyle)` / `caret_style() const` | `void` / `CaretStyle` | 设置或查询光标形状、闪烁开关与单相位周期 |
 | `set_caret_shape(CaretShape)` / `caret_shape() const` | `void` / `CaretShape` | 设置或查询光标形状（`bar` / `outline` / `block`） |
@@ -241,14 +244,20 @@ auto secret_area = ui.make<widget::TextArea>("", "输入多行密钥…")
 
 | 输入 | 行为 |
 | --- | --- |
-| `Tab` / `Shift+Tab` | `!disabled()` 时可获焦点（只读时同样可聚焦、选区与复制）；`focus_hint_requirement()` 为 `always_required`（指针点击聚焦也显示焦点环） |
+| `Tab` / `Shift+Tab` | 未禁用时可获焦点，包括只读态。`focus_hint_requirement()` 为 `always_required`（指针点击聚焦也显示焦点环） |
 | `Enter` | 聚焦状态下按下（非 repeat）且 `!read_only()` 时插入换行符 `"\n"` 并消费事件（**不**触发提交，无 `on_submit`） |
 | `Left` / `Right` / `Up` / `Down` / `Home` / `End` | 按视觉行移动光标（支持按键 repeat）；配合 `Shift` 扩展选区 |
+| `Ctrl+Left` / `Ctrl+Right` | 按词移动，密码用途将整个值视作一个词。按住 `Shift` 可扩展选区 |
+| `Ctrl+Home` / `Ctrl+End` | 跳到整篇已提交文本的开头或末尾。配合 `Shift` 可跨行扩展选区 |
 | `Backspace` / `Delete` | 非只读时按字素簇删除或删除当前选区（支持 repeat） |
-| `Ctrl+A` / `Ctrl+C` | 全选 / 复制到系统剪贴板（只读态可用） |
-| `Ctrl+X` / `Ctrl+V` / `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` | 非只读时剪切 / 粘贴 / 撤销 / 重做（100 步历史） |
+| `Ctrl+Backspace` / `Ctrl+Delete` | 可编辑时优先删除选区，否则向前或向后按词删除。密码用途会删到对应端点 |
+| `Ctrl+A` / `Ctrl+C` | 全选 / 复制选区。只读时也可用，密码用途禁止复制 |
+| `Ctrl+X` / `Ctrl+V` | 可编辑时剪切 / 粘贴。密码用途只允许粘贴 |
+| `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` | 可编辑时撤销 / 重做 / 重做（100 步历史） |
 | 文本输入与 IME 组合 | 非只读时插入文本与内联预编辑；失焦自动清空未提交组合态 |
 | 鼠标左键点击 / 拖拽 / `Shift+Click` | 定位光标、捕获指针并拖拽扩展选区；`Shift+Click` 从锚点扩展选区 |
+| 双击 / 三击 | 选中词 / 以换行符分隔的逻辑行。软换行不会拆分逻辑行 |
+| 右键 / 菜单键 / `Shift+F10` | 打开内置编辑菜单。密码用途中复制与剪切项禁用 |
 | 鼠标滚轮 | 按 `40.0F` 逻辑 px/刻度纵向滚动，允许把光标暂滚出视口（移动光标或编辑后自动恢复跟随光标滚动）；滚动至顶/底边界时不再消费事件，交由外层滚动容器接管 |
 | 禁用态（`disabled == true`） | 不可聚焦，`text_input_target()` 返回 `nullptr`，忽略全部键鼠、滚轮与编辑输入 |
 
@@ -325,5 +334,4 @@ auto code_box = ui.make<widget::TextArea>("", "粘贴 JSON 配置…")
 ## 已知边界
 
 - `semantics::Role` 当前没有独立的多行文本枚举值，无障碍角色沿用 `semantics::Role::text_field`。
-- 当前不绘制可见的垂直滚动条，`TextAreaRecipe` 也未包含滚动条样式字段；超出可视高度的内容依赖鼠标滚轮与键盘光标跟随滚动。
 - 当前不支持 `invalid` 内置视觉状态位与 `hovered` 悬停变色状态位，也没有按内容自动增高（auto-grow）模式。

@@ -26,14 +26,18 @@ namespace nandina::widget::primitives
         [[nodiscard]] auto
         clamp_grapheme_boundary(const std::string_view text, const std::size_t offset)
             -> std::size_t {
-            const auto requested = std::min(offset, text.size());
-            for (const auto& grapheme: foundation::utf8::grapheme_ranges(text)) {
-                const auto end = grapheme.offset + grapheme.length;
-                if (requested < end) {
-                    return grapheme.offset;
-                }
+            if (offset >= text.size()) {
+                return text.size();
             }
-            return text.size();
+            std::size_t boundary = 0;
+            while (boundary < offset) {
+                const auto next = foundation::utf8::next_grapheme_boundary(text, boundary);
+                if (next > offset) {
+                    break;
+                }
+                boundary = next;
+            }
+            return boundary;
         }
 
         [[nodiscard]] auto
@@ -205,52 +209,32 @@ namespace nandina::widget::primitives
             return idx < graphemes.size() ? graphemes[idx].offset : text.size();
         }
 
-        /// A string plus mappings between its own byte offsets and the committed value.
-        struct MappedText {
-            std::string text;
-            std::vector<std::size_t> from_source;
-            std::vector<std::size_t> to_source;
-        };
+        // Password text has one U+2022 BULLET per grapheme. Only the source ends vary.
+        constexpr std::string_view bullet = "\xE2\x80\xA2";
 
-        /// Map one run of source text to what the text pipeline should see. Masked runs
-        /// collapse every grapheme to one bullet while keeping byte boundaries mappable.
-        [[nodiscard]] auto map_text(const std::string_view source, const bool masked)
-            -> MappedText {
-            MappedText mapped;
-            mapped.from_source.resize(source.size() + 1);
-            if (!masked) {
-                mapped.text.assign(source);
-                mapped.to_source.resize(source.size() + 1);
-                for (std::size_t index = 0; index <= source.size(); ++index) {
-                    mapped.from_source[index] = index;
-                    mapped.to_source[index] = index;
-                }
-                return mapped;
+        void index_graphemes(const std::string_view source, std::vector<std::size_t>& ends) {
+            ends.clear();
+            std::size_t offset = 0;
+            while (offset < source.size()) {
+                offset = foundation::utf8::next_grapheme_boundary(source, offset);
+                ends.push_back(offset);
             }
+        }
 
-            // U+2022 BULLET: one visual cell per grapheme, independent of its UTF-8 length.
-            constexpr std::string_view bullet = "\xE2\x80\xA2";
-            for (const auto& grapheme: foundation::utf8::grapheme_ranges(source)) {
-                const auto source_begin = grapheme.offset;
-                const auto source_end = grapheme.offset + grapheme.length;
-                const auto visual_begin = mapped.text.size();
-                mapped.text.append(bullet);
-                const auto visual_end = mapped.text.size();
-                mapped.to_source.resize(visual_end + 1, source_end);
-                mapped.from_source[source_begin] = visual_begin;
-                for (std::size_t index = source_begin + 1; index < source_end; ++index) {
-                    mapped.from_source[index] = visual_begin;
-                }
-                for (std::size_t index = visual_begin; index < visual_end; ++index) {
-                    mapped.to_source[index] = source_begin;
-                }
-                mapped.to_source[visual_end] = source_end;
+        [[nodiscard]] auto
+        masked_offset(const std::vector<std::size_t>& ends, const std::size_t offset)
+            -> std::size_t {
+            const auto it = std::upper_bound(ends.begin(), ends.end(), offset);
+            return static_cast<std::size_t>(it - ends.begin()) * bullet.size();
+        }
+
+        [[nodiscard]] auto bullets(const std::size_t count) -> std::string {
+            std::string result;
+            result.reserve(count * bullet.size());
+            for (std::size_t index = 0; index < count; ++index) {
+                result.append(bullet);
             }
-            mapped.from_source[source.size()] = mapped.text.size();
-            if (mapped.to_source.empty()) {
-                mapped.to_source.push_back(0);
-            }
-            return mapped;
+            return result;
         }
 
     } // namespace
@@ -260,7 +244,6 @@ namespace nandina::widget::primitives
         caret_(value_.size()),
         text_(value_) {
         clear_selection();
-        rebuild_visual();
     }
 
     void EditableText::set_value(std::string value) {
@@ -291,10 +274,7 @@ namespace nandina::widget::primitives
     }
 
     void EditableText::set_caret(const std::size_t offset, const text::TextAffinity affinity) {
-        caret_ = clamp_grapheme_boundary(value_, offset);
-        caret_affinity_ = affinity;
-        clear_selection();
-        reset_caret_blink_phase();
+        move_caret_to(clamp_grapheme_boundary(value_, offset), affinity, false);
     }
 
     auto EditableText::caret() const -> std::size_t {
@@ -308,10 +288,7 @@ namespace nandina::widget::primitives
     void EditableText::set_selection(TextSelection selection) {
         selection.anchor = clamp_grapheme_boundary(value_, selection.anchor);
         selection.focus = clamp_grapheme_boundary(value_, selection.focus);
-        selection_ = selection;
-        caret_ = selection.focus;
-        caret_affinity_ = selection.focus_affinity;
-        reset_caret_blink_phase();
+        apply_selection(selection);
     }
 
     auto EditableText::selection() const -> TextSelection {
@@ -323,15 +300,14 @@ namespace nandina::widget::primitives
     }
 
     void EditableText::select_all() {
-        selection_ = TextSelection {
-            .anchor = 0,
-            .anchor_affinity = text::TextAffinity::downstream,
-            .focus = value_.size(),
-            .focus_affinity = text::TextAffinity::upstream,
-        };
-        caret_ = selection_.focus;
-        caret_affinity_ = selection_.focus_affinity;
-        reset_caret_blink_phase();
+        apply_selection(
+            TextSelection {
+                .anchor = 0,
+                .anchor_affinity = text::TextAffinity::downstream,
+                .focus = value_.size(),
+                .focus_affinity = text::TextAffinity::upstream,
+            }
+        );
     }
 
     void EditableText::clear_selection() {
@@ -766,10 +742,7 @@ namespace nandina::widget::primitives
     }
 
     auto EditableText::masked_value() const -> std::string {
-        if (!masked()) {
-            return value_;
-        }
-        return map_text(value_, true).text;
+        return masked() ? bullets(masked_ends_.size()) : value_;
     }
 
     void EditableText::set_text_input_purpose(const scene::TextInputPurpose purpose) {
@@ -1018,17 +991,12 @@ namespace nandina::widget::primitives
             return;
         }
         record_undo();
-        if (has_selection()) {
-            const auto lower = std::min(selection_.anchor, selection_.focus);
-            const auto upper = std::max(selection_.anchor, selection_.focus);
-            value_.erase(lower, upper - lower);
-            caret_ = lower;
-            caret_affinity_ = text::TextAffinity::downstream;
-            clear_selection();
-        }
-        value_.insert(caret_, text);
+        const auto [begin, end] = std::minmax(selection_.anchor, selection_.focus);
+        const auto next = begin + text.size();
+        // The view may refer to value_ itself. Erasing first would shift its bytes.
+        value_.replace(begin, end - begin, text);
         composition_.reset();
-        finish_edit(caret_ + text.size());
+        finish_edit(next);
     }
 
     void EditableText::finish_edit(const std::size_t offset) {
@@ -1045,19 +1013,10 @@ namespace nandina::widget::primitives
         if (caret_ == 0 || value_.empty()) {
             return;
         }
-        const auto graphemes = foundation::utf8::grapheme_ranges(value_);
-        const foundation::utf8::ByteRange* previous = nullptr;
-        for (const auto& grapheme: graphemes) {
-            if (grapheme.offset + grapheme.length <= caret_) {
-                previous = &grapheme;
-            }
-        }
-        if (previous == nullptr) {
-            return;
-        }
+        const auto begin = clamp_grapheme_boundary(value_, caret_ - 1);
         record_undo();
-        value_.erase(previous->offset, previous->length);
-        finish_edit(previous->offset);
+        value_.erase(begin, caret_ - begin);
+        finish_edit(begin);
     }
 
     void EditableText::erase_after_caret() {
@@ -1154,23 +1113,11 @@ namespace nandina::widget::primitives
         }
         const std::size_t target = direction < 0 ? previous_word_boundary(value_, caret_, masked())
                                                  : next_word_boundary(value_, caret_, masked());
-        update_selection_focus(
-            text::TextCaretStop {
-                .source_offset = target,
-                .affinity = text::TextAffinity::downstream,
-            },
-            extend
-        );
+        move_caret_to(target, text::TextAffinity::downstream, extend);
     }
 
     void EditableText::move_caret_to_document_edge(const bool end, const bool extend) {
-        update_selection_focus(
-            text::TextCaretStop {
-                .source_offset = end ? value_.size() : 0U,
-                .affinity = text::TextAffinity::downstream,
-            },
-            extend
-        );
+        move_caret_to(end ? value_.size() : 0U, text::TextAffinity::downstream, extend);
     }
 
     void EditableText::erase_word_before_caret() {
@@ -1293,7 +1240,7 @@ namespace nandina::widget::primitives
         if (layout.lines.empty() || direction == 0) {
             return;
         }
-        const auto current = line_stop_for(caret_, caret_affinity_);
+        const auto current = line_stop_for_visual(visual_caret(), caret_affinity_);
         const auto& line = layout.lines[current.line_index];
         if (line.caret_stops.empty()) {
             return;
@@ -1329,31 +1276,35 @@ namespace nandina::widget::primitives
             }
         }
 
-        if (direction < 0) {
-            if (current_index > 0) {
-                update_selection_focus(line.caret_stops[current_index - 1], extend);
-                return;
+        const bool forward = direction > 0;
+        auto line_index = current.line_index;
+        for (;;) {
+            const auto& stops = layout.lines[line_index].caret_stops;
+            if (forward && current_index + 1 < stops.size()) {
+                ++current_index;
             }
-            if (current.line_index == 0) {
-                return;
+            else if (!forward && current_index > 0) {
+                --current_index;
             }
-            const auto& previous = layout.lines[current.line_index - 1];
-            if (!previous.caret_stops.empty()) {
-                update_selection_focus(previous.caret_stops.back(), extend);
+            else {
+                if (forward ? line_index + 1 >= layout.lines.size() : line_index == 0) {
+                    return;
+                }
+                line_index = forward ? line_index + 1 : line_index - 1;
+                const auto& adjacent = layout.lines[line_index].caret_stops;
+                if (adjacent.empty()) {
+                    return;
+                }
+                current_index = forward ? 0 : adjacent.size() - 1;
             }
-            return;
-        }
 
-        if (current_index + 1 < line.caret_stops.size()) {
-            update_selection_focus(line.caret_stops[current_index + 1], extend);
-            return;
-        }
-        if (current.line_index + 1 >= layout.lines.size()) {
-            return;
-        }
-        const auto& next = layout.lines[current.line_index + 1];
-        if (!next.caret_stops.empty()) {
-            update_selection_focus(next.caret_stops.front(), extend);
+            const auto& stop = layout.lines[line_index].caret_stops[current_index];
+            const auto offset = value_offset(stop.source_offset);
+            // Preedit can span several stops or lines, all at the same insertion point.
+            if (!composing_ || offset != caret_) {
+                move_caret_to(offset, stop.affinity, extend);
+                return;
+            }
         }
     }
 
@@ -1393,22 +1344,40 @@ namespace nandina::widget::primitives
     }
 
     void EditableText::update_selection_focus(const text::TextCaretStop stop, const bool extend) {
-        const auto resolved = value_offset(stop.source_offset);
-        if (!extend) {
-            selection_.anchor = resolved;
-            selection_.anchor_affinity = stop.affinity;
+        // Only layout stops need conversion. Word and document offsets already index value_.
+        move_caret_to(value_offset(stop.source_offset), stop.affinity, extend);
+    }
+
+    void EditableText::move_caret_to(
+        const std::size_t offset,
+        const text::TextAffinity affinity,
+        const bool extend
+    ) {
+        apply_selection(
+            TextSelection {
+                .anchor = extend ? selection_.anchor : offset,
+                .anchor_affinity = extend ? selection_.anchor_affinity : affinity,
+                .focus = offset,
+                .focus_affinity = affinity,
+            }
+        );
+    }
+
+    void EditableText::apply_selection(const TextSelection selection) {
+        const bool move_preedit = composing_ && caret_ != selection.focus;
+        selection_ = selection;
+        caret_ = selection.focus;
+        caret_affinity_ = selection.focus_affinity;
+        if (move_preedit) {
+            sync_text();
+            return;
         }
-        selection_.focus = resolved;
-        selection_.focus_affinity = stop.affinity;
-        caret_ = resolved;
-        caret_affinity_ = stop.affinity;
         reset_caret_blink_phase();
         mark_paint_dirty();
     }
 
     void EditableText::sync_text() {
-        rebuild_visual();
-        text_.set_text(visual_text_);
+        text_.set_text(rebuild_visual());
         mark_layout_dirty();
         (void)text_.measure_layout(last_layout_constraints());
         set_size(text_.size());
@@ -1420,17 +1389,35 @@ namespace nandina::widget::primitives
     }
 
     auto EditableText::visual_offset(const std::size_t value_offset) const -> std::size_t {
-        if (value_to_visual_.empty()) {
-            return 0;
+        const auto offset = std::min(value_offset, value_.size());
+        const auto visual = masked() ? masked_offset(masked_ends_, offset) : offset;
+        if (composing_ && offset > caret_) {
+            return visual + (composition_visual_end_ - composition_visual_begin_);
         }
-        return value_to_visual_[std::min(value_offset, value_to_visual_.size() - 1)];
+        return visual;
     }
 
-    auto EditableText::value_offset(const std::size_t visual_offset) const -> std::size_t {
-        if (visual_to_value_.empty()) {
-            return 0;
+    auto EditableText::value_offset(std::size_t visual_offset) const -> std::size_t {
+        if (composing_ && visual_offset >= composition_visual_begin_) {
+            if (visual_offset <= composition_visual_end_) {
+                return caret_;
+            }
+            if (!masked()) {
+                // Preedit may regroup the suffix (e.g. pairs of regional indicators).
+                // A valid layout stop must not split a grapheme in the committed value.
+                return caret_
+                    + clamp_grapheme_boundary(
+                           std::string_view(value_).substr(caret_),
+                           visual_offset - composition_visual_end_
+                    );
+            }
+            visual_offset -= composition_visual_end_ - composition_visual_begin_;
         }
-        return visual_to_value_[std::min(visual_offset, visual_to_value_.size() - 1)];
+        if (!masked()) {
+            return std::min(visual_offset, value_.size());
+        }
+        const auto count = std::min(visual_offset / bullet.size(), masked_ends_.size());
+        return count == 0 ? 0 : masked_ends_[count - 1];
     }
 
     auto EditableText::visual_caret() const -> std::size_t {
@@ -1446,50 +1433,37 @@ namespace nandina::widget::primitives
         };
     }
 
-    void EditableText::rebuild_visual() {
-        const bool mask = masked();
-        const auto caret = std::min(caret_, value_.size());
-        const auto prefix = map_text(std::string_view(value_).substr(0, caret), mask);
-        const auto suffix = map_text(std::string_view(value_).substr(caret), mask);
-
-        const bool has_composition = composition_ && !composition_->text.empty();
-        const auto composition = has_composition
-            ? map_text(composition_->text, mask)
-            : MappedText {.text = {}, .from_source = {0}, .to_source = {0}};
-
-        visual_text_ = prefix.text + composition.text + suffix.text;
-        value_to_visual_.assign(value_.size() + 1, 0);
-        for (std::size_t index = 0; index < prefix.from_source.size(); ++index) {
-            value_to_visual_[index] = prefix.from_source[index];
+    auto EditableText::rebuild_visual() -> std::string {
+        if (masked()) {
+            index_graphemes(value_, masked_ends_);
+        }
+        else {
+            masked_ends_.clear();
         }
 
-        const auto composition_begin = prefix.text.size();
-        const auto composition_end = composition_begin + composition.text.size();
-        value_to_visual_[caret] = composition_begin;
-        for (std::size_t index = 1; index < suffix.from_source.size(); ++index) {
-            value_to_visual_[caret + index] = composition_end + suffix.from_source[index];
+        auto visual = masked_value();
+        composing_ = composition_ && !composition_->text.empty();
+        if (!composing_) {
+            return visual;
         }
 
-        visual_to_value_.assign(visual_text_.size() + 1, caret);
-        for (std::size_t index = 0; index < prefix.to_source.size(); ++index) {
-            visual_to_value_[index] = prefix.to_source[index];
+        // Preedit is a single insertion in the display. It never owns committed offsets.
+        const auto& preedit = *composition_;
+        composition_visual_begin_ = visual_offset(caret_);
+        if (masked()) {
+            std::vector<std::size_t> ends;
+            index_graphemes(preedit.text, ends);
+            composition_visual_caret_ =
+                composition_visual_begin_ + masked_offset(ends, preedit.selection_start);
+            composition_visual_end_ = composition_visual_begin_ + ends.size() * bullet.size();
+            visual.insert(composition_visual_begin_, bullets(ends.size()));
         }
-        for (std::size_t index = 0; index < composition.to_source.size(); ++index) {
-            visual_to_value_[composition_begin + index] = caret;
+        else {
+            composition_visual_caret_ = composition_visual_begin_ + preedit.selection_start;
+            composition_visual_end_ = composition_visual_begin_ + preedit.text.size();
+            visual.insert(composition_visual_begin_, preedit.text);
         }
-        for (std::size_t index = 1; index < suffix.to_source.size(); ++index) {
-            visual_to_value_[composition_end + index] = caret + suffix.to_source[index];
-        }
-
-        composition_visual_begin_ = composition_begin;
-        composition_visual_end_ = composition_end;
-        composing_ = has_composition;
-        composition_visual_caret_ = composition_begin;
-        if (has_composition) {
-            const auto selection =
-                std::min(composition_->selection_start, composition_->text.size());
-            composition_visual_caret_ = composition_begin + composition.from_source[selection];
-        }
+        return visual;
     }
 
     void EditableText::emit_change() {

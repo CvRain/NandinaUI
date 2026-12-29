@@ -88,7 +88,7 @@ ui.bind(password_field, &widget::TextField::set_invalid, invalid);
 
 ### 只读展示 vs 禁用态
 
-- **只读（`read_only`）**：适合可复制的 API Key、序列号或只读详情——允许聚焦、拖拽选区与 `Ctrl+C` 复制，视觉上采用弱化底色 `muted` 区分于可编辑输入框；
+- **只读（`read_only`）** 适合序列号或只读详情。允许聚焦和拖拽选区，非密码用途还可用 `Ctrl+C` 复制。默认底色为 `muted`。
 - **禁用（`disabled`）**：不可聚焦、不可选中、忽略全部键鼠输入并降低不透明度。
 
 ```cpp
@@ -237,7 +237,8 @@ field->set_caret_style(widget::CaretStyle {
 
 | 函数 | 返回值 | 说明 |
 | --- | --- | --- |
-| `set_read_only(bool value)` / `read_only() const` | `void` / `bool` | 只读态（默认 `false`）；允许聚焦、选区、复制，禁止编辑；默认配方下仅触发重绘而不重排 |
+| `set_read_only(bool value)` / `read_only() const` | `void` / `bool` | 只读态（默认 `false`）允许聚焦和选区，非密码用途还可复制。默认配方下仅触发重绘 |
+| `set_context_menu_enabled(bool)` / `context_menu_enabled() const` | `void` / `bool` | 开关内置编辑菜单，默认开启。可用 `is_context_menu_open()` 查询菜单是否已打开 |
 | `set_disabled(bool value)` / `disabled() const` | `void` / `bool` | 禁用态（默认 `false`）；设为 `true` 时取消拖拽与悬停，并主动释放场景树焦点 |
 | `set_invalid(bool value)` / `invalid() const` | `void` / `bool` | 校验错误态（默认 `false`），切换错误边框与错误焦点环并更新语义 |
 | `hovered() const` | `bool` | 查询指针是否悬停（禁用时恒为 `false`） |
@@ -280,12 +281,17 @@ field->set_caret_style(widget::CaretStyle {
 | `Tab` / `Shift+Tab` | `!disabled()` 时可获焦点；`focus_hint_requirement()` 为 `always_required`（即使指针点击聚焦也显示焦点环） |
 | `Enter` | 非 repeat 按下时触发 `on_submit(value())` 并消费事件，不插入换行符 |
 | `Left` / `Right` / `Up` / `Down` / `Home` / `End` | 移动光标（支持按键 repeat）；配合 `Shift` 扩展选区 |
+| `Ctrl+Left` / `Ctrl+Right` | 按词移动，密码框将整个值视作一个词。按住 `Shift` 可扩展选区 |
+| `Ctrl+Home` / `Ctrl+End` | 到达已提交文本的起点或终点。按住 `Shift` 可选到相应端点 |
 | `Backspace` / `Delete` | 非只读时按字素簇删除或删除当前选区（支持 repeat） |
-| `Ctrl+A` / `Ctrl+C` | 全选 / 复制到系统剪贴板（只读态同样可用） |
-| `Ctrl+X` / `Ctrl+V` | 非只读时剪切 / 粘贴 |
+| `Ctrl+Backspace` / `Ctrl+Delete` | 可编辑时优先删除选区，否则向前或向后按词删除。密码框会删到对应端点 |
+| `Ctrl+A` / `Ctrl+C` | 全选 / 复制选区。只读时也可用，密码框禁止复制 |
+| `Ctrl+X` / `Ctrl+V` | 可编辑时剪切 / 粘贴。密码框只允许粘贴 |
 | `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` | 非只读时撤销 / 重做（历史上限 100 步） |
 | 文本输入与 IME 组合 | 非只读时写入文本并内联绘制预编辑串与下划线；组合期间抑制占位符；失焦自动清除未提交组合态 |
 | 鼠标左键点击 / 拖拽 / `Shift+Click` | 定位光标、捕获指针并拖拽扩展选区；`Shift+Click` 从当前锚点扩展选区；水平超宽时自动滚动保持光标可见 |
+| 双击 / 三击 | 选中词 / 逻辑行。密码框双击选中整个值 |
+| 右键 / 菜单键 / `Shift+F10` | 打开内置编辑菜单。密码框中复制与剪切项禁用 |
 | 鼠标悬停 / 移出 | 更新 `hovered` 状态（paint-only）；禁用时忽略 |
 | 禁用态（`disabled == true`） | 不可聚焦，`text_input_target()` 返回 `nullptr`，忽略所有键鼠与编辑输入 |
 
@@ -347,7 +353,8 @@ auto search = ui.make<widget::TextField>("", "搜索…")
 - **`set_value()` 是静默的，不会触发 `on_change`**：这是刻意设计，用于避免双向绑定循环更新。如果在外部程序化赋值后需要同步衍生业务校验，请基于绑定的 `Signal<std::string>` 使用 `Computed`，而不是指望 `set_value()` 触发 `on_change`。
 - **`set_input_purpose(number)` 不会阻止输入字母**：`TextInputPurpose` 只向平台输入法传递提示并控制 `password` 视觉/语义掩码；数字或邮箱格式校验应由应用层通过 `invalid` 状态与校验逻辑完成。
 - **宽容器内请显式指定宽度**：`TextField` 在无界宽度下的自然宽度仅等于当前文本与占位符较宽者加左右内边距；在表单中通常应配合 `.width(widget::authoring::fill)` 或固定宽度使用，避免输入变长时抖动布局。
-- **密码框的原文边界**：`TextInputPurpose::password` 掩码视觉渲染与无障碍 `value`，但 `value()`、选区文本与剪贴板仍返回原文以支持编辑与提交，请勿直接将密码原文写入日志。
+- **密码框的原文边界**　`value()` 与 `editable_text().selected_text()` 可读取原文，请勿写入日志。复制和剪切命令会保留选区及系统剪贴板原有内容。
+- **编程定位**　`editable_text().set_caret()` 和 `set_selection()` 接受已提交文本的 UTF-8 字节偏移。将光标移到末尾时传入 `value().size()`。一个字素簇显示为一个圆点，圆点串长度不能用来定位原文。
 
 ---
 

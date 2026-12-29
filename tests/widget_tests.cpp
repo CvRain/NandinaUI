@@ -2351,6 +2351,134 @@ TEST_CASE(
     REQUIRE(edit->text_node().text() == bullet + bullet + bullet + bullet + bullet);
 }
 
+TEST_CASE(
+    "EditableText replaces a selection from its own value in one undoable edit",
+    "[widget][editable-text][undo]"
+) {
+    widget::primitives::EditableText edit("abcdef");
+    edit.set_selection({.anchor = 2, .focus = 0});
+    int changes = 0;
+    edit.set_on_change([&](std::string_view) { ++changes; });
+
+    edit.insert_text(edit.value().substr(2, 2));
+    CHECK(edit.value() == "cdcdef");
+    CHECK(edit.caret() == 2);
+    CHECK_FALSE(edit.has_selection());
+    CHECK(changes == 1);
+
+    REQUIRE(edit.execute_edit_command(scene::EditCommand::undo, nullptr));
+    CHECK(edit.value() == "abcdef");
+    CHECK(edit.selection().anchor == 2);
+    CHECK(edit.selection().focus == 0);
+    CHECK_FALSE(edit.can_undo());
+    REQUIRE(edit.execute_edit_command(scene::EditCommand::redo, nullptr));
+    CHECK(edit.value() == "cdcdef");
+    CHECK(changes == 3);
+}
+
+TEST_CASE(
+    "EditableText maps hits around preedit when switching password masking",
+    "[widget][editable-text][composition][password]"
+) {
+    widget::primitives::EditableText edit("ae\xCC\x81中");
+    edit.set_caret(1);
+    edit.text_input_set_composition("中b", 1, 1);
+    const auto hit = [&](std::size_t offset) {
+        const auto& line = edit.text_node().layout_result().lines.front();
+        return edit.caret_at(foundation::NanPoint(line.caret_for_source(offset).x, 0.0F))
+            .source_offset;
+    };
+
+    edit.set_text_input_purpose(scene::TextInputPurpose::password);
+    REQUIRE(edit.text_node().text() == "•••••");
+    CHECK(edit.masked_value() == "•••");
+    CHECK(hit(6) == 1);
+    CHECK(hit(9) == 1);
+    CHECK(hit(12) == 4);
+    edit.set_text_input_purpose(scene::TextInputPurpose::text);
+    REQUIRE(edit.text_node().text() == "a中be\xCC\x81中");
+    CHECK(hit(4) == 1);
+    CHECK(hit(5) == 1);
+    CHECK(hit(8) == 4);
+
+    edit.set_caret(3);
+    CHECK(edit.caret() == 1);
+    edit.set_selection({.anchor = 0, .focus = 4});
+    CHECK(edit.text_node().text() == "ae\xCC\x81中b中");
+    edit.clear_composition();
+    CHECK(edit.text_node().text() == edit.value());
+    CHECK(hit(4) == 4);
+}
+
+TEST_CASE(
+    "EditableText skips preedit stops when extending across a committed grapheme",
+    "[widget][editable-text][composition][caret]"
+) {
+    widget::primitives::EditableText edit("a中c");
+    edit.set_style({.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip});
+    edit.set_text_input_purpose(
+        GENERATE(scene::TextInputPurpose::text, scene::TextInputPurpose::password)
+    );
+    edit.set_caret(1);
+    edit.text_input_set_composition(GENERATE("xy", "x\ny"), 1, 1);
+
+    scene::KeyEvent right(
+        foundation::LogicalKey::right,
+        scene::KeyEvent::Action::press,
+        {.shift = true}
+    );
+    REQUIRE(edit.handle_input(right, nullptr));
+    CHECK(edit.selected_text() == "中");
+    CHECK(edit.caret() == 4);
+    scene::KeyEvent left(
+        foundation::LogicalKey::left,
+        scene::KeyEvent::Action::press,
+        {.shift = true}
+    );
+    REQUIRE(edit.handle_input(left, nullptr));
+    CHECK_FALSE(edit.has_selection());
+    CHECK(edit.caret() == 1);
+    CHECK(edit.composition().has_value());
+    CHECK(edit.value() == "a中c");
+}
+
+TEST_CASE(
+    "EditableText keeps committed graphemes intact when preedit changes cluster boundaries",
+    "[widget][editable-text][composition][grapheme]"
+) {
+    // The display pairs the first two regional indicators. Its middle stop would split 🇨🇳.
+    widget::primitives::EditableText edit("🇨🇳");
+    edit.set_caret(0);
+    edit.text_input_set_composition("🇦", 1, 1);
+    const auto& line = edit.text_node().layout_result().lines.front();
+    const auto stop = line.caret_for_source(std::string_view("🇦🇨").size());
+    CHECK(edit.caret_at(foundation::NanPoint(stop.x, 0.0F)).source_offset == 0);
+
+    scene::KeyEvent right(foundation::LogicalKey::right, scene::KeyEvent::Action::press);
+    REQUIRE(edit.handle_input(right, nullptr));
+    CHECK(edit.caret() == edit.value().size());
+    edit.text_input_commit("X");
+    CHECK(edit.value() == "🇨🇳X");
+}
+
+TEST_CASE(
+    "EditableText hits the new line at the exact top of its caret",
+    "[widget][editable-text][caret][wrap]"
+) {
+    widget::primitives::EditableText edit("ab\ncd");
+    edit.set_style({.wrap = text::TextWrap::wrap, .overflow = text::TextOverflow::clip});
+    (void)edit.measure_layout(foundation::NanLayoutConstraints::loose());
+    edit.set_caret(3);
+    const auto caret = edit.caret_geometry();
+    REQUIRE(caret.top > 0.0F);
+    const auto hit = [&](float y) {
+        return edit.caret_at(foundation::NanPoint(caret.x, y)).source_offset;
+    };
+    CHECK(hit(caret.top - 0.01F) == 0);
+    CHECK(hit(caret.top) == 3);
+    CHECK(hit(caret.top + caret.height) == 3);
+}
+
 TEST_CASE("TextField draws masked password text", "[widget][text-field][password]") {
     RecordingDevice dev;
     scene::NanSceneTree tree;
