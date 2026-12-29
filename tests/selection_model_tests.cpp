@@ -270,3 +270,58 @@ TEST_CASE("SelectionModel range dedupes a duplicated ordered", "[widget][selecti
     REQUIRE(model.selected() == std::vector<int> {1, 2});
     REQUIRE(model.count() == 2);
 }
+
+TEST_CASE("SelectionModel compares deduplicated spans before notifying", "[widget][selection]") {
+    Model model {nandina::widget::SelectionMode::multiple};
+    const std::vector<int> ordered {3, 1, 3, 2};
+    REQUIRE(model.select_range(ordered, 3, 2));
+    REQUIRE(model.selected() == std::vector<int> {3, 1, 2});
+
+    int changes = 0;
+    auto sub = model.changed().subscribe([&] { ++changes; });
+    CHECK_FALSE(model.select_range(ordered, 2, 3));
+    CHECK(model.anchor() == 3);
+    CHECK(changes == 0);
+    CHECK(model.select_range(ordered, 3, 1));
+    CHECK(model.selected() == std::vector<int> {3, 1});
+    CHECK(changes == 1);
+}
+
+TEST_CASE("SelectionModel accepts keys borrowed from selected()", "[widget][selection]") {
+    Model model {nandina::widget::SelectionMode::multiple};
+    REQUIRE(model.select_range({1, 2, 3}, 1, 3));
+
+    SECTION("removing a member immediately before the anchor keeps the anchor") {
+        CHECK(model.toggle(model.selected()[1]));
+        CHECK(model.selected() == std::vector<int> {1, 3});
+        CHECK(model.anchor() == 3);
+    }
+
+    SECTION("removing the anchor clears it even when another key shifts into its slot") {
+        REQUIRE_FALSE(model.select_range(model.selected(), 3, 1));
+        CHECK(model.toggle(model.selected().front()));
+        CHECK(model.selected() == std::vector<int> {2, 3});
+        CHECK_FALSE(model.anchor().has_value());
+    }
+
+    SECTION("the previous selection supplies both the order and the endpoints") {
+        const auto& rows = model.selected();
+        REQUIRE(model.select_range(rows, rows.back(), rows[1]));
+        CHECK(model.selected() == std::vector<int> {2, 3});
+        CHECK(model.anchor() == 2);
+    }
+}
+
+TEST_CASE("SelectionModel restores the range anchor in single mode", "[widget][selection]") {
+    Model model {nandina::widget::SelectionMode::multiple};
+    REQUIRE(model.select(1));
+    REQUIRE(model.select(2));
+    REQUIRE(model.toggle(2));
+    model.set_mode(nandina::widget::SelectionMode::single);
+    int changes = 0;
+    auto sub = model.changed().subscribe([&] { ++changes; });
+
+    CHECK_FALSE(model.select_range({1, 2}, 2, 1));
+    CHECK(model.anchor() == 1);
+    CHECK(changes == 0);
+}

@@ -47,6 +47,8 @@
 
 ### 阶段 3：人类友好文档与外部生态完善
 
+- [ListView](../components/list_view.md#交互行为键盘指针与焦点) 与 [TreeView](../components/tree_view.md#交互行为键盘指针与焦点) 已补充多选锚点、反向范围选择及事件触发规则。
+
 - 由维护者手工编写（AI 协作润色）[docs/getting_started/](../getting_started/README.md) 后 3 章正文、[docs/references/](../references/README.md)、[docs/guide/](../guide/README.md) 与 [docs/components/](../components/coverage.md) 剩余 37 篇 `🟡` 提纲的正文。
 - 在 `NandinaExample` 中基于 1.0 API 编写完整、可直接运行的桌面应用示例，并与主仓文档互相链接。
 - 在 `NandinaExtension` 中沉淀系统信息、桌面环境集成等可选扩展能力，保持主仓轻量化。

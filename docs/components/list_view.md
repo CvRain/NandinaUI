@@ -291,9 +291,14 @@ list->set_disabled(false);
 | `Space` | 非 repeat 按下且存在当前行时切换当前行选中态（`selection_.toggle()`） |
 | `Up` / `Down` / `PageUp` / `PageDown` / `Home` / `End` | 移动当前行游标并滚入视口（支持 repeat）；若尚无当前行则自动播种游标（`Home` 落首行、`End` 落末行、`Up`/`PageUp` 落可见窗底、`Down`/`PageDown` 落可见窗顶）。`single` 模式同步选中，`multiple` 模式仅移动焦点游标 |
 | 指针移动 / 移出 | 追踪 `hovered_row_`，仅增量更新受影响的 1~2 行（不重建节点）；移出控件、滚动离窗、模型重置或禁用时清空 |
-| 指针左键点击 | 聚焦列表、设置当前行并滚入视口：普通点击执行独占选中（即使 `multiple` 模式也替换为仅选该行）；`Ctrl+Click`（`multiple` 模式）切换该行；`Shift+Click` 从锚点到目标行执行范围选中 |
+| 指针左键点击 | 聚焦列表并把当前行滚入视口。普通点击只选该行。在 `multiple` 模式下，`Ctrl+Click` 切换该行，`Shift+Click` 按模型行序选中从锚点到目标行的全部行（含两端）。没有锚点时只选目标行 |
 | 鼠标滚轮 | 按 `-delta.y * wheel_step_` 纵向滚动并刷新指针下悬停行；仅在偏移量实际变化时消费事件（到顶/到底后冒泡给外层容器） |
 | 禁用态（`disabled() == true`） | 不可聚焦，忽略全部指针、键盘、滚轮与语义激活操作 |
+
+多选时，先点击第 2 行，按住 Shift 点击第 5 行，再按住 Shift 点击第 2 行。
+最后一次点击仍选中第 2 到第 5 行，`selection().anchor()` 回到第 2 行，
+因此下次范围选择从第 2 行开始。仅改变锚点不会触发 `selection_changed()`。
+用 Ctrl 取消选中锚点行会清空锚点，取消其他行则保留锚点。
 
 ---
 
