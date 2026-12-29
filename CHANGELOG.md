@@ -14,9 +14,11 @@
 
 ### 新增（1.0.0 收口）
 
-- **1.0 公开 API 冻结与模块分层**：
+- **1.0 公开 API 冻结、DSL 能力 Mixin 重构与枚举统一**：
   - 冻结 `230` 个头文件的三档分类（`178 public` / `22 experimental` / `30 internal`），通过 `tools/check_headers.py` 机械门禁强制 `11` 模块单向无环 DAG、`public ↛ experimental/internal` 与零第三方/引擎内部符号泄露。
   - 提供不透明公开句柄 `text::FontContext` 与 `NanApplication::register_font_family()`，公开头不再暴露 FreeType / HarfBuzz / Box2D / SQLite 内部类型。
+  - `NodeBuilder<Node>` 重构为非独断 CRTP 能力 Mixin + `BuilderExtension<Derived, Node>` 开放扩展点，IDE 自动补全与类型检查精准收敛到当前组件实际支持的能力；`.text(...)` 及高频单值属性统一支持静态值与响应式源重载（移除 `.bind_text()` / `.unbind_text()`），锚点引用登记统一为 `.ref(NodeRef)`，`Button` 文本对齐统一为 `set_text_align` / `.text_align(...)`。
+  - 消除全仓同构重复枚举：`TextVerticalAlign` / `TextWrap` / `TextOverflow` 统一归入 `theme::`（移除 `AlertDescriptionOverflow`、`DialogDescriptionOverflow` 与 `text::TextAlign` 别名），`Tooltip` 复用 `widget::OverlayPlacement`，`Divider` 复用 `widget::LayoutAxis`。
 - **桌面交互与文本编辑完备性**：
   - `EditableText`、`TextField`、`TextArea` 补齐按词/按行选区与编辑（`Ctrl+Left/Right`、`Ctrl+Backspace/Delete`、`Ctrl+Home/End`、`Shift` 扩选）、双击选词、三击选行、拖拽自动滚动，以及内置惰性右键 / `Menu` / `Shift+F10` 编辑菜单（支持 `.context_menu_enabled(bool)`）。
   - 密码掩码模式（`TextInputPurpose::password`）禁止 `copy`/`cut` 并以不透明词块与掩码语义值保护输入内容。

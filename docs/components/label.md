@@ -82,13 +82,13 @@ auto header = ui.column(
     ui.make<widget::Label>("所有模块均已通过门禁验证，可随时打包发布。")
         .typography_role(theme::TypographyRole::body)
         .color_token(theme::ColorToken::muted_foreground)
-        .text_wrap(text::TextWrap::wrap)
+        .text_wrap(theme::TextWrap::wrap)
 ).gap(4.0F);
 ```
 
 ### 响应式文本绑定与解绑
 
-`ui.make<Label>(source)`、`ui.bind(label, &Label::set_text, source)` 与 `.bind_text(source)`（在 `BuildContext` 内）均将绑定挂在页面作用域上；页面卸载或节点离树时自动停止更新，避免悬空写入：
+`ui.make<Label>(source)`、`ui.bind(label, &Label::set_text, source)` 与 `.text(source)`（在 `BuildContext` 内）均将绑定挂在页面作用域上；页面卸载或节点离树时自动停止更新，避免悬空写入：
 
 ```cpp
 auto& items_count = ui.signal<int>(3);
@@ -97,7 +97,7 @@ auto& summary = ui.computed<std::string>([&items_count] {
 });
 
 auto count_label = ui.make<widget::Label>()
-                       .bind_text(summary)
+                       .text(summary)
                        .typography_role(theme::TypographyRole::label)
                        .build();
 
@@ -115,8 +115,8 @@ auto excerpt = ui.make<widget::Label>(
                    "这是一段较长的描述文本，在卡片宽度受限时会自动换行，超过两行后以省略号收尾。"
                )
                    .width(widget::authoring::fill)
-                   .text_wrap(text::TextWrap::wrap)
-                   .text_overflow(text::TextOverflow::ellipsis)
+                   .text_wrap(theme::TextWrap::wrap)
+                   .text_overflow(theme::TextOverflow::ellipsis)
                    .max_lines(2)
                    .build();
 ```
@@ -130,7 +130,7 @@ auto centered_banner = ui.make<widget::Label>("暂无新通知")
                            .width(widget::authoring::fill)
                            .height(72.0F)
                            .text_align(theme::TextAlign::center)
-                           .text_vertical_align(text::TextVerticalAlign::center)
+                           .text_vertical_align(theme::TextVerticalAlign::center)
                            .color_token(theme::ColorToken::muted_foreground)
                            .build();
 ```
@@ -193,10 +193,10 @@ emphasis->clear_style_overrides();
 
 | 枚举 | 可选值与默认 | 说明 |
 | --- | --- | --- |
-| `text::TextWrap` | `no_wrap`（默认） / `wrap` | `no_wrap` 恒为单行并忽略 `max_lines`（遇硬换行 LF/CRLF 仅显示首行且 `overflowed()` 为真）；`wrap` 在有限 `max_width` 下自动折行 |
-| `text::TextOverflow` | `ellipsis`（默认） / `clip` | 空间不足时末行加省略号或直接裁剪；`wrap + ellipsis` 在有限高度下取可完整放下的行数与 `max_lines` 较小值（至少保留一行，若连省略号也放不下则末行为空） |
+| `theme::TextWrap` | `no_wrap`（默认） / `wrap` | `no_wrap` 恒为单行并忽略 `max_lines`（遇硬换行 LF/CRLF 仅显示首行且 `overflowed()` 为真）；`wrap` 在有限 `max_width` 下自动折行 |
+| `theme::TextOverflow` | `ellipsis`（默认） / `clip` | 空间不足时末行加省略号或直接裁剪；`wrap + ellipsis` 在有限高度下取可完整放下的行数与 `max_lines` 较小值（至少保留一行，若连省略号也放不下则末行为空） |
 | `theme::TextAlign` | `start`（默认） / `center` / `end` | 每行在指派盒子宽度内的水平位置；盒子比行窄时偏移归 `0` |
-| `text::TextVerticalAlign` | `top`（默认） / `center` / `bottom` | 整个文本块按自然高度在指派盒子高度内的垂直位置；余量不足时偏移归 `0` |
+| `theme::TextVerticalAlign` | `top`（默认） / `center` / `bottom` | 整个文本块按自然高度在指派盒子高度内的垂直位置；余量不足时偏移归 `0` |
 
 ---
 
@@ -237,7 +237,7 @@ emphasis->clear_style_overrides();
 | 构建器方法 | 参数类型 | 对应行为 |
 | --- | --- | --- |
 | `.text(value)` | `std::string` | 调用 `set_text(value)`（会先解除已有文本绑定） |
-| `.bind_text(source)` | 可读字符串源 | 在 `BuildContext` 内绑定到构建作用域（`bind_text(*scope, source)`），否则绑定到控件自有作用域 |
+| `.text(source)` | 可读字符串源 | 在 `BuildContext` 内绑定到构建作用域（`bind_text(*scope, source)`），否则绑定到控件自有作用域 |
 | `.unbind_text()` | 无 | 调用 `unbind_text()` |
 | `.color_token(token)` | `theme::ColorToken` | 调用 `set_color_token(token)` |
 | `.typography_role(role)` | `theme::TypographyRole` | 调用 `set_typography_role(role)` |
@@ -249,11 +249,11 @@ emphasis->clear_style_overrides();
 | `.font_weight(weight)` | `int` | 调用 `set_font_weight(weight)` |
 | `.font_slant(slant)` | `theme::FontSlant` | 调用 `set_font_slant(slant)` |
 | `.font_size(size)` | `float` | 调用 `set_font_size(size)` |
-| `.text_wrap(wrap)` | `text::TextWrap` | 调用 `set_wrap(wrap)` |
-| `.text_overflow(overflow)` | `text::TextOverflow` | 调用 `set_overflow(overflow)` |
+| `.text_wrap(wrap)` | `theme::TextWrap` | 调用 `set_wrap(wrap)` |
+| `.text_overflow(overflow)` | `theme::TextOverflow` | 调用 `set_overflow(overflow)` |
 | `.max_lines(lines)` | `int` | 调用 `set_max_lines(lines)` |
 | `.text_align(align)` | `theme::TextAlign` | 调用 `set_align(align)` |
-| `.text_vertical_align(align)` | `text::TextVerticalAlign` | 调用 `set_vertical_align(align)` |
+| `.text_vertical_align(align)` | `theme::TextVerticalAlign` | 调用 `set_vertical_align(align)` |
 
 ### 实例方法参考
 
@@ -298,11 +298,11 @@ emphasis->clear_style_overrides();
 
 | 函数 | 返回值 | 说明 |
 | --- | --- | --- |
-| `set_wrap(text::TextWrap)` / `clear_wrap()` / `has_wrap_override() const noexcept` / `wrap() const` | `void` / `void` / `bool` / `TextWrap` | 设置、清除或查询换行模式（默认 `no_wrap`） |
-| `set_overflow(text::TextOverflow)` / `clear_overflow()` / `has_overflow_override() const noexcept` / `overflow() const` | `void` / `void` / `bool` / `TextOverflow` | 设置、清除或查询溢出处理（默认 `ellipsis`） |
+| `set_wrap(theme::TextWrap)` / `clear_wrap()` / `has_wrap_override() const noexcept` / `wrap() const` | `void` / `void` / `bool` / `TextWrap` | 设置、清除或查询换行模式（默认 `no_wrap`） |
+| `set_overflow(theme::TextOverflow)` / `clear_overflow()` / `has_overflow_override() const noexcept` / `overflow() const` | `void` / `void` / `bool` / `TextOverflow` | 设置、清除或查询溢出处理（默认 `ellipsis`） |
 | `set_max_lines(int lines)` / `clear_max_lines()` / `has_max_lines_override() const noexcept` / `max_lines() const` | `void` / `void` / `bool` / `int` | 设置、清除或查询最大行数（负值夹取到 `0`，`0` 表示不限；`no_wrap` 下忽略） |
 | `set_align(theme::TextAlign)` / `clear_align()` / `has_align_override() const noexcept` / `align() const` | `void` / `void` / `bool` / `TextAlign` | 水平对齐（默认 `start`）；等值不标脏，变更仅标重绘 |
-| `set_vertical_align(text::TextVerticalAlign)` / `clear_vertical_align()` / `has_vertical_align_override() const noexcept` / `vertical_align() const` | `void` / `void` / `bool` / `TextVerticalAlign` | 垂直对齐（默认 `top`）；等值不标脏，变更仅标重绘 |
+| `set_vertical_align(theme::TextVerticalAlign)` / `clear_vertical_align()` / `has_vertical_align_override() const noexcept` / `vertical_align() const` | `void` / `void` / `bool` / `TextVerticalAlign` | 垂直对齐（默认 `top`）；等值不标脏，变更仅标重绘 |
 
 #### 测量输出与文本管线（继承自 `primitives::Text`）
 
@@ -372,7 +372,7 @@ auto note = ui.make<widget::Label>("按 Ctrl+S 保存当前文档")
 - **页面内绑定优先使用 `BuildContext` 入口**：页面持有的 `Signal` / `Computed` 应通过 `ui.make<Label>(source)`、`ui.bind(...)` 或 `bind_text(scope, source)` 绑定，确保页面切换清理作用域后不再向残留节点写入；离树后再重新挂载不会自动恢复旧绑定。
 - **不要对 `visual::font_size` 做逐帧动画**：字号变化每帧都会触发布局重排与 HarfBuzz 文本整形，开销显著高于几何变换；强调/放大动效请使用 `visual::scale`。
 - **`set_text_size()` 不会附带 `body` 的 1.5× 行高**：只有未指定 `text_size`、显式字号和上下文继承字号的默认 `Label` 才自动套用 `body` 的 1.5× 行高；手动指定了 `set_text_size(...)` 或 `set_font_size(...)` 时，若需要特定行距请同时设置 `.leading(...)` 或 `.typography_role(...)`。
-- **区分 `Label` 对齐与 [`Button`](button.md) 对齐**：`Label` 使用 `.text_align(...)` / `.text_vertical_align(...)`；复合控件内部标签（如 `Button`）应使用各自公开的配方接口（如 `.label_align(...)`）。
+- **区分 `Label` 对齐与 [`Button`](button.md) 对齐**：`Label` 使用 `.text_align(...)` / `.text_vertical_align(...)`；复合控件内部标签（如 `Button`）应使用各自公开的配方接口（如 `.text_align(...)`）。
 
 ---
 

@@ -155,7 +155,7 @@ auto compact_alert =
         .configure([](widget::Alert& a) {
             a.set_override(theme::AlertRecipeRule {
                 .description_max_lines = 2,
-                .description_overflow = theme::AlertDescriptionOverflow::ellipsis,
+                .description_overflow = theme::TextOverflow::ellipsis,
             });
         })
         .build();
@@ -255,7 +255,7 @@ auto compact_alert =
 
 ```cpp
 enum class theme::AlertTone : std::uint8_t { info, success, warning, error };
-enum class theme::AlertDescriptionOverflow : std::uint8_t { clip, ellipsis };
+enum class theme::TextOverflow : std::uint8_t { clip, ellipsis };
 ```
 
 ---
@@ -313,7 +313,7 @@ enum class theme::AlertDescriptionOverflow : std::uint8_t { clip, ellipsis };
 | `description.color` | `ColorToken::muted_foreground` | 描述文本颜色 |
 | `description.font_size` / `role` | `ScalarToken::typography_role_label`（`14.0F` px） / `TypographyRole::label` | 描述字号与排版角色 |
 | `description_max_lines` | `4` | 描述折行上限，`0` 表示不限行数 |
-| `description_overflow` | `AlertDescriptionOverflow::clip` | `clip` 按行数上限裁剪；`ellipsis` 扣除上下内边距、标题与间距后按剩余高度和行数上限更严格的一项末行省略（剩余高度为 0 时不绘制描述） |
+| `description_overflow` | `theme::TextOverflow::clip` | `clip` 按行数上限裁剪；`ellipsis` 扣除上下内边距、标题与间距后按剩余高度和行数上限更严格的一项末行省略（剩余高度为 0 时不绘制描述） |
 | `icon` | 每档 tone：`ColorToken::<tone>`（base `foreground`） | 图标与内置关闭按钮 `×` 字形颜色（同时派生关闭按钮 hover 12% / pressed 20% 圆形底色） |
 | `dismiss_focus_ring_color` | `ColorToken::ring` | 关闭按钮圆形焦点环颜色（环宽固定 `2.0F` 逻辑 px） |
 | `metrics.gap` | `ScalarToken::spacing_sm`（`8.0F`） | 各列间距，同时用作标题与描述的垂直间距（逻辑 px） |
@@ -328,7 +328,7 @@ enum class theme::AlertDescriptionOverflow : std::uint8_t { clip, ellipsis };
 alert->set_override(theme::AlertRecipeRule {
     .dismiss_focus_ring_color = theme::ThemeColor::token(theme::ColorToken::primary),
     .description_max_lines = 2,
-    .description_overflow = theme::AlertDescriptionOverflow::ellipsis,
+    .description_overflow = theme::TextOverflow::ellipsis,
 });
 ```
 

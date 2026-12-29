@@ -45,3 +45,4 @@
 | [014](014-the-dsl-that-kept-sending-authors-to-configure.md) | DSL 一边提供链式 API，一边把作者送回 configure | Label 作者能力、Slint/QML 的取舍、有限宽度文本测量，以及先测量后抽象 Section 的顺序 |
 | [015](015-the-probe-that-was-not-in-version-control.md) | 探针在版本控制之外待了两周，然后我们决定换掉生产后端 | SDL3 探测入库、`spirv-val` 进构建图、真实页面在 SDL 上渲染，以及一次像素格式错位；D4 方向定案 |
 | [016](016-swapping-the-production-backend-to-sdl3.md) | 把生产后端换成 SDL3：三条宿主契约，两个自己写出来的 bug | `IPlatformWindow` 拆分、SDL 宿主与设备、默认后端切换，以及只在真实宿主里才暴露的关闭语义与动画阶段 |
+| [017](017-dsl-ergonomics-and-crtp-builder-mixins.md) | 一次写计数器示例暴露出的四处 DSL 摩擦，与把 `NodeBuilder` 拆成 CRTP 能力 Mixin 的决定 | 枚举沿 DAG 单一归属收口、非独断方法命名、CRTP 条件继承根治 IDE 补全污染、静态/响应式重载统一与人机协同 API 设计经验 |

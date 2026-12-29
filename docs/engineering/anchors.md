@@ -245,7 +245,7 @@ effect 并移除依赖/待执行队列，不允许留下尚未纳入 ReactiveSco
 #### 作者入口落地形状（2026-10-08 约定，同日落地）
 
 约定与实际实现一致，差异处已注明：
-- `ui.ref<T>()` 返回既有 `scene::NodeRef<T>`，`.bind(ref)` 只绑定兼容类型且只允许一次；
+- `ui.ref<T>()` 返回既有 `scene::NodeRef<T>`，`.ref(ref)` 只绑定兼容类型且只允许一次；
   不额外注册名称，也不把节点所有权交给引用。
 - `ui.anchor_canvas()` / `authoring::anchor_canvas()` 构造同一个 scene 画布；`.children(...)`
   只挂载，不在前向引用尚未绑定时提前求解。
@@ -279,7 +279,7 @@ v1 不包含文本 baseline、旋转、约束求解器、跨锚定画布引用�
 内核已覆盖引用生命周期、有限画布约束、尺寸冲突、兄弟依赖与环、布局系统混用、重复布局、
 父目标随 reparent 更新，以及 bounds / hit test / semantics 一致性。作者层集成同日落地：
 
-- `ui.ref<T>()`、builder `.bind(ref)`、只读 `.anchor.*` / `.parent.anchor.*` 门面、`.anchor_to(AnchorSpec)`
+- `ui.ref<T>()`、builder `.ref(ref)`、只读 `.anchor.*` / `.parent.anchor.*` 门面、`.anchor_to(AnchorSpec)`
   与 `.anchor_to(source)`、`ui.anchor_canvas()` 均已实现于 `widget/authoring.hpp` 与
   `widget/build_context.hpp`，由 `tests/anchors_authoring_tests.cpp` 覆盖（11 用例，含审核补充）：
   复制 builder、离开 build 栈后的表达式、scope 清理、节点销毁后的弱绑定、无 BuildContext 报错。

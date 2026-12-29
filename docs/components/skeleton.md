@@ -128,7 +128,7 @@ auto content = ui.when(
     },
     [](const widget::BuildContext& ctx) {
         return ctx.make<widget::Label>("已加载的真实文章正文内容")
-            .text_wrap(text::TextWrap::wrap)
+            .text_wrap(theme::TextWrap::wrap)
             .width(widget::authoring::fill)
             .build();
     }

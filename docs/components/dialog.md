@@ -297,7 +297,7 @@ DialogPanel (padding_x / padding_y)
 | `metrics.padding_x` / `padding_y` | `ScalarToken::spacing_lg`（16 px） | 面板内边距 |
 | `metrics.gap` | `ScalarToken::spacing_md`（12 px） | `header` / `content` / `footer` 之间的纵向间距 |
 | `metrics.min_height` | `120.0F` 逻辑 px | 面板最小高度 |
-| `description_max_lines` / `description_overflow` | `4` / `DialogDescriptionOverflow::clip` | 描述行数与溢出策略默认字段 |
+| `description_max_lines` / `description_overflow` | `4` / `theme::TextOverflow::clip` | 描述行数与溢出策略默认字段 |
 
 ### 实例级配方覆盖示例
 

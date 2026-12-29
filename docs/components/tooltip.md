@@ -50,7 +50,7 @@ auto save_btn = ui.make<widget::Button>("保存")
                     .build();
 
 auto with_tip = ui.make<widget::Tooltip>("保存当前文档（Ctrl+S）", save_btn)
-                    .placement(widget::Tooltip::Placement::bottom)
+                    .placement(widget::OverlayPlacement::bottom)
                     .build();
 ```
 
@@ -61,7 +61,7 @@ auto with_tip = ui.make<widget::Tooltip>("保存当前文档（Ctrl+S）", save_
 ```cpp
 auto trigger = widget::Button::create("刷新");
 auto tooltip = widget::Tooltip::create("重新拉取最新数据", trigger);
-tooltip->set_placement(widget::Tooltip::Placement::top);
+tooltip->set_placement(widget::OverlayPlacement::top);
 tooltip->set_delay(0.3F);
 ```
 
@@ -76,13 +76,13 @@ tooltip->set_delay(0.3F);
 ```cpp
 auto toolbar = ui.row(
     ui.make<widget::Tooltip>("上方提示", ui.make<widget::Button>("上").build())
-        .placement(widget::Tooltip::Placement::top),
+        .placement(widget::OverlayPlacement::top),
     ui.make<widget::Tooltip>("下方提示", ui.make<widget::Button>("下").build())
-        .placement(widget::Tooltip::Placement::bottom),
+        .placement(widget::OverlayPlacement::bottom),
     ui.make<widget::Tooltip>("左侧提示", ui.make<widget::Button>("左").build())
-        .placement(widget::Tooltip::Placement::left),
+        .placement(widget::OverlayPlacement::left),
     ui.make<widget::Tooltip>("右侧提示", ui.make<widget::Button>("右").build())
-        .placement(widget::Tooltip::Placement::right)
+        .placement(widget::OverlayPlacement::right)
 ).gap(8.0F);
 ```
 
@@ -126,14 +126,14 @@ help_tip->hide();
 
 ## 外观、变体与状态
 
-`Tooltip` 没有独立的视觉状态枚举，通过停靠方向枚举 `Tooltip::Placement` 控制气泡相对触发控件的首选位置：
+`Tooltip` 没有独立的视觉状态枚举，通过停靠方向枚举 `OverlayPlacement` 控制气泡相对触发控件的首选位置：
 
 | 枚举值 | 默认 | 说明 |
 | --- | --- | --- |
-| `Tooltip::Placement::top` | 是 | 显示在触发控件正上方，水平居中 |
-| `Tooltip::Placement::bottom` | 否 | 显示在触发控件正下方，水平居中 |
-| `Tooltip::Placement::left` | 否 | 显示在触发控件正左侧，垂直居中 |
-| `Tooltip::Placement::right` | 否 | 显示在触发控件正右侧，垂直居中 |
+| `OverlayPlacement::top` | 是 | 显示在触发控件正上方，水平居中 |
+| `OverlayPlacement::bottom` | 否 | 显示在触发控件正下方，水平居中 |
+| `OverlayPlacement::left` | 否 | 显示在触发控件正左侧，垂直居中 |
+| `OverlayPlacement::right` | 否 | 显示在触发控件正右侧，垂直居中 |
 
 定位与层级规则：
 
@@ -171,7 +171,7 @@ help_tip->hide();
 | 构建器方法 | 参数类型 | 对应行为 |
 | --- | --- | --- |
 | `.text(value)` | `std::string` | 调用 `set_text(value)` |
-| `.placement(placement)` | `Tooltip::Placement` | 调用 `set_placement(placement)` |
+| `.placement(placement)` | `OverlayPlacement` | 调用 `set_placement(placement)` |
 | `.bubble_max_width(width)` | `float` | 调用 `set_bubble_max_width(width)`，限制气泡外宽（逻辑 px，含水平内边距） |
 | `.max_lines(lines)` | `int` | 调用 `set_max_lines(lines)`，限制气泡最大行数 |
 | `.max_width(width)` | `float` 或 `scene::PercentLength` | 继承自 `NanControl::set_max_width(...)`，限制**触发控件区域**的布局宽度（不影响气泡宽度） |
@@ -184,7 +184,7 @@ help_tip->hide();
 | --- | --- | --- |
 | `set_text(std::string text)` / `text() const` | `void` / `std::string_view` | 设置或查询完整提示文本；显示中修改会立即重建气泡并标脏语义 |
 | `set_trigger(std::shared_ptr<scene::NanControl> trigger)` | `Tooltip&` | 替换触发子控件；传 `nullptr` 抛 `std::runtime_error`。替换为不同节点且当前由交互驱动显示时，自动重置交互态并关闭气泡 |
-| `set_placement(Tooltip::Placement placement)` / `placement() const` | `void` / `Tooltip::Placement` | 设置或查询首选停靠方向（默认 `Placement::top`）；显示中立即重定位 |
+| `set_placement(OverlayPlacement placement)` / `placement() const` | `void` / `OverlayPlacement` | 设置或查询首选停靠方向（默认 `Placement::top`）；显示中立即重定位 |
 | `set_bubble_max_width(float width)` / `bubble_max_width() const` | `Tooltip&` / `float` | 设置或查询气泡外宽上限（逻辑 px，含 `2 × padding_x`，默认 `0.0F` 表示不限宽单行）；负数或非有限值抛 `std::invalid_argument`。显示中修改会重测并重定位 |
 | `set_max_lines(int lines)` / `max_lines() const` | `void` / `int` | 设置或查询限宽时的最大行数（默认 `1`，`0` 为不限行数）；负数抛 `std::invalid_argument`。仅在 `bubble_max_width() > 0 && max_lines() != 1` 时折行，超出时末行显示省略号 |
 | `set_delay(float seconds)` / `delay() const` | `void` / `float` | 设置或查询指针悬停显示延时（秒，默认 `0.4F`）；负数或非有限值抛 `std::invalid_argument` |

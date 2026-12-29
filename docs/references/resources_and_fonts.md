@@ -547,8 +547,8 @@ struct FontRequest {
 auto summary = nandina::widget::Label::create(graph, "一段可能很长的多行项目摘要……");
 summary->set_font_family(nandina::resource::ResourceKey("families/brand-sans"));
 summary->set_font_weight(500);
-summary->set_wrap(nandina::text::TextWrap::wrap);
-summary->set_overflow(nandina::text::TextOverflow::ellipsis);
+summary->set_wrap(nandina::theme::TextWrap::wrap);
+summary->set_overflow(nandina::theme::TextOverflow::ellipsis);
 summary->set_max_lines(2);
 ```
 

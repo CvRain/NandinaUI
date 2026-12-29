@@ -42,13 +42,25 @@
 
 查询与读取接口应标记 `[[nodiscard]]`，因为忽略一个纯查询的结果几乎总是 bug；返回自身的链式配置方法（如 `auto set_duration(float) -> Behavior&`）则不需要。不抛异常的接口尽量标 `noexcept`，尤其是析构路径、热路径和句柄访问器。参数优先按值传递小类型，按 `const T&` 或 `std::string_view` 传递只读的大对象；能确定为编译期约束的用 concept 表达，而不是留到运行时断言。
 
-### 4.2 语义化命名
+### 4.2 语义化命名与单一归属
 
-方法名描述意图，而不是实现或设备：`set_content()`、`present()`、`on_click`、`bind_text()` 都直接说明调用者想做什么。返回值语义也要在名字里体现——`peek()` 与 `get()` 的区别、`world_bounds()` 与 `local_rect()` 的区别，都是调用者必须一眼看懂的契约。避免为了复用而发明含义模糊的 `process()`、`handle()`，它们会迫使读者跳进实现才能确定行为。返回值语义与所有权同样相关：返回引用表示借用，返回值表示独立结果，两者不应靠文档去补救命名上的含糊。
+方法名描述意图，而不是实现或设备：`set_content()`、`present()`、`on_click`、`text_align` 都直接说明调用者想做什么。返回值语义也要在名字里体现——`peek()` 与 `get()` 的区别、`world_bounds()` 与 `local_rect()` 的区别，都是调用者必须一眼看懂的契约。避免为了复用而发明含义模糊的 `process()`、`handle()`，它们会迫使读者跳进实现才能确定行为。返回值语义与所有权同样相关：返回引用表示借用，返回值表示独立结果，两者不应靠文档去补救命名上的含糊。
+
+跨组件公共方法与枚举遵循三条统一纪律（完整演进脉络见 [story 017](../../stories/017-dsl-ergonomics-and-crtp-builder-mixins.md)）：
+
+- **同功能即同名，方法名不具独断性**：表达同一意图的方法在不同组件上使用统一名称（如 `Label` 与 `Button` 均使用 `.text_align(...)`，`Button`/`Badge`/`Alert` 均使用 `.tone(...)`），不按单个组件的内部字段名另造私有同义词，确保未来新增组件可以直接复用同一能力名而不产生命名碰撞。
+- **公共枚举单一归属，服从模块 DAG**：不因跨层引用困难而复制同构枚举；跨主题配方与文本/控件共享的样式词汇统一沉至 `theme::`（如 `theme::TextAlign` / `TextVerticalAlign` / `TextWrap` / `TextOverflow`），浮层停靠复用 `widget::OverlayPlacement`，二向主轴复用 `widget::LayoutAxis`。
+- **动词正交**：在 DSL 中，`.ref(NodeRef)` 专职节点引用登记（与 `ui.ref<T>()` 成对），`.bind(visual::path, sig)` 专职视觉属性响应式绑定，避免同一动词承担多重无关语义。
 
 ### 4.3 authoring 与链式构建
 
 面向应用开发者的组合 API 由 `NodeBuilder` 承担，它把「描述组件树」和「手工管理节点生命周期」分离开。使用者通过 `BuildContext::make<T>()` 创建组件，用 `.child(...)`、`.configure(...)` 描述结构，配置方法返回 `NodeBuilder&` 以支持链式书写。`NodeBuilder` 可以接受普通控件或另一个 builder，内部由 `materialize()` 统一取得节点。应用回调的安装必须绑定构建作用域生命周期（`guard_callbacks()`、`bind_scope()`），避免回调在作用域清理后仍被触发。
+
+`NodeBuilder<Node>` 采用 **CRTP 细粒度能力 Mixin + `detail::OptionalMixin` 条件继承 + `BuilderExtension<Derived, Node>` 开放扩展点** 组织：
+
+- 跨组件共享的能力按 concept 拆分为独立空基类 Mixin，只有满足对应 concept 的 `Node` 才继承该方法，确保 IDE 自动补全与类型检查只暴露当前组件真正支持的接口，严禁把新组件方法直接堆进单体 `NodeBuilder` 类体内。
+- 高度专属或第三方自定义组件通过特化 `authoring::BuilderExtension<Derived, MyWidget>` 扩展链式方法，不修改框架核心头文件。
+- 高频单值属性方法（如 `.text()`、`.disabled()`、`.checked()`、`.value()`、`.open()`、`.tone()`、`.text_align()` 等）统一提供静态值与响应式左值源重载（`ReactiveSourceFor`，编译期拒绝临时右值悬垂），不再为同一属性另造 `bind_*` 平行方法名。
 
 ### 4.4 所有权与句柄
 

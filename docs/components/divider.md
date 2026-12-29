@@ -55,7 +55,7 @@ auto section = ui.column(
 
 ```cpp
 auto divider = widget::Divider::create();
-divider->set_orientation(widget::Divider::Orientation::horizontal);
+divider->set_orientation(widget::LayoutAxis::horizontal);
 divider->set_pattern(widget::Divider::Pattern::dashed);
 ```
 
@@ -74,7 +74,7 @@ auto toolbar = ui.row(
     ui.make<widget::Divider>()
         .height(20.0F)
         .configure([](widget::Divider& d) {
-            d.set_orientation(widget::Divider::Orientation::vertical);
+            d.set_orientation(widget::LayoutAxis::vertical);
         }),
     ui.make<widget::Button>("导出")
         .treatment(theme::ButtonTreatment::ghost)
@@ -126,12 +126,12 @@ auto accent_rule = ui.make<widget::Divider>()
 
 `Divider` 是纯展示控件，无交互状态枚举，提供方向（`Orientation`）与线型（`Pattern`）两个嵌套枚举：
 
-### 方向（`Divider::Orientation`）
+### 方向（`LayoutAxis`）
 
 | 枚举值 | 默认 | 测量行为 |
 | --- | --- | --- |
-| `Divider::Orientation::horizontal` | 是 | 主轴为水平宽（有限 `max_width` 时取 `max_width`，无界时取 `preferred_length`）；交叉轴为垂直高（单线 `1× thickness`，双线 `3× thickness`） |
-| `Divider::Orientation::vertical` | 否 | 主轴为垂直高（有限 `max_height` 时取 `max_height`，无界时取 `preferred_length`）；交叉轴为水平宽（单线 `1× thickness`，双线 `3× thickness`） |
+| `LayoutAxis::horizontal` | 是 | 主轴为水平宽（有限 `max_width` 时取 `max_width`，无界时取 `preferred_length`）；交叉轴为垂直高（单线 `1× thickness`，双线 `3× thickness`） |
+| `LayoutAxis::vertical` | 否 | 主轴为垂直高（有限 `max_height` 时取 `max_height`，无界时取 `preferred_length`）；交叉轴为水平宽（单线 `1× thickness`，双线 `3× thickness`） |
 
 ### 线型（`Divider::Pattern`）
 
@@ -174,7 +174,7 @@ auto accent_rule = ui.make<widget::Divider>()
 
 | 函数 | 返回值 | 说明 |
 | --- | --- | --- |
-| `set_orientation(Divider::Orientation orientation)` / `orientation() const` | `void` / `Orientation` | 设置或查询水平/垂直方向（默认 `horizontal`），标布局脏 |
+| `set_orientation(LayoutAxis orientation)` / `orientation() const` | `void` / `Orientation` | 设置或查询水平/垂直方向（默认 `horizontal`），标布局脏 |
 | `set_pattern(Divider::Pattern pattern)` / `pattern() const` | `void` / `Pattern` | 设置或查询线型（默认 `solid`）；同值无操作，变更时标布局脏 |
 | `set_dash_length(float length)` / `dash_length() const` | `void` / `float` | 设置或查询虚线段长（逻辑像素，默认 `0.0F`，`<= 0` 时按 `thickness * 4.0F` 推导）；非有限值（NaN / Inf）抛 `std::invalid_argument`；仅标重绘 |
 

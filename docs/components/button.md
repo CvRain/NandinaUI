@@ -127,14 +127,14 @@ ui.bind(counter_btn, &widget::Button::set_disabled, locked);
 
 ### 左对齐导航条目与多行折行
 
-侧栏导航或宽按钮需要文本左对齐时，使用 `.label_align(theme::TextAlign::start)`；需要长文案折行时开启 `.text_wrap(text::TextWrap::wrap)`：
+侧栏导航或宽按钮需要文本左对齐时，使用 `.text_align(theme::TextAlign::start)`；需要长文案折行时开启 `.text_wrap(theme::TextWrap::wrap)`：
 
 ```cpp
 auto nav_item = ui.make<widget::Button>("工作区与外观设置")
                     .treatment(theme::ButtonTreatment::ghost)
                     .width(widget::authoring::fill)
-                    .label_align(theme::TextAlign::start)
-                    .text_overflow(text::TextOverflow::ellipsis);
+                    .text_align(theme::TextAlign::start)
+                    .text_overflow(theme::TextOverflow::ellipsis);
 ```
 
 ### 动效强调（使用 `visual::scale`）
@@ -233,14 +233,14 @@ auto hero_btn = ui.make<widget::Button>("立即开始")
 | `.tone(tone)` | `theme::ButtonTone` | 调用 `set_tone(tone)` |
 | `.treatment(treatment)` | `theme::ButtonTreatment` | 调用 `set_treatment(treatment)` |
 | `.disabled(value)` | `bool` | 调用 `set_disabled(value)` |
-| `.label_align(align)` | `theme::TextAlign` | 调用 `set_label_align(align)`（合并入配方覆盖） |
+| `.text_align(align)` | `theme::TextAlign` | 调用 `set_text_align(align)`（合并入配方覆盖） |
 | `.font(request)` | `theme::FontRequest` | 调用 `set_font(request)` |
 | `.font_family(family)` | `resource::ResourceKey` | 调用 `set_font_family(family)` |
 | `.font_weight(weight)` | `int` | 调用 `set_font_weight(weight)` |
 | `.font_slant(slant)` | `theme::FontSlant` | 调用 `set_font_slant(slant)` |
 | `.font_size(size)` | `float` 或 `scene::PercentLength` | 调用对应 `set_font_size(...)` 重载 |
-| `.text_wrap(wrap)` | `text::TextWrap` | 调用 `set_text_wrap(wrap)` |
-| `.text_overflow(overflow)` | `text::TextOverflow` | 调用 `set_text_overflow(overflow)` |
+| `.text_wrap(wrap)` | `theme::TextWrap` | 调用 `set_text_wrap(wrap)` |
+| `.text_overflow(overflow)` | `theme::TextOverflow` | 调用 `set_text_overflow(overflow)` |
 | `.on_click(handler)` | `std::function<void()>` | 安装作用域守卫的点击回调（`set_on_click`） |
 | `.on_press(handler)` | `std::function<void()>` | 安装作用域守卫的按下回调（`set_on_press`） |
 | `.on_release(handler)` | `std::function<void()>` | 安装作用域守卫的释放回调（`set_on_release`） |
@@ -257,7 +257,7 @@ auto hero_btn = ui.make<widget::Button>("立即开始")
 | --- | --- | --- |
 | `set_text(std::string text)` | `void` | 更新按钮标签文本，标记布局与无障碍语义脏 |
 | `text() const` | `std::string_view` | 读取当前标签文本 |
-| `set_label_align(theme::TextAlign align)` | `void` | 覆盖标签水平对齐（`start` / `center` / `end`），自动**合并**进已有 `override_` 而不清除其他覆盖字段 |
+| `set_text_align(theme::TextAlign align)` | `void` | 覆盖标签水平对齐（`start` / `center` / `end`），自动**合并**进已有 `override_` 而不清除其他覆盖字段 |
 | `set_font(theme::FontRequest request)` | `void` | 显式设置字体请求并锁定不随上下文隐式覆盖 |
 | `set_font_family(resource::ResourceKey family)` | `void` | 显式设置字体族 |
 | `set_font_weight(int weight)` | `void` | 显式设置字重（如 `400`、`500`、`700`） |
@@ -266,8 +266,8 @@ auto hero_btn = ui.make<widget::Button>("立即开始")
 | `set_font_size(scene::PercentLength size)` | `void` | 按按钮最终高度的百分比解析字号（如 `percent(45)`）；与固定字号互斥；非有限值或 `< 0` 抛 `std::invalid_argument` |
 | `clear_font_size()` | `void` | 清除固定与百分比字号覆盖，回退到样式上下文或主题配方 |
 | `font_size() const` | `float` | 返回最近一次样式应用后内部文本原语实际生效的字号 |
-| `set_text_wrap(text::TextWrap wrap)` / `text_wrap() const` | `void` / `text::TextWrap` | 切换单行（`no_wrap`，默认，`max_lines=1`）或自动折行（`wrap`，`max_lines=0` 无限行） |
-| `set_text_overflow(text::TextOverflow overflow)` / `text_overflow() const` | `void` / `text::TextOverflow` | 溢出裁剪（`clip`）或省略号（`ellipsis`，默认） |
+| `set_text_wrap(theme::TextWrap wrap)` / `text_wrap() const` | `void` / `theme::TextWrap` | 切换单行（`no_wrap`，默认，`max_lines=1`）或自动折行（`wrap`，`max_lines=0` 无限行） |
+| `set_text_overflow(theme::TextOverflow overflow)` / `text_overflow() const` | `void` / `theme::TextOverflow` | 溢出裁剪（`clip`）或省略号（`ellipsis`，默认） |
 
 #### 外观变体与主题覆盖
 
@@ -379,11 +379,11 @@ auto pill_button = ui.make<widget::Button>("升级方案")
 
 ## 最佳实践与常见陷阱
 
-- **不要直接写 `text_node().set_align(...)`**：按钮在每次绘制或状态变更时都会从 `style.label.align` 重新应用文本样式，直接改内部 `Text` 节点会被静默覆盖。请始终使用 `set_label_align(...)` 或构建器 `.label_align(...)`。
+- **不要直接写 `text_node().set_align(...)`**：按钮在每次绘制或状态变更时都会从 `style.label.align` 重新应用文本样式，直接改内部 `Text` 节点会被静默覆盖。请始终使用 `set_text_align(...)` 或构建器 `.text_align(...)`。
 - **避免在 `on_click` 中强捕获自身 `shared_ptr<Button>`**：`Button` 持有回调闭包，强捕获自身会构成引用环导致内存泄漏；若需在回调内访问自身，请捕获 `std::weak_ptr<Button>`。
 - **不要在异步或事件回调中按值/引用捕获 `BuildContext`**：`BuildContext` 仅在页面构建阶段有效，回调内需要导航或跨页面动作请提前捕获稳定的路由句柄或状态引用。
 - **不要对 `visual::label.font_size` 做逐帧动画**：修改字号会每帧触发布局测量与 HarfBuzz 文本整形；放大/强调动效请改用 `visual::scale`。
-- **`set_override()` 是整条替换，而 `set_label_align()` 是合并**：若同时使用两者，请先调用 `set_override(...)` 再调用 `set_label_align(...)`，或直接把 `.label_align` 写进同一个 `ButtonRecipeRule` 中。
+- **`set_override()` 是整条替换，而 `set_text_align()` 是合并**：若同时使用两者，请先调用 `set_override(...)` 再调用 `set_text_align(...)`，或直接把 `.text_align` 写进同一个 `ButtonRecipeRule` 中。
 
 ---
 

@@ -85,13 +85,13 @@ auto sidebar_actions = ui.make<widget::ButtonGroup>(widget::LayoutAxis::vertical
                                    .add_button(
                                        ui.make<widget::Button>("新建文档")
                                            .treatment(theme::ButtonTreatment::ghost)
-                                           .label_align(theme::TextAlign::start)
+                                           .text_align(theme::TextAlign::start)
                                            .build()
                                    )
                                    .add_button(
                                        ui.make<widget::Button>("导入项目")
                                            .treatment(theme::ButtonTreatment::ghost)
-                                           .label_align(theme::TextAlign::start)
+                                           .text_align(theme::TextAlign::start)
                                            .build()
                                    );
                            })

@@ -337,7 +337,7 @@ protected:
                         .width(widget::authoring::fill)
                         .tone(theme::ButtonTone::primary)
                         .treatment(theme::ButtonTreatment::ghost)
-                        .label_align(theme::TextAlign::start)
+                        .text_align(theme::TextAlign::start)
                         .on_click([nav, key]() {
                             if (auto res = nav.navigate_to(key); !res) {
                                 log::error("导航失败：{}", app::describe(res.error()));

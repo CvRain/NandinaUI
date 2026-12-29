@@ -47,7 +47,7 @@ auto alert = ui.make<widget::AlertDialog>(
                    "删除后无法恢复，也不会进入回收站。"
                )
                  .panel_width(400.0F)
-                 .description_overflow(text::TextOverflow::ellipsis)
+                 .description_overflow(theme::TextOverflow::ellipsis)
                  .configure([](widget::AlertDialog& dialog) {
                      dialog.set_confirm_text("删除");
                      // 破坏性动作用 danger 色调，让确认操作与默认安全动作在视觉上区分开。
@@ -98,7 +98,7 @@ auto notice = ui.make<widget::AlertDialog>(
 
 ### 控制长描述截断与自适应最大宽度
 
-长文案场景下可以结合 `.description_max_lines(...)`、`.description_overflow(text::TextOverflow::ellipsis)` 以及 `.panel_max_width(...)`，既允许宽屏展开阅读，又保证不越过视觉上限：
+长文案场景下可以结合 `.description_max_lines(...)`、`.description_overflow(theme::TextOverflow::ellipsis)` 以及 `.panel_max_width(...)`，既允许宽屏展开阅读，又保证不越过视觉上限：
 
 ```cpp
 auto alert = ui.make<widget::AlertDialog>(
@@ -108,7 +108,7 @@ auto alert = ui.make<widget::AlertDialog>(
                  .panel_width(440.0F)
                  .panel_max_width(480.0F)
                  .description_max_lines(6)
-                 .description_overflow(text::TextOverflow::ellipsis)
+                 .description_overflow(theme::TextOverflow::ellipsis)
                  .configure([](widget::AlertDialog& d) {
                      d.set_cancel_text("再检查一下");
                      d.set_confirm_text("确认覆盖");
@@ -178,7 +178,7 @@ auto alert = ui.make<widget::AlertDialog>(
 | 构建器方法 | 参数类型 | 对应行为 |
 | --- | --- | --- |
 | `.description_max_lines(lines)` | `int` | 调用 `set_description_max_lines(lines)` |
-| `.description_overflow(overflow)` | `text::TextOverflow` | 调用 `set_description_overflow(overflow)` |
+| `.description_overflow(overflow)` | `theme::TextOverflow` | 调用 `set_description_overflow(overflow)` |
 | `.panel_width(width)` | `float` | 调用 `set_panel_width(width)` |
 | `.panel_max_width(width)` | `float` | 调用 `set_panel_max_width(width)` |
 | `.on_close(handler)` | `std::function<void()>` | 安装作用域守卫的关闭回调（`set_on_close`） |
@@ -210,7 +210,7 @@ auto alert = ui.make<widget::AlertDialog>(
 | 函数 | 返回值 | 说明 |
 | --- | --- | --- |
 | `set_description_max_lines(int lines)` / `clear_description_max_lines()` / `description_max_lines() const` | `void` / `void` / `int` | 覆盖、清除或查询描述最大行数（默认 `4`；`0` 表示不限；负值规范化为 `0`） |
-| `set_description_overflow(text::TextOverflow)` / `clear_description_overflow()` / `description_overflow() const` | `void` / `void` / `text::TextOverflow` | 覆盖、清除或查询描述溢出策略（默认 `text::TextOverflow::clip`；可选 `ellipsis`） |
+| `set_description_overflow(theme::TextOverflow)` / `clear_description_overflow()` / `description_overflow() const` | `void` / `void` / `theme::TextOverflow` | 覆盖、清除或查询描述溢出策略（默认 `theme::TextOverflow::clip`；可选 `ellipsis`） |
 | `set_panel_width(float width)` / `clear_panel_width()` / `has_panel_width_override() const noexcept` / `panel_width() const` | `void` / `void` / `bool` / `float` | 覆盖、清除或查询面板目标宽度；非有限或 `<= 0` 抛 `std::invalid_argument` 并保留原值；`panel_width()` 返回已合并 `panel_max_width` 后的目标宽度（实际布局仍受视口两侧各 `16.0F` px 边距限制） |
 | `set_panel_max_width(float width)` / `clear_panel_max_width()` / `panel_max_width() const noexcept` | `void` / `void` / `std::optional<float>` | 设置或清除可选最大宽度上限（默认 `std::nullopt`）；非有限或 `<= 0` 抛 `std::invalid_argument`；只收紧、不放大目标宽度 |
 
@@ -254,7 +254,7 @@ auto alert = ui.make<widget::AlertDialog>(
 | --- | --- |
 | `description` | 默认 `ColorToken::muted_foreground`、`typography_role_label`（14 px）、`TypographyRole::label`；支持样式上下文覆写 |
 | `description_max_lines` | 默认 `4` 行（`0` 不限，负值规范化为 `0`），按面板可用内宽自动折行；该行数限制仅作用于 `AlertDialog` 描述区 |
-| `description_overflow` | `theme::DialogDescriptionOverflow::{clip, ellipsis}`（默认 `clip`）。选用 `ellipsis` 时，测量阶段会先从可用高度扣除标题高度、动作行高度、上下 `padding_y` 与区段 `gap`，按行数与剩余高度中更紧的限制省略；剩余高度不足一整行时裁剪首行，剩余高度为 `0` 时隐藏描述 |
+| `description_overflow` | `theme::TextOverflow::{clip, ellipsis}`（默认 `clip`）。选用 `ellipsis` 时，测量阶段会先从可用高度扣除标题高度、动作行高度、上下 `padding_y` 与区段 `gap`，按行数与剩余高度中更紧的限制省略；剩余高度不足一整行时裁剪首行，剩余高度为 `0` 时隐藏描述 |
 | `metrics.panel_width` / `metrics_panel_width` | 默认 `360.0F` 逻辑 px。规则中非有限或 `<= 0` 的宽度会被忽略并沿用原值，基础配方无效宽度回退到 `360.0F`；实际布局另受视口左右各 `16.0F` px 边距约束 |
 | 覆盖优先级 | 实例专属 setter（`set_panel_width` / `set_description_max_lines` / `set_description_overflow`）优先于 `set_override(DialogRecipeRule)`，再回退到当前主题配方；对应的 `clear_*` 恢复继承；`set_panel_max_width` 只收紧最终目标宽度，不会放大 |
 
@@ -266,7 +266,7 @@ alert->set_override(theme::DialogRecipeRule {
     .metrics_padding_x = theme::ThemeScalar::literal(20.0F),
     .metrics_padding_y = theme::ThemeScalar::literal(20.0F),
     .description_max_lines = 5,
-    .description_overflow = theme::DialogDescriptionOverflow::ellipsis,
+    .description_overflow = theme::TextOverflow::ellipsis,
 });
 ```
 

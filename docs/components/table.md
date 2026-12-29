@@ -63,13 +63,13 @@ auto table = ui.make<widget::Table>(std::vector<widget::TableColumn> {
                  .row_cells(
                      ui.make<widget::Label>("scene"),
                      ui.make<widget::Label>("场景树、布局测量、输入分发与无障碍语义")
-                         .text_wrap(text::TextWrap::wrap),
+                         .text_wrap(theme::TextWrap::wrap),
                      ui.make<widget::Badge>("稳定").tone(theme::BadgeTone::success)
                  )
                  .row_cells(
                      ui.make<widget::Label>("widget"),
                      ui.make<widget::Label>("内置组件、声明式构建器与数据视图")
-                         .text_wrap(text::TextWrap::wrap),
+                         .text_wrap(theme::TextWrap::wrap),
                      ui.make<widget::Badge>("稳定").tone(theme::BadgeTone::success)
                  )
                  .build();
@@ -262,7 +262,7 @@ Table (Role::table)
 
 - **修改列数前先清空数据**：若需把 2 列表格改为 3 列，必须先调用 `clear_header()` 与 `clear_rows()`，否则 `set_columns(...)` 会抛出 `std::logic_error`。
 - **不要把同一个控件实例放进多个单元格**：同一表格中重复传入同一个 `shared_ptr<NanControl>` 或传入已挂树节点都会触发 `std::logic_error`。
-- **有限宽度下开启长文本换行**：若弹性列内放置较长 [`Label`](label.md)，建议显式设置 `.text_wrap(text::TextWrap::wrap)`（或 `.text_overflow(text::TextOverflow::ellipsis)`），避免在单元格裁剪边界被截断。
+- **有限宽度下开启长文本换行**：若弹性列内放置较长 [`Label`](label.md)，建议显式设置 `.text_wrap(theme::TextWrap::wrap)`（或 `.text_overflow(theme::TextOverflow::ellipsis)`），避免在单元格裁剪边界被截断。
 - **超过数十行的数据请迁移到 `DataTable`**：`Table` 会全量创建所有行和单元格节点；大数据集继续使用 `Table` 会显著增加首次构建与布局开销。
 
 ---

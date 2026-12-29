@@ -31,6 +31,7 @@
   - **文字垂直居中与横向亚像素字距（`e06e434e`）**：显式 `line_height` 锚定主字体 strut 对称 half-leading 解决组件文字轻微下沉与降部裁切；FreeType 切换 `FT_LOAD_TARGET_LIGHT` + 4 档四分之一像素水平亚像素字形图集消除 1× 缩放下英文字母粘连与间距抖动。
   - **滚动条自动隐藏、悬停防抖与平滑滚轮（`e06e434e`）**：5 大可滚动组件统一接入空闲自动隐藏、悬停意图防抖、可配置阻尼平滑滚轮（`reduced_motion` 自动退化）。
   - **社区 PR 吸收与双端 52 项金标准审批**：合入 PR #44（`SelectionModel` 锚点与去重通知）与 PR #45（密码/预编辑光标映射与内存分配优化）；完成 Linux 26 项（`sdl2d` CPU + Vulkan SDF）与 Windows 26 项（D3D12 实机 CPU + SDF）共 52 项视觉回归基线审批并切入 `1.0.0-rc.1`。
+  - **枚举单一归属与 `NodeBuilder` CRTP 能力 Mixin 重构（`77741453` / `b7b550c8`，见 [story 017](../../stories/017-dsl-ergonomics-and-crtp-builder-mixins.md)）**：`TextVerticalAlign`/`TextWrap`/`TextOverflow` 归入 `theme::`（消灭 `AlertDescriptionOverflow`/`DialogDescriptionOverflow` 与 `text::TextAlign`），`Tooltip` 复用 `OverlayPlacement`，`Divider` 复用 `LayoutAxis`；`NodeBuilder<Node>` 拆分为非独断 CRTP 能力 Mixin + `BuilderExtension` 开放扩展点，统一 `Button` `.text_align()`、高频属性静态/响应式重载（移除 `.bind_text()`）与锚点 `.ref()`，补齐编译期零补全污染 `static_assert` 回归。
 
 ---
 
