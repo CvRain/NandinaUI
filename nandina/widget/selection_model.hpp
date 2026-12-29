@@ -77,6 +77,10 @@ namespace nandina::widget
         auto select(const Key& key) -> bool {
             if (mode_ == SelectionMode::single) {
                 if (selected_.size() == 1 && selected_.front() == key) {
+                    // 多选时取消锚点再切回单选，唯一的成员可能还没有锚点。
+                    if (!anchor_) {
+                        anchor_ = key;
+                    }
                     return false;
                 }
                 selected_.assign(1, key);
@@ -99,8 +103,10 @@ namespace nandina::widget
         auto toggle(const Key& key) -> bool {
             const auto found = std::ranges::find(selected_, key);
             if (found != selected_.end()) {
+                // key 可能直接引用 selected() 中的元素，erase 后不能再读取它。
+                const bool removes_anchor = anchor_ && *anchor_ == key;
                 selected_.erase(found);
-                if (anchor_ && *anchor_ == key) {
+                if (removes_anchor) {
                     anchor_.reset();
                 }
                 changed_.emit();
@@ -135,48 +141,49 @@ namespace nandina::widget
          * 但锚点仍更新为 to。
          */
         auto select_range(const std::vector<Key>& ordered, const Key& from, const Key& to) -> bool {
+            const auto from_it = std::ranges::find(ordered, from);
+            if (from_it == ordered.end()) {
+                return false;
+            }
+            const auto to_it = from == to ? from_it : std::ranges::find(ordered, to);
+            if (to_it == ordered.end()) {
+                return false;
+            }
             if (mode_ == SelectionMode::single) {
-                // single 等价于 select(to)，但仍要校验 from/to 都在 ordered 中：
-                // 契约要求未知键不修改任何状态。
-                if (std::ranges::find(ordered, from) == ordered.end()
-                    || std::ranges::find(ordered, to) == ordered.end())
-                {
-                    return false;
-                }
                 return select(to);
             }
-            if (ordered.empty()) {
-                return false;
-            }
-            const auto from_it = std::ranges::find(ordered, from);
-            const auto to_it = std::ranges::find(ordered, to);
-            if (from_it == ordered.end() || to_it == ordered.end()) {
-                return false;
-            }
-            const auto lo = std::min(from_it, to_it);
-            const auto hi = std::max(from_it, to_it);
-            std::vector<Key> next(lo, hi + 1);
-            if (next == selected_) {
-                // 跨度集合不变：不触发事件，但落点（to）仍要成为新锚点 ——
-                // shift 点击在两个端点间往返时，锚点跟随最后一次落点。
+
+            const auto first = std::min(from_it, to_it);
+            const auto last = std::max(from_it, to_it) + 1;
+            // 常见的重复跨度只移动锚点，无需复制整个选区或构造哈希表。
+            if (std::equal(first, last, selected_.begin(), selected_.end())) {
                 if (anchor_ != to) {
                     anchor_ = to;
                 }
                 return false;
             }
-            // 存储前防御性去重（ordered 违约含重复键时保持身份集合语义）：
-            // 只在实际落盘路径上跑一次 O(n) 哈希去重，正常调用方无额外开销。
-            std::unordered_set<Key> seen;
-            seen.reserve(next.size());
-            std::vector<Key> deduped;
-            deduped.reserve(next.size());
-            for (auto& key: next) {
-                if (seen.insert(key).second) {
-                    deduped.push_back(key);
+
+            const auto count = static_cast<std::size_t>(last - first);
+            std::vector<Key> next;
+            next.reserve(count);
+            if (count == 1) {
+                next.push_back(*first);
+            }
+            else {
+                std::unordered_set<Key> seen;
+                seen.reserve(count);
+                for (auto it = first; it != last; ++it) {
+                    if (seen.insert(*it).second) {
+                        next.push_back(*it);
+                    }
                 }
             }
-            selected_ = std::move(deduped);
+            // to 也可能来自 selected()，在替换旧存储前保存落点。
             anchor_ = to;
+            if (next.size() != count && next == selected_) {
+                return false;
+            }
+            selected_ = std::move(next);
             changed_.emit();
             return true;
         }
