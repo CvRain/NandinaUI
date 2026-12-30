@@ -23,21 +23,22 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 
 ## 核心特性
 
-- **声明式界面写法**：通过 `ui.column()`、`ui.row()`、`ui.center()`、`ui.make<widget::Button>()` 等链式接口组织界面，布局、对齐和间距一目了然。
-- **响应式状态**：内置 `Signal`、`Computed`、`Effect` 与属性绑定，数据变化时自动刷新对应界面，无需手动维护刷新逻辑。
-- **丰富的桌面组件库**：内置 46 个常用组件，涵盖表单输入、数据列表/表格/树视图、浮层菜单、抽屉与弹窗，统一支持键盘导航与无障碍语义。
-- **灵活的布局方式**：提供排列容器（Column、Row、Flex、Wrap、Grid、ScrollView、Resizable）以及支持父子/兄弟相对定位的锚点画布（`AnchorCanvas`）。
-- **高质量渲染与文本排版**：基于 SDL3 图形渲染与 SDF 矢量图元绘制，搭配 FreeType + HarfBuzz + FriBidi + utf8proc 文本管线，支持复杂文字整形、双向文本、高 DPI 缩放与字体回退。
-- **开箱即用的主题系统**：支持亮暗外观自动跟随系统、内置多套配色主题与 TOML 样式定制，并提供对比度检查，避免配色不可读。
-- **应用级基础设施**：内置窗口管理、页面与路由导航（`Page` / `NanRouter`）、资源打包工具（`nanres`）、动画系统与可选的 2D 物理桥接（Box2D）。
+- **强类型声明式 DSL（零补全污染）**：基于 CRTP 能力 Mixin 的 `NodeBuilder<Node>`，按控件真实能力精准暴露链式接口，常用属性统一支持静态值与响应式源重载（如 `.text(value_or_signal)`、`ui.row()` / `ui.column()` / `ui.make<T>()`），并开放 `BuilderExtension` 供自定义组件扩展，同时随时可直接取出具体控件对象进行精细控制。
+- **真依赖图响应式状态**：内置自动依赖追踪的 `Signal`、`Computed`、`Effect` 与批处理事务（`batch`），配合局部脏区更新与按需重绘（`FrameMode::on_demand`），数据变化无中间态抖动且静止时零无谓渲染。
+- **统一跨平台文本排版管线**：完整集成 FreeType + HarfBuzz + FriBidi + utf8proc，结合系统默认字体自动发现、对称 half-leading 垂直居中与 4 档四分之一像素横向亚像素图集，保障复杂文字整形、双向文本（BiDi）与多端一致的排版清晰度。
+- **丰富的桌面组件与完整无障碍**：内置 46 个常用组件，涵盖表单输入、窗口化虚拟数据视图（`DataTable` / `ListView` / `TreeView`）、覆盖式自动隐藏与阻尼平滑滚动条、浮层菜单、抽屉与弹窗；全部 33 个无障碍语义角色、键盘导航与 `on_semantics_action` 均已完成接线。
+- **灵活的布局体系**：提供排列容器（`Column`、`Row`、`Flex`、`Wrap`、`Grid`、`ScrollView`、`Resizable`、`AspectRatio`）以及支持父子/兄弟相对定位的锚点画布（`AnchorCanvas`）。
+- **可验证的主题系统**：支持亮暗外观与减弱动效自动跟随系统，内置 4 套 OKLCH 配色主题族（`default` / `butter` / `fluent` / `material`）、多方案目录与原子提交的 `styles.toml` 样式定制，并提供 WCAG 对比度诊断门禁。
+- **清晰的架构分层与工程门禁**：11 模块单向无环分层（机械门禁守卫循环依赖与第三方头文件隔离）、实例级状态归属无全局单例、SDL3 + Vulkan/D3D12 生产 SDF 矢量渲染、独立资源打包工具 `nanres`、可选 Box2D 2D 物理桥接，以及覆盖 Linux 与 Windows 的全量测试、ASan/UBSan/LSan、no-RTTI 与双端 52 项视觉回归金标准。
 
 ## 生态与仓库划分
 
-为了让主仓库保持轻量、易于集成，NandinaUI 的代码按职责拆分在三个仓库中：
+为了让主仓库保持轻量、易于集成，NandinaUI 的代码按职责拆分在四个仓库中：
 
 - **NandinaUI（本仓库）**：核心 UI 框架、`showcase` 官方组件视觉参考程序、自动化测试与文档。
 - **[NandinaExample](https://github.com/CvRain/NandinaExample)**：独立的完整示例应用仓库（将在 1.0 API 稳定后全面编写，并与主仓文档互相链接）。
 - **[NandinaExtension](https://github.com/CvRain/NandinaExtension)**：可选扩展仓库，用于承载系统信息、硬件查询、桌面环境便捷接口等附加功能。
+- **[NandinaCLI](https://github.com/CvRain/NandinaCLI)**：NandinaUI 的独立项目工作流及 SDK 获取工具（起步阶段，尚未正式启动开发工作）。
 
 ## 模块结构
 
@@ -281,7 +282,7 @@ meson compile -C buildDir
 1. **1.0 API 冻结前收口（已完成）**：修复密码语义明文、消除公开头中的内部类型泄露、清理历史兼容别名；补齐 `Select` 与菜单族的长列表滚动、三态 `Checkbox` 等高频交互短板；拍板剩余 DSL 命名并冻结 1.0 公开头文件清单（178 `public`）。
 2. **重写 `showcase` 与重建基线（已完成）**：基于冻结后的 1.0 API 完成 13 页官方组件实验室并覆盖全部 46 个公开组件，完成 26 条 Linux CPU/SDF 视觉基线与 Release 性能基线。
 3. **完善文档与外部生态（进行中）**：手工补齐入门指南后半段、参考手册、主题指南与组件文档正文，并在 `NandinaExample` 与 `NandinaExtension` 中沉淀完整示例与可选扩展。
-4. **多环境验收与发版（进行中）**：补齐 Windows 新版 13 页视觉基线与实机复验、平台输入法（IME）与高 DPI 细节验收，执行发布检查并正式发布 `1.0.0`。
+4. **多环境验收与发版（进行中）**：已完成 Windows 11 实机双工具链（MSVC / MSYS2）与新版 13 页 26 项视觉基线审批（全双端共 52 项）并切入 `1.0.0-rc.1`；当前收尾平台输入法（IME）与高 DPI 残余细节验收，待阶段 3 文档完成后执行完整发布检查并正式发布 `1.0.0`。
 
 详细批次排期与验收标准见[开发路线](docs/engineering/development_roadmap.md)与[工程待办清单](docs/engineering/todo.md)。
 
@@ -293,6 +294,17 @@ meson compile -C buildDir
 | 文本排版 | FreeType、HarfBuzz、FriBidi、utf8proc |
 | 配置与数据 | nlohmann/json、toml++、SQLite |
 | 工具与测试 | spdlog、OpenSSL（Linux/MSYS2 资源哈希；Windows MSVC 使用系统内置 CNG `bcrypt`）、Box2D（可选物理）、Catch2（测试） |
+
+## 致谢与灵感来源
+
+NandinaUI 的设计与演进离不开开源社区的诸多前辈与同行项目，在此向以下生态、项目与基础库致以诚挚谢意：
+
+- **设计理念参考**：[Angular](https://angular.dev/)（页面组织与响应式思路）、[shadcn/ui](https://ui.shadcn.com/)（语义设计令牌与组件配方体系）、[Slint](https://slint.dev/)（声明式界面与局部脏区更新理念）以及 [Qt](https://www.qt.io/)（信号交互体验与桌面控件工程实践）。
+- **同行开源 C++ UI 项目交流与启发**：
+  - **[KerneTile](https://github.com/Laster-dev/KerneTile)**：在高质量矢量与圆角裁剪工艺、Debug 期可视化诊断工具（UI Inspector / 帧遥测）、组件选型文档表达与 CMake 可重定位分发实践上带来了很多有益启发。
+  - **[EUI-NEO](https://github.com/sudoevolve/EUI-NEO)**：在零第三方头外部 GPU 纹理借用契约、组件边界拾取与调试体验、轻量空间索引与坦诚明晰的工程边界文档范式上提供了极有价值的参考。
+- **底层开源基础设施**：感谢 SDL3、FreeType、HarfBuzz、FriBidi、utf8proc、SQLite、stb、toml++、nlohmann/json、spdlog、Box2D、Catch2 与 Meson 等优秀开源项目，让一个易用的现代 C++ 桌面框架得以建立在可靠基石之上。
+- 最后再次感谢各位前辈与开源项目的指导与帮助，这让笨拙的我在笨拙地探索与编码中找到了方向，也让一点点写、一点点测、先定边界再实现的策略得到印证。
 
 ## 许可证
 

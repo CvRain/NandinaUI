@@ -1,7 +1,7 @@
 # 工程待办清单（TODO）
 
-> **更新时间**：2026-12-29
-> **定位**：维护者与 AI 协作的活跃待办队列，按优先级分为 **1.0 前体验收口**、**1.0.0 正式版阻断项（RC → GA）**、**1.1.0 增量特性**、**远期构想池（1.2+ / Backlog）** 与 **1.1+ 内部可读性债**。
+> **更新时间**：2026-12-30
+> **定位**：维护者与 AI 协作的活跃待办队列，当前核心重心为 **`1.0.0-rc.1 → 1.0.0` 正式版收口**；`1.1.0` 与 `1.2+` 仅保留简洁的初步方向备忘，不干扰 1.0 推进。
 > 总体排期见 [开发路线](development_roadmap.md)，历史阶段与门禁状态见 [项目进度与下一步](project_status.md)。
 
 ---
@@ -39,9 +39,11 @@
 
 > **RC 纪律**：本节仅保留 `1.0.0` 正式版退出所需的文档补全、实机残余验收与缺陷修复；所有新功能构想统一记入下方「第三节（1.1.0）」或「远期构想池（1.2+）」，不向 1.0 冻结期扩张范围。
 
-- [ ] **阶段 3：人类友好文档与外部生态（维护者主导）**
+- [ ] **阶段 3：人类友好文档与外部生态（维护者主导，当前最高优先级）**
   - 补全 [docs/getting_started/](../getting_started/README.md) 剩余 5 章正文（`4_more_complete_window.md` 撰写中，`5_layout_system.md`、`6_signal_system.md`、`7_page_and_navigation.md`、`8_theme_and_resources.md` 当前仍为提纲）。
   - 手工编写（AI 协作润色）[docs/references/](../references/README.md)（8 篇待写）、[docs/guide/](../guide/README.md)（9 篇待写）与 [docs/components/](../components/coverage.md) 剩余 **37** 篇 `🟡` 提纲的正文（2026-12-14 复核实况为 `9 ✅ + 37 🟡`）。
+  - 文档表达增强：各篇指南与参考明确写出「职责边界 / 非职责 / 常见坑」，并在 `docs/guide/` 补充一篇《组件场景选型与防混用指南》（如 `Tabs` vs `ToggleGroup`、`Dialog`/`AlertDialog`/`Sheet`/`Popover`、`Table`/`DataTable`/`ListView`/`TreeView`、`Expanded` vs `fill`）。
+  - `1.0.0` 发版前后可选收尾：结合已有 `doc_snapshots` 截图流水线评估静态文档站，并沉淀一份严格对齐 1.0 公开 API 的精炼速查入口（如 `llms.txt` / Quick Reference）。
   - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
   - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
 - [ ] **阶段 4：跨平台验收与 `1.0.0` 发布**
@@ -52,30 +54,29 @@
 
 ---
 
-## 三、1.1.0 增量特性规划（不阻塞 1.0）
+## 三、1.1.0 增量特性初步想法（不阻塞 1.0）
 
-按 SemVer 约定，以下新增公开能力统一归入 `1.1.0` minor 版本，不混入 `1.0.0` 冻结期或 `1.0.x` patch：
+按 SemVer 约定，以下新增公开能力统一留待 `1.1.0` minor 周期再行细化设计，不混入 `1.0.0` 冻结期或 `1.0.x` patch：
 
-- [ ] **自定义标题栏（Client-Side Decorations, CSD）**
-  - 接入 SDL3 窗口无边框与 hit-test 回调（标题栏拖拽、四边/四角缩放热区、双击最大化、系统窗口菜单）。
-  - 补齐窗口状态同步（最大化/还原/最小化/全屏/激活态）与语义化 `TitleBar` 组合组件，覆盖 Wayland / X11 / Windows 实机退化行为。
-- [ ] **通用 2D 绘制原语与自定义画布（`widget::Canvas` & 基本图形）**
-  - 扩展 `IRenderDevice` 矢量绘制能力（多边形、折线、路径/填充描边扩展）。
-  - 提供公开的 `widget::Canvas`（携带 `PaintContext` 与可选自定义命中测试）以及矩形、圆形、三角形等基础图形原语，支撑异形自定义控件、数据可视化与轻量 2D 游戏绘制。
-- [ ] **`physics2d` 特色物理交互扩展**
-  - [x] 在现有 `PhysicsWorld2D`（Box2D 封装）之上补齐刚体阻尼/重力倍率、冲量/力与力矩、AABB/点/射线空间查询与距离/转轴/焊接关节约束（2026-12-13 PR #35 已提前合入 `main`，详见 [SDK 表面](sdk_surface.md)）。
-  - [ ] 探索与 `NodePresentation` 表现层的联动（弹簧阻尼、按钮点击冲击波震荡周围组件等生动 UI 效果）及 2D 小游戏场景。
-- [ ] **其余既定 1.1+ 增量方向**（详见 [开发路线](development_roadmap.md#明确留给-11-的增量能力不阻塞-10)）
-  - [x] 动画 L2 语法糖首批：同树跨节点编排、浮点 `Spring` 进组、`Keyframes` DSL、以及 `Popover` 过渡动画（2026-12-13 PR #38 已提前合入 `main`，其余组件/浮层过渡按需扩展）。
-  - [ ] 数据视图 v2（变高行、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽；基础覆盖式滚动条已于 2026-12-27 批 A 提前落入 1.0）。
-  - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批、圆角子树裁剪）。
-  - [ ] 构建与分发扩展（一等 CMake package + `nandina_add_resources()` + vcpkg port、C++ Modules、后端拆库、发行版打包；1.0 保持 Meson 源码静态集成，不承诺预编译 C++ DLL ABI）。
+- [ ] **自定义标题栏（Client-Side Decorations, CSD）**：基于 SDL3 无边框与 hit-test 回调提供语义化 `TitleBar` 与窗口状态同步，重点覆盖多级浮层/子菜单坐标偏移与最小化恢复首帧尺寸等边界用例。
+- [ ] **圆角子树裁剪栈与 `widget::Canvas`**：在 `render` 裁剪栈中引入圆角裁剪（SDF `clip_coverage` + 可选边缘羽化）解决圆角容器子项探角；扩展 `IRenderDevice` 基础 2D 矢量图元并公开 `widget::Canvas`（含 `PaintContext` 与可选自定义命中测试）。
+- [ ] **Debug-only 轻量 UI Inspector 与零堆分配 `FrameTelemetry`**：实例级挂载于 `NanWindow` / `NanSceneTree`（Release 编译期归零、无全局单例），支持组件边界拾取、约束/语义面板、重绘热点淡出与环形帧耗时统计。
+- [ ] **可选 OS 系统强调色接入**：沿现有 `SystemPreferencesSource` 桥接模式读取系统强调色，并经 `ThemeContrastMode` 对比度管线生成可读前景配色。
+- [ ] **`physics2d` 特色物理交互扩展**：[x] PR #35 已提前合入刚体阻尼/冲量/空间查询/关节约束；[ ] 后续探索与 `NodePresentation` 表现层联动及 2D 交互场景。
+- [ ] **其余既定 1.1+ 增量方向**（详见 [开发路线](development_roadmap.md#明确留给-11-的增量能力不阻塞-10)）：
+  - [x] 动画 L2 语法糖首批（PR #38 已提前合入，其余过渡按需扩展）。
+  - [ ] 数据视图 v2（变高行、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽）。
+  - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批）。
+  - [ ] 一等 CMake package 分发（含 `nandina_add_resources()` 与“安装 → 迁址重定位 → 下游独立编译运行”CI 门禁；明确不采用单文件 amalgamation，以保持头文件边界与编译速度）。
 
 ### 远期构想 / 待评估池（1.2+ / Backlog）
 
-> 记录尚未排期或仍需调研的灵感与长期方向，不构成版本承诺；待某一特性正式进入某次 minor 周期时，再升格至上方版本清单并补充专题设计文档。
+> 仅记录初步灵感与长期方向，不构成版本承诺；待进入具体周期时再展开详细设计。
 
-- （按需追加：每条建议用 1–2 句话记录目标与动机即可）
+- **外部 GPU 纹理零拷贝借用契约**：面向 `NandinaExtension` 的视频/相机/3D 视口与科学绘图，采用零第三方图形头泄漏的整数句柄 + `device_identity` + `shared_ptr<const void>` 生命周期延寿与显式 `revision`。
+- **视觉与微交互工艺升级批**：字体极性自适应 Gamma、OKLab 渐变插值、可选帧驱动平滑弹簧光标与呼吸闪烁（单开视觉批集中重批双端金标准）。
+- **超大场景按需加速**：仅在性能基准出现明确瓶颈时，评估轻量 2D BVH 空间索引与对组件透明的静态子树离屏缓存。
+- **异形主题最小绘制委托**：仅为 `NandinaExtension` 手绘/像素风等非标准几何外形对少数核心绘制原语开放受控扩展点，不将 46 个组件全量虚接口化。
 
 ---
 
