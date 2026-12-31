@@ -147,6 +147,7 @@ namespace nandina::app
 
     void NanWindow::set_content(std::shared_ptr<scene::NanNode2D> root) {
         if (!root) {
+            overlay_host_->clear_content();
             tree_.set_root(nullptr);
             return;
         }
@@ -160,9 +161,15 @@ namespace nandina::app
         // The window owns one overlay portal per window. Application content sits in
         // its content layer; floating content presented through `overlay_host()` is
         // drawn above it and escapes parent clipping.
+        // Avoid re-calling `tree_.set_root(overlay_host_)` when the portal is already
+        // the active scene root: doing so tears down `overlay_host_` and fires
+        // `on_exit_tree()` across the freshly mounted content (unbinding Label text
+        // bindings and other exit-time cleanup hooks inside `set_shell()`).
         auto content = std::shared_ptr<scene::NanControl>(std::move(root), control);
         (void)overlay_host_->set_content(std::move(content));
-        tree_.set_root(overlay_host_);
+        if (tree_.root() != overlay_host_.get()) {
+            tree_.set_root(overlay_host_);
+        }
     }
 
     auto NanWindow::overlay_host() -> scene::OverlayHost& {

@@ -580,6 +580,68 @@ TEST_CASE("window shell keeps the router outlet stable", "[app][router][shell]")
     REQUIRE(router.outlet()->page() != nullptr);
 }
 
+TEST_CASE(
+    "window shell preserves reactive Label bindings without spurious exit-tree teardown",
+    "[app][router][shell][reactive]"
+) {
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
+    reactive::Signal<std::string> session {application.graph(), "guest"};
+
+    app::NanWindow window {application, {}};
+    auto& router = window.use_routes(
+        app::Routes {
+            app::route<PlainPage>({.address = "plain", .title = "Plain Title"}),
+            app::route<SecondPlainPage>({.address = "second", .title = "Second Title"}),
+        }
+    );
+
+    std::shared_ptr<widget::Label> title_label;
+    std::shared_ptr<widget::Label> session_label;
+    window.set_shell([&](app::ShellContext& shell) -> widget::View {
+        const auto ui = shell.ui();
+        const auto& routes = shell.routes();
+        auto& current_page = shell.current_page();
+
+        auto& title = ui.computed([&routes, &current_page] {
+            if (const auto* entry = routes.find(current_page.get()); entry != nullptr) {
+                return entry->options.title;
+            }
+            return std::string("none");
+        });
+        auto& user_text = ui.computed([&session] { return "user=" + session.get(); });
+
+        return ui
+            .column(
+                ui.make<widget::Label>().text(title).expose(title_label),
+                ui.make<widget::Label>().text(user_text).expose(session_label),
+                ui.expanded(shell.outlet())
+            )
+            .width(scene::fill)
+            .height(scene::fill)
+            .build();
+    });
+
+    REQUIRE(title_label != nullptr);
+    REQUIRE(session_label != nullptr);
+    REQUIRE(title_label->text_is_bound());
+    REQUIRE(session_label->text_is_bound());
+    CHECK(title_label->text() == "none");
+    CHECK(session_label->text() == "user=guest");
+
+    REQUIRE(router.start<PlainPage>());
+    CHECK(title_label->text() == "Plain Title");
+
+    const auto navigation = router.navigation();
+    REQUIRE(navigation.navigate<SecondPlainPage>());
+    REQUIRE(application.dispatcher().drain() == 1);
+    CHECK(title_label->text() == "Second Title");
+
+    session.set("alice");
+    CHECK(session_label->text() == "user=alice");
+}
+
 TEST_CASE("window routes page build failures to its on_error hook", "[app][router][error][shell]") {
     app::NanApplication application(
         app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
