@@ -67,6 +67,7 @@
   - [x] 动画 L2 语法糖首批（PR #38 已提前合入，其余过渡按需扩展）。
   - [ ] 数据视图 v2（变高行、横向滚动、列宽拖拽、冻结列、内联编辑、`TreeView` 懒加载/拖拽）。
   - [ ] 扩展组件与排版增强（Chart/DatePicker/Calendar、多字重真实字体资源、golden CJK Regular 独立重拍批）。
+  - [ ] 路由可选页面驻留（`RouteOptions::keep_alive` opt-in + `NanRouter::evict<PageT>()` / `evict_all()` 显式淘汰 + 失活焦点/浮层清理与激活/失活钩子，面向含不可序列化重视图状态的桌面页面）。
   - [ ] 一等 CMake package 分发（含 `nandina_add_resources()` 与“安装 → 迁址重定位 → 下游独立编译运行”CI 门禁；明确不采用单文件 amalgamation，以保持头文件边界与编译速度）。
 
 ### 远期构想 / 待评估池（1.2+ / Backlog）
