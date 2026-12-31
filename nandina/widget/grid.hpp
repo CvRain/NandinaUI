@@ -39,6 +39,9 @@ namespace nandina::widget
         /// Set the vertical gap between rows.
         auto set_row_gap(float gap) -> Grid&;
 
+        /// Set both gaps to the same value.
+        auto set_gap(float gap) -> Grid&;
+
         /// Set both gaps at once.
         auto set_gap(float column_gap, float row_gap) -> Grid&;
 

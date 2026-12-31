@@ -101,6 +101,10 @@ namespace nandina::widget
         return *this;
     }
 
+    auto Grid::set_gap(const float gap) -> Grid& {
+        return set_gap(gap, gap);
+    }
+
     auto Grid::set_gap(const float column_gap, const float row_gap) -> Grid& {
         column_gap_ = std::max(0.0F, column_gap);
         row_gap_ = std::max(0.0F, row_gap);

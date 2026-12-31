@@ -16,6 +16,7 @@
 #include <nandina/widget/grid.hpp>
 #include <nandina/widget/label.hpp>
 #include <nandina/widget/layout.hpp>
+#include <nandina/widget/table.hpp>
 #include <nandina/widget/text_field.hpp>
 
 #include <concepts>
@@ -1663,6 +1664,32 @@ namespace
     template<typename B>
     concept HasBuilderOrientationAxis =
         requires(B& b) { b.orientation(widget::LayoutAxis::vertical); };
+    template<typename B>
+    concept HasBuilderUniformGap = requires(B& b) { b.gap(12.0F); };
+    template<typename B>
+    concept HasBuilderTwoAxisGap = requires(B& b) { b.gap(12.0F, 8.0F); };
+    template<typename B>
+    concept HasBuilderColumnGap = requires(B& b) { b.column_gap(10.0F); };
+    template<typename B>
+    concept HasBuilderRowGap = requires(B& b) { b.row_gap(8.0F); };
+    template<typename B>
+    concept HasBuilderRunGap = requires(B& b) { b.run_gap(8.0F); };
+    template<typename B>
+    concept HasBuilderIntColumns = requires(B& b) { b.columns(3); };
+    template<typename B>
+    concept HasBuilderSignalIntColumns = requires(B& b, reactive::Signal<int>& s) { b.columns(s); };
+    template<typename B>
+    concept HasBuilderRvalueSignalIntColumns =
+        requires(B& b, reactive::Signal<int>&& s) { b.columns(std::move(s)); };
+    template<typename B>
+    concept HasBuilderTableColumns =
+        requires(B& b, std::vector<widget::TableColumn> cols) { b.columns(std::move(cols)); };
+    template<typename B>
+    concept HasBuilderMainAlignment =
+        requires(B& b) { b.main_alignment(widget::LayoutAlignment::center); };
+    template<typename B>
+    concept HasBuilderRunAlignment =
+        requires(B& b) { b.run_alignment(widget::LayoutAlignment::center); };
 
     using LabelBuilder = widget::authoring::NodeBuilder<widget::Label>;
     using ButtonBuilder = widget::authoring::NodeBuilder<widget::Button>;
@@ -1670,9 +1697,15 @@ namespace
     using AlertBuilder = widget::authoring::NodeBuilder<widget::Alert>;
     using TooltipBuilder = widget::authoring::NodeBuilder<widget::Tooltip>;
     using DividerBuilder = widget::authoring::NodeBuilder<widget::Divider>;
+    using GridBuilder = widget::authoring::NodeBuilder<widget::Grid>;
+    using TableBuilder = widget::authoring::NodeBuilder<widget::Table>;
+    using RowBuilder = widget::authoring::NodeBuilder<widget::Row>;
+    using ColumnBuilder = widget::authoring::NodeBuilder<widget::Column>;
+    using FlexBuilder = widget::authoring::NodeBuilder<widget::Flex>;
+    using WrapBuilder = widget::authoring::NodeBuilder<widget::Wrap>;
     using CustomBuilder = widget::authoring::NodeBuilder<CustomExtendedWidget>;
 
-    // Label only sees text capabilities, never button/overlay/checkbox/resizable methods.
+    // Label only sees text capabilities, never button/overlay/checkbox/resizable/layout methods.
     static_assert(HasBuilderTextAlign<LabelBuilder>);
     static_assert(HasBuilderTextVerticalAlign<LabelBuilder>);
     static_assert(HasBuilderRef<LabelBuilder>);
@@ -1688,8 +1721,16 @@ namespace
     static_assert(!HasBuilderBindRef<LabelBuilder>);
     static_assert(!HasBuilderCustomTag<LabelBuilder>);
     static_assert(!HasBuilderRvalueSignalText<LabelBuilder>);
+    static_assert(!HasBuilderUniformGap<LabelBuilder>);
+    static_assert(!HasBuilderTwoAxisGap<LabelBuilder>);
+    static_assert(!HasBuilderColumnGap<LabelBuilder>);
+    static_assert(!HasBuilderRowGap<LabelBuilder>);
+    static_assert(!HasBuilderRunGap<LabelBuilder>);
+    static_assert(!HasBuilderIntColumns<LabelBuilder>);
+    static_assert(!HasBuilderMainAlignment<LabelBuilder>);
+    static_assert(!HasBuilderRunAlignment<LabelBuilder>);
 
-    // Button shares unified text_align, gets only ButtonTone, never vertical align or label_align.
+    // Button shares unified text_align, gets only ButtonTone, never vertical align or layout-only methods.
     static_assert(HasBuilderOnClick<ButtonBuilder>);
     static_assert(HasBuilderTextAlign<ButtonBuilder>);
     static_assert(HasBuilderTone<ButtonBuilder, theme::ButtonTone>);
@@ -1698,6 +1739,46 @@ namespace
     static_assert(!HasBuilderTextVerticalAlign<ButtonBuilder>);
     static_assert(!HasBuilderIndeterminate<ButtonBuilder>);
     static_assert(!HasBuilderPlacement<ButtonBuilder>);
+    static_assert(!HasBuilderIntColumns<ButtonBuilder>);
+    static_assert(!HasBuilderColumnGap<ButtonBuilder>);
+    static_assert(!HasBuilderRowGap<ButtonBuilder>);
+    static_assert(!HasBuilderRunGap<ButtonBuilder>);
+    static_assert(!HasBuilderMainAlignment<ButtonBuilder>);
+
+    // Layout & grid containers expose only their own spacing, alignment and columns capabilities.
+    static_assert(HasBuilderUniformGap<GridBuilder>);
+    static_assert(HasBuilderTwoAxisGap<GridBuilder>);
+    static_assert(HasBuilderColumnGap<GridBuilder>);
+    static_assert(HasBuilderRowGap<GridBuilder>);
+    static_assert(HasBuilderIntColumns<GridBuilder>);
+    static_assert(HasBuilderSignalIntColumns<GridBuilder>);
+    static_assert(!HasBuilderRvalueSignalIntColumns<GridBuilder>);
+    static_assert(!HasBuilderRunGap<GridBuilder>);
+    static_assert(!HasBuilderMainAlignment<GridBuilder>);
+    static_assert(!HasBuilderRunAlignment<GridBuilder>);
+
+    static_assert(HasBuilderColumnGap<TableBuilder>);
+    static_assert(HasBuilderRowGap<TableBuilder>);
+    static_assert(HasBuilderTableColumns<TableBuilder>);
+    static_assert(!HasBuilderUniformGap<TableBuilder>);
+    static_assert(!HasBuilderTwoAxisGap<TableBuilder>);
+
+    static_assert(HasBuilderUniformGap<RowBuilder>);
+    static_assert(!HasBuilderTwoAxisGap<RowBuilder>);
+    static_assert(HasBuilderMainAlignment<RowBuilder>);
+    static_assert(!HasBuilderRunGap<RowBuilder>);
+    static_assert(!HasBuilderRunAlignment<RowBuilder>);
+
+    static_assert(HasBuilderUniformGap<ColumnBuilder>);
+    static_assert(HasBuilderMainAlignment<ColumnBuilder>);
+    static_assert(HasBuilderUniformGap<FlexBuilder>);
+    static_assert(HasBuilderMainAlignment<FlexBuilder>);
+
+    static_assert(HasBuilderUniformGap<WrapBuilder>);
+    static_assert(!HasBuilderTwoAxisGap<WrapBuilder>);
+    static_assert(HasBuilderRunGap<WrapBuilder>);
+    static_assert(HasBuilderMainAlignment<WrapBuilder>);
+    static_assert(HasBuilderRunAlignment<WrapBuilder>);
 
     // Non-monopolistic mixins work uniformly across Badge, Alert, Tooltip, Divider.
     static_assert(HasBuilderTone<BadgeBuilder, theme::BadgeTone>);
@@ -1779,4 +1860,91 @@ TEST_CASE(
     CHECK_FALSE(checkbox->checked());
     CHECK(slider->value() == Catch::Approx(0.75F));
     CHECK(field->value() == "updated");
+}
+
+TEST_CASE(
+    "NodeBuilder exposes Grid/Table/Row/Wrap spacing, columns and alignment mixins",
+    "[authoring][mixins][layout][grid]"
+) {
+    reactive::Graph graph;
+    reactive::ReactiveScope scope(graph);
+    theme_test::Manager themes;
+    widget::BuildContext ui(graph, scope, themes);
+
+    // Grid uniform 1-arg and 2-arg gap, plus explicit column_gap/row_gap.
+    auto uniform_grid = ui.grid(2).gap(12.0F).build();
+    CHECK(uniform_grid->columns() == 2);
+    CHECK(uniform_grid->column_gap() == Catch::Approx(12.0F));
+    CHECK(uniform_grid->row_gap() == Catch::Approx(12.0F));
+
+    auto split_grid = ui.grid(3).gap(16.0F, 8.0F).build();
+    CHECK(split_grid->columns() == 3);
+    CHECK(split_grid->column_gap() == Catch::Approx(16.0F));
+    CHECK(split_grid->row_gap() == Catch::Approx(8.0F));
+
+    // Reactive Grid columns and gaps update live and preserve clamping invariants.
+    auto& cols = ui.signal<int>(2);
+    auto& col_gap = ui.signal<float>(10.0F);
+    auto& row_gap = ui.signal<float>(6.0F);
+    auto& cross_align = ui.signal<widget::LayoutAlignment>(widget::LayoutAlignment::center);
+    auto reactive_grid = ui.grid()
+                             .columns(cols)
+                             .column_gap(col_gap)
+                             .row_gap(row_gap)
+                             .cross_alignment(cross_align)
+                             .build();
+
+    CHECK(reactive_grid->columns() == 2);
+    CHECK(reactive_grid->column_gap() == Catch::Approx(10.0F));
+    CHECK(reactive_grid->row_gap() == Catch::Approx(6.0F));
+    CHECK(reactive_grid->cross_alignment() == widget::LayoutAlignment::center);
+
+    cols.set(4);
+    col_gap.set(18.0F);
+    row_gap.set(14.0F);
+    cross_align.set(widget::LayoutAlignment::stretch);
+    CHECK(reactive_grid->columns() == 4);
+    CHECK(reactive_grid->column_gap() == Catch::Approx(18.0F));
+    CHECK(reactive_grid->row_gap() == Catch::Approx(14.0F));
+    CHECK(reactive_grid->cross_alignment() == widget::LayoutAlignment::stretch);
+
+    cols.set(0);
+    col_gap.set(-5.0F);
+    CHECK(reactive_grid->columns() == 1);
+    CHECK(reactive_grid->column_gap() == Catch::Approx(0.0F));
+
+    // Reactive uniform gap on Grid binds cleanly to 1-arg Grid::set_gap(float).
+    auto& uniform_gap = ui.signal<float>(8.0F);
+    auto reactive_uniform_grid = ui.grid(2).gap(uniform_gap).build();
+    CHECK(reactive_uniform_grid->column_gap() == Catch::Approx(8.0F));
+    CHECK(reactive_uniform_grid->row_gap() == Catch::Approx(8.0F));
+    uniform_gap.set(20.0F);
+    CHECK(reactive_uniform_grid->column_gap() == Catch::Approx(20.0F));
+    CHECK(reactive_uniform_grid->row_gap() == Catch::Approx(20.0F));
+
+    // Row/Column/Wrap main_alignment, run_gap and run_alignment (static & reactive).
+    auto& main_align = ui.signal<widget::LayoutAlignment>(widget::LayoutAlignment::space_between);
+    auto& run_gap = ui.signal<float>(12.0F);
+    auto& run_align = ui.signal<widget::LayoutAlignment>(widget::LayoutAlignment::center);
+
+    auto row = ui.row().main_alignment(main_align).build();
+    auto wrap = ui.wrap()
+                    .gap(8.0F)
+                    .run_gap(run_gap)
+                    .main_alignment(widget::LayoutAlignment::end)
+                    .run_alignment(run_align)
+                    .build();
+
+    CHECK(row->main_alignment() == widget::LayoutAlignment::space_between);
+    CHECK(wrap->gap() == Catch::Approx(8.0F));
+    CHECK(wrap->run_gap() == Catch::Approx(12.0F));
+    CHECK(wrap->main_alignment() == widget::LayoutAlignment::end);
+    CHECK(wrap->run_alignment() == widget::LayoutAlignment::center);
+
+    main_align.set(widget::LayoutAlignment::center);
+    run_gap.set(24.0F);
+    run_align.set(widget::LayoutAlignment::stretch);
+    CHECK(row->main_alignment() == widget::LayoutAlignment::center);
+    CHECK(wrap->run_gap() == Catch::Approx(24.0F));
+    CHECK(wrap->run_alignment() == widget::LayoutAlignment::stretch);
 }

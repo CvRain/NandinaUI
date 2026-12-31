@@ -158,8 +158,7 @@ struct LayoutFlexPolicy {
 - **声明式工厂简写**：
   - `ui.column()` / `ui.column(c1, c2, ...)`（`authoring::column(...)` 同签名）
   - `ui.row()` / `ui.row(c1, c2, ...)`（`authoring::row(...)` 同签名）
-- **`NodeBuilder` 专属链式方法**：`.children(c1, c2, ...)`、`.gap(float)`、`.cross_alignment(LayoutAlignment)`。
-  > `set_main_alignment(...)` 无独立 `NodeBuilder` 简写，请通过 `.configure([](widget::Row& r) { r.set_main_alignment(...); })` 设置。
+- **`NodeBuilder` 专属链式方法**：`.children(c1, c2, ...)`、`.gap(float)`、`.main_alignment(LayoutAlignment)`、`.cross_alignment(LayoutAlignment)`（均支持静态值与响应式信号重载）。
 
 ### 实例方法参考（`Column` 与 `Row` 对称）
 
@@ -192,10 +191,8 @@ auto header = ui.row(
                         .gap(8.0F)
                 )
                   .width(widget::authoring::fill)
-                  .cross_alignment(widget::LayoutAlignment::center)
-                  .configure([](widget::Row& r) {
-                      r.set_main_alignment(widget::LayoutAlignment::space_between);
-                  });
+                  .main_alignment(widget::LayoutAlignment::space_between)
+                  .cross_alignment(widget::LayoutAlignment::center);
 ```
 
 ---
@@ -209,7 +206,7 @@ auto header = ui.row(
   - `ui.flex(LayoutAxis axis = horizontal)` / `ui.flex(c1, c2, ...)` / `ui.flex(axis, c1, c2, ...)`（`authoring::flex(...)` 同签名）
   - `ui.flex_item(LayoutFlexPolicy policy = {})` / `ui.flex_item(child)` / `ui.flex_item(policy, child)`（`authoring::flex_item(...)` 同签名）
 - **`NodeBuilder` 专属链式方法**：
-  - `Flex`：`.axis(LayoutAxis)`、`.children(c1, c2, ...)`、`.gap(float)`、`.cross_alignment(LayoutAlignment)`（`set_main_alignment` 经 `.configure(...)` 调用）。
+  - `Flex`：`.axis(LayoutAxis)`、`.children(c1, c2, ...)`、`.gap(float)`、`.main_alignment(LayoutAlignment)`、`.cross_alignment(LayoutAlignment)`。
   - `FlexItem`：`.child(child)`（`set_policy` 在构造时传入或经 `.configure(...)` 调用）。
 
 ### 实例方法参考
@@ -315,8 +312,8 @@ auto dashboard = ui.column(
 - **头文件**：`#include <nandina/widget/layout.hpp>`（API 级别：`public`）
 - **声明式工厂简写**：
   - `ui.wrap(LayoutAxis axis = horizontal)` / `ui.wrap(c1, c2, ...)` / `ui.wrap(axis, c1, c2, ...)`（`authoring::wrap(...)` 同签名）
-- **`NodeBuilder` 专属链式方法**：`.axis(LayoutAxis)`、`.children(c1, c2, ...)`、`.gap(float)`、`.cross_alignment(LayoutAlignment)`。
-  > `set_run_gap(...)`、`set_main_alignment(...)`、`set_run_alignment(...)` 与 `set_child_cross_alignment(...)` 经 `.configure(...)` 或实例指针调用。
+- **`NodeBuilder` 专属链式方法**：`.axis(LayoutAxis)`、`.children(c1, c2, ...)`、`.gap(float)`、`.run_gap(float)`、`.main_alignment(LayoutAlignment)`、`.cross_alignment(LayoutAlignment)`、`.run_alignment(LayoutAlignment)`。
+  > 单个子控件级的 `set_child_cross_alignment(...)` 经 `.configure(...)` 或实例指针调用。
 
 ### 实例方法参考
 
@@ -403,8 +400,7 @@ auto banner = ui.stack(
 
 - **头文件**：`#include <nandina/widget/grid.hpp>`（API 级别：`public`）
 - **声明式工厂简写**：`ui.grid(int columns = 2)` / `ui.grid(int columns, c1, c2, ...)`（`authoring::grid(...)` 同签名）
-- **`NodeBuilder` 专属链式方法**：`.children(c1, c2, ...)`、`.cross_alignment(LayoutAlignment)`。
-  > **注意**：`Grid::set_gap(float column_gap, float row_gap)` 是双参数方法，不匹配 `NodeBuilder::gap(float)`；设置网格列/行间距或运行时改列数请使用 `.configure([](widget::Grid& g) { g.set_gap(12.0F, 12.0F); })`。
+- **`NodeBuilder` 专属链式方法**：`.children(c1, c2, ...)`、`.columns(int)`（支持响应式 `Signal<int>`）、`.gap(float)`、`.gap(float column_gap, float row_gap)`、`.column_gap(float)`、`.row_gap(float)`、`.cross_alignment(LayoutAlignment)`。
 
 ### 实例方法参考
 
@@ -415,6 +411,7 @@ auto banner = ui.stack(
 | `set_columns(int columns)` / `columns() const` | `Grid&` / `int` | 设置或查询列数（自动夹紧 `>= 1`，默认 `2`） |
 | `set_column_gap(float gap)` / `column_gap() const` | `Grid&` / `float` | 列间距（默认 `0.0F`，自动夹紧 `>= 0.0F`） |
 | `set_row_gap(float gap)` / `row_gap() const` | `Grid&` / `float` | 行间距（默认 `0.0F`，自动夹紧 `>= 0.0F`） |
+| `set_gap(float gap)` | `Grid&` | 同时将列间距与行间距设为相同值（自动夹紧 `>= 0.0F`） |
 | `set_gap(float column_gap, float row_gap)` | `Grid&` | 同时设置列间距与行间距（均自动夹紧 `>= 0.0F`） |
 | `set_cross_alignment(LayoutAlignment)` / `cross_alignment() const` | `Grid&` / `LayoutAlignment` | 单元格内子控件的垂直对齐方式（默认 `start`；`stretch` 将未声明固定/百分比高度的子项拉伸至整行高） |
 | `relayout()` | `void` | 已入树时以 `ProvisionalRelayoutScope` 仅重排网格自身（不干扰外层窗口视口） |
@@ -430,10 +427,8 @@ auto banner = ui.stack(
 ```cpp
 auto kpi_grid = ui.grid(3, card_cpu, card_mem, card_disk, card_net, card_io, card_fps)
                     .width(widget::authoring::fill)
-                    .cross_alignment(widget::LayoutAlignment::stretch)
-                    .configure([](widget::Grid& g) {
-                        g.set_gap(16.0F, 12.0F);
-                    });
+                    .gap(16.0F, 12.0F)
+                    .cross_alignment(widget::LayoutAlignment::stretch);
 ```
 
 ---
@@ -645,7 +640,7 @@ auto canvas = ui.anchor_canvas(header, sidebar, content)
 - **线性主轴用 `Expanded`，交叉轴用 `fill`**：在 `Row` 里让某一栏吃满剩余宽度请用 `ui.expanded(child)` 而非 `.width(fill)`；在 `Column` 里让整行卡片撑满列宽则用 `.width(fill)` 或给 `Column` 设 `.cross_alignment(LayoutAlignment::stretch)`。
 - **不要把虚拟化视图直接塞进无界 `ScrollView`**：[`DataTable`](data_table.md)、[`ListView`](list_view.md) 和 [`TreeView`](tree_view.md) 自身自带视口与滚轮滚动，依赖有限高度才能仅物化可见行；放入纵向 `ScrollView` 会使其按全量行数展开而失去虚拟化收益。正确做法是放在有界高度的 `ui.expanded(...)` 或固定高度槽位中。
 - **给 `ScrollView` 本身一个有限视口高度**：`ScrollView` 自身如果没有有限高度（例如被直接放进无限高容器），它会把整个内容高度上报出来而不会产生滚动条行为；常规页面用法是把外层 `ScrollView` 放进根容器或 `Expanded` 中并设 `.height(fill)`。
-- **在 `Grid` 上配置间距请用 `.configure(...)`**：`NodeBuilder::gap(float)` 仅适用于单参数 `set_gap(float)` 的容器（`Column`、`Row`、`Flex`、`Wrap`）；`Grid` 的接口是 `set_gap(column_gap, row_gap)`、`set_column_gap(float)` 与 `set_row_gap(float)`。
+- **在 `Grid` 上配置间距与列数可直接用 DSL**：`.gap(12.0F)` 同时设置等值行列间距，`.gap(16.0F, 12.0F)` 或 `.column_gap(...)` / `.row_gap(...)` 分别控制两轴间距；运行时需随窗口尺寸变化切列数时，可直接绑定 `.columns(cols_signal)` 或调用 `grid->set_columns(n)`。
 - **切勿在单子项容器上直接调 `NanNode::add_child()`**：`Padding`、`Surface`、`Center`、`Expanded`、`FlexItem`、`ScrollView`、`Card`、`AspectRatio` 都依赖 `set_child(...)` 维护唯一子槽位，绕过 `set_child()` 会导致容器测不到子控件。
 - **跨容器迁移带锚点节点前先清空锚点**：把曾放在 `AnchorCanvas` 里的子控件移入 `Column` / `Row` 前，必须先调用 `node->set_anchors({})`，否则挂载或布局时会因父容器校验失败而抛 `std::logic_error`。
 - **运行时成对修改锚点请用 `AnchorCanvas::set_child_anchors(...)`**：若要在 A 依赖 B 与 B 依赖 A 之间切换布局模式，逐个调用 `set_anchors()` 会在中间状态触发临时环校验；使用 `set_child_anchors(updates)` 可原子完成切换。

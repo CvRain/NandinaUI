@@ -324,10 +324,28 @@ namespace nandina::widget::authoring
         concept HasTransitionDuration =
             requires(Node& n, float s) { n.set_transition_duration(s); };
         template<typename Node>
-        concept HasGap = requires(Node& n, float g) { n.set_gap(g); };
+        concept HasUniformGap = requires(Node& n, float g) { n.set_gap(g); };
+        template<typename Node>
+        concept HasTwoAxisGap = requires(Node& n, float c, float r) { n.set_gap(c, r); };
+        template<typename Node>
+        concept HasGap = HasUniformGap<Node> || HasTwoAxisGap<Node>;
+        template<typename Node>
+        concept HasColumnGap = requires(Node& n, float g) { n.set_column_gap(g); };
+        template<typename Node>
+        concept HasRowGap = requires(Node& n, float g) { n.set_row_gap(g); };
+        template<typename Node>
+        concept HasRunGap = requires(Node& n, float g) { n.set_run_gap(g); };
+        template<typename Node>
+        concept HasColumns =
+            requires { &Node::set_columns; } && SingleArgSetter<decltype(&Node::set_columns)>;
+        template<typename Node>
+        concept HasMainAlignment =
+            requires(Node& n, LayoutAlignment a) { n.set_main_alignment(a); };
         template<typename Node>
         concept HasCrossAlignment =
             requires(Node& n, LayoutAlignment a) { n.set_cross_alignment(a); };
+        template<typename Node>
+        concept HasRunAlignment = requires(Node& n, LayoutAlignment a) { n.set_run_alignment(a); };
         template<typename Node>
         concept HasTextContent = requires(Node& n, std::string s) { n.set_text(std::move(s)); };
         template<typename Node>
@@ -1824,14 +1842,24 @@ namespace nandina::widget::authoring
 
         template<typename Derived, typename Node>
         struct GapMixin {
-            auto gap(float value) -> Derived& {
+            auto gap(float value) -> Derived&
+                requires HasUniformGap<Node>
+            {
                 auto& self = static_cast<Derived&>(*this);
                 BuilderAccess::node(self).set_gap(value);
                 return self;
             }
 
+            auto gap(float column_gap, float row_gap) -> Derived&
+                requires HasTwoAxisGap<Node>
+            {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_gap(column_gap, row_gap);
+                return self;
+            }
+
             template<typename Source>
-                requires ReactiveSourceFor<Source, float>
+                requires HasUniformGap<Node> && ReactiveSourceFor<Source, float>
             auto gap(Source& source) -> Derived& {
                 auto& self = static_cast<Derived&>(*this);
                 BuilderAccess::bind_setter(
@@ -1844,10 +1872,150 @@ namespace nandina::widget::authoring
         };
 
         template<typename Derived, typename Node>
+        struct ColumnGapMixin {
+            auto column_gap(float value) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_column_gap(value);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, float>
+            auto column_gap(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, float v) { node.set_column_gap(v); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct RowGapMixin {
+            auto row_gap(float value) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_row_gap(value);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, float>
+            auto row_gap(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, float v) { node.set_row_gap(v); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct RunGapMixin {
+            auto run_gap(float value) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_run_gap(value);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, float>
+            auto run_gap(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, float v) { node.set_run_gap(v); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct ColumnsMixin {
+            using Columns = setter_arg_t<decltype(&Node::set_columns)>;
+
+            auto columns(Columns value) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_columns(std::move(value));
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, Columns>
+            auto columns(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, Columns v) { node.set_columns(std::move(v)); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct MainAlignmentMixin {
+            auto main_alignment(LayoutAlignment alignment) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_main_alignment(alignment);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, LayoutAlignment>
+            auto main_alignment(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, LayoutAlignment a) { node.set_main_alignment(a); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
         struct CrossAlignmentMixin {
             auto cross_alignment(LayoutAlignment alignment) -> Derived& {
                 auto& self = static_cast<Derived&>(*this);
                 BuilderAccess::node(self).set_cross_alignment(alignment);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, LayoutAlignment>
+            auto cross_alignment(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, LayoutAlignment a) { node.set_cross_alignment(a); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct RunAlignmentMixin {
+            auto run_alignment(LayoutAlignment alignment) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_run_alignment(alignment);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, LayoutAlignment>
+            auto run_alignment(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, LayoutAlignment a) { node.set_run_alignment(a); },
+                    source
+                );
                 return self;
             }
         };
@@ -2536,8 +2704,29 @@ namespace nandina::widget::authoring
         public detail::
             OptionalMixin<detail::HasGap<Node>, detail::GapMixin, NodeBuilder<Node>, Node>,
         public detail::OptionalMixin<
+            detail::HasColumnGap<Node>,
+            detail::ColumnGapMixin,
+            NodeBuilder<Node>,
+            Node>,
+        public detail::
+            OptionalMixin<detail::HasRowGap<Node>, detail::RowGapMixin, NodeBuilder<Node>, Node>,
+        public detail::
+            OptionalMixin<detail::HasRunGap<Node>, detail::RunGapMixin, NodeBuilder<Node>, Node>,
+        public detail::
+            OptionalMixin<detail::HasColumns<Node>, detail::ColumnsMixin, NodeBuilder<Node>, Node>,
+        public detail::OptionalMixin<
+            detail::HasMainAlignment<Node>,
+            detail::MainAlignmentMixin,
+            NodeBuilder<Node>,
+            Node>,
+        public detail::OptionalMixin<
             detail::HasCrossAlignment<Node>,
             detail::CrossAlignmentMixin,
+            NodeBuilder<Node>,
+            Node>,
+        public detail::OptionalMixin<
+            detail::HasRunAlignment<Node>,
+            detail::RunAlignmentMixin,
             NodeBuilder<Node>,
             Node>,
         public detail::
