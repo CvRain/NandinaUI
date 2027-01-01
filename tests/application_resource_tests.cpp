@@ -691,3 +691,60 @@ TEST_CASE(
     retry.fallbacks.clear();
     REQUIRE(application.register_font_family(retry).has_value());
 }
+
+TEST_CASE(
+    "NanApplication::mount_directory scans local files with key prefix and media types",
+    "[app][resource][directory]"
+) {
+    const auto temp_root = std::filesystem::temp_directory_path()
+        / ("nandina_mount_dir_test_" + resource::ResourceId::random().to_string());
+    std::filesystem::create_directories(temp_root / "nested");
+    std::filesystem::create_directories(temp_root / ".hidden");
+
+    const auto write_bytes = [](const std::filesystem::path& path, const std::string_view data) {
+        std::ofstream out(path, std::ios::binary);
+        REQUIRE(out.good());
+        out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    };
+    write_bytes(temp_root / "avatar.jpg", "jpeg-bytes");
+    write_bytes(temp_root / "nested" / "logo.png", "png-bytes");
+    write_bytes(temp_root / "fonts.ttf", "ttf-bytes");
+    write_bytes(temp_root / ".hidden" / "secret.txt", "hidden");
+
+    struct Cleanup {
+        std::filesystem::path root;
+        ~Cleanup() {
+            std::error_code ec;
+            std::filesystem::remove_all(root, ec);
+        }
+    } cleanup {temp_root};
+
+    app::NanApplication application(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
+
+    const auto missing = application.mount_directory(temp_root / "does-not-exist", "assets");
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error().code == resource::ResourceErrorCode::not_found);
+
+    REQUIRE(application.mount_directory(temp_root, "assets").has_value());
+
+    const auto jpg = application.resources().require(resource::ResourceKey("assets/avatar.jpg"));
+    REQUIRE(jpg.has_value());
+    CHECK(jpg->resource->media_type() == "image/jpeg");
+    CHECK(jpg->resource->size() == 10);
+
+    const auto png =
+        application.resources().require(resource::ResourceKey("assets/nested/logo.png"));
+    REQUIRE(png.has_value());
+    CHECK(png->resource->media_type() == "image/png");
+
+    const auto ttf = application.resources().require(resource::ResourceKey("assets/fonts.ttf"));
+    REQUIRE(ttf.has_value());
+    CHECK(ttf->resource->media_type() == "font/ttf");
+
+    const auto hidden =
+        application.resources().find(resource::ResourceKey("assets/.hidden/secret.txt"));
+    REQUIRE(hidden.has_value());
+    CHECK_FALSE(hidden->has_value());
+}

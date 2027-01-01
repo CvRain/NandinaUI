@@ -90,6 +90,11 @@ namespace nandina::app
             std::shared_ptr<resource::IResourceBackend> backend,
             int priority = 0
         );
+        /// 递归扫描并挂载一个本地资源目录（开发期便捷入口，底层委托 `DirectoryBackend::open_directory`）。
+        /// 例如 `mount_directory("assets", "assets")` 后可直接通过 `res://assets/avatar.jpg` 访问。
+        [[nodiscard]] auto
+        mount_directory(std::filesystem::path root, std::string key_prefix = {}, int priority = 0)
+            -> resource::ResourceResult<void>;
         /// 注册一个字体族声明（后端无关公开契约，与 StyleDocument `[[fonts.family]]` 共用校验）。
         [[nodiscard]] auto register_font_family(const theme::FontFamilyDeclaration& declaration)
             -> std::expected<void, std::string>;

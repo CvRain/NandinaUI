@@ -1948,3 +1948,79 @@ TEST_CASE(
     CHECK(wrap->run_gap() == Catch::Approx(24.0F));
     CHECK(wrap->run_alignment() == widget::LayoutAlignment::stretch);
 }
+
+TEST_CASE(
+    "NodeBuilder exposes Image source, scale, alignment, tint, placeholder and load_mode",
+    "[authoring][mixins][image]"
+) {
+    using ImageBuilder = widget::authoring::NodeBuilder<widget::Image>;
+    using LabelBuilder = widget::authoring::NodeBuilder<widget::Label>;
+
+    constexpr auto has_source = []<typename B>() {
+        return requires(B& b) { b.source("res://assets/a.png"); };
+    };
+    constexpr auto has_signal_source = []<typename B>() {
+        return requires(B& b, reactive::Signal<std::string>& s) { b.source(s); };
+    };
+    constexpr auto has_signal_scale = []<typename B>() {
+        return requires(B& b, reactive::Signal<widget::ImageScale>& s) { b.image_scale(s); };
+    };
+    constexpr auto has_tint = []<typename B>() {
+        return requires(B& b) { b.tint(foundation::NanColor::from_hex(0xFFFFFF)); };
+    };
+    constexpr auto has_signal_tint = []<typename B>() {
+        return requires(B& b, reactive::Signal<foundation::NanColor>& s) { b.tint(s); };
+    };
+    constexpr auto has_placeholder_and_load_mode = []<typename B>() {
+        return requires(B& b) {
+            b.placeholder_color(foundation::NanColor::from_hex(0x222222));
+            b.load_mode(widget::ImageLoadMode::synchronous);
+        };
+    };
+
+    static_assert(has_source.template operator()<ImageBuilder>());
+    static_assert(has_signal_source.template operator()<ImageBuilder>());
+    static_assert(has_signal_scale.template operator()<ImageBuilder>());
+    static_assert(has_tint.template operator()<ImageBuilder>());
+    static_assert(has_signal_tint.template operator()<ImageBuilder>());
+    static_assert(has_placeholder_and_load_mode.template operator()<ImageBuilder>());
+    static_assert(!has_source.template operator()<LabelBuilder>());
+    static_assert(!has_tint.template operator()<LabelBuilder>());
+    static_assert(!has_placeholder_and_load_mode.template operator()<LabelBuilder>());
+
+    reactive::Graph graph;
+    reactive::ReactiveScope scope(graph);
+    theme_test::Manager themes;
+    widget::BuildContext ui(graph, scope, themes);
+
+    auto& uri = ui.signal<std::string>("res://assets/alice.jpg");
+    auto& scale = ui.signal<widget::ImageScale>(widget::ImageScale::cover);
+    auto& align = ui.signal<widget::ImageAlignment>(widget::ImageAlignment::center);
+    auto& tint = ui.signal<foundation::NanColor>(foundation::NanColor::from_hex(0xFFFFFF));
+
+    auto img = ui.make<widget::Image>()
+                   .source(uri)
+                   .image_scale(scale)
+                   .alignment(align)
+                   .tint(tint)
+                   .placeholder_color(foundation::NanColor::from_hex(0x111111))
+                   .load_mode(widget::ImageLoadMode::synchronous)
+                   .build();
+
+    CHECK(img->source() == "res://assets/alice.jpg");
+    CHECK(img->scale_mode() == widget::ImageScale::cover);
+    CHECK(img->alignment() == widget::ImageAlignment::center);
+    CHECK(img->tint() == foundation::NanColor::from_hex(0xFFFFFF));
+    CHECK(img->placeholder_color() == foundation::NanColor::from_hex(0x111111));
+    CHECK(img->load_mode() == widget::ImageLoadMode::synchronous);
+
+    uri.set("res://assets/bob.png");
+    scale.set(widget::ImageScale::contain);
+    align.set(widget::ImageAlignment::end);
+    tint.set(foundation::NanColor::from_hex(0xFF8800));
+
+    CHECK(img->source() == "res://assets/bob.png");
+    CHECK(img->scale_mode() == widget::ImageScale::contain);
+    CHECK(img->alignment() == widget::ImageAlignment::end);
+    CHECK(img->tint() == foundation::NanColor::from_hex(0xFF8800));
+}

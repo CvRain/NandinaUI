@@ -1,8 +1,11 @@
 #include "directory_backend.hpp"
 #include "../file_resource_stream.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <map>
+#include <vector>
 
 namespace nandina::resource
 {
@@ -158,6 +161,208 @@ namespace nandina::resource
 
     DirectoryBackend::DirectoryBackend(std::unique_ptr<Impl> impl): impl_(std::move(impl)) {}
     DirectoryBackend::~DirectoryBackend() = default;
+
+    namespace
+    {
+        [[nodiscard]] auto has_hidden_component(const std::filesystem::path& relative) -> bool {
+            for (const auto& part: relative) {
+                const auto name = part.generic_string();
+                if (!name.empty() && name.front() == '.') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        [[nodiscard]] auto ascii_lowercase(std::string_view text) -> std::string {
+            std::string result(text.size(), '\0');
+            std::ranges::transform(text, result.begin(), [](const unsigned char ch) {
+                return static_cast<char>(std::tolower(ch));
+            });
+            return result;
+        }
+
+        [[nodiscard]] auto detect_media_type(const std::filesystem::path& path) -> std::string {
+            const auto ext = ascii_lowercase(path.extension().generic_string());
+            if (ext == ".png") {
+                return "image/png";
+            }
+            if (ext == ".jpg" || ext == ".jpeg") {
+                return "image/jpeg";
+            }
+            if (ext == ".webp") {
+                return "image/webp";
+            }
+            if (ext == ".bmp") {
+                return "image/bmp";
+            }
+            if (ext == ".gif") {
+                return "image/gif";
+            }
+            if (ext == ".svg") {
+                return "image/svg+xml";
+            }
+            if (ext == ".ttf") {
+                return "font/ttf";
+            }
+            if (ext == ".otf") {
+                return "font/otf";
+            }
+            if (ext == ".ttc") {
+                return "font/collection";
+            }
+            if (ext == ".woff2") {
+                return "font/woff2";
+            }
+            if (ext == ".toml") {
+                return "application/toml";
+            }
+            if (ext == ".json") {
+                return "application/json";
+            }
+            if (ext == ".txt" || ext == ".md") {
+                return "text/plain";
+            }
+            return "application/octet-stream";
+        }
+
+        [[nodiscard]] auto trim_slashes(std::string_view text) -> std::string_view {
+            while (!text.empty() && text.front() == '/') {
+                text.remove_prefix(1);
+            }
+            while (!text.empty() && text.back() == '/') {
+                text.remove_suffix(1);
+            }
+            return text;
+        }
+    } // namespace
+
+    auto DirectoryBackend::open_directory(std::filesystem::path root, DirectoryScanOptions options)
+        -> ResourceResult<std::shared_ptr<DirectoryBackend>> {
+        if (root.empty()) {
+            return std::unexpected(
+                ResourceError {
+                    ResourceErrorCode::invalid_configuration,
+                    "directory.open_directory",
+                    "directory root is empty"
+                }
+            );
+        }
+        std::error_code ec;
+        if (!std::filesystem::exists(root, ec) || ec) {
+            return std::unexpected(
+                ResourceError {
+                    ResourceErrorCode::not_found,
+                    "directory.open_directory",
+                    "resource directory does not exist: " + root.generic_string()
+                }
+            );
+        }
+        if (!std::filesystem::is_directory(root, ec) || ec) {
+            return std::unexpected(
+                ResourceError {
+                    ResourceErrorCode::invalid_configuration,
+                    "directory.open_directory",
+                    "resource root is not a directory: " + root.generic_string()
+                }
+            );
+        }
+
+        const auto prefix = trim_slashes(options.key_prefix);
+        std::vector<std::filesystem::path> relative_files;
+        const auto iter_opts = options.allow_symlinks
+            ? std::filesystem::directory_options::follow_directory_symlink
+            : std::filesystem::directory_options::none;
+        std::filesystem::recursive_directory_iterator iter(root, iter_opts, ec);
+        if (ec) {
+            return std::unexpected(
+                ResourceError {
+                    ResourceErrorCode::io_error,
+                    "directory.open_directory",
+                    "failed to scan resource directory: " + ec.message()
+                }
+            );
+        }
+        for (const auto end = std::filesystem::recursive_directory_iterator {}; iter != end;
+             iter.increment(ec))
+        {
+            if (ec) {
+                return std::unexpected(
+                    ResourceError {
+                        ResourceErrorCode::io_error,
+                        "directory.open_directory",
+                        "failed while scanning resource directory: " + ec.message()
+                    }
+                );
+            }
+            const auto& entry = *iter;
+            const auto relative = entry.path().lexically_relative(root);
+            if (relative.empty()) {
+                continue;
+            }
+            if (!options.include_hidden && has_hidden_component(relative)) {
+                if (entry.is_directory(ec)) {
+                    iter.disable_recursion_pending();
+                }
+                continue;
+            }
+            if (!options.allow_symlinks && entry.is_symlink(ec)) {
+                if (entry.is_directory(ec)) {
+                    iter.disable_recursion_pending();
+                }
+                continue;
+            }
+            if (!entry.is_regular_file(ec) || ec) {
+                ec.clear();
+                continue;
+            }
+            relative_files.push_back(relative);
+        }
+
+        std::ranges::sort(
+            relative_files,
+            [](const std::filesystem::path& a, const std::filesystem::path& b) {
+                return a.generic_string() < b.generic_string();
+            }
+        );
+
+        std::vector<DirectoryResource> manifest;
+        manifest.reserve(relative_files.size());
+        for (const auto& relative: relative_files) {
+            const auto rel_text = relative.generic_string();
+            const std::string logical =
+                prefix.empty() ? rel_text : (std::string(prefix) + "/" + rel_text);
+            const auto parsed_key = ResourceKey::parse(logical);
+            if (!parsed_key) {
+                return std::unexpected(
+                    ResourceError {
+                        ResourceErrorCode::invalid_configuration,
+                        "directory.open_directory",
+                        "scanned file cannot form a valid resource key: " + logical
+                    }
+                );
+            }
+            manifest.push_back(
+                DirectoryResource {
+                    .id = ResourceId::random(),
+                    .key = *parsed_key,
+                    .relative_path = relative,
+                    .media_type = detect_media_type(relative),
+                }
+            );
+        }
+
+        return open(
+            DirectoryBackendOptions {
+                .name = std::move(options.name),
+                .root = std::move(root),
+                .resources = std::move(manifest),
+                .max_resource_size = options.max_resource_size,
+                .max_stream_size = options.max_stream_size,
+                .allow_symlinks = options.allow_symlinks,
+            }
+        );
+    }
 
     auto DirectoryBackend::open(DirectoryBackendOptions options)
         -> ResourceResult<std::shared_ptr<DirectoryBackend>> {

@@ -11,6 +11,7 @@
 
 #include "../foundation/nan_logger.hpp"
 #include "../resource/backends/builtin_backend.hpp"
+#include "../resource/backends/directory_backend.hpp"
 #ifdef NANDINA_HAS_RESOURCE_SQLITE
     #include "../resource/backends/sqlite_backend.hpp"
 #endif
@@ -323,6 +324,25 @@ namespace nandina::app
         }
         (void)resources_.mount(backend, priority);
         resource_backends_.push_back(std::move(backend));
+    }
+
+    auto NanApplication::mount_directory(
+        std::filesystem::path root,
+        std::string key_prefix,
+        const int priority
+    ) -> resource::ResourceResult<void> {
+        auto backend = resource::DirectoryBackend::open_directory(
+            std::move(root),
+            resource::DirectoryScanOptions {
+                .name = key_prefix.empty() ? "directory" : key_prefix,
+                .key_prefix = std::move(key_prefix),
+            }
+        );
+        if (!backend) {
+            return std::unexpected(std::move(backend.error()));
+        }
+        mount_resource_backend(std::move(*backend), priority);
+        return {};
     }
 
     auto NanApplication::register_font_family(const theme::FontFamilyDeclaration& declaration)

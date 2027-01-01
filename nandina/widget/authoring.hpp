@@ -392,6 +392,15 @@ namespace nandina::widget::authoring
         concept HasContentInsets =
             requires(Node& n, foundation::NanInsets i) { n.set_content_insets(i); };
         template<typename Node>
+        concept HasSource = requires(Node& n, std::string s) { n.set_source(std::move(s)); };
+        template<typename Node>
+        concept HasTint = requires(Node& n, foundation::NanColor c) { n.set_tint(c); };
+        template<typename Node>
+        concept HasPlaceholderColor =
+            requires(Node& n, foundation::NanColor c) { n.set_placeholder_color(c); };
+        template<typename Node>
+        concept HasLoadMode = requires(Node& n, ImageLoadMode m) { n.set_load_mode(m); };
+        template<typename Node>
         concept HasImageScale = requires(Node& n, ImageScale m, scene::PercentLength p) {
             n.set_scale_mode(m);
             n.set_cover_anchor(p, p);
@@ -2386,10 +2395,82 @@ namespace nandina::widget::authoring
         };
 
         template<typename Derived, typename Node>
+        struct SourceMixin {
+            auto source(std::string value) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_source(std::move(value));
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, std::string>
+            auto source(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, std::string_view v) { node.set_source(std::string(v)); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct TintMixin {
+            auto tint(foundation::NanColor color) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_tint(color);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, foundation::NanColor>
+            auto tint(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, foundation::NanColor c) { node.set_tint(c); },
+                    source
+                );
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct PlaceholderColorMixin {
+            auto placeholder_color(foundation::NanColor color) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_placeholder_color(color);
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
+        struct LoadModeMixin {
+            auto load_mode(ImageLoadMode mode) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::node(self).set_load_mode(mode);
+                return self;
+            }
+        };
+
+        template<typename Derived, typename Node>
         struct ImageScaleMixin {
             auto image_scale(ImageScale mode) -> Derived& {
                 auto& self = static_cast<Derived&>(*this);
                 BuilderAccess::node(self).set_scale_mode(mode);
+                return self;
+            }
+
+            template<typename Source>
+                requires ReactiveSourceFor<Source, ImageScale>
+            auto image_scale(Source& source) -> Derived& {
+                auto& self = static_cast<Derived&>(*this);
+                BuilderAccess::bind_setter(
+                    self,
+                    [](Node& node, ImageScale m) { node.set_scale_mode(m); },
+                    source
+                );
                 return self;
             }
 
@@ -2833,6 +2914,20 @@ namespace nandina::widget::authoring
         public detail::OptionalMixin<
             detail::HasTabDisabled<Node>,
             detail::TabDisabledMixin,
+            NodeBuilder<Node>,
+            Node>,
+        public detail::
+            OptionalMixin<detail::HasSource<Node>, detail::SourceMixin, NodeBuilder<Node>, Node>,
+        public detail::
+            OptionalMixin<detail::HasTint<Node>, detail::TintMixin, NodeBuilder<Node>, Node>,
+        public detail::OptionalMixin<
+            detail::HasPlaceholderColor<Node>,
+            detail::PlaceholderColorMixin,
+            NodeBuilder<Node>,
+            Node>,
+        public detail::OptionalMixin<
+            detail::HasLoadMode<Node>,
+            detail::LoadModeMixin,
             NodeBuilder<Node>,
             Node>,
         public detail::OptionalMixin<

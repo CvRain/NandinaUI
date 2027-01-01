@@ -78,50 +78,40 @@ namespace nandina::showcase
             const auto accent_tint = ui.theme().palette.accent;
             const auto neutral_tint = foundation::NanColor::from_hex(0xFFFFFF);
 
-            auto hero_image = ui.make<widget::Image>(std::string(kAssets[0].uri))
-                                  .width(widget::authoring::fill)
-                                  .height(232.0F)
-                                  .configure([](widget::Image& img) {
-                                      img.set_name("display-image-hero");
-                                      img.set_scale_mode(widget::ImageScale::cover);
-                                      img.set_alignment(widget::ImageAlignment::center);
-                                  })
-                                  .build();
+            auto& hero_source = ui.computed([&asset_idx]() -> std::string {
+                const int idx = asset_idx.get();
+                if (idx >= 0 && idx < static_cast<int>(kAssets.size())) {
+                    return std::string(kAssets[idx].uri);
+                }
+                return std::string(kAssets[0].uri);
+            });
+            auto& hero_scale = ui.computed([&scale_idx]() {
+                const int idx = scale_idx.get();
+                if (idx >= 0 && idx < static_cast<int>(kScales.size())) {
+                    return kScales[idx].mode;
+                }
+                return widget::ImageScale::cover;
+            });
+            auto& hero_align = ui.computed([&align_idx]() {
+                const int idx = align_idx.get();
+                if (idx >= 0 && idx < static_cast<int>(kAligns.size())) {
+                    return kAligns[idx].align;
+                }
+                return widget::ImageAlignment::center;
+            });
+            auto& hero_tint = ui.computed([&tinted_sig, accent_tint, neutral_tint]() {
+                return tinted_sig.get() ? accent_tint : neutral_tint;
+            });
 
-            ui.bind(
-                hero_image,
-                [](widget::Image& img, const int idx) {
-                    if (idx >= 0 && idx < static_cast<int>(kAssets.size())) {
-                        img.set_source(std::string(kAssets[idx].uri));
-                    }
-                },
-                asset_idx
-            );
-            ui.bind(
-                hero_image,
-                [](widget::Image& img, const int idx) {
-                    if (idx >= 0 && idx < static_cast<int>(kScales.size())) {
-                        img.set_scale_mode(kScales[idx].mode);
-                    }
-                },
-                scale_idx
-            );
-            ui.bind(
-                hero_image,
-                [](widget::Image& img, const int idx) {
-                    if (idx >= 0 && idx < static_cast<int>(kAligns.size())) {
-                        img.set_alignment(kAligns[idx].align);
-                    }
-                },
-                align_idx
-            );
-            ui.bind(
-                hero_image,
-                [accent_tint, neutral_tint](widget::Image& img, const bool tinted) {
-                    img.set_tint(tinted ? accent_tint : neutral_tint);
-                },
-                tinted_sig
-            );
+            auto hero_image =
+                ui.make<widget::Image>()
+                    .width(widget::authoring::fill)
+                    .height(232.0F)
+                    .source(hero_source)
+                    .image_scale(hero_scale)
+                    .alignment(hero_align)
+                    .tint(hero_tint)
+                    .configure([](widget::Image& img) { img.set_name("display-image-hero"); });
 
             auto frame =
                 ui.surface()
