@@ -108,7 +108,7 @@ if (auto key = ResourceKey::parse("images/banners/welcome.png")) {
 | 后端类型 | 头文件 | 典型场景 | 默认大小上限 | `ResourceConsistency` | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `MemoryBackend` | `backends/memory_backend.hpp` | 运行时生成数据、内嵌字节数组、单元测试 | 无硬限制（受内存约束） | `immutable_snapshot` | 支持 `insert`（`fail_if_present` / `replace`）、`add_alias`、`erase`；每次成功变更递增 `PublishGeneration` |
-| `DirectoryBackend` | `backends/directory_backend.hpp` | 开发期本地目录加载、热改磁盘素材 | 物化 `64 MiB` / 流 `4 GiB` | `non_snapshot` | 按 `DirectoryResource` 清单映射相对路径；默认 `allow_symlinks = false`；不进入共享内容缓存 |
+| `DirectoryBackend` | `backends/directory_backend.hpp` | 开发期本地目录加载、热改磁盘素材 | 物化 `64 MiB` / 流 `4 GiB` | `non_snapshot` | 支持 `open()` 显式清单与 `open_directory()` 递归自动扫描（亦可通过 `NanApplication::mount_directory()` 一行挂载）；默认跳过隐藏项与符号链接；不进入共享内容缓存 |
 | `SQLiteBackend` | `backends/sqlite_backend.hpp` | 发布期 `nanres` 资源包（`resources.db` + 可选 `external/`） | 物化 `64 MiB` / 流 `4 GiB` | 内嵌 Blob：`package_snapshot`<br>外置文件：`non_snapshot` | 只读打开；校验 `application_id` 与 `schema_version`；外置路径禁止绝对路径与 `..` 逃逸 |
 | `BuiltinBackend` | `backends/builtin_backend.hpp` | 框架内置安全网默认字体与许可文本 | 内置固定 | `immutable_snapshot` | 提供 `fonts/default` 与 `licenses/fonts/caskaydia-cove`；由 `NanApplication` 自动挂载在优先级 `-1000` |
 
@@ -184,24 +184,13 @@ enum class ResourceConsistency {
 namespace res = nandina::resource;
 
 void mount_app_resources(nandina::app::NanApplication& app) {
-    // 1. 挂载开发期目录资源（低优先级：0）
-    auto dir_result = res::DirectoryBackend::open(res::DirectoryBackendOptions {
-        .name = "dev-assets",
-        .root = "./assets",
-        .resources = {
-            res::DirectoryResource {
-                .id = res::ResourceId::random(),
-                .key = res::ResourceKey("images/hero.png"),
-                .relative_path = "images/hero.png",
-                .media_type = "image/png",
-            },
-        },
-    });
-    if (!dir_result) {
-        std::cerr << "open directory backend failed: " << dir_result.error().message << '\n';
+    // 1. 开发期便捷挂载本地目录（低优先级：0；底层委托 DirectoryBackend::open_directory）
+    //    目录下文件按相对路径映射为 "assets/<rel>"，并自动推断常见图片/字体/文本 MIME 类型。
+    //    若需显式白名单、自定义别名或 expected_size 校验，可直接调用 DirectoryBackend::open()。
+    if (auto mounted = app.mount_directory("./assets", "assets", /*priority=*/0); !mounted) {
+        std::cerr << "mount directory failed: " << mounted.error().message << '\n';
         return;
     }
-    app.mount_resource_backend(*dir_result, /*priority=*/0);
 
     // 2. 挂载内存覆盖层（更高优先级：100，优先于目录与内置资源）
     auto mem = std::make_shared<res::MemoryBackend>("runtime-override");
@@ -646,20 +635,28 @@ UI 线程                          后台工作线程（BackgroundExecutor）
   - `sweep_expired()`：清除已销毁的纹理弱引用以及所属 `ResourceDomainToken` 已过期的资源条目。`begin_frame()` 与每次 LRU `trim()` 都会自动执行，无需手工维护，且不会回调已销毁的 `ResourceManager`。
   - `clear()`：递增内部代次、清空排队任务与全部保留条目。
 
-### 7.4 在 `widget::Image` 中使用同步/异步与视口预取
+### 7.4 在 `widget::Image` 中使用声明式 DSL、同步/异步与视口预取
+
+在声明式构建器中，`ui.make<widget::Image>()` 直接支持 `.source()`（固定字符串或响应式信号）、`.image_scale()`、`.alignment()`、`.tint()`、`.placeholder_color()` 与 `.load_mode()`，并由构建上下文自动注入 `ResourceManager`：
 
 ```cpp
-#include <nandina/widget/image.hpp>
+#include <nandina/widget/controls.hpp>
 
-auto cover = nandina::widget::Image::create("res://images/hero.png");
-cover->set_scale_mode(nandina::widget::ImageScale::cover);
-cover->set_cover_anchor(nandina::scene::PercentLength {50.0F}, nandina::scene::PercentLength {30.0F});
-cover->set_load_mode(nandina::widget::ImageLoadMode::asynchronous);
-cover->set_load_options(nandina::render::ImageLoadOptions {
-    .resize = nandina::foundation::NanSize {640.0F, 360.0F},
-});
-// 配合长列表/滚动视口：仅当图片进入当前裁剪视口外扩 240px 范围内才触发异步加载
-cover->set_prefetch_distance(240.0F);
+auto cover = ui.make<widget::Image>()
+    .source("res://images/hero.png") // 也支持传入 Signal<std::string> / Computed<std::string>
+    .image_scale(nandina::widget::ImageScale::cover)
+    .load_mode(nandina::widget::ImageLoadMode::asynchronous)
+    .configure([](nandina::widget::Image& img) {
+        img.set_cover_anchor(
+            nandina::scene::PercentLength {50.0F},
+            nandina::scene::PercentLength {30.0F}
+        );
+        img.set_load_options(nandina::render::ImageLoadOptions {
+            .resize = nandina::foundation::NanSize {640.0F, 360.0F},
+        });
+        // 配合长列表/滚动视口：仅当图片进入当前裁剪视口外扩 240px 范围内才触发异步加载
+        img.set_prefetch_distance(240.0F);
+    });
 ```
 
 - `ImageLoadMode::automatic`（默认）：当窗口纹理缓存启用异步服务时优先异步加载，否则回退同步加载。

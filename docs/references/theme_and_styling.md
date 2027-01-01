@@ -291,24 +291,52 @@ if (max_text_px > 0.0F) {
 - 默认构造的 `ThemeSchemeId{}` / `ThemeFamilyId{}` 是无效哨兵（`valid() == false`），绝不会隐式代表默认主题；
 - 通过 `ThemeSchemeId::parse(text)` / `ThemeFamilyId::parse(text)` 构造，失败返回 `ThemeSchemeIdError`（可用 `describe(error)` 获取诊断信息）。
 
-### 4.2 4 套内置主题族与注册
+### 4.2 4 套内置主题族与自动注册
 
-`ThemeManager` 构造时会自动注册默认主题族并选中系统外观：
+`NanApplication` 构造时默认开启 `NanApplicationConfig::register_builtin_themes = true`，会自动把全部 4 套亮暗成对内置主题族注册进 `app.theme_manager()` 并默认选中 `nandina:default`（跟随系统外观）；若你独立构造裸 `ThemeManager`（例如单元测试或工具程序），也可按需调用幂等的 `theme::register_default_theme_families(manager)`（`<nandina/theme/builtin_themes.hpp>`）。
 
-- `nandina:default`（`nandina:default/light`、`nandina:default/dark`）：默认高对比中性色板与清晰语义层级。
+内置主题族提供强类型枚举 `theme::BuiltInFamily`（`default_theme` / `butter` / `fluent` / `material`）及 `theme::builtin_family_id(BuiltInFamily)`：
 
-在应用启动时调用幂等的 `theme::register_default_theme_families(app.theme_manager())`（`<nandina/theme/builtin_themes.hpp>`），即可一次性注册另外 3 套内置主题族：
+| 枚举（`BuiltInFamily`） | 主题族 ID | 亮色方案 ID | 暗色方案 ID | 视觉特点 |
+| --- | --- | --- | --- | --- |
+| `default_theme` | `nandina:default` | `nandina:default/light` | `nandina:default/dark` | 默认内置；三阶清晰中性/冷灰层次、高可读性基线 |
+| `butter` | `nandina:butter` | `nandina:butter/light` | `nandina:butter/dark` | 2D 扁平暖纸画布 + 焦糖琥珀主色（亮色）/ 暖炭黑 + 黄油金（暗色），零柔阴影、利落 1 px 描边 |
+| `fluent` | `nandina:fluent` | `nandina:fluent/light` | `nandina:fluent/dark` | Fluent 2 风格：冷灰中性表面 + 蓝色品牌强调、紧凑圆角（`4 / 8 / 12 px`） |
+| `material` | `nandina:material` | `nandina:material/light` | `nandina:material/dark` | Material 3 风格：灰紫中性表面 + 紫主色与粉辅色、较大圆角（`8 / 12 / 16 px`） |
 
-| 主题族 ID | 亮色方案 ID | 暗色方案 ID | 视觉特点 |
-| --- | --- | --- | --- |
-| `nandina:default` | `nandina:default/light` | `nandina:default/dark` | 默认内置；三阶清晰中性/冷灰层次、高可读性基线 |
-| `nandina:butter` | `nandina:butter/light` | `nandina:butter/dark` | 2D 扁平暖纸画布 + 焦糖琥珀主色（亮色）/ 暖炭黑 + 黄油金（暗色），零柔阴影、利落 1 px 描边 |
-| `nandina:fluent` | `nandina:fluent/light` | `nandina:fluent/dark` | Fluent 2 风格：冷灰中性表面 + 蓝色品牌强调、紧凑圆角（`4 / 8 / 12 px`） |
-| `nandina:material` | `nandina:material/light` | `nandina:material/dark` | Material 3 风格：灰紫中性表面 + 紫主色与粉辅色、较大圆角（`8 / 12 / 16 px`） |
+目录同时提供面向 UI 选择器的查询接口：
 
-### 4.3 `ThemeSelection` 选择模型
+- `catalog.find_family(ThemeFamilyId)`：按家族 ID 查询元数据；
+- `catalog.family_pair(ThemeFamilyId)`：若该家族同时具备亮/暗方案，返回 `ThemeFamilyPair { id, display_name, light, dark }`；
+- `catalog.paired_families()`：按注册顺序返回所有已配齐亮/暗方案的 `ThemeFamilyPair` 列表（可直接驱动主题下拉框）。
 
-当前主题通过 `ThemeManager::select(ThemeSelection)` 设置，`ThemeSelection` 是包含两种模式的 `std::variant`：
+### 4.3 高层切换 API 与底层 `ThemeSelection` 模型
+
+日常应用推荐优先使用 `ThemeManager` 的意图化高层接口，避免手工拆装 `std::variant`：
+
+```cpp
+auto& themes = app.theme_manager();
+
+// 1. 亮暗外观偏好（与 set_motion_preference 对称）
+(void)themes.set_appearance_preference(theme::ThemePreference::dark);
+(void)themes.set_appearance_preference(theme::ThemePreference::system);
+(void)themes.toggle_appearance(); // 在当前实际亮/暗之间一键翻转
+
+// 2. 切换主题族（自动保留当前的 system/light/dark 偏好）
+(void)themes.select_family(theme::BuiltInFamily::butter);
+(void)themes.select_family(families[idx].id);
+(void)themes.select_family("nandina:fluent");
+
+// 3. 切到单个固定方案（无视系统亮暗切换）
+(void)themes.select_scheme("nandina:material/dark");
+
+// 4. 只读状态快捷查询
+const bool dark = themes.is_dark();
+const auto pref = themes.appearance_preference();    // std::optional<ThemePreference>
+const auto fam  = themes.active_family_id();         // std::optional<ThemeFamilyId>
+```
+
+上述高层入口底层都统一落到 `ThemeManager::select(ThemeSelection)`；在需要混合不同家族的亮/暗槽位或预览未注册匿名快照时，仍可直接使用底层 `ThemeSelection`（包含两种模式的 `std::variant`）：
 
 1. **外观配对模式（`AppearanceThemeSelection`）**（推荐）：
    ```cpp
@@ -323,6 +351,8 @@ if (max_text_px > 0.0F) {
 2. **固定模式（`FixedThemeSelection`）**：
    - 指定单个已注册 `ThemeSchemeId`（忽略系统亮暗切换）；
    - 或传入 `UnregisteredThemeSource { std::shared_ptr<const ThemeSchemeContent> content, ColorAppearance appearance }` 用于未注册匿名快照的临时预览。
+
+批量注册自定义亮/暗成对主题族时，也可使用事务性的 `ThemeManager::register_family_pair(ThemeFamilyMetadata, ThemeScheme light, ThemeScheme dark)`（任一校验失败则原子回滚，不留半注册状态）。
 
 ### 4.4 注册与派生自定义主题方案
 
@@ -419,8 +449,8 @@ struct ThemeInvalidation {
 
 | `BuildContext` 入口 | 返回类型 | 观察载荷与触发条件 | 典型用途 |
 | --- | --- | --- | --- |
-| `ui.theme_state()` | `ThemePresentation&` | `ThemePresentationState { appearance, revision }`；有效外观或修订号变化时更新 | 亮暗开关同步、根据当前外观切换图标/文案、联动 `reduced_motion()` |
-| `ui.theme_selection()` / `ui.on_theme_selection_change(fn)` | `ThemeSelectionPresentation&` | `ThemeSelection`（含未生效槽位和 `preference`）；即使生效外观未变也会更新 | 主题设置面板、主题族下拉框当前项同步 |
+| `ui.theme_state()` | `ThemePresentation&` | `ThemePresentationState { appearance, revision }` + 便捷方法 `is_dark()` / `appearance()` / `reduced_motion()` / `active_scheme()` / `active_family()`；有效外观、内容或动效变化时更新 | 亮暗开关同步、主题族下拉框当前项联动、减弱动效指示 |
+| `ui.theme_selection()` / `ui.on_theme_selection_change(fn)` | `ThemeSelectionPresentation&` | `ThemeSelection` + `preference()`（含未生效槽位和偏好）；即使生效外观未变也会更新 | 主题设置面板（区分「跟随系统」与强制亮/暗） |
 | `ui.theme_catalog()` / `ui.on_theme_catalog_change(fn)` | `ThemeCatalogPresentation&` | `ThemeCatalogState { version, schemes, families }`；注册/替换/移除条目时更新 | 动态主题列表选择器 |
 | `ui.theme_changes()` / `ui.on_theme_change(fn)` | `ThemeChangeHub&` | `ThemeChange { before, after }`（含 `scheme`、`appearance`、`system` 快照）；**仅在生效主题身份、外观或内容变化时触发**（纯动效与非生效目录编辑不触发） | 外部渲染缓存失效、日志审计 |
 
@@ -435,14 +465,13 @@ struct ThemeInvalidation {
 ```cpp
 auto& theme_state = ui.theme_state();
 auto& is_dark = ui.computed([&theme_state]() {
-    return theme_state.get().appearance == theme::ColorAppearance::dark;
+    return theme_state.is_dark();
 });
 
-auto status_label = ui.make<widget::Label>().build();
 auto& status_text = ui.computed([&is_dark]() -> std::string {
     return is_dark.get() ? "当前外观：暗色" : "当前外观：亮色";
 });
-ui.bind(status_label, &widget::Label::set_text, status_text);
+auto status_label = ui.make<widget::Label>().text(status_text);
 ```
 
 ### 5.3 减弱动效（`MotionPreference`）
@@ -464,11 +493,10 @@ themes.set_motion_preference(theme::MotionPreference::reduced);
 // 读取最终解析后的减弱动效状态
 bool reduced = themes.reduced_motion();
 
-// 在 UI 中响应式追踪（revision 涵盖仅动效变化）
+// 在 UI 中响应式追踪（reduced_motion() 自动订阅 revision）
 auto& theme_state = ui.theme_state();
-auto& reduced_signal = ui.computed([&theme_state, &themes]() {
-    (void)theme_state.get().revision;
-    return theme_state.valid() && themes.reduced_motion();
+auto& reduced_signal = ui.computed([&theme_state]() {
+    return theme_state.reduced_motion();
 });
 ```
 
