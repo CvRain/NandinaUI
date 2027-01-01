@@ -15,10 +15,21 @@ namespace nandina::theme
         std::exception_ptr callback_failure;
         bool connected = true;
 
+        [[nodiscard]] static auto snapshot(const ThemeManager& source) -> ThemePresentationState {
+            const auto* active = source.active_scheme_id();
+            return ThemePresentationState {
+                .appearance = source.appearance(),
+                .reduced_motion = source.reduced_motion(),
+                .scheme = active != nullptr ? std::optional(*active) : std::nullopt,
+                .family = source.active_family_id(),
+                .revision = source.revision(),
+            };
+        }
+
         Impl(ThemeManager& source, reactive::Graph& target):
             manager(&source),
             graph(target),
-            state(target, {.appearance = source.appearance(), .revision = source.revision()}) {}
+            state(target, snapshot(source)) {}
 
         void disconnect() noexcept {
             connected = false;
@@ -35,10 +46,7 @@ namespace nandina::theme
         }
 
         auto prepare_theme_publication(const ThemeManager& source) -> ThemeObserverUpdate override {
-            const ThemePresentationState next {
-                .appearance = source.appearance(),
-                .revision = source.revision(),
-            };
+            const auto next = snapshot(source);
             if (!connected || manager == nullptr || state.peek() == next) {
                 return {};
             }
@@ -83,6 +91,22 @@ namespace nandina::theme
 
     auto ThemePresentation::appearance() const -> ColorAppearance {
         return get().appearance;
+    }
+
+    auto ThemePresentation::is_dark() const -> bool {
+        return get().appearance == ColorAppearance::dark;
+    }
+
+    auto ThemePresentation::reduced_motion() const -> bool {
+        return get().reduced_motion;
+    }
+
+    auto ThemePresentation::active_scheme() const -> std::optional<ThemeSchemeId> {
+        return get().scheme;
+    }
+
+    auto ThemePresentation::active_family() const -> std::optional<ThemeFamilyId> {
+        return get().family;
     }
 
     auto ThemePresentation::revision() const -> std::uint64_t {

@@ -642,6 +642,32 @@ TEST_CASE(
     CHECK(session_label->text() == "user=alice");
 }
 
+TEST_CASE(
+    "NanApplication registers built-in theme families by default and honours opt-out config",
+    "[app][theme][builtin]"
+) {
+    app::NanApplication default_app(
+        app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}
+    );
+    CHECK(default_app.theme_manager().catalog().paired_families().size() == 4);
+    REQUIRE(default_app.theme_manager().select_family(theme::BuiltInFamily::butter));
+    CHECK(
+        default_app.theme_manager().active_family_id()
+        == theme::builtin_family_id(theme::BuiltInFamily::butter)
+    );
+
+    app::NanApplication minimal_app(
+        app::NanApplicationConfig {
+            .default_font_policy = app::DefaultFontPolicy::legacy_builtin,
+            .register_builtin_themes = false,
+        }
+    );
+    CHECK(minimal_app.theme_manager().catalog().paired_families().size() == 1);
+    const auto missing = minimal_app.theme_manager().select_family(theme::BuiltInFamily::butter);
+    REQUIRE_FALSE(missing);
+    CHECK(missing.error().kind == theme::ThemeSelectionErrorKind::unknown_family);
+}
+
 TEST_CASE("window routes page build failures to its on_error hook", "[app][router][error][shell]") {
     app::NanApplication application(
         app::NanApplicationConfig {.default_font_policy = app::DefaultFontPolicy::legacy_builtin}

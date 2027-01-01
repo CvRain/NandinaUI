@@ -120,6 +120,14 @@ namespace nandina::theme
             -> std::expected<void, ThemeCatalogError>;
         [[nodiscard]] auto register_family(ThemeSchemeFamily family)
             -> std::expected<void, ThemeCatalogError>;
+        /// 原子注册一个包含亮/暗双方案的主题族（`<id>/light` 与 `<id>/dark`）；
+        /// 任一校验或对比度门槛失败时回滚，不留半成品。
+        [[nodiscard]] auto register_family_pair(
+            ThemeFamilyId id,
+            std::string display_name,
+            ThemeSchemeContent light,
+            ThemeSchemeContent dark
+        ) -> std::expected<void, ThemeCatalogError>;
         [[nodiscard]] auto remove_family(const ThemeFamilyId& id)
             -> std::expected<void, ThemeCatalogError>;
         /// Borrowed directory view; entry pointers/references expire on any successful write.
@@ -127,10 +135,43 @@ namespace nandina::theme
         [[nodiscard]] auto catalog() const noexcept -> const ThemeSchemeCatalog&;
         [[nodiscard]] auto select(ThemeSelection selection)
             -> std::expected<void, ThemeSelectionError>;
+
+        /// 切换全局亮暗偏好（`system` / `light` / `dark`），与 `set_motion_preference()` 对称。
+        /// 当前若为单方案固定模式，且该方案所属主题族同时具备亮/暗方案，会自动平滑升级为配对模式。
+        [[nodiscard]] auto set_appearance_preference(ThemePreference preference)
+            -> std::expected<void, ThemeSelectionError>;
+        /// 当前选中的亮暗偏好；固定单方案模式返回 `std::nullopt`。
+        [[nodiscard]] auto appearance_preference() const noexcept -> std::optional<ThemePreference>;
+        /// 在当前有效外观的亮/暗之间一键翻转（内部委托 `set_appearance_preference()`）。
+        [[nodiscard]] auto toggle_appearance() -> std::expected<void, ThemeSelectionError>;
+
+        /// 切换主题族（默认保留当前亮/暗/跟随系统偏好，也可显式指定新偏好）。
+        [[nodiscard]] auto select_family(
+            const ThemeFamilyId& family,
+            std::optional<ThemePreference> preference = std::nullopt
+        ) -> std::expected<void, ThemeSelectionError>;
+        [[nodiscard]] auto select_family(
+            BuiltInFamily family,
+            std::optional<ThemePreference> preference = std::nullopt
+        ) -> std::expected<void, ThemeSelectionError>;
+        /// 按完整 `namespace:name` 字符串切换主题族（如 `"nandina:butter"` 或 `"myapp:brand"`）。
+        [[nodiscard]] auto select_family(
+            std::string_view family_id,
+            std::optional<ThemePreference> preference = std::nullopt
+        ) -> std::expected<void, ThemeSelectionError>;
+
+        /// 按方案 ID 直接选中单个固定方案（`FixedThemeSelection`）。
+        [[nodiscard]] auto select_scheme(const ThemeSchemeId& id)
+            -> std::expected<void, ThemeSelectionError>;
+        [[nodiscard]] auto select_scheme(std::string_view scheme_id)
+            -> std::expected<void, ThemeSelectionError>;
+
         /// Borrowed committed value, invalidated by a successful write.
         [[nodiscard]] auto selection() const noexcept -> const ThemeSelection&;
         /// Null for explicitly unregistered content; copy the ID to keep it across a write.
         [[nodiscard]] auto active_scheme_id() const noexcept -> const ThemeSchemeId*;
+        /// 当前生效方案所属的主题族 ID（匿名方案或未归属家族的独立方案返回 `std::nullopt`）。
+        [[nodiscard]] auto active_family_id() const noexcept -> std::optional<ThemeFamilyId>;
 
         /**
          * Atomically replace the host-supplied platform snapshot.
@@ -143,6 +184,7 @@ namespace nandina::theme
 
         [[nodiscard]] auto theme() const -> const NanTheme&;
         [[nodiscard]] auto appearance() const noexcept -> ColorAppearance;
+        [[nodiscard]] auto is_dark() const noexcept -> bool;
 
         /**
          * Step 3 host entry: apply a user/accessibility text scale on top of the selected scheme.

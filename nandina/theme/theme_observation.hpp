@@ -71,6 +71,9 @@ namespace nandina::theme
 
         [[nodiscard]] auto valid() const noexcept -> bool;
         [[nodiscard]] auto get() const -> ThemeSelectionState;
+        /// 当前选中的亮暗偏好（`system` / `light` / `dark`），固定单方案模式返回 `std::nullopt`；
+        /// 读取参与响应式依赖追踪。
+        [[nodiscard]] auto preference() const -> std::optional<ThemePreference>;
         /// Borrowed view for computed/bind. The projection and Graph must outlive every read;
         /// manager destruction alone leaves the last selection readable while the scope lives.
         [[nodiscard]] auto readonly() const -> reactive::ReadSignal<ThemeSelectionState>;

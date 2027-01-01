@@ -117,6 +117,14 @@ namespace nandina::theme
         return impl_->state.get();
     }
 
+    auto ThemeSelectionPresentation::preference() const -> std::optional<ThemePreference> {
+        const auto current = get();
+        if (const auto* pair = std::get_if<AppearanceThemeSelection>(&current)) {
+            return pair->preference;
+        }
+        return std::nullopt;
+    }
+
     auto ThemeSelectionPresentation::readonly() const -> reactive::ReadSignal<ThemeSelectionState> {
         return impl_->state.as_readonly();
     }

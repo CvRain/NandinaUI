@@ -32,6 +32,9 @@ namespace nandina::theme
      */
     struct ThemePresentationState {
         ColorAppearance appearance = ColorAppearance::light;
+        bool reduced_motion = false;
+        std::optional<ThemeSchemeId> scheme;
+        std::optional<ThemeFamilyId> family;
         std::uint64_t revision = 0;
 
         friend auto operator==(const ThemePresentationState&, const ThemePresentationState&)
@@ -62,6 +65,10 @@ namespace nandina::theme
         /// 读取参与依赖追踪：在 computed/effect 中调用会订阅呈现变化。
         [[nodiscard]] auto get() const -> ThemePresentationState;
         [[nodiscard]] auto appearance() const -> ColorAppearance;
+        [[nodiscard]] auto is_dark() const -> bool;
+        [[nodiscard]] auto reduced_motion() const -> bool;
+        [[nodiscard]] auto active_scheme() const -> std::optional<ThemeSchemeId>;
+        [[nodiscard]] auto active_family() const -> std::optional<ThemeFamilyId>;
         [[nodiscard]] auto revision() const -> std::uint64_t;
 
         /// 借用视图；投影及其 Graph 必须活过此视图的所有读取，无写入入口。

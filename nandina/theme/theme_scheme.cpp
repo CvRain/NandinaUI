@@ -333,21 +333,49 @@ namespace nandina::theme
         return "invalid theme catalog operation";
     }
 
+    auto builtin_family_id(const BuiltInFamily family) -> ThemeFamilyId {
+        switch (family) {
+            case BuiltInFamily::default_theme:
+                return ThemeFamilyId::parse("nandina:default").value();
+            case BuiltInFamily::butter:
+                return ThemeFamilyId::parse("nandina:butter").value();
+            case BuiltInFamily::fluent:
+                return ThemeFamilyId::parse("nandina:fluent").value();
+            case BuiltInFamily::material:
+                return ThemeFamilyId::parse("nandina:material").value();
+        }
+        return ThemeFamilyId::parse("nandina:default").value();
+    }
+
     auto describe(const ThemeSelectionError& error) -> std::string {
-        const auto suffix = error.id.valid() ? ": " + std::string(error.id.text()) : std::string {};
+        const auto scheme_suffix =
+            error.id.valid() ? ": " + std::string(error.id.text()) : std::string {};
+        const auto family_suffix = error.family && error.family->valid()
+            ? ": " + std::string(error.family->text())
+            : std::string {};
+        const auto detail_suffix = error.detail.empty() ? std::string {} : ": " + error.detail;
         switch (error.kind) {
             case ThemeSelectionErrorKind::unknown_scheme:
-                return "theme selection references an unknown scheme" + suffix;
+                return "theme selection references an unknown scheme" + scheme_suffix;
             case ThemeSelectionErrorKind::null_content:
-                return "theme selection contains null content" + suffix;
+                return "theme selection contains null content" + scheme_suffix;
             case ThemeSelectionErrorKind::appearance_mismatch:
-                return "theme selection scheme appearance does not match its slot" + suffix;
+                return "theme selection scheme appearance does not match its slot" + scheme_suffix;
             case ThemeSelectionErrorKind::contrast_failed:
-                return "theme selection failed required contrast rules" + suffix
-                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
+                return "theme selection failed required contrast rules" + scheme_suffix
+                    + detail_suffix;
             case ThemeSelectionErrorKind::insufficient_contrast_context:
-                return "theme selection has insufficient contrast context" + suffix
-                    + (error.detail.empty() ? std::string {} : ": " + error.detail);
+                return "theme selection has insufficient contrast context" + scheme_suffix
+                    + detail_suffix;
+            case ThemeSelectionErrorKind::invalid_id:
+                return "theme selection received an invalid identifier" + detail_suffix;
+            case ThemeSelectionErrorKind::unknown_family:
+                return "theme selection references an unknown family" + family_suffix;
+            case ThemeSelectionErrorKind::incomplete_family:
+                return "theme family is missing a light or dark scheme" + family_suffix;
+            case ThemeSelectionErrorKind::not_appearance_paired:
+                return "current fixed theme selection has no light/dark pair to switch appearance"
+                    + scheme_suffix;
         }
         return "invalid theme selection";
     }
@@ -414,8 +442,69 @@ namespace nandina::theme
         return result;
     }
 
+    auto ThemeSchemeCatalog::find_family(const ThemeFamilyId& id) const
+        -> const ThemeSchemeFamily* {
+        const auto found = families_.find(id.text());
+        return found == families_.end() ? nullptr : &found->second;
+    }
+
     auto ThemeSchemeCatalog::contains_family(const ThemeFamilyId& id) const -> bool {
         return families_.contains(std::string(id.text()));
+    }
+
+    auto ThemeSchemeCatalog::family_pair(const ThemeFamilyId& id) const
+        -> std::optional<ThemeFamilyPair> {
+        const auto* family = find_family(id);
+        if (family == nullptr) {
+            return std::nullopt;
+        }
+        const auto canonical_light = std::string(id.text()) + "/light";
+        const auto canonical_dark = std::string(id.text()) + "/dark";
+        std::optional<ThemeSchemeId> light;
+        std::optional<ThemeSchemeId> dark;
+        for (const auto& [key, scheme]: schemes_) {
+            if (!scheme.family || *scheme.family != id) {
+                continue;
+            }
+            if (scheme.appearance == ColorAppearance::light) {
+                if (!light || key == canonical_light) {
+                    light = scheme.id;
+                }
+            }
+            else {
+                if (!dark || key == canonical_dark) {
+                    dark = scheme.id;
+                }
+            }
+        }
+        if (!light || !dark) {
+            return std::nullopt;
+        }
+        return ThemeFamilyPair {
+            .id = family->id,
+            .display_name = family->display_name,
+            .light = std::move(*light),
+            .dark = std::move(*dark),
+        };
+    }
+
+    auto ThemeSchemeCatalog::paired_families() const -> std::vector<ThemeFamilyPair> {
+        std::vector<ThemeFamilyPair> result;
+        result.reserve(families_.size());
+        const auto default_id = builtin_family_id(BuiltInFamily::default_theme);
+        if (auto def = family_pair(default_id)) {
+            result.push_back(std::move(*def));
+        }
+        for (const auto& [key, family]: families_) {
+            (void)key;
+            if (family.id == default_id) {
+                continue;
+            }
+            if (auto pair = family_pair(family.id)) {
+                result.push_back(std::move(*pair));
+            }
+        }
+        return result;
     }
 
     auto ThemeSchemeCatalog::register_scheme(ThemeScheme scheme)

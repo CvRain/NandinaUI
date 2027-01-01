@@ -19,6 +19,7 @@
 #include "../text/font_family.hpp"
 #include "../text/font_loader.hpp"
 #include "../text/system_fonts.hpp"
+#include "../theme/builtin_themes.hpp"
 #include "../theme/detail/style_import.hpp"
 #if defined(__linux__)
     #include "detail/desktop_font_preferences.hpp"
@@ -135,6 +136,7 @@ namespace nandina::app
             font_services_->loader,
             DefaultFontPolicy::system
         );
+        theme::register_default_theme_families(theme_manager_);
         log::get("app.application").info("NanApplication: initialized");
     }
 
@@ -150,6 +152,9 @@ namespace nandina::app
             font_services_->loader,
             config.default_font_policy
         );
+        if (config.register_builtin_themes) {
+            theme::register_default_theme_families(theme_manager_);
+        }
         // 默认不发现包：只有显式配置 resource_package 才建立平台定位并自动开包。
         // 其他场景由应用通过 mount_resource_backend() 注入后端。
         if (!config.resource_package.empty()) {

@@ -78,6 +78,27 @@ namespace nandina::theme
         std::string display_name;
     };
 
+    /// 框架内置主题族强类型标识（配合 `ThemeManager::select_family()` 使用，避免手写字符串）。
+    enum class BuiltInFamily : std::uint8_t {
+        default_theme,
+        butter,
+        fluent,
+        material,
+    };
+
+    /// 返回内置主题族的稳定 `ThemeFamilyId`（如 `nandina:default` / `nandina:butter`）。
+    [[nodiscard]] auto builtin_family_id(BuiltInFamily family) -> ThemeFamilyId;
+
+    /// 已在目录中配齐亮/暗两套方案的主题族摘要（供主题选择器直接枚举，无需硬编码方案 ID）。
+    struct ThemeFamilyPair {
+        ThemeFamilyId id;
+        std::string display_name;
+        ThemeSchemeId light;
+        ThemeSchemeId dark;
+
+        friend auto operator==(const ThemeFamilyPair&, const ThemeFamilyPair&) -> bool = default;
+    };
+
     /// 显式语义色覆盖：键是既有语义角色，值是作者给定的 NanColor（OKLCH）。
     /// 不新增 red/blue 等原始色 token；需要固定色值时使用本类型或参考色阶档位。
     struct SemanticColorOverride {
@@ -206,13 +227,19 @@ namespace nandina::theme
         appearance_mismatch,
         contrast_failed,
         insufficient_contrast_context,
+        invalid_id,
+        unknown_family,
+        incomplete_family,
+        not_appearance_paired,
     };
 
     struct ThemeSelectionError {
         ThemeSelectionErrorKind kind = ThemeSelectionErrorKind::unknown_scheme;
         ThemeSchemeId id;
-        /// Formatted contrast diagnostic detail when an unregistered snapshot is rejected.
+        /// Formatted diagnostic detail (e.g. contrast failure or invalid ID parse error).
         std::string detail {};
+        /// Present when a family-level selection fails (`unknown_family` / `incomplete_family`).
+        std::optional<ThemeFamilyId> family = std::nullopt;
     };
 
     /// Value directory used by ThemeManager; a staged copy permits failure-atomic commits.
@@ -225,7 +252,13 @@ namespace nandina::theme
         [[nodiscard]] auto remove_family(const ThemeFamilyId& id)
             -> std::expected<void, ThemeCatalogError>;
         [[nodiscard]] auto families() const -> std::vector<ThemeSchemeFamily>;
+        [[nodiscard]] auto find_family(const ThemeFamilyId& id) const -> const ThemeSchemeFamily*;
         [[nodiscard]] auto contains_family(const ThemeFamilyId& id) const -> bool;
+        /// 返回指定主题族的亮/暗配对方案；家族不存在或缺少亮/暗任一方案时返回 `std::nullopt`。
+        [[nodiscard]] auto family_pair(const ThemeFamilyId& id) const
+            -> std::optional<ThemeFamilyPair>;
+        /// 枚举全部已配齐亮/暗方案的主题族（`nandina:default` 优先排在首位，其余按 ID 确定排序）。
+        [[nodiscard]] auto paired_families() const -> std::vector<ThemeFamilyPair>;
 
         [[nodiscard]] auto register_scheme(ThemeScheme scheme)
             -> std::expected<void, ThemeCatalogError>;

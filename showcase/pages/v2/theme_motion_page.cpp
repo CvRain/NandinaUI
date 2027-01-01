@@ -45,8 +45,7 @@ namespace nandina::showcase
             std::string_view id_key;
             std::string_view title;
             std::string_view subtitle;
-            std::string_view light_scheme;
-            std::string_view dark_scheme;
+            theme::BuiltInFamily family = theme::BuiltInFamily::default_theme;
             theme::NanTheme preview_theme;
         };
 
@@ -60,8 +59,7 @@ namespace nandina::showcase
                     .id_key = "default",
                     .title = "Default · 默认",
                     .subtitle = "高对比中性基线与清晰语义层次",
-                    .light_scheme = "nandina:default/light",
-                    .dark_scheme = "nandina:default/dark",
+                    .family = theme::BuiltInFamily::default_theme,
                     .preview_theme =
                         theme::NanTheme {default_ds.tokens, default_ds.palette(appearance)},
                 }
@@ -71,25 +69,21 @@ namespace nandina::showcase
                 const auto ds = theme::build_family_design_system(def);
                 std::string_view title = def.name;
                 std::string_view subtitle = "内置主题族";
-                std::string_view light_id = "nandina:default/light";
-                std::string_view dark_id = "nandina:default/dark";
+                auto builtin = theme::BuiltInFamily::default_theme;
                 if (def.name == "butter") {
                     title = "Butter · 暖色纸卡";
                     subtitle = "2D 扁平暖纸画布与暗色暖炭金配色";
-                    light_id = "nandina:butter/light";
-                    dark_id = "nandina:butter/dark";
+                    builtin = theme::BuiltInFamily::butter;
                 }
                 else if (def.name == "fluent") {
                     title = "Fluent · 现代桌面";
                     subtitle = "紧凑圆角与清晰桌面控件层次";
-                    light_id = "nandina:fluent/light";
-                    dark_id = "nandina:fluent/dark";
+                    builtin = theme::BuiltInFamily::fluent;
                 }
                 else if (def.name == "material") {
                     title = "Material · 材质系统";
                     subtitle = "鲜明色彩角色与胶囊轮廓比例";
-                    light_id = "nandina:material/light";
-                    dark_id = "nandina:material/dark";
+                    builtin = theme::BuiltInFamily::material;
                 }
                 result.push_back(
                     FamilyPreviewSpec {
@@ -98,33 +92,12 @@ namespace nandina::showcase
                             : (def.name == "fluent" ? "fluent" : "material"),
                         .title = title,
                         .subtitle = subtitle,
-                        .light_scheme = light_id,
-                        .dark_scheme = dark_id,
+                        .family = builtin,
                         .preview_theme = theme::NanTheme {ds.tokens, ds.palette(appearance)},
                     }
                 );
             }
             return result;
-        }
-
-        void apply_global_family(
-            theme::ThemeManager& manager,
-            const std::string_view light_id_str,
-            const std::string_view dark_id_str
-        ) {
-            const auto light_id = theme::ThemeSchemeId::parse(light_id_str);
-            const auto dark_id = theme::ThemeSchemeId::parse(dark_id_str);
-            if (!light_id || !dark_id) {
-                return;
-            }
-            auto pref = theme::ThemePreference::system;
-            if (const auto* pair =
-                    std::get_if<theme::AppearanceThemeSelection>(&manager.selection());
-                pair != nullptr)
-            {
-                pref = pair->preference;
-            }
-            (void)manager.select(theme::AppearanceThemeSelection {*light_id, *dark_id, pref});
         }
 
         auto make_preview_swatch(
@@ -231,12 +204,11 @@ namespace nandina::showcase
                                      b.set_button_size(theme::ButtonSize::small);
                                  })
                                  .on_click([manager,
-                                            light_id = std::string(spec.light_scheme),
-                                            dark_id = std::string(spec.dark_scheme),
+                                            family = spec.family,
                                             title = std::string(spec.title),
                                             weak_status]() {
                                      if (manager != nullptr) {
-                                         apply_global_family(*manager, light_id, dark_id);
+                                         (void)manager->select_family(family);
                                          if (auto lbl = weak_status.lock()) {
                                              lbl->set_text("已切换全局主题族至：" + title);
                                          }
@@ -347,16 +319,15 @@ namespace nandina::showcase
             );
             std::weak_ptr<widget::Label> weak_status = status.label;
 
-            auto active_readout = ui.make<widget::Label>("当前外观：Light")
+            auto& appearance_text = ui.computed([&theme_state]() -> std::string {
+                return theme_state.is_dark() ? "当前全局外观：Dark（暗色）"
+                                             : "当前全局外观：Light（亮色）";
+            });
+            auto active_readout = ui.make<widget::Label>()
+                                      .text(appearance_text)
                                       .typography_role(theme::TypographyRole::subtitle)
                                       .color_token(theme::ColorToken::foreground)
                                       .build();
-            auto& appearance_text = ui.computed([&theme_state]() -> std::string {
-                return theme_state.get().appearance == theme::ColorAppearance::dark
-                    ? "当前全局外观：Dark（暗色）"
-                    : "当前全局外观：Light（亮色）";
-            });
-            ui.bind(active_readout, &widget::Label::set_text, appearance_text);
 
             auto set_pref =
                 [manager,
@@ -364,13 +335,7 @@ namespace nandina::showcase
                     if (manager == nullptr) {
                         return;
                     }
-                    if (const auto* pair =
-                            std::get_if<theme::AppearanceThemeSelection>(&manager->selection());
-                        pair != nullptr)
-                    {
-                        auto next = *pair;
-                        next.preference = pref;
-                        (void)manager->select(std::move(next));
+                    if (manager->set_appearance_preference(pref)) {
                         if (auto lbl = weak_status.lock()) {
                             lbl->set_text("已切换全局外观偏好为：" + std::string(label));
                         }

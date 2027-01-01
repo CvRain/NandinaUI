@@ -28,6 +28,9 @@ namespace nandina::app
         /// 默认字体解析策略：默认 `system`（真实应用开箱即用桌面字体）；
         /// 确定性测试、无头探针与 golden 基线应显式设为 `legacy_builtin`。
         DefaultFontPolicy default_font_policy = DefaultFontPolicy::system;
+        /// 是否在 `NanApplication` 构造时自动注册框架内置主题族（`butter` / `fluent` / `material`）。
+        /// 默认 `true` 让应用开箱即可 `select_family(BuiltInFamily::butter)`；最小化目录测试可设为 `false`。
+        bool register_builtin_themes = true;
 
         [[nodiscard]] static auto for_process(std::string application_id) -> NanApplicationConfig;
     };

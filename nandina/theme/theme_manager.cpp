@@ -121,7 +121,7 @@ namespace nandina::theme
         const auto light = ThemeSchemeId::parse("nandina:default/light").value();
         const auto dark = ThemeSchemeId::parse("nandina:default/dark").value();
         const auto family = ThemeFamilyId::parse("nandina:default").value();
-        (void)catalog_.register_family({family, "Nandina"});
+        (void)catalog_.register_family({family, "Nandina Default"});
         (void)catalog_.register_scheme(
             {light,
              "Nandina Light",
@@ -349,6 +349,73 @@ namespace nandina::theme
         }
         return result;
     }
+    auto ThemeManager::register_family_pair(
+        ThemeFamilyId id,
+        std::string display_name,
+        ThemeSchemeContent light,
+        ThemeSchemeContent dark
+    ) -> std::expected<void, ThemeCatalogError> {
+        require_idle();
+        if (!id.valid()) {
+            return std::unexpected(
+                ThemeCatalogError {
+                    .kind = ThemeCatalogErrorKind::invalid_family_id,
+                    .family = id,
+                }
+            );
+        }
+        const auto light_id = ThemeSchemeId::parse(std::string(id.text()) + "/light");
+        const auto dark_id = ThemeSchemeId::parse(std::string(id.text()) + "/dark");
+        if (!light_id || !dark_id) {
+            return std::unexpected(
+                ThemeCatalogError {
+                    .kind = ThemeCatalogErrorKind::invalid_scheme_id,
+                    .family = id,
+                }
+            );
+        }
+        auto staged = catalog_;
+        if (auto res = staged.register_family({id, display_name}); !res) {
+            return res;
+        }
+        auto light_content = std::make_shared<const ThemeSchemeContent>(std::move(light));
+        auto dark_content = std::make_shared<const ThemeSchemeContent>(std::move(dark));
+        const auto light_label =
+            display_name.empty() ? std::string(light_id->text()) : display_name + " Light";
+        const auto dark_label =
+            display_name.empty() ? std::string(dark_id->text()) : display_name + " Dark";
+        if (auto res = staged.register_scheme(
+                {*light_id, light_label, ColorAppearance::light, id, light_content}
+            );
+            !res)
+        {
+            return res;
+        }
+        if (auto res = staged.register_scheme(
+                {*dark_id, dark_label, ColorAppearance::dark, id, dark_content}
+            );
+            !res)
+        {
+            return res;
+        }
+        auto light_check =
+            evaluate_scheme_contrast(*light_content, ColorAppearance::light, *light_id);
+        if (!light_check) {
+            return std::unexpected(std::move(light_check.error()));
+        }
+        auto dark_check = evaluate_scheme_contrast(*dark_content, ColorAppearance::dark, *dark_id);
+        if (!dark_check) {
+            return std::unexpected(std::move(dark_check.error()));
+        }
+        shadow_contrast_diagnostics_ = std::move(*light_check);
+        shadow_contrast_diagnostics_.insert(
+            shadow_contrast_diagnostics_.end(),
+            std::make_move_iterator(dark_check->begin()),
+            std::make_move_iterator(dark_check->end())
+        );
+        commit_catalog(std::move(staged));
+        return {};
+    }
     auto ThemeManager::remove_family(const ThemeFamilyId& id)
         -> std::expected<void, ThemeCatalogError> {
         require_idle();
@@ -367,6 +434,136 @@ namespace nandina::theme
     }
     auto ThemeManager::active_scheme_id() const noexcept -> const ThemeSchemeId* {
         return active_id_ ? &*active_id_ : nullptr;
+    }
+    auto ThemeManager::active_family_id() const noexcept -> std::optional<ThemeFamilyId> {
+        if (!active_id_) {
+            return std::nullopt;
+        }
+        if (const auto* active = catalog_.find(*active_id_); active != nullptr) {
+            return active->family;
+        }
+        return std::nullopt;
+    }
+    auto ThemeManager::appearance_preference() const noexcept -> std::optional<ThemePreference> {
+        if (const auto* pair = std::get_if<AppearanceThemeSelection>(&selection())) {
+            return pair->preference;
+        }
+        return std::nullopt;
+    }
+    auto ThemeManager::is_dark() const noexcept -> bool {
+        return active_appearance_ == ColorAppearance::dark;
+    }
+    auto ThemeManager::set_appearance_preference(const ThemePreference preference)
+        -> std::expected<void, ThemeSelectionError> {
+        require_idle();
+        if (const auto* pair = std::get_if<AppearanceThemeSelection>(&selection())) {
+            auto next = *pair;
+            next.preference = preference;
+            return select(std::move(next));
+        }
+        if (const auto family = active_family_id()) {
+            if (const auto pair = catalog_.family_pair(*family)) {
+                return select(
+                    AppearanceThemeSelection {
+                        .light = pair->light,
+                        .dark = pair->dark,
+                        .preference = preference,
+                    }
+                );
+            }
+        }
+        return std::unexpected(
+            ThemeSelectionError {
+                .kind = ThemeSelectionErrorKind::not_appearance_paired,
+                .id = active_id_.value_or(ThemeSchemeId {}),
+            }
+        );
+    }
+    auto ThemeManager::toggle_appearance() -> std::expected<void, ThemeSelectionError> {
+        return set_appearance_preference(
+            is_dark() ? ThemePreference::light : ThemePreference::dark
+        );
+    }
+    auto ThemeManager::select_family(
+        const ThemeFamilyId& family,
+        const std::optional<ThemePreference> preference
+    ) -> std::expected<void, ThemeSelectionError> {
+        require_idle();
+        if (!family.valid()) {
+            return std::unexpected(
+                ThemeSelectionError {
+                    .kind = ThemeSelectionErrorKind::invalid_id,
+                    .detail = "empty family id",
+                    .family = family,
+                }
+            );
+        }
+        if (!catalog_.contains_family(family)) {
+            return std::unexpected(
+                ThemeSelectionError {
+                    .kind = ThemeSelectionErrorKind::unknown_family,
+                    .family = family,
+                }
+            );
+        }
+        const auto pair = catalog_.family_pair(family);
+        if (!pair) {
+            return std::unexpected(
+                ThemeSelectionError {
+                    .kind = ThemeSelectionErrorKind::incomplete_family,
+                    .family = family,
+                }
+            );
+        }
+        const auto resolved_pref =
+            preference.value_or(appearance_preference().value_or(ThemePreference::system));
+        return select(
+            AppearanceThemeSelection {
+                .light = pair->light,
+                .dark = pair->dark,
+                .preference = resolved_pref,
+            }
+        );
+    }
+    auto ThemeManager::select_family(
+        const BuiltInFamily family,
+        const std::optional<ThemePreference> preference
+    ) -> std::expected<void, ThemeSelectionError> {
+        return select_family(builtin_family_id(family), preference);
+    }
+    auto ThemeManager::select_family(
+        const std::string_view family_id,
+        const std::optional<ThemePreference> preference
+    ) -> std::expected<void, ThemeSelectionError> {
+        require_idle();
+        const auto parsed = ThemeFamilyId::parse(family_id);
+        if (!parsed) {
+            return std::unexpected(
+                ThemeSelectionError {
+                    .kind = ThemeSelectionErrorKind::invalid_id,
+                    .detail = describe(parsed.error()),
+                }
+            );
+        }
+        return select_family(*parsed, preference);
+    }
+    auto ThemeManager::select_scheme(const ThemeSchemeId& id)
+        -> std::expected<void, ThemeSelectionError> {
+        return select(FixedThemeSelection {id});
+    }
+    auto ThemeManager::select_scheme(const std::string_view scheme_id)
+        -> std::expected<void, ThemeSelectionError> {
+        require_idle();
+        const auto parsed = ThemeSchemeId::parse(scheme_id);
+        if (!parsed) {
+            return std::unexpected(
+                ThemeSelectionError {
+                    .kind = ThemeSelectionErrorKind::invalid_id,
+                    .detail = describe(parsed.error()),
+                }
+            );
+        }
+        return select(FixedThemeSelection {*parsed});
     }
     auto ThemeManager::select(ThemeSelection selection)
         -> std::expected<void, ThemeSelectionError> {

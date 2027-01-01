@@ -2,6 +2,7 @@
 #include <nandina/theme/builtin_themes.hpp>
 #include <nandina/theme/style_document.hpp>
 #include <nandina/theme/theme_manager.hpp>
+#include <nandina/theme/theme_observation.hpp>
 #include <nandina/theme/theme_presentation.hpp>
 #include <nandina/theme/theme_scheme.hpp>
 
@@ -1009,4 +1010,128 @@ TEST_CASE(
             + "'\ndark='default'",
         "theme_families." + name + ".light"
     );
+}
+
+TEST_CASE(
+    "ThemeManager high-level appearance, family and presentation ergonomics",
+    "[theme][scheme][ergonomics]"
+) {
+    theme::ThemeManager manager;
+    theme::register_default_theme_families(manager);
+
+    // paired_families pins nandina:default first, then deterministic sorted order.
+    const auto pairs = manager.catalog().paired_families();
+    REQUIRE(pairs.size() == 4);
+    CHECK(pairs[0].id == theme::builtin_family_id(theme::BuiltInFamily::default_theme));
+    CHECK(pairs[0].display_name == "Nandina Default");
+    CHECK(pairs[1].id == theme::builtin_family_id(theme::BuiltInFamily::butter));
+    CHECK(pairs[1].display_name == "Butter");
+    CHECK(pairs[2].id == theme::builtin_family_id(theme::BuiltInFamily::fluent));
+    CHECK(pairs[3].id == theme::builtin_family_id(theme::BuiltInFamily::material));
+
+    // Appearance preference symmetry & toggle_appearance().
+    CHECK(manager.appearance_preference() == theme::ThemePreference::system);
+    CHECK_FALSE(manager.is_dark());
+    REQUIRE(
+        manager.active_family_id() == theme::builtin_family_id(theme::BuiltInFamily::default_theme)
+    );
+
+    REQUIRE(manager.set_appearance_preference(theme::ThemePreference::dark));
+    CHECK(manager.is_dark());
+    CHECK(manager.appearance_preference() == theme::ThemePreference::dark);
+
+    REQUIRE(manager.toggle_appearance());
+    CHECK_FALSE(manager.is_dark());
+    CHECK(manager.appearance_preference() == theme::ThemePreference::light);
+
+    REQUIRE(manager.toggle_appearance());
+    CHECK(manager.is_dark());
+
+    // select_family preserves current appearance preference when omitted, and accepts explicit override.
+    REQUIRE(manager.select_family(theme::BuiltInFamily::butter));
+    CHECK(manager.active_family_id() == theme::builtin_family_id(theme::BuiltInFamily::butter));
+    CHECK(manager.is_dark());
+    CHECK(manager.appearance_preference() == theme::ThemePreference::dark);
+
+    REQUIRE(manager.select_family("nandina:fluent", theme::ThemePreference::light));
+    CHECK(manager.active_family_id() == theme::builtin_family_id(theme::BuiltInFamily::fluent));
+    CHECK_FALSE(manager.is_dark());
+    CHECK(manager.appearance_preference() == theme::ThemePreference::light);
+
+    // Fixed scheme within a paired family upgrades smoothly when set_appearance_preference is called.
+    REQUIRE(manager.select_scheme("nandina:material/dark"));
+    CHECK(manager.is_dark());
+    CHECK_FALSE(manager.appearance_preference().has_value());
+    CHECK(manager.active_family_id() == theme::builtin_family_id(theme::BuiltInFamily::material));
+
+    REQUIRE(manager.set_appearance_preference(theme::ThemePreference::light));
+    CHECK_FALSE(manager.is_dark());
+    CHECK(manager.appearance_preference() == theme::ThemePreference::light);
+    CHECK(manager.active_family_id() == theme::builtin_family_id(theme::BuiltInFamily::material));
+
+    // Error diagnostics for invalid IDs, unknown families, incomplete families, and unpaired fixed schemes.
+    const auto bad_family = manager.select_family("not-a-valid-id");
+    REQUIRE_FALSE(bad_family);
+    CHECK(bad_family.error().kind == theme::ThemeSelectionErrorKind::invalid_id);
+
+    const auto missing_family = manager.select_family("myapp:missing");
+    REQUIRE_FALSE(missing_family);
+    CHECK(missing_family.error().kind == theme::ThemeSelectionErrorKind::unknown_family);
+
+    const auto partial_family = family_id("myapp:only-light");
+    REQUIRE(manager.register_family({partial_family, "Only Light"}));
+    REQUIRE(manager.register_scheme(make_scheme(
+        "myapp:only-light/light",
+        theme::ColorAppearance::light,
+        std::make_shared<const theme::ThemeSchemeContent>(theme::ThemeSchemeContent::from(
+            theme::default_design_system(),
+            theme::ColorAppearance::light
+        )),
+        partial_family
+    )));
+    const auto incomplete = manager.select_family(partial_family);
+    REQUIRE_FALSE(incomplete);
+    CHECK(incomplete.error().kind == theme::ThemeSelectionErrorKind::incomplete_family);
+
+    REQUIRE(manager.select_scheme("myapp:only-light/light"));
+    const auto unpaired = manager.set_appearance_preference(theme::ThemePreference::dark);
+    REQUIRE_FALSE(unpaired);
+    CHECK(unpaired.error().kind == theme::ThemeSelectionErrorKind::not_appearance_paired);
+
+    // Atomic register_family_pair registers family + light + dark in one commit.
+    const auto brand = family_id("myapp:brand");
+    REQUIRE(manager.register_family_pair(
+        brand,
+        "My Brand",
+        theme::ThemeSchemeContent::from(
+            theme::default_design_system(),
+            theme::ColorAppearance::light
+        ),
+        theme::ThemeSchemeContent::from(
+            theme::default_design_system(),
+            theme::ColorAppearance::dark
+        )
+    ));
+    REQUIRE(manager.select_family(brand, theme::ThemePreference::dark));
+    CHECK(manager.is_dark());
+    CHECK(manager.active_family_id() == brand);
+
+    // ThemePresentation & ThemeSelectionPresentation reactive helpers track changes cleanly.
+    nandina::reactive::Graph graph;
+    nandina::reactive::ReactiveScope scope(graph);
+    auto& state = scope.own<theme::ThemePresentation>(manager, graph);
+    auto& sel = scope.own<theme::ThemeSelectionPresentation>(manager, graph);
+
+    CHECK(state.is_dark());
+    CHECK_FALSE(state.reduced_motion());
+    CHECK(state.active_family() == brand);
+    CHECK(sel.preference() == theme::ThemePreference::dark);
+
+    manager.set_motion_preference(theme::MotionPreference::reduced);
+    CHECK(state.reduced_motion());
+
+    REQUIRE(manager.select_family(theme::BuiltInFamily::butter, theme::ThemePreference::system));
+    CHECK_FALSE(state.is_dark());
+    CHECK(state.active_family() == theme::builtin_family_id(theme::BuiltInFamily::butter));
+    CHECK(sel.preference() == theme::ThemePreference::system);
 }

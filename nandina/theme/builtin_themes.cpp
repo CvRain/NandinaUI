@@ -383,6 +383,22 @@ namespace nandina::theme
         return system;
     }
 
+    namespace
+    {
+        [[nodiscard]] auto builtin_family_display_name(const std::string_view name) -> std::string {
+            if (name == "butter") {
+                return "Butter";
+            }
+            if (name == "fluent") {
+                return "Fluent";
+            }
+            if (name == "material") {
+                return "Material";
+            }
+            return std::string(name);
+        }
+    } // namespace
+
     void register_default_theme_families(ThemeManager& manager) {
         for (const auto& family: default_theme_families()) {
             const auto group = ThemeFamilyId::parse("nandina:" + family.name).value();
@@ -391,7 +407,8 @@ namespace nandina::theme
                     return entry.id == group;
                 });
             if (!exists) {
-                auto result = manager.register_family({group, family.name});
+                auto result =
+                    manager.register_family({group, builtin_family_display_name(family.name)});
                 if (!result) {
                     throw std::logic_error(describe(result.error()));
                 }
