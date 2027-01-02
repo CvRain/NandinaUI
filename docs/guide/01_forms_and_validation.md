@@ -63,7 +63,7 @@ auto& email_invalid = ui.computed([&] { return !email_err.get().empty(); });
 auto& password_invalid = ui.computed([&] { return !password_err.get().empty(); });
 ```
 
-批量重置或回填草稿时，用 `reactive::batch(ui.graph(), [&] { ... })` 包起来，避免每写一个字段就触发一次 `Effect`。
+批量重置或回填草稿时，提前保存 `auto& graph = ui.graph();`（不要在持久回调里按引用捕获局部 `BuildContext` `ui`），再用 `reactive::batch(graph, [&] { ... })` 包起来，避免每写一个字段就触发一次 `Effect`。
 
 ---
 
@@ -161,7 +161,10 @@ auto agree_checkbox = ui.make<widget::Checkbox>(agreed, "我已阅读并同意�
 按**弱引用（`std::weak_ptr`）**捕获输入框，把提交逻辑同时挂给所有 `TextField::set_on_submit` 和主提交按钮。校验失败时按视觉顺序把键盘焦点移回第一个出错字段：
 
 ```cpp
-auto submit = [&,
+auto submit = [&submitted,
+               &email,
+               &password,
+               &agreed,
                weak_email = std::weak_ptr<widget::TextField>(email_field),
                weak_pwd = std::weak_ptr<widget::TextField>(password_field)]() {
     submitted.set(true);

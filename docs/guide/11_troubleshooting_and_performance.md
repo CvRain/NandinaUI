@@ -58,7 +58,7 @@ auto good = ui.column(toolbar, ui.expanded(data_table))
 
 - **只变视觉不变尺寸，调 `mark_paint_dirty()`**：自定义控件悬停变色或进度推进时不要误调 `mark_layout_dirty()`。
 - **缩放视觉用 `visual::scale`，不要逐帧改 `font_size`**：逐帧改字号会不断触发 HarfBuzz 整形与字形光栅化。
-- **一次改多个信号包 `reactive::batch(ui.graph(), [&] { ... })`**：避免中间态反复跑 `Effect`。
+- **一次改多个信号包 `reactive::batch(graph, [&] { ... })`**：在持久回调内使用前先提取 `auto& graph = ui.graph();`，避免中间态反复跑 `Effect`。
 - **更新表格单行内容用 `notify_data_changed(RowRange{r, r + 1})`**：不要每次修改字段都调用全量 `notify_reset()`。
 - **`TypedItemDelegate::update_typed()` 禁止装新 `Effect` / 订阅**：滚动复用会高频调用它，订阅必须放在 `create_typed()` 中。
 
@@ -69,10 +69,13 @@ auto good = ui.column(toolbar, ui.expanded(data_table))
 对照下面三组最常见的错误与修正写法：
 
 ```cpp
-// 1) ❌ 在按钮回调里按引用捕获 PageContext&（build 返回后即悬垂）
-//    ✅ 提前按值拷贝 Navigation
+// 1) ❌ 在持久回调（on_click / computed / when）里用 [&] 捕获 BuildContext（ui）、PageContext& 或局部 std::vector
+//    ✅ 提前提取长生命周期引用（graph / themes / theme_state / nav），局部容器按值捕获
+auto& graph = ui.graph();
+auto& themes = ui.theme_manager();
 const auto nav = ctx.navigation();
-auto btn = ui.make<widget::Button>("跳转").on_click([nav] {
+auto btn = ui.make<widget::Button>("跳转").on_click([nav, &themes] {
+    (void)themes.toggle_appearance();
     (void)nav.navigate<NextPage>();
 });
 

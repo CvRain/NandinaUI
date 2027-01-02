@@ -43,7 +43,7 @@ auto box_weak = std::weak_ptr<widget::Surface>(box);
 
 // 在按钮回调中写入目标值，自动触发缓动与弹簧：
 auto trigger = ui.make<widget::Button>("切换形态")
-    .on_click([&, box_weak] {
+    .on_click([&expanded, box_weak] {
         const bool next = !expanded.peek();
         expanded.set(next);
         if (const auto node = box_weak.lock()) {
@@ -106,7 +106,7 @@ NandinaUI 默认自动跟随操作系统的减弱动效设置；你也随时可�
 ```cpp
 auto& themes = ui.theme_manager();
 auto& theme_state = ui.theme_state();
-auto& reduced_now = ui.computed([&] { return theme_state.reduced_motion(); });
+auto& reduced_now = ui.computed([&theme_state] { return theme_state.reduced_motion(); });
 
 auto motion_switch = ui.make<widget::Switch>("启用减弱动效")
     .checked(reduced_now)

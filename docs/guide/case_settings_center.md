@@ -34,7 +34,12 @@ Column (设置中心整页)
 
 ```cpp
 auto& committed = ui.signal<AppSettings>(AppSettings{});
-auto& draft = ui.computed([&] {
+auto& draft = ui.computed([&family_idx,
+                           &appearance_mode,
+                           &text_scale,
+                           &reduced_motion,
+                           &auto_save,
+                           &launch_minimized] {
     return AppSettings{
         .family_index = family_idx.get(),
         .appearance_mode = appearance_mode.get(),
@@ -44,7 +49,7 @@ auto& draft = ui.computed([&] {
         .launch_minimized = launch_minimized.get(),
     };
 });
-auto& is_dirty = ui.computed([&] { return !(draft.get() == committed.get()); });
+auto& is_dirty = ui.computed([&draft, &committed] { return !(draft.get() == committed.get()); });
 ```
 
 ### 2. 实时联动 `ThemeManager`（含离散步长文字缩放）
@@ -68,7 +73,7 @@ auto scale_slider =
 点击左侧其他分组时，如果 `is_dirty.peek()` 为真，先暂存待执行动作并弹出不可跳过的 `AlertDialog`；用户点击「放弃并切换」时同时回滚草稿 `Signal` 与 `ThemeManager` 实时外观：
 
 ```cpp
-auto switch_section = [&, pending_action, unsaved_weak](int target) {
+auto switch_section = [&active_section, &is_dirty, pending_action, unsaved_weak](int target) {
     if (active_section.peek() == target) {
         return;
     }

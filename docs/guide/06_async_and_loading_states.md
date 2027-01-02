@@ -97,7 +97,7 @@ auto start_load = [&graph, &async, &dispatcher, &state, &progress, &items, &erro
 };
 
 // 用户主动取消：
-auto cancel_load = [&] {
+auto cancel_load = [&async, &state] {
     async.clear();
     state.set(LoadState::idle);
 };
@@ -110,12 +110,12 @@ auto cancel_load = [&] {
 用 `ui.computed(...)` 派生各状态布尔信号，配合 `ui.when(...)` 分别展示加载态（`Spinner` + `ProgressBar` + `Skeleton`）、成功列表、空态（`EmptyState`）和错误重试（`Alert` + 重试按钮）：
 
 ```cpp
-auto& is_loading = ui.computed([&] { return state.get() == LoadState::loading; });
-auto& is_ready = ui.computed([&] { return state.get() == LoadState::ready; });
-auto& is_empty = ui.computed([&] { return state.get() == LoadState::empty; });
-auto& is_error = ui.computed([&] { return state.get() == LoadState::error; });
+auto& is_loading = ui.computed([&state] { return state.get() == LoadState::loading; });
+auto& is_ready = ui.computed([&state] { return state.get() == LoadState::ready; });
+auto& is_empty = ui.computed([&state] { return state.get() == LoadState::empty; });
+auto& is_error = ui.computed([&state] { return state.get() == LoadState::error; });
 
-auto loading_view = ui.when(is_loading, [&](widget::BuildContext b) {
+auto loading_view = ui.when(is_loading, [&progress](widget::BuildContext b) {
     return b.make<widget::Card>().width(scene::fill).child(
         b.column(
             b.row(b.make<widget::Spinner>(), b.make<widget::Label>("正在加载…")).gap(10.0F),
@@ -125,7 +125,7 @@ auto loading_view = ui.when(is_loading, [&](widget::BuildContext b) {
     );
 });
 
-auto empty_view = ui.when(is_empty, [&](widget::BuildContext b) {
+auto empty_view = ui.when(is_empty, [](widget::BuildContext b) {
     return b.make<widget::EmptyState>(
         "没有找到符合条件的记录",
         "尝试调整条件或点击重新拉取。"

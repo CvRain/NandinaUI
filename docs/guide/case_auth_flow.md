@@ -104,7 +104,9 @@ async.run(
         const auto at = e.find('@');
         return at == std::string::npos ? e : e.substr(0, at);
     },
-    [&, nav, e](std::expected<std::string, std::exception_ptr> outcome) {
+    [&submitting, &server_error, &auth, nav, e](
+        std::expected<std::string, std::exception_ptr> outcome
+    ) {
         submitting.set(false);
         if (!outcome) {
             try {
