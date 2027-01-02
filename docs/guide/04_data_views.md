@@ -1,83 +1,246 @@
 # 构建高性能数据列表、表格与树
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与避坑提要；示例代码与正文由维护者补充后协作完善。
-
-<!-- 导语：几十条静态数据用 `Table` 或 `ui.for_each(...)` 就够了；一旦面对成百上千条日志、资产表或层级目录，就需要虚拟化数据视图只物化可见窗口内的行与单元格。 -->
+展示几十条静态数据时，用 [`Table`](../components/table.md) 或 `ui.for_each(...)` 最省事；一旦面对成百上千行日志、任务表或目录树，就需要虚拟化数据视图（[`DataTable`](../components/data_table.md)、[`ListView`](../components/list_view.md)、[`TreeView`](../components/tree_view.md)），它们只物化当前可见视口内的行和单元格。
 
 ## 你会学到
 
-- 在 `Table` / `ui.for_each(...)` 与虚拟化组件 `ListView` / `DataTable` / `TreeView` 之间准确选型。
-- 继承 `TypedRowModelBase<Derived>` 与 `TypedTreeModelBase<Derived>` 实现稳定 `RowId` 与精准变更通知（`notify_data_changed` vs `notify_reset`）。
-- 为 `DataTable` 配置列定义（`text_column` / `custom_column`）、本地与外部排序（`set_local_sort` / `SortStrategy::external`）及整行/整列/单元格选择（`SelectionBehavior`）。
-- 编写自定义 `TypedItemDelegate<ModelT>`，遵守 `create_item` / `update_item` 作用域边界并响应 `ItemState` 选中与当前态。
+- 继承 `TypedRowModelBase` / `TypedTreeModelBase` 提供稳定 `RowId` 与精准变更通知。
+- 为 `DataTable` 配置文本列、本地排序（`set_local_sort`）、自定义单元格列与整行选择。
+- 编写自定义 `TypedItemDelegate`（遵守 `create_typed` 建节点、`update_typed` 仅原地更新的铁律）。
+- 同一份模型在 `DataTable` / `ListView` 间复用，以及用 `TreeView` 展示层级目录。
 
 ## 开始之前
 
-- 建议先阅读：[用信号驱动界面更新](../getting_started/6_signal_system.md)、[搭建常见桌面端页面版式](02_desktop_layouts.md)
+- 建议先阅读：[用信号驱动界面更新](../getting_started/6_signal_system.md)、[02 · 搭建常见桌面端页面版式](02_desktop_layouts.md)
 - 涉及组件：[`DataTable`](../components/data_table.md)、[`ListView`](../components/list_view.md)、[`TreeView`](../components/tree_view.md)、[`Table`](../components/table.md)
-- 相关原理：[布局与尺寸模型](../references/layout_and_constraints.md)、[输入、焦点与无障碍](../references/input_focus_and_accessibility.md)
+- 原理延伸：[布局与尺寸模型](../references/layout_and_constraints.md)、[输入、焦点与无障碍](../references/input_focus_and_accessibility.md)
 
-## 第一步：实现行模型与树模型（稳定 `RowId` 与变更通知）
+---
 
-- 列表与表格模型继承 `widget::TypedRowModelBase<MyModel>`，实现 `row_count()` 与 `row_id(row)`；树模型继承 `widget::TypedTreeModelBase<MyTreeModel>`，补充 `parent(row)`、`child_count(row)`、`child(row, index)`（可选覆盖 `depth(row)`）。
-- `RowId` 必须绑定业务实体的稳定唯一标识，而不要直接拿当前行下标充当 `RowId`，否则排序、过滤或增删行后选中态与展开态会串行。
-- 仅字段内容变更且行数/顺序/`RowId` 不变时调用 `notify_data_changed(RowRange{first, last_exclusive})` 局部刷新；增删行、重排或树结构变化时调用 `notify_reset()`。
+## 第一步：实现行模型（稳定 `RowId` 与精准通知）
 
-<!-- TODO: 补充示例程序与分步解释 -->
+模型继承 `widget::TypedRowModelBase<Derived>`，统一用 `std::shared_ptr` 持有。`row_id(row)` 返回业务主键（**不要返回当前行下标**），修改单行内容调 `notify_data_changed`，增删/重排调 `notify_reset`：
 
 ```cpp
-// TODO: 演示一个继承 widget::TypedRowModelBase<TaskModel> 的示例模型，
-// 以及更新单行状态（notify_data_changed）与增删行（notify_reset）的方法。
+#include <nandina/widget/row_model.hpp>
+
+struct ServiceRow {
+    std::uint64_t id = 0;
+    std::string name;
+    std::string status; // "running" | "degraded" | "stopped"
+    int latency_ms = 0;
+};
+
+class ServiceRowModel final : public nandina::widget::TypedRowModelBase<ServiceRowModel> {
+public:
+    [[nodiscard]] auto row_count() const noexcept -> std::size_t override {
+        return rows_.size();
+    }
+
+    [[nodiscard]] auto row_id(const std::size_t row) const -> nandina::widget::RowId override {
+        return nandina::widget::RowId{rows_.at(row).id}; // 绑定业务唯一主键
+    }
+
+    [[nodiscard]] auto at(const std::size_t row) const -> const ServiceRow& {
+        return rows_.at(row);
+    }
+
+    // 原地更新字段：不丢滚动位置与选中态
+    void update_status(const std::size_t row, std::string next_status) {
+        rows_.at(row).status = std::move(next_status);
+        notify_data_changed(nandina::widget::RowRange{row, row + 1});
+    }
+
+    // 行数或顺序变化：完整对账
+    void append(ServiceRow item) {
+        rows_.push_back(std::move(item));
+        notify_reset();
+    }
+
+private:
+    std::vector<ServiceRow> rows_;
+};
 ```
 
-## 第二步：配置 `DataTable` 列、排序与选择模型
+---
 
-- 用 `DataTable::create(ui, columns, SelectionMode::multiple, SelectionBehavior::rows)` 创建表格（需以 `shared_ptr` 持有，并放置在有限高度视口内，如 `ui.expanded(...)` 或固定高度）。
-- 纯文本列使用 `widget::text_column<MyModel>(...)` 搭配默认 `TextItemDelegate`；需要本地排序时调用 `widget::set_local_sort<MyModel>(col, compare)`，服务端/后台排序则将 `col.sort = SortStrategy::external` 并监听 `set_on_sort_requested(...)`。
-- 订阅 `set_on_selection_changed(...)` 后通过 `selected_rows()` / `selected_columns()` / `selection()` 读取最新选中身份；`DataTable` 内置 `GridNavigation` 支持方向键、Home/End、PageUp/PageDown 与 Shift 扩选。
+## 第二步：配置 `DataTable` 列、排序与整行选择
 
-<!-- TODO: 补充示例程序与分步解释 -->
+文本列直接用 `widget::text_column<Model>`，需要本地排序时加上 `widget::set_local_sort<Model>`。**务必将 `DataTable` 放进有限高度容器（如 `ui.expanded(...)`）**：
 
 ```cpp
-// TODO: 组装 DataTableColumn 列表（text_column + set_local_sort + custom_column），
-// 注入 model 并绑定 selection_changed 与 sort_changed。
+#include <nandina/widget/data_table.hpp>
+
+auto name_col = widget::text_column<ServiceRowModel>(
+    widget::ColumnId{"name"},
+    "节点名称",
+    [](const ServiceRowModel& m, std::size_t r) { return m.at(r).name; },
+    widget::TableColumn{.flex = 2.0F} // 权重列宽
+);
+widget::set_local_sort<ServiceRowModel>(
+    name_col,
+    [](const ServiceRowModel& m, std::size_t a, std::size_t b) {
+        return m.at(a).name <=> m.at(b).name;
+    }
+);
+
+auto latency_col = widget::text_column<ServiceRowModel>(
+    widget::ColumnId{"latency"},
+    "延迟 (ms)",
+    [](const ServiceRowModel& m, std::size_t r) {
+        return std::to_string(m.at(r).latency_ms) + " ms";
+    },
+    widget::TableColumn{.width = 110.0F} // 固定逻辑宽度
+);
+widget::set_local_sort<ServiceRowModel>(
+    latency_col,
+    [](const ServiceRowModel& m, std::size_t a, std::size_t b) {
+        return m.at(a).latency_ms <=> m.at(b).latency_ms;
+    }
+);
+
+auto table = widget::DataTable::create(
+    ui,
+    {name_col, status_col, latency_col},
+    widget::SelectionMode::multiple,
+    widget::SelectionBehavior::rows
+);
+table->set_width(scene::fill);
+table->set_height(scene::fill);
+table->set_model(model);
+
+auto table_weak = std::weak_ptr<widget::DataTable>(table);
+table->set_on_selection_changed([table_weak] {
+    if (const auto t = table_weak.lock()) {
+        const auto selected = t->selected_rows(); // 稳定 RowId 列表
+        // 读取选中项...
+    }
+});
+
+// 放进 ui.expanded(...) 以提供有限视口高度
+auto page = ui.column(toolbar, ui.expanded(table))
+    .width(scene::fill)
+    .height(scene::fill);
 ```
 
-## 第三步：编写自定义 `TypedItemDelegate` 渲染复杂单元格与列表行
+如果数据需要交给后端或后台线程排序，把列的 `col.sort = widget::SortStrategy::external;` 并监听 `table->set_on_sort_requested(...)`。
 
-- 继承 `widget::TypedItemDelegate<MyModel>`，在 `create_typed(ui, model, binding)` 中创建控件树（仅此处拿到的 `ui` 绑定了条目级 `ReactiveScope`），在 `update_typed(control, model, binding)` 中根据新 `binding` 更新文本、徽章、进度等显示。
-- 务必在 `update_typed` 中消费 `binding.state.selected` 与 `binding.state.current` 绘制选中与焦点视觉（或参考 `TextItemDelegate` 复用主题语义色）。
-- 同一套 `TypedRowModelBase` / `TypedItemDelegate` 也可直接复用到 `ListView::create(ui, ...)`；层级数据则用 `TreeView::create(ui, ...)`，框架自动绘制缩进与展开器，并通过 `expand()` / `collapse()` / `is_expanded()` 由视图自身维护展开态。
+---
 
-<!-- TODO: 补充示例程序与分步解释 -->
+## 第三步：编写自定义 `TypedItemDelegate` 渲染徽章/复合单元格
+
+继承 `widget::TypedItemDelegate<ModelT>`，在 `create_typed()` 中创建一次单元格控件，在 `update_typed()` 中根据新 `binding` 和 `binding.state.{selected, current}` 原地刷新外观（避免 `dynamic_cast`，兼容 `-fno-rtti` 构建）：
 
 ```cpp
-// TODO: 实现一个继承 TypedItemDelegate<TaskModel> 的状态徽章单元格委托，
-// 展示 create_typed 与 update_typed 的职责分离。
+class StatusBadgeCell final : public widget::Surface {
+public:
+    explicit StatusBadgeCell(const widget::BuildContext& ui) : Surface(ui.theme()) {
+        set_width(scene::fill);
+        set_height(scene::fill);
+        set_padding(foundation::NanInsets::symmetric(8.0F, 0.0F));
+        badge_ = ui.make<widget::Badge>("").build();
+        set_child(
+            ui.row(badge_)
+                .width(scene::fill)
+                .height(scene::fill)
+                .cross_alignment(widget::LayoutAlignment::center)
+                .build()
+        );
+    }
+
+    void apply(const std::string& status, const widget::ItemState& state) {
+        set_box_style(theme::BoxStyle{
+            .fill = state.selected
+                ? theme::ThemeColor::token(theme::ColorToken::accent)
+                : theme::ThemeColor::transparent(theme::ColorToken::background),
+            .border = state.current
+                ? theme::ThemeColor::token(theme::ColorToken::ring)
+                : theme::ThemeColor::transparent(theme::ColorToken::border),
+            .border_width = state.current
+                ? theme::ThemeScalar::token(theme::ScalarToken::border_thin)
+                : theme::ThemeScalar::literal(0.0F),
+            .radius = theme::ThemeScalar::literal(0.0F),
+        });
+        badge_->set_text(status);
+        badge_->set_tone(
+            status == "running" ? theme::BadgeTone::success : theme::BadgeTone::warning
+        );
+    }
+
+private:
+    std::shared_ptr<widget::Badge> badge_;
+};
+
+class StatusBadgeDelegate final : public widget::TypedItemDelegate<ServiceRowModel> {
+protected:
+    auto create_typed(
+        const widget::BuildContext& ui,
+        const ServiceRowModel& model,
+        const widget::ItemBinding& binding
+    ) -> std::shared_ptr<scene::NanControl> override {
+        auto cell = std::make_shared<StatusBadgeCell>(ui);
+        cell->apply(model.at(binding.model_row).status, binding.state);
+        return cell;
+    }
+
+    void update_typed(
+        scene::NanControl& control,
+        const ServiceRowModel& model,
+        const widget::ItemBinding& binding
+    ) override {
+        static_cast<StatusBadgeCell&>(control).apply(
+            model.at(binding.model_row).status,
+            binding.state
+        );
+    }
+};
+
+// 挂进 DataTableColumn：
+auto status_col = widget::custom_column(
+    widget::ColumnId{"status"},
+    "状态",
+    widget::TableColumn{.width = 120.0F},
+    std::make_shared<StatusBadgeDelegate>()
+);
 ```
 
-## 完整示例
+同一份 `ServiceRowModel` 也可以直接交给 `widget::ListView::create(ui, SelectionMode::single, 36.0F)`；层级数据则继承 `widget::TypedTreeModelBase<Derived>` 配合 `widget::TreeView::create(ui, ...)`，展开/折叠状态由 `TreeView` 自动管理（`expand()` / `collapse()` / `expand_all()`）。
 
-<!-- TODO: 补充包含 1000+ 行数据的 DataTable（带排序、自定义委托与选行详情）或 TreeView 示例，并链接至 NandinaExample。 -->
+---
+
+## 完整可运行示例
+
+包含 1000 行可排序 `DataTable`（含 `StatusBadgeDelegate` 徽章列与原地状态更新）、复用同模型的 `ListView` 以及 `TreeView` 目录树的完整工程：
+
+- 源码：[`guides/04_data_views/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/04_data_views)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir guide_04_data_views
+./buildDir/guides/04_data_views/guide_04_data_views
+```
+
+---
 
 ## 什么时候不要这样做
 
-- **只有 5~30 条静态展示行却硬上 `DataTable` + 自定义 `IRowModel`**：少量静态表格用 [`Table`](../components/table.md)，少量动态列表用 `ui.for_each(...)` 更简洁，无需额外编写模型与委托样板。
-- **在 `update_item` / `update_typed` 中安装 `ui.effect(...)` 或反复新建子控件**：`update_item` 会在滚动复用、状态刷新与数据更新时高频调用，只允许原地更新控件属性；任何一次性构造与订阅必须留在 `create_item` 中。
-- **在委托控件里长期保存 `ItemBinding` 引用或 `model_row` 下标**：`ItemBinding` 是当次调用期间的同步借用，且排序/复用后 `model_row` 会变化；如需跨回调识别条目，应存储稳定的 `RowId`。
-- **把 `DataTable` / `ListView` / `TreeView` 塞进外层 `ScrollView` 或未限高的 `Column`**：数据视图自身就是纵向滚动视口；嵌套在外层无界滚动容器里会导致双滚动条或丧失虚拟化窗口边界。
+- **只有 5~30 条静态展示行却硬上 `DataTable` + `IRowModel`**：少量静态表用 [`Table`](../components/table.md)，少量动态列表用 `ui.for_each(...)` 更简洁。
+- **在 `update_typed()` 中安装 `ui.effect(...)` 或新建子控件**：滚动复用时会高频触发 `update_typed()`，只允许原地更新属性；一次性构造和订阅必须放在 `create_typed()` 中。
+- **把 `ItemBinding` 引用或 `model_row` 下标存到回调里跨帧使用**：排序和复用会改变行下标，长期标识某一行一律保存 `binding.row`（`RowId`）。
+- **把 `DataTable` / `ListView` / `TreeView` 塞进外层 `ScrollView`**：三者自身就是纵向虚拟化视口，放进无界滚动容器会失去虚拟化高度上限并出现双滚动条。
 
 ## 常见问题
 
-- **Q：为什么把 `ListView` / `DataTable` / `TreeView` 放在栈上或直接裸构造成员会在首布局崩溃？**
-  A：<!-- TODO: 说明三者布局期延迟物化依赖 `shared_from_this()`，必须通过 `::create(...)` 或 `std::make_shared` 持有。 -->
-- **Q：`TreeView` 的展开状态应该存进 `ITreeModel` 还是交给视图？**
-  A：<!-- TODO: 说明 1.0 设计中展开态由 `TreeView` 持有（视图拥有），模型只描述无环父子结构，并说明 `expansion_changed()` 的用法。 -->
-- **Q：为什么调用 `set_columns` 或 `set_model` 时抛出 `std::invalid_argument`？**
-  A：<!-- TODO: 说明无 RTTI `model_type_token()` 校验机制（`TypedRowModelBase` 与 `text_column` / `TypedItemDelegate` 类型必须一致）及事务性回滚保证。 -->
+- **Q：为什么 `ListView` / `DataTable` / `TreeView` 必须用 `::create(...)` 或 `std::make_shared` 持有？**
+  A：三者在布局阶段会通过 `shared_from_this()` 注册延迟窗口物化动作，直接建在栈上会在首次布局时触发 `std::bad_weak_ptr`。
+- **Q：`TreeView` 的展开状态应该存在模型里还是交给视图？**
+  A：交给 `TreeView` 自身管理（视图拥有）。模型只描述无环父子结构，展开变化通过 `tree->expansion_changed()` 观察即可。
+- **Q：为什么调用 `set_columns()` 或 `set_model()` 抛出 `std::invalid_argument`？**
+  A：框架内置了无 RTTI 类型令牌检查（`model_type_token()`），确保列取值器、`TypedItemDelegate` 与模型类型完全匹配；校验失败时会原子回滚，原状态不受破坏。
 
 ## 延伸阅读
 
-- 相关专题：[搭建常见桌面端页面版式](02_desktop_layouts.md)、[异步任务、后台线程与加载反馈](06_async_and_loading_states.md)
+- 综合案例：[案例 4 · 任务管理工作台](case_task_workbench.md)
+- 相关专题：[02 · 搭建常见桌面端页面版式](02_desktop_layouts.md)、[11 · 性能诊断与常见排错清单](11_troubleshooting_and_performance.md)
 - 组件参考：[`DataTable`](../components/data_table.md)、[`ListView`](../components/list_view.md)、[`TreeView`](../components/tree_view.md)、[`Table`](../components/table.md)
 - 原理参考：[布局与尺寸模型](../references/layout_and_constraints.md)、[响应式状态](../references/reactive_state.md)

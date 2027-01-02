@@ -1,76 +1,108 @@
 # 案例：任务管理工作台
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与结构提要；示例程序与正文由维护者补充后协作完善。
-
-<!-- TODO: 一句话介绍成品效果：一个面向高密度日常办公的任务管理工作台，融合搜索框与标签筛选、可排序虚拟化数据表格、右侧贴边详情编辑抽屉，以及 Ctrl/Cmd+K 快捷命令面板。建议读完 03 浮层、04 数据视图与 05 架构专题后动手。 -->
-
-<!-- TODO: 可选成品截图（支持 <picture> 亮/暗切换）。 -->
+面向高密度日常办公的任务管理工作台，组合了关键词搜索、状态筛选与可移除 [`Chip`](../components/chip.md)、可排序虚拟化 [`DataTable`](../components/data_table.md)（含自定义状态徽章列）、空结果 [`EmptyState`](../components/empty_state.md)、右侧 [`Sheet`](../components/sheet.md) 详情编辑抽屉，以及 [`CommandPalette`](../components/command_palette.md) 快捷指令面板。建议读完 [03 · 浮层](03_overlays_and_menus.md) 与 [04 · 数据视图](04_data_views.md) 后动手。
 
 ## 目标与能力清单
 
 | 维度 | 使用的 NandinaUI 能力 |
 | --- | --- |
-| 布局与容器 | `Column`、`Row`、`Wrap`（筛选标签区）、`Expanded`（给表格提供有限视口高度）、[`EmptyState`](../components/empty_state.md) |
-| 搜索与筛选 | [`TextField`](../components/text_field.md)（关键字过滤）、[`Chip`](../components/chip.md)（状态/优先级筛选）、[`Button`](../components/button.md)、[`Badge`](../components/badge.md) |
-| 数据视图 | [`DataTable`](../components/data_table.md)（`SelectionMode::single` + `SelectionBehavior::rows`、列排序 `SortSpec`）、`TypedRowModelBase`、`DataTableColumn`、`TypedItemDelegate` / `TextItemDelegate` |
-| 浮层与快捷操作 | [`Sheet`](../components/sheet.md)（`SheetSide::right` 右侧详情编辑抽屉）、[`CommandPalette`](../components/command_palette.md)（`MenuItem` 命令集、`Ctrl/Cmd+K` 唤起） |
+| 布局与容器 | `Column`、`Row`、`Wrap`、`Expanded`（给 `DataTable` 提供有限视口高度）、[`EmptyState`](../components/empty_state.md) |
+| 搜索与筛选 | [`TextField`](../components/text_field.md)、[`Button`](../components/button.md)、[`Chip`](../components/chip.md)（可移除激活筛选标签） |
+| 数据视图 | [`DataTable`](../components/data_table.md)（`SelectionMode::single` + `SelectionBehavior::rows`、`set_local_sort`）、`TypedRowModelBase`、`TypedItemDelegate` |
+| 浮层与指令 | [`Sheet`](../components/sheet.md)（`SheetSide::right`、`extent = 400`）、[`CommandPalette`](../components/command_palette.md)（分组 `MenuItem` 命令集） |
 
 ## 界面结构与状态设计
 
 ```text
 Column (工作台整页)
-├── Row (顶部工具栏：标题 + 新建任务 Button + "命令面板 Ctrl+K" Button)
-├── Row (筛选栏：搜索 TextField + Wrap[状态 Chip 组] + 清除筛选 Button)
-├── Expanded (数据主区：严格提供有限高度供 DataTable 虚拟化)
-│   └── DataTable (过滤后的 TaskRowModel：标题 / 状态Badge委托 / 优先级 / 截止日)
-│       └── [空结果时切换展示] EmptyState ("没有匹配的任务" + 重置按钮)
-├── Sheet (SheetSide::right, extent = 420：选中任务的标题/状态/备注编辑表单 + 保存/删除 footer)
-└── CommandPalette (全局动作：新建任务 / 切换状态筛选 / 打开设置 / 切换亮暗主题)
+├── Row (顶栏：标题 + 匹配数 + "命令面板" Button + "+ 新建任务" Button)
+├── Row (筛选栏：搜索 TextField + 状态筛选按钮组 + [激活态] 可移除 Chip + 重置)
+├── Expanded (数据主区：严格提供有限高度)
+│   └── [is_empty ? EmptyState : DataTable]
+├── Sheet (右侧 400px 抽屉：标题 / 状态 Select / 备注 TextArea + 取消 / 保存)
+└── CommandPalette (新建任务 / 快速筛选 / 切换亮暗主题)
 ```
-
-- **核心状态流**：
-  - 源数据 `TaskStore`（完整任务列表，每条具备稳定 `RowId`）
-  - 筛选信号：`search_query`、`active_status_filter`、`selected_task_id`
-  - `TaskRowModel` 继承 `TypedRowModelBase<TaskRowModel>`：过滤条件变化时重建可见索引并调用 `notify_reset()`；仅在 `Sheet` 内修改单条任务属性时精确调用 `notify_data_changed({row, row + 1})`
 
 ## 核心实现拆解
 
-### 1. `TaskRowModel` 与自定义 `TypedItemDelegate` 状态列
+### 1. 支持筛选与精准原地刷新的 `TaskRowModel`
 
-- 继承 `widget::TypedRowModelBase<TaskRowModel>`，以任务业务 ID 作为稳定 `widget::RowId`（排序、筛选或原地更新后选中态不会漂移）
-- 配置 `std::vector<widget::DataTableColumn>`：
-  - 普通文本列直接使用 `widget::TextItemDelegate`
-  - 状态/优先级列实现 `widget::TypedItemDelegate<TaskRowModel>`：在 `create_typed()` 中创建含 [`Badge`](../components/badge.md) 的单元节点，在 `update_typed()` 中仅更新文本、变体与 `ItemState::{selected, current}` 视觉态
-- 为标题、优先级、截止日期列配置本地排序比较器（`SortSpec`），交由 `DataTable` 原生表头点击切换升降序
+保留全量任务列表 `all_` 与当前过滤索引 `visible_`，并绑定稳定业务 ID 作为 `RowId`。当右侧 `Sheet` 保存修改时：若该行仍匹配当前筛选，只发 `notify_data_changed({row, row + 1})` 保留滚动位置；若状态变了不再匹配当前筛选，则重算 `visible_` 并 `notify_reset()`：
 
-<!-- TODO: 补充 TaskRowModel 与 StatusBadgeDelegate（TypedItemDelegate）的代码切片。 -->
+```cpp
+void update_task(widget::RowId id, std::string title, std::string status, std::string notes) {
+    for (auto& item : all_) {
+        if (item.id == id.value) {
+            item.title = std::move(title);
+            item.status = std::move(status);
+            item.notes = std::move(notes);
+            break;
+        }
+    }
+    for (std::size_t row = 0; row < visible_.size(); ++row) {
+        const auto& item = all_.at(visible_[row]);
+        if (item.id == id.value) {
+            if (matches(item)) {
+                notify_data_changed(widget::RowRange{row, row + 1});
+                return;
+            }
+            break;
+        }
+    }
+    rebuild_filter();
+    notify_reset();
+}
+```
 
-### 2. 搜索、[`Chip`](../components/chip.md) 筛选与右侧 [`Sheet`](../components/sheet.md) 详情编辑
+### 2. 选中行联动右侧 `Sheet` 编辑回写
 
-- 监听搜索 `TextField` 与状态 `Chip` 选中变更，刷新 `TaskRowModel` 的过滤索引；过滤后行数为 0 时显示 [`EmptyState`](../components/empty_state.md)
-- 订阅 `DataTable::selection_changed()`（`SelectionBehavior::rows`），取 `selected_rows()` 中的 `RowId` 加载任务草稿并打开 `Sheet`（`SheetSide::right`、`set_extent(420.0F)`）
-- `Sheet` 使用语义槽位 `set_header()` / `set_content()` / `set_footer()`：footer 放“取消 / 保存”，保存后写回模型并调用 `notify_data_changed()`，关闭抽屉并还原焦点
+监听 `DataTable::set_on_selection_changed(...)`，读取稳定 `RowId`，在 `reactive::batch(...)` 内填充草稿信号并打开抽屉：
 
-<!-- TODO: 补充筛选 Effect、DataTable::selection_changed 联动 Sheet 打开与保存回写代码切片。 -->
+```cpp
+table->set_on_selection_changed([table_weak, open_editor] {
+    if (const auto t = table_weak.lock()) {
+        const auto rows = t->selected_rows();
+        if (!rows.empty()) {
+            open_editor(rows.front());
+        }
+    }
+});
 
-### 3. [`CommandPalette`](../components/command_palette.md) 快捷指令与键盘闭环
+// Sheet 内部绑定草稿信号（注意第一个参数为 SheetSide）：
+auto sheet = ui.make<widget::Sheet>(widget::SheetSide::right, "编辑任务详情").build();
+sheet->set_extent(400.0F);
+```
 
-- 用统一的 `widget::MenuItem`（含 `MenuItemKind::label` 分组、`action` 动作项与 `shortcut` 提示文本）组装工作台命令集（新建任务、按状态筛选、跳转定位、切换主题）
-- 在窗口/页面根监听 `Ctrl+K`（或 `Cmd+K`）快捷键打开 `CommandPalette`；在 `on_select` 回调中按条目 `id` 分发动作
-- 打开命令面板或右侧 `Sheet` 时依赖内置 `FocusScope` 自动接管与归还焦点，保证全程纯键盘流畅操作
+### 3. `CommandPalette` 分组快捷指令
 
-<!-- TODO: 补充 CommandPalette 条目定义、快捷键唤起与动作分发代码切片。 -->
+用 `MenuItemKind::label` 分组与 `MenuItemKind::separator` 组织工作台命令，在 `set_on_select` 中统一分发新建任务、快速筛选与切换暗色模式：
+
+```cpp
+const std::vector<widget::MenuItem> commands{
+    {.id = "grp_task", .label = "任务操作", .kind = widget::MenuItemKind::label},
+    {.id = "new_task", .label = "新建任务并打开详情编辑", .shortcut = "Ctrl+N"},
+    {.id = "filter_doing", .label = "筛选：只看进行中"},
+    {.id = "sep", .kind = widget::MenuItemKind::separator},
+    {.id = "toggle_dark", .label = "切换亮色 / 暗色模式"},
+};
+auto palette = ui.make<widget::CommandPalette>(commands, "搜索工作台命令…").build();
+```
 
 ## 实战踩坑与优化要点
 
-- **`DataTable` 外层必须套 `ui.expanded(...)` 或显式有限高度**：切勿把 `DataTable` 直接塞进 `ScrollView`；`DataTable` 自带纵向虚拟化滚动视口，提供有限高度后即使上万条任务也只物化当前可见窗口内的单元格。
-- **区分 `notify_data_changed()` 与 `notify_reset()`**：在右侧 `Sheet` 修改任务标题/状态但未改变行集合顺序时，调用 `notify_data_changed({row, row + 1})` 可原地刷新并保留滚动位置与选中态；只有增删行或重算筛选列表时才调用 `notify_reset()`。
-- **保持 `RowId` 稳定且绝不用行下标充当身份**：点击表头排序或筛选后行下标会改变；绑定业务主键作为 `RowId`，`Sheet` 保存回写与 `DataTable` 选中状态才不会错位。
-- **`TypedItemDelegate::update_typed()` 禁止注册新的 `Effect` 或订阅**：滚动时单元格会被反复复用并频繁调用 `update_typed()`，任何一次性绑定只应放在 `create_typed()` 中。
+- **`DataTable` 必须包在 `ui.expanded(...)` 或固定高度容器内**：绝不要放进外层 `ScrollView`，否则失去虚拟化窗口上限。
+- **区分 `notify_data_changed` 与 `notify_reset`**：原地改字段用前者保持滚动条与选行稳定；筛选或新增行用后者完整对账。
+- **`Chip` 的核心语义是“可移除的激活标签”**：点击切换状态用 `Button`（`tonal`/`ghost`）或 `ToggleGroup`，把当前生效筛选条件展示为带关闭按钮的 `Chip`，交互更清晰。
 
 ## 完整可运行工程
 
-- 计划同步至 `NandinaExample/task_workbench`（含示例任务生成器、键盘快捷键表、状态过滤与完整 Meson 工程）。
+- 源码：[`guides/case_task_workbench/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/case_task_workbench)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir case_task_workbench
+./buildDir/guides/case_task_workbench/case_task_workbench
+```
+
 - 关联指南：[03 · 组织浮层、弹窗与菜单交互](03_overlays_and_menus.md)、[04 · 构建高性能数据列表、表格与树](04_data_views.md)、[11 · 性能诊断与常见排错清单](11_troubleshooting_and_performance.md)
-- 关联组件：[`DataTable`](../components/data_table.md)、[`Sheet`](../components/sheet.md)、[`CommandPalette`](../components/command_palette.md)、[`Chip`](../components/chip.md)、[`TextField`](../components/text_field.md)、[`EmptyState`](../components/empty_state.md)
 - 原理参考：[布局与尺寸模型](../references/layout_and_constraints.md)、[输入、焦点与无障碍](../references/input_focus_and_accessibility.md)

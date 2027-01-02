@@ -36,7 +36,7 @@ NandinaUI（南天竹）是一个使用 **C++26** 编写、基于 **Meson** 构�
 为了让主仓库保持轻量、易于集成，NandinaUI 的代码按职责拆分在四个仓库中：
 
 - **NandinaUI（本仓库）**：核心 UI 框架、`showcase` 官方组件视觉参考程序、自动化测试与文档。
-- **[NandinaExample](https://github.com/CvRain/NandinaExample)**：独立的完整示例应用仓库（将在 1.0 API 稳定后全面编写，并与主仓文档互相链接）。
+- **[NandinaExample](https://github.com/CvRain/NandinaExample)**：独立的完整示例应用仓库，已收录与入门指南和主题指南对应的可编译运行工程，并与主仓文档互相链接。
 - **[NandinaExtension](https://github.com/CvRain/NandinaExtension)**：可选扩展仓库，用于承载系统信息、硬件查询、桌面环境便捷接口等附加功能。
 - **[NandinaCLI](https://github.com/CvRain/NandinaCLI)**：NandinaUI 的独立项目工作流及 SDK 获取工具（起步阶段，尚未正式启动开发工作）。
 
@@ -268,9 +268,10 @@ meson compile -C buildDir
 ## 文档导航
 
 - **[文档总览](docs/README.md)**：了解所有文档目录的定位与分工。
-- **[入门指南](docs/getting_started/README.md)**：从零创建窗口、按钮、布局、响应式状态到页面导航。
-- **[组件手册](docs/components/README.md)**：46 个内置组件的 API、交互规则与无障碍行为。
-- **[参考手册](docs/references/README.md)**：面向应用开发者的概念与机制参考（随 1.0 陆续手写完善）。
+- **[入门指南](docs/getting_started/README.md)**：从零创建窗口、按钮、布局、响应式状态、路由到主题与资源（8/8 已完成）。
+- **[主题指南](docs/guide/README.md)**：高频操作速查（可直接复制）、11 篇场景实战专题与 4 个综合案例（16/16 已完成）。
+- **[组件手册](docs/components/README.md)**：全部 46 个内置组件与布局容器的 API、交互规则与无障碍行为（47/47 已完成）。
+- **[参考手册](docs/references/README.md)**：面向应用开发者的 8 篇核心概念与机制参考手册（8/8 已完成）。
 - **[工程文档](docs/engineering/README.md)**：面向框架维护者的架构契约、开发流程与 1.0 路线图。
 - **[变更日志](CHANGELOG.md)**：版本演进、1.0 冻结能力摘要与已知边界。
 - **[开发故事](stories/README.md)**：项目开发过程中的踩坑复盘与设计演进记录。
@@ -281,8 +282,8 @@ meson compile -C buildDir
 
 1. **1.0 API 冻结前收口（已完成）**：修复密码语义明文、消除公开头中的内部类型泄露、清理历史兼容别名；补齐 `Select` 与菜单族的长列表滚动、三态 `Checkbox` 等高频交互短板；拍板剩余 DSL 命名并冻结 1.0 公开头文件清单（178 `public`）。
 2. **重写 `showcase` 与重建基线（已完成）**：基于冻结后的 1.0 API 完成 13 页官方组件实验室并覆盖全部 46 个公开组件，完成 26 条 Linux CPU/SDF 视觉基线与 Release 性能基线。
-3. **完善文档与外部生态（进行中）**：手工补齐入门指南后半段、参考手册、主题指南与组件文档正文，并在 `NandinaExample` 与 `NandinaExtension` 中沉淀完整示例与可选扩展。
-4. **多环境验收与发版（进行中）**：已完成 Windows 11 实机双工具链（MSVC / MSYS2）与新版 13 页 26 项视觉基线审批（全双端共 52 项）并切入 `1.0.0-rc.1`；当前收尾平台输入法（IME）与高 DPI 残余细节验收，待阶段 3 文档完成后执行完整发布检查并正式发布 `1.0.0`。
+3. **完善文档与外部生态（主体已完成）**：已完成全部面向应用开发者的四套主文档（入门指南 8/8、主题指南与速查 16/16、组件手册 47/47、参考手册 8/8）与 `NandinaExample` 配套可运行工程；后续按需推进 `NandinaExtension` 与发版辅助速查。
+4. **多环境验收与发版（进行中）**：已完成 Windows 11 实机双工具链（MSVC / MSYS2）与新版 13 页 26 项视觉基线审批（全双端共 52 项）并切入 `1.0.0-rc.1`；当前收尾平台输入法（IME）与高 DPI 残余细节验收，随后执行完整发布检查并正式发布 `1.0.0`。
 
 详细批次排期与验收标准见[开发路线](docs/engineering/development_roadmap.md)与[工程待办清单](docs/engineering/todo.md)。
 

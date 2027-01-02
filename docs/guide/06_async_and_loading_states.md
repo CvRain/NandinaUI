@@ -1,84 +1,181 @@
 # 异步任务、后台线程与加载反馈
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与避坑提要；示例代码与正文由维护者补充后协作完善。
-
-<!-- 导语：任何耗时超过几毫秒的磁盘扫描、网络请求或数据聚合如果直接跑在 UI 线程，都会让窗口失去响应；而裸开 `std::thread` 又很容易在页面切换或窗口关闭后触发悬垂写入。 -->
+耗时超过几毫秒的磁盘扫描、网络请求或数据聚合放到 UI 线程会立刻卡死窗口；裸开 `std::thread` 又很容易在页面切走后访问已销毁的 `Signal`。本篇给出 1.0 推荐的异步标准写法：`PageContext::async_scope()` + 四态界面反馈。
 
 ## 你会学到
 
-- 理解 `BackgroundExecutor`（后台线程池）与 `UiDispatcher`（UI 线程任务队列）的线程边界，绝不在后台线程触碰控件或 `Signal`。
-- 用 `PageContext::async_scope()`（`app::AsyncScope`）与 `app::CancellationToken` 发起可取消、带代际去重的异步任务，并在页面离场时自动取消。
-- 用明确的状态机（`idle` / `loading` / `ready` / `empty` / `error`）驱动 `Skeleton`、`Spinner`、`ProgressBar`、`EmptyState` 与 `Alert` 组成完整的加载反馈闭环。
+- 遵守 UI 线程边界：后台线程只算纯值结果，经 `AsyncScope` 完成回调或 `UiDispatcher::post` 回写 `Signal`。
+- 用 `ctx.async_scope().run(work, completion)` 发起可取消、带代际去重的后台任务。
+- 组合 `Skeleton`、`Spinner`、`ProgressBar`、`EmptyState` 与 `Alert` 搭建「加载 / 有数据 / 空结果 / 错误重试」四态闭环。
 
 ## 开始之前
 
-- 建议先阅读：[用信号驱动界面更新](../getting_started/6_signal_system.md)、[组织多页面应用与状态分层](05_app_architecture_and_routing.md)
+- 建议先阅读：[用信号驱动界面更新](../getting_started/6_signal_system.md)、[05 · 组织多页面应用与状态分层](05_app_architecture_and_routing.md)
 - 涉及组件：[`Skeleton`](../components/skeleton.md)、[`Spinner`](../components/spinner.md)、[`ProgressBar`](../components/progress_bar.md)、[`EmptyState`](../components/empty_state.md)、[`Alert`](../components/alert.md)、[`Button`](../components/button.md)
-- 相关原理：[窗口与应用生命周期](../references/application_and_window.md)、[响应式状态](../references/reactive_state.md)
+- 原理延伸：[窗口与应用生命周期](../references/application_and_window.md)、[响应式状态](../references/reactive_state.md)
 
-## 第一步：守住 UI 线程边界并建立异步状态机
+---
 
-- NandinaUI 的场景树、`Signal`、`ThemeManager` 与所有控件均绑定在 UI 线程；后台工作只应处理纯数据（值拷贝/共享不可变数据），完成后由 `UiDispatcher::post(...)` 回到 UI 线程更新状态（窗口处于 `FrameMode::on_demand` 休眠时会自动被唤醒）。
-- 在页面中定义明确的异步状态枚举与结果 `Signal`（例如 `LoadState { loading, ready, empty, error }`、错误文案、数据列表或进度值），把“加载中 / 成功有数据 / 成功但为空 / 失败可重试”四种界面状态显式建模。
+## 第一步：建立显式四态状态机
 
-<!-- TODO: 补充示例程序与分步解释 -->
-
-```cpp
-// TODO: 定义 LoadState 枚举与页面级 Signal（state / items / error_message / progress），
-// 说明后台任务只产出纯值结果 std::expected<Result, std::exception_ptr>。
-```
-
-## 第二步：用 `AsyncScope::run` 发起可取消的后台任务
-
-- 在页面中获取 `auto& async = ctx.async_scope();`，调用 `async.run(work, completion)`：
-  - `work` 接收 `app::CancellationToken token` 并在 `BackgroundExecutor` 线程执行；长循环中应定期检查 `token.stop_requested()` 尽早退出。
-  - `completion` 在 UI 线程接收 `std::expected<Result, std::exception_ptr> outcome`，可以直接安全写入 `Signal` 触发界面更新。
-- 连续发起新请求（如搜索防抖或点击刷新）时，`AsyncScope::run` 会自动向旧一代任务发取消信号并丢弃过期的 UI 回调，避免“旧请求晚到覆盖新结果”的竞态。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+在 `Page::build(app::PageContext& ctx)` 里明确建模状态枚举与页面级信号，并缓存一份 `ui.scope().lifetime()` 令牌（供后台回报进度时安全判活）：
 
 ```cpp
-// TODO: 演示 ctx.async_scope().run(
-//   [query](app::CancellationToken token) -> SearchResult { ... },
-//   [&state, &items, &error](std::expected<SearchResult, std::exception_ptr> outcome) { ... }
-// );
+enum class LoadState { idle, loading, ready, empty, error };
+
+const auto ui = ctx.ui();
+auto& graph = ctx.graph(); // Graph 存活于 NanApplication 上，持久回调中安全按引用捕获
+auto& async = ctx.async_scope();
+auto& dispatcher = ctx.dispatcher();
+
+auto& state = ui.signal<LoadState>(LoadState::idle);
+auto& progress = ui.signal<float>(0.0F);
+auto& items = ui.signal<std::vector<std::string>>();
+auto& error_message = ui.signal<std::string>("");
+auto scope_lifetime = ui.scope().lifetime();
 ```
 
-## 第三步：组装四态反馈界面（加载、进度、空态与错误重试）
+---
 
-- **首次加载**：用 [`Skeleton`](../components/skeleton.md) 模拟目标版式轮廓，减少数据到达时的布局跳动；局部按钮提交或轻量刷新用 [`Spinner`](../components/spinner.md)。
-- **可量化长任务**（导出、扫描、下载）：后台通过 `UiDispatcher::post(...)` 节流回报进度（切勿每次迭代都高频投递），界面用 [`ProgressBar`](../components/progress_bar.md) 展示百分比并提供调用 `async.clear()` 的取消按钮。
-- **空态与错误态**：结果为空时展示 [`EmptyState`](../components/empty_state.md) 引导操作；`!outcome` 时解包 `outcome.error()` 并用 [`Alert`](../components/alert.md) + 重试按钮允许用户一键重新加载。
+## 第二步：用 `AsyncScope::run` 执行后台任务与节流进度回报
 
-<!-- TODO: 补充示例程序与分步解释 -->
+- 第一个 lambda（`work`）跑在后台线程池，轮询 `token.stop_requested()` 支持取消；
+- 第二个 lambda（`completion`）自动切回 UI 线程，接收 `std::expected<Result, std::exception_ptr>`；
+- 再次调用 `async.run(...)` 会自动取消前一代任务并丢弃旧回调，彻底避免“旧请求晚到覆盖新结果”；离开页面时同样自动取消。
 
 ```cpp
-// TODO: 使用 ui.when(...) 或状态切换逻辑组合 Skeleton / ProgressBar / EmptyState / Alert
-// 与正常数据视图，演示“重试”与“取消”按钮联动。
+auto start_load = [&graph, &async, &dispatcher, &state, &progress, &items, &error_message, scope_lifetime]() {
+    reactive::batch(graph, [&] {
+        state.set(LoadState::loading);
+        progress.set(0.0F);
+        error_message.set("");
+    });
+
+    async.run(
+        [&dispatcher, &progress, scope_lifetime](
+            app::CancellationToken token
+        ) -> std::vector<std::string> {
+            // 后台线程：按步长节流回报进度，切勿在每字节循环里高频 post
+            constexpr int kSteps = 10;
+            for (int step = 1; step <= kSteps; ++step) {
+                if (token.stop_requested()) {
+                    return {};
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(80));
+                const float ratio = static_cast<float>(step) / static_cast<float>(kSteps);
+                (void)dispatcher.post([scope_lifetime, token, &progress, ratio] {
+                    // 同时检查页面存活与当前任务未被取消/覆写，避免过期进度回写
+                    if (!scope_lifetime.expired() && !token.stop_requested()) {
+                        progress.set(ratio);
+                    }
+                });
+            }
+            return {"构建产物 #1042", "构建产物 #1043", "构建产物 #1044"};
+        },
+        [&state, &items, &error_message](std::expected<std::vector<std::string>, std::exception_ptr> outcome) {
+            // 已回到 UI 线程：直接更新 Signal
+            if (!outcome) {
+                try {
+                    std::rethrow_exception(outcome.error());
+                } catch (const std::exception& ex) {
+                    error_message.set(ex.what());
+                } catch (...) {
+                    error_message.set("发生未知后台错误");
+                }
+                state.set(LoadState::error);
+                return;
+            }
+            if (outcome->empty()) {
+                items.set({});
+                state.set(LoadState::empty);
+                return;
+            }
+            items.set(std::move(*outcome));
+            state.set(LoadState::ready);
+        }
+    );
+};
+
+// 用户主动取消：
+auto cancel_load = [&] {
+    async.clear();
+    state.set(LoadState::idle);
+};
 ```
 
-## 完整示例
+---
 
-<!-- TODO: 补充一个带模拟耗时加载、取消、失败重试与结果展示的完整页面示例，或链接至 NandinaExample。 -->
+## 第三步：组装四态反馈界面
+
+用 `ui.computed(...)` 派生各状态布尔信号，配合 `ui.when(...)` 分别展示加载态（`Spinner` + `ProgressBar` + `Skeleton`）、成功列表、空态（`EmptyState`）和错误重试（`Alert` + 重试按钮）：
+
+```cpp
+auto& is_loading = ui.computed([&] { return state.get() == LoadState::loading; });
+auto& is_ready = ui.computed([&] { return state.get() == LoadState::ready; });
+auto& is_empty = ui.computed([&] { return state.get() == LoadState::empty; });
+auto& is_error = ui.computed([&] { return state.get() == LoadState::error; });
+
+auto loading_view = ui.when(is_loading, [&](widget::BuildContext b) {
+    return b.make<widget::Card>().width(scene::fill).child(
+        b.column(
+            b.row(b.make<widget::Spinner>(), b.make<widget::Label>("正在加载…")).gap(10.0F),
+            b.make<widget::ProgressBar>(progress).width(scene::fill),
+            b.make<widget::Skeleton>(widget::SkeletonVariant::text, 3).width(scene::fill)
+        ).width(scene::fill).gap(12.0F)
+    );
+});
+
+auto empty_view = ui.when(is_empty, [&](widget::BuildContext b) {
+    return b.make<widget::EmptyState>(
+        "没有找到符合条件的记录",
+        "尝试调整条件或点击重新拉取。"
+    ).width(scene::fill);
+});
+
+auto error_view = ui.when(is_error, [&error_message, start_load](widget::BuildContext b) {
+    return b.column(
+        b.make<widget::Alert>(theme::AlertTone::error, "拉取失败", error_message.peek())
+            .width(scene::fill),
+        b.make<widget::Button>("重试").tone(theme::ButtonTone::primary).on_click(start_load)
+    ).width(scene::fill).gap(10.0F);
+});
+```
+
+---
+
+## 完整可运行示例
+
+包含成功、空结果、网络异常三种模拟场景，以及进度条实时更新、取消与一键重试的完整工程：
+
+- 源码：[`guides/06_async_and_loading_states/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/06_async_and_loading_states)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir guide_06_async_and_loading_states
+./buildDir/guides/06_async_and_loading_states/guide_06_async_and_loading_states
+```
+
+---
 
 ## 什么时候不要这样做
 
-- **在 `BackgroundExecutor` 线程里直接调用 `signal.set(...)` 或修改控件属性**：响应式图与场景树都不是线程安全的，直接跨线程写入会导致数据竞争或崩溃；务必经 `AsyncScope` 回调或 `UiDispatcher::post(...)` 切回 UI 线程。
-- **在 `Page` 内自己 `std::thread(...).detach()` 而不绑定 `AsyncScope`**：页面切换或窗口关闭后，分离线程仍可能访问已销毁的 `Signal` / `Graph`；`PageContext::async_scope()` 会在页面退役时自动取消并屏蔽旧回调。
-- **在后台高频循环里对每个字节/每条记录都调用 `UiDispatcher::post(...)` 更新 `ProgressBar`**：海量 UI 任务会淹没事件队列并引发高频重绘；应按时间间隔（如每 50~100ms）或进度步长（如变化 ≥1%）节流汇报。
-- **需要同时并行运行多个互不取消的独立任务却全部塞进同一个 `AsyncScope`**：单个 `AsyncScope::run` 遵循“最新一代取消前一代”语义；若页面需要多条独立异步通道（例如同时拉取用户信息与公告列表），请为各自独立任务维护独立的 `app::AsyncScope(ctx.dispatcher(), executor)` 实例并纳入页面生命周期管理。
+- **在后台线程里直接调用 `signal.set(...)` 或操作控件**：响应式图与场景树都不是线程安全的，所有 UI 读写必须回到 `completion` 或 `UiDispatcher::post(...)`。
+- **在页面里手写 `std::thread(...).detach()`**：页面销毁后脱离线程仍可能访问悬空指针；务必优先使用 `ctx.async_scope()`。
+- **在后台紧凑循环里每次迭代都 `dispatcher.post(...)`**：会淹没 UI 队列造成掉帧；按 50~100 ms 间隔或 ≥1% 步长节流回报即可。
+- **把两条需要并行且互不取消的请求塞进同一个 `AsyncScope`**：单个 `AsyncScope` 遵循“新任务顶掉旧任务”语义；需要独立并发通道时，创建独立的 `app::AsyncScope(ctx.dispatcher(), executor)` 实例即可。
 
 ## 常见问题
 
-- **Q：页面离开后，`work` 回调里的后台计算会立刻被强行杀死吗？**
-  A：<!-- TODO: 说明协作式取消语义：`AsyncScope` 会置位 `CancellationToken::stop_requested()` 并确保 `completion` 不再执行，但 `work` 本身需主动轮询 `stop_requested()` 才能提前结束。 -->
-- **Q：`work` 抛出异常时会导致整个应用崩溃吗？**
-  A：<!-- TODO: 说明 `AsyncScope::run` 会捕获 `work` 的异常并封装为 `std::unexpected(std::current_exception())` 交给 UI 线程的 `completion`，不会跨线程终止进程。 -->
-- **Q：窗口处于 `FrameMode::on_demand` 低功耗休眠时，后台任务完成后界面会立即刷新吗？**
-  A：<!-- TODO: 说明 `NanWindow` 通过 `UiDispatcher::set_wake_callback(...)` 接入平台事件唤醒机制，后台 `post` 会立刻唤醒主循环。 -->
+- **Q：页面离开后，`work` 里的后台计算会被强行杀掉吗？**
+  A：不会强杀线程，而是协作式取消：`AsyncScope` 会立即置位 `token.stop_requested()` 并确保 `completion` 不再执行；在长循环中检查 `stop_requested()` 即可干净退出。
+- **Q：`work` 抛出异常会导致程序崩溃吗？**
+  A：不会。`AsyncScope::run` 会捕获异常并以 `std::unexpected(std::current_exception())` 交回 UI 线程的 `completion` 统一处理。
+- **Q：窗口处于 `FrameMode::on_demand` 低功耗休眠时，后台完成能立刻刷新画面吗？**
+  A：可以。`UiDispatcher::post(...)` 会自动唤醒处于事件等待中的窗口主循环。
 
 ## 延伸阅读
 
-- 相关专题：[组织多页面应用与状态分层](05_app_architecture_and_routing.md)、[构建高性能数据列表、表格与树](04_data_views.md)
+- 综合案例：[案例 1 · 用户登录与注册页](case_auth_flow.md)
+- 相关专题：[05 · 组织多页面应用与状态分层](05_app_architecture_and_routing.md)、[11 · 性能诊断与常见排错清单](11_troubleshooting_and_performance.md)
 - 组件参考：[`Skeleton`](../components/skeleton.md)、[`Spinner`](../components/spinner.md)、[`ProgressBar`](../components/progress_bar.md)、[`EmptyState`](../components/empty_state.md)、[`Alert`](../components/alert.md)
 - 原理参考：[窗口与应用生命周期](../references/application_and_window.md)、[响应式状态](../references/reactive_state.md)

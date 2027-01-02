@@ -1,85 +1,161 @@
 # 添加过渡动画并尊重减弱动效偏好
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与避坑提要；示例代码与正文由维护者补充后协作完善。
-
-<!-- 导语：恰当的微交互过渡能让状态变化更直观，但滥用会拖慢布局、消耗电量，也会对前庭敏感用户造成不适。本篇讲清 NandinaUI 1.0 的声明式动效路径与减弱动效（`reduced_motion`）契约。 -->
+在 NandinaUI 中添加流畅过渡不需要手写 `on_process(dt)` 插值循环：直接用声明式 `.behavior(...)` / `.spring(...)` 或动画组 `.group(...)` 驱动表现层属性，既不会触发高成本重排，也能自动尊重系统与用户的减弱动效偏好（`reduced_motion`）。
 
 ## 你会学到
 
-- 使用声明式 `.behavior(path, motion::tween(...))` 与 `.spring(path, motion::spring()...)` 为属性变化自动补间。
-- 使用 `authoring::parallel` / `sequential` / `stagger` 与 `.group(...)` 编排多属性入场/退场动画组（`NanAnimation`）。
-- 识别推荐的低开销动效属性路径（`visual::opacity`、`visual::translate`、`visual::scale`、`visual::container.*`），避开逐帧触发重排/文本重整形的高成本属性。
-- 理解 `MotionPreference`、`ThemeManager::reduced_motion()` 与 `NanNode::on_theme_motion_changed(...)`，让自定义动效与内置组件一致地响应减弱动效偏好。
+- 用 `.behavior(path, motion::tween(...))` 和 `.spring(path, motion::spring()...)` 给属性加上丝滑过渡。
+- 用 `authoring::parallel` / `sequential` / `stagger` + `.group(...)` 编排可重复播放的入场动画组。
+- 选对零重排的动效路径（`visual::opacity`、`visual::translate`、`visual::scale`、`visual::container.*`）。
+- 切换与响应 `MotionPreference` / `reduced_motion()`。
 
 ## 开始之前
 
 - 建议先阅读：[用信号驱动界面更新](../getting_started/6_signal_system.md)、[主题、字体与资源入门](../getting_started/8_theme_and_resources.md)
 - 涉及组件：[`Button`](../components/button.md)、[`Spinner`](../components/spinner.md)、[`Card`](../components/card.md)、[`Collapsible`](../components/collapsible.md)
-- 相关原理：[主题与样式](../references/theme_and_styling.md)、[窗口与应用生命周期](../references/application_and_window.md)
+- 原理延伸：[主题、设计系统与样式覆盖](../references/theme_and_styling.md)、[窗口与应用生命周期](../references/application_and_window.md)
 
-## 第一步：用 `.behavior` 与 `.spring` 添加声明式属性过渡
+---
 
-- 在声明式构建链上直接配置补间：固定时长缓动用 `.behavior(path, motion::tween(0.22F).easing(motion::ease_out))`，物理回弹用 `.spring(path, motion::spring().stiffness(280.0F).damping(24.0F))`（注意：弹簧仅支持浮点标量路径，由 `property::Springable` 编译期约束）。
-- 之后只需通过 `widget::property::write(node, path, target)` 或响应状态更新写入目标值，框架会自动交给场景树的 `scene::AnimationHost` 驱动，无需手写 `on_frame(dt)`。
+## 第一步：用 `.behavior` 与 `.spring` 声明属性过渡
 
-<!-- TODO: 补充示例程序与分步解释 -->
+在构建链上直接挂载补间策略，之后通过 `widget::property::write(...)` 写入目标值即可自动播放动画（注意：`.spring(...)` 仅适用于浮点标量路径，如 `opacity`、`container.radius`）：
 
 ```cpp
-// TODO: 演示在 Card / Surface / Button 上配置
-// .behavior(visual::opacity, motion::tween(0.2F).easing(motion::ease_out))
-// .spring(visual::container.radius, motion::spring(280.0F, 24.0F))
-// 并由按钮或 Signal 切换目标值。
+#include <nandina/foundation/motion/easing.hpp>
+#include <nandina/foundation/motion/spec.hpp>
+#include <nandina/widget/visual_property.hpp>
+
+auto box = ui.surface(ui.make<widget::Label>("点击按钮观察过渡"))
+    .width(scene::fill)
+    .height(84.0F)
+    .behavior(
+        widget::visual::opacity,
+        motion::tween(0.24F).easing(motion::ease_out)
+    )
+    .spring(
+        widget::visual::container.radius,
+        motion::spring().stiffness(280.0F).damping(22.0F)
+    )
+    .build();
+
+auto box_weak = std::weak_ptr<widget::Surface>(box);
+
+// 在按钮回调中写入目标值，自动触发缓动与弹簧：
+auto trigger = ui.make<widget::Button>("切换形态")
+    .on_click([&, box_weak] {
+        const bool next = !expanded.peek();
+        expanded.set(next);
+        if (const auto node = box_weak.lock()) {
+            widget::property::write(*node, widget::visual::opacity, next ? 0.65F : 1.0F);
+            widget::property::write(*node, widget::visual::container.radius, next ? 24.0F : 8.0F);
+        }
+    });
 ```
+
+---
 
 ## 第二步：用 `parallel` / `sequential` / `stagger` 编排动画组
 
-- 使用 `widget::authoring::to(path, target, spec)` 与 `keyframes(path, frames)` 描述单步动画，再用 `parallel(...)`、`sequential(...)` 或 `stagger(interval, ...)` 组合为 `NanAnimationSpec`（同一动画组内不可重复同一属性路径）。
-- 在构建器上调用 `.group(spec)` 生成 `NanAnimation` 句柄：它内部只持有 `std::weak_ptr<Node>`，可安全按值捕获进按钮或事件回调，调用 `anim.play()` 在节点仍在树内时重放，节点已卸载时安全返回 `false`。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+需要卡片入场或强调反馈时，用 `authoring::parallel(...)`（或 `sequential` / `stagger(interval, ...)`）组合关键帧或目标步骤，再调用构建器的 `.group(...)` 得到轻量句柄 `NanAnimation`。它内部只持 `std::weak_ptr`，可以放心按值捕获进按钮回调随时 `.play()`：
 
 ```cpp
-// TODO: 演示 authoring::parallel(
-//   authoring::to(visual::opacity, 1.0F, motion::tween(0.25F)),
-//   authoring::to(visual::translate, foundation::NanPoint{0.0F, 0.0F}, motion::tween(0.25F))
-// ) 搭配 builder.group(...) 与 anim.play()。
+#include <nandina/widget/animation_authoring.hpp>
+
+auto card_builder = ui.make<widget::Card>()
+    .width(scene::fill)
+    .child(ui.make<widget::Label>("入场动画卡片"));
+
+auto entrance_anim = card_builder.group(widget::authoring::parallel(
+    widget::authoring::keyframes(
+        widget::visual::opacity,
+        {
+            {.time = 0.0F, .value = 0.2F},
+            {.time = 0.30F, .value = 1.0F},
+        }
+    ),
+    widget::authoring::keyframes(
+        widget::visual::translate,
+        {
+            {.time = 0.0F, .value = foundation::NanPoint{0.0F, 18.0F}},
+            {.time = 0.30F, .value = foundation::NanPoint{0.0F, 0.0F}},
+        }
+    ),
+    widget::authoring::keyframes(
+        widget::visual::scale,
+        {
+            {.time = 0.0F, .value = foundation::NanPoint{0.96F, 0.96F}},
+            {.time = 0.30F, .value = foundation::NanPoint{1.0F, 1.0F}},
+        }
+    )
+));
+
+auto card = card_builder.build();
+
+// 任意时机重放（若节点已离树，play() 安全返回 false）：
+auto replay_btn = ui.make<widget::Button>("重放入场动画")
+    .on_click([entrance_anim] { (void)entrance_anim.play(); });
 ```
 
-## 第三步：遵守性能边界与 `reduced_motion` 减弱动效契约
+---
 
-- **首选呈现层属性**：`visual::opacity`、`visual::translate`、`visual::scale` 与盒模型外观（`visual::container.fill` / `border_color` / `border_width` / `radius`）仅影响绘制或变换，不触发整树重排与文本重新整形。
-- **接入减弱动效偏好**：应用可在设置页调用 `theme_manager.set_motion_preference(theme::MotionPreference::system | full | reduced)`；当系统或用户开启减弱动效时，`ThemeManager` 会通过 `ThemeInvalidation{.motion = true}` 通知场景树，立即结束在途 `AnimationHost` 轨道、取消 `Button` 涟漪并冻结 `Spinner` 旋转（避免无谓唤醒 `FrameMode::on_demand`）。
-- 若你在自定义 `NanControl` 中手写了 `on_process(dt)` 动画，务必覆写 `on_theme_motion_changed(const theme::ThemeManager& manager)` 并在 `manager.reduced_motion()` 为真时立刻收敛到终态、停止逐帧调度。
+## 第三步：接入并尊重 `reduced_motion` 减弱动效偏好
 
-<!-- TODO: 补充示例程序与分步解释 -->
+NandinaUI 默认自动跟随操作系统的减弱动效设置；你也随时可以在设置页让用户手动覆写：
 
 ```cpp
-// TODO: 演示设置页切换 MotionPreference（system / full / reduced），
-// 以及自定义节点读取 theme_manager.reduced_motion() 与覆写 on_theme_motion_changed。
+auto& themes = ui.theme_manager();
+auto& theme_state = ui.theme_state();
+auto& reduced_now = ui.computed([&] { return theme_state.reduced_motion(); });
+
+auto motion_switch = ui.make<widget::Switch>("启用减弱动效")
+    .checked(reduced_now)
+    .on_change([&themes](bool reduced) {
+        themes.set_motion_preference(
+            reduced ? theme::MotionPreference::reduced : theme::MotionPreference::full
+        );
+    });
+// 恢复跟随操作系统设置：themes.set_motion_preference(theme::MotionPreference::system);
 ```
 
-## 完整示例
+开启 `reduced_motion` 后：
+- 所有在途 `AnimationHost` 轨道会立刻收敛到终态；
+- `Button` 取消水波纹、`Spinner` 冻结旋转且不再每帧唤醒窗口。
 
-<!-- TODO: 补充一个对比 tween / spring / 动画组，并带“减弱动效”切换开关的可运行示例。 -->
+如果你在自定义 `NanControl` 中手写了 `on_process(dt)` 动效，请覆写 `on_theme_motion_changed(const theme::ThemeManager& manager)`，在 `manager.reduced_motion()` 为真时立刻收敛到终态并停止调用 `request_next_frame()`。
+
+---
+
+## 完整可运行示例
+
+包含 `.behavior` 缓动、`.spring` 弹簧、`.group` 并行入场动画组以及 `MotionPreference` 实时切换的完整工程：
+
+- 源码：[`guides/07_motion_and_reduced_motion/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/07_motion_and_reduced_motion)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir guide_07_motion_and_reduced_motion
+./buildDir/guides/07_motion_and_reduced_motion/guide_07_motion_and_reduced_motion
+```
+
+---
 
 ## 什么时候不要这样做
 
-- **逐帧动画 `visual::label.font_size` 或频繁改动引发重排的布局尺寸**：逐帧改变字号会不断触发 HarfBuzz 文本整形与字形图集光栅化，直接拉高帧时间；放大/缩小视觉效果应改用 `visual::scale`。
-- **对 `NanPoint` / `NanColor` 等非浮点标量路径调用 `.spring(...)`**：1.0 的 `SpringSpec` 仅支持浮点路径（如 `visual::opacity`、`visual::container.radius`、`visual::container.border_width`），编译期会被 `Springable` 约束拒绝；二维位移或颜色过渡请使用 `.behavior(..., motion::tween(...))`。
-- **忽略 `reduced_motion` 而在 `on_process(dt)` 中无条件循环重绘**：这不仅违背无障碍偏好，还会阻止 `FrameMode::on_demand` 进入空闲事件休眠，造成笔记本持续耗电。
-- **把 `NanAnimation` 用来替代高频拖拽跟手交互**：拖拽跟手（如 `Resizable` 或自定义滑块）应直接映射指针位置，仅在松手吸附或展开收起时使用过渡动画。
+- **逐帧动画 `font_size` 或频繁触发布局尺寸变化**：逐帧改字号会不断触发 HarfBuzz 文本整形与字形光栅化；缩放视觉效果一律改用 `visual::scale`。
+- **对 `NanPoint` / `NanColor` 调用 `.spring(...)`**：1.0 的 `SpringSpec` 仅支持浮点标量路径（编译期受 `Springable` 约束），位移和颜色过渡请改用 `.behavior(..., motion::tween(...))`。
+- **在自定义 `on_process(dt)` 中无视 `reduced_motion` 持续调用 `request_next_frame()`**：既违背无障碍偏好，又会阻止 `FrameMode::on_demand` 进入空闲休眠，显著增加待机耗电。
+- **把补间动画用在高频鼠标拖拽跟手上**：拖拽（如分隔条、滑块）应直接映射指针坐标，只在松手吸附或展开收起时使用过渡动画。
 
 ## 常见问题
 
-- **Q：在 `Button` 等组件上绑定 `visual::opacity` / `visual::translate` / `visual::scale` 时，为什么无需担心组件隐藏了基类 `visual_part`？**
-  A：<!-- TODO: 说明声明式 `.behavior` / `widget::property::write` 内部已对 `scene::visual::node_t` 做统一转发。 -->
-- **Q：开启 `MotionPreference::reduced` 后，正在播放中的动画会停在半路吗？**
-  A：<!-- TODO: 说明 `AnimationHost` 会立即收敛到终态并清理在途轨道，保证界面状态完整而非卡在中间帧。 -->
-- **Q：动画播放结束后，窗口会自动恢复低功耗休眠吗？**
-  A：<!-- TODO: 说明 `FrameMode::on_demand` 在 `AnimationHost` 无活跃轨道且无脏绘时自动回到事件阻塞等待。 -->
+- **Q：开启 `MotionPreference::reduced` 时，播到一半的动画会卡在半路吗？**
+  A：不会。`AnimationHost` 会把所有活跃轨道立即推到终态并清理，界面不会停在半透明或错位的中间帧。
+- **Q：动画播放完毕后，窗口还会持续刷新耗电吗？**
+  A：不会。默认 `FrameMode::on_demand` 下，一旦活跃动画轨道归零且无脏绘，主循环会自动回到事件阻塞等待。
 
 ## 延伸阅读
 
-- 相关专题：[定制品牌主题、明暗切换与 `styles.toml`](08_theming_and_branding.md)、[组织浮层、弹窗与菜单交互](03_overlays_and_menus.md)
-- 组件参考：[`Button`](../components/button.md)、[`Spinner`](../components/spinner.md)、[`Collapsible`](../components/collapsible.md)
-- 原理参考：[主题与样式](../references/theme_and_styling.md)、[窗口与应用生命周期](../references/application_and_window.md)
+- 综合案例：[案例 2 · 连连看小游戏](case_link_game.md)、[案例 3 · 桌面应用设置中心](case_settings_center.md)
+- 相关专题：[08 · 定制品牌主题、明暗切换与 `styles.toml`](08_theming_and_branding.md)、[10 · 编写可复用的自定义组件](10_custom_widgets.md)
+- 原理参考：[主题、设计系统与样式覆盖](../references/theme_and_styling.md)、[窗口与应用生命周期](../references/application_and_window.md)

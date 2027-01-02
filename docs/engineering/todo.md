@@ -1,6 +1,6 @@
 # 工程待办清单（TODO）
 
-> **更新时间**：2026-12-30
+> **更新时间**：2027-01-02
 > **定位**：维护者与 AI 协作的活跃待办队列，当前核心重心为 **`1.0.0-rc.1 → 1.0.0` 正式版收口**；`1.1.0` 与 `1.2+` 仅保留简洁的初步方向备忘，不干扰 1.0 推进。
 > 总体排期见 [开发路线](development_roadmap.md)，历史阶段与门禁状态见 [项目进度与下一步](project_status.md)。
 
@@ -40,12 +40,12 @@
 > **RC 纪律**：本节仅保留 `1.0.0` 正式版退出所需的文档补全、实机残余验收与缺陷修复；所有新功能构想统一记入下方「第三节（1.1.0）」或「远期构想池（1.2+）」，不向 1.0 冻结期扩张范围。
 
 - [ ] **阶段 3：人类友好文档与外部生态（维护者主导，当前最高优先级）**
-  - 补全 [docs/getting_started/](../getting_started/README.md) 剩余 5 章正文（`4_more_complete_window.md` 撰写中，`5_layout_system.md`、`6_signal_system.md`、`7_page_and_navigation.md`、`8_theme_and_resources.md` 当前仍为提纲）。
-  - 手工编写（AI 协作润色）[docs/references/](../references/README.md)（8 篇待写）、[docs/guide/](../guide/README.md)（9 篇待写）与 [docs/components/](../components/coverage.md) 剩余 **37** 篇 `🟡` 提纲的正文（2026-12-14 复核实况为 `9 ✅ + 37 🟡`）。
-  - 文档表达增强：各篇指南与参考明确写出「职责边界 / 非职责 / 常见坑」，并在 `docs/guide/` 补充一篇《组件场景选型与防混用指南》（如 `Tabs` vs `ToggleGroup`、`Dialog`/`AlertDialog`/`Sheet`/`Popover`、`Table`/`DataTable`/`ListView`/`TreeView`、`Expanded` vs `fill`）。
-  - `1.0.0` 发版前后可选收尾：结合已有 `doc_snapshots` 截图流水线评估静态文档站，并沉淀一份严格对齐 1.0 公开 API 的精炼速查入口（如 `llms.txt` / Quick Reference）。
-  - 在独立仓库 `NandinaExample` 中基于 1.0 API 编写完整可运行示例，与主仓文档互链。
-  - 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
+  - [x] 补全 [docs/getting_started/](../getting_started/README.md) 全部 **8 / 8** 章正文（含 `NandinaExample` 03–08 配套可运行工程与 4 项无头测试）。
+  - [x] 完成 [docs/components/](../components/coverage.md) 全部 **46 / 46** 公开组件与 **2 / 2** 布局原语文档（零 `🟡` 提纲）。
+  - [x] 完成 [docs/references/](../references/README.md) 全部 **8 / 8** 篇核心概念与机制参考手册。
+  - [x] 完成 [docs/guide/](../guide/README.md) 全部 **16 / 16** 篇正文（含高频速查 [00_quick_recipes.md](../guide/00_quick_recipes.md)、11 篇场景专题、4 篇综合案例，以及 `NandinaExample/guides/` 配套 13 个可编译运行工程）。
+  - [ ] `1.0.0` 发版前后可选收尾：结合已有 `doc_snapshots` 截图流水线评估静态文档站，并沉淀一份严格对齐 1.0 公开 API 的精炼速查入口（如 `llms.txt`）。
+  - [ ] 在独立仓库 `NandinaExtension` 中沉淀系统扩展与风格化主题（如手绘风、像素风）。
 - [ ] **阶段 4：跨平台验收与 `1.0.0` 发布**
   - Windows 真机复验：MSYS2 双屏混合 DPI + D3D12/DXIL、原生 **MSVC（VS 2026）**零外部依赖构建、DirectWrite 默认字体发现，以及 **13 页新版 showcase CPU+SDF 共 26 条 Windows golden 采集审批**（2026-12-29，详见 [Windows 人工验收清单 §16](windows_acceptance.md)）均已完成；**剩余**：桌面复跑 `sdf-state-probe`、系统文字缩放设置实时重排目检（清单见 [Windows 人工验收清单](windows_acceptance.md)）。
   - P3.3b2b 平台 IME 验收：独立 Xorg / 支持 on-the-spot 的 X11 inline preedit、Windows 交互桌面真实 IME 与候选窗定位实机验证（见 [统一输入、焦点与文本编辑](focus_and_input.md)）。

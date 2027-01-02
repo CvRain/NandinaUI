@@ -1,83 +1,164 @@
 # 定制品牌主题、明暗切换与 `styles.toml`
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与避坑提要；示例代码与正文由维护者补充后协作完善。
-
-<!-- 导语：入门指南展示了如何启用内置主题族；实际产品往往需要落入自家品牌色、微调组件圆角/描边、支持用户实时切换亮暗与字体缩放，同时确保文字与交互状态满足可读性对比度。 -->
+入门指南第 8 章演示了如何切换内置主题族；落地真实产品时，你通常还需要注入自家品牌色、局部微调组件圆角，或允许通过 `styles.toml` 不重新编译就换肤，同时用内置对比度门禁兜底可读性。本篇按由轻到重的顺序给出可直接复用的写法。
 
 ## 你会学到
 
-- 在四个定制层级间合理选型：单组件实例 `set_override(...)` → 组件配方规则 → 外部 `styles.toml`（`StyleDocument`）→ 自定义 `ThemeSchemeFamily` / `ThemeScheme`。
-- 使用 `ThemeManager::register_family`、`register_scheme` 与 `AppearanceThemeSelection` 构建跟随系统的双槽亮/暗品牌主题。
-- 区分语义 Token（`ColorToken` / `TypographyRole`）与作者显式色/字号，保证明暗切换与无障碍文字缩放（`set_text_scaling`）自动生效。
-- 启用 `ThemeContrastPolicy`（`shadow` / `enforce` / `strict`）与 `ContrastExemption`，在注册主题时把关 WCAG 对比度。
+- 在三个常用定制层级间选对最小手段：实例 `set_override` → `styles.toml` → 自定义双槽 `ThemeSchemeFamily`（瞬态视觉动效另见 `visual::*`）。
+- 用 `ThemeManager::register_family_pair(...)` 与 `apply_semantic_colors(...)` 几行代码注册亮/暗成对品牌主题。
+- 开启 `ThemeContrastPolicy`（`shadow` / `enforce` / `strict`）在注册阶段自动拦住低对比度配色。
 
 ## 开始之前
 
 - 建议先阅读：[主题、字体与资源入门](../getting_started/8_theme_and_resources.md)
 - 涉及组件：[`Button`](../components/button.md)、[`Card`](../components/card.md)、[`Badge`](../components/badge.md)、[`Label`](../components/label.md)、[`Surface`](../components/surface.md)
-- 相关原理：[主题与样式](../references/theme_and_styling.md)、[资源与字体](../references/resources_and_fonts.md)
+- 原理延伸：[主题、设计系统与样式覆盖](../references/theme_and_styling.md)、[资源系统、字体与纹理缓存](../references/resources_and_fonts.md)
+
+---
 
 ## 第一步：按影响范围选对样式定制层级
 
-- **单点微调（实例级）**：仅某一个按钮或弹窗需要特殊圆角/间距/配色时，调用组件的 `set_override(RecipeRule{...})`；它只覆写显式指定的字段，并在主题切换后跟随新快照重新解析。
-- **配置驱动（文件级）**：需要让设计师或产品在不重新编译的前提下调整色板、主题族与字体声明时，编写 `styles.toml` 并通过 `app.load_styles(path)`（内部解析 `StyleDocument` 并原子提交 `ThemeManager` 与字体族注册）。
-- **代码构建完整品牌族（系统级）**：需要复用/派生多套主题或动态生成色板时，基于 `ThemeSchemeContent::from_reference(...)` / `from_semantic_colors(...)` / `derive_content(...)` 构造不可变内容快照并注册到 `ThemeManager`。
+| 需求范围 | 推荐方式 | 优点 |
+| --- | --- | --- |
+| 单个控件特殊外观（例如胶囊主按钮） | `btn.set_override(theme::ButtonRecipeRule{...})` | 只覆写指定字段，亮暗/主题切换后自动重解析 |
+| 外部配置文件换肤 + 声明自定义字体 | `styles.toml` + `app.load_styles("styles.toml")` | 不需重编译，原子提交主题规则与字体族 |
+| 代码注册完整亮/暗品牌主题族 | `ThemeManager::register_family_pair(...)` | 自动进入 `catalog().paired_families()`，可随系统切换亮暗 |
 
-<!-- TODO: 补充四层定制选型对照表与示例 -->
-
-```cpp
-// TODO: 分别展示 Button::set_override(theme::ButtonRecipeRule{...})
-// 与 app.load_styles("styles.toml") 的调用方式与错误处理。
-```
-
-## 第二步：注册品牌亮/暗主题族并支持实时切换
-
-- 使用 `ThemeFamilyId::parse("brand/acme")` 与 `ThemeSchemeId::parse("brand/acme-light")` / `"brand/acme-dark"` 声明规范 ID（空 ID 是非法哨兵，绝非隐式默认）。
-- 依次调用 `theme_manager.register_family(...)` 与 `register_scheme(...)`，再通过 `theme_manager.select(AppearanceThemeSelection{.light = light_id, .dark = dark_id, .preference = ThemePreference::system})` 启用双槽切换；应用内可随时把 `preference` 改为 `ThemePreference::light` 或 `dark`。
-- 内置主题族（`butter` / `fluent` / `material`）可通过 `theme::register_default_theme_families(theme_manager)` 一次性注册，也可作为 `derive_scheme(...)` 的派生起点。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+单点实例覆写示例（只改圆角，其余配色与状态层全部跟随主题）：
 
 ```cpp
-// TODO: 演示 register_family + register_scheme（light/dark）+ select(AppearanceThemeSelection)
-// 以及设置页切换 ThemePreference 与 app.set_text_scale_override(...)。
+auto pill_button = ui.make<widget::Button>("立即体验")
+    .tone(theme::ButtonTone::primary)
+    .configure([](widget::Button& btn) {
+        btn.set_override(theme::ButtonRecipeRule{
+            .container_radius = theme::ThemeScalar::token(theme::ScalarToken::radius_full),
+        });
+    });
 ```
 
-## 第三步：使用 `ThemeContrastPolicy` 把关配色可读性
-
-- `ThemeManager` 默认处于 `ThemeContrastMode::shadow`：注册、替换、加载 `styles.toml` 或选择匿名 `UnregisteredThemeSource` 时自动按 `default_contrast_profile()` 评估并记录未通过项到 `shadow_contrast_diagnostics()`，不阻断提交。
-- 在开发/测试或严格品牌校验流程中，通过 `set_contrast_policy(ThemeContrastPolicy{.mode = ThemeContrastMode::enforce})`（或 `strict` 连同“上下文不足”一并阻断）将对比度检查变为提交门槛；校验在暂存态执行，失败时拒绝提交且不污染当前生效主题。
-- 确有设计意图需要豁免单条规则时，通过 `ContrastExemption{.scheme = id, .rule = "..."}` 按稳定规则名与可选规范方案 ID 显式声明，且豁免记录仍可在诊断中追踪。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+通过 `styles.toml` 加载外部样式（在启动阶段调用）：
 
 ```cpp
-// TODO: 演示配置 ThemeContrastMode::enforce、检查 register_scheme() 返回的
-// std::expected<void, ThemeCatalogError> 与 error.detail，以及打印 shadow_contrast_diagnostics()。
+if (const auto loaded = application.load_styles("styles.toml"); !loaded) {
+    log::warn("加载 styles.toml 失败：{}", loaded.error());
+}
 ```
 
-## 完整示例
+---
 
-<!-- TODO: 补充一个包含自定义品牌亮/暗主题族、styles.toml 片段与实时切换预览的精简示例，或链接至 NandinaExample。 -->
+## 第二步：代码注册亮/暗成对品牌主题族
+
+用 `ThemeSchemeContent::from(default_design_system(), appearance)` 作为起点，只通过 `apply_semantic_colors(...)` 覆盖品牌主色与焦点环，再一次原子调用 `register_family_pair(...)` 注册亮/暗双槽：
+
+```cpp
+#include <nandina/theme/theme_manager.hpp>
+#include <array>
+
+auto register_emerald_brand_family(theme::ThemeManager& themes) -> bool {
+    const auto family_id = theme::ThemeFamilyId::parse("app:emerald");
+    if (!family_id) {
+        return false;
+    }
+
+    auto light = theme::ThemeSchemeContent::from(
+        theme::default_design_system(),
+        theme::ColorAppearance::light
+    );
+    const std::array<theme::SemanticColorOverride, 3> light_overrides{{
+        {theme::ColorToken::primary, foundation::NanColor::from_rgb(0.05F, 0.52F, 0.38F)},
+        {theme::ColorToken::primary_foreground, foundation::NanColor::from_rgb(1.0F, 1.0F, 1.0F)},
+        {theme::ColorToken::ring, foundation::NanColor::from_rgb(0.08F, 0.62F, 0.45F)},
+    }};
+    if (!theme::apply_semantic_colors(light.palette, light_overrides)) {
+        return false;
+    }
+
+    auto dark = theme::ThemeSchemeContent::from(
+        theme::default_design_system(),
+        theme::ColorAppearance::dark
+    );
+    const std::array<theme::SemanticColorOverride, 3> dark_overrides{{
+        {theme::ColorToken::primary, foundation::NanColor::from_rgb(0.24F, 0.80F, 0.60F)},
+        {theme::ColorToken::primary_foreground, foundation::NanColor::from_rgb(0.03F, 0.14F, 0.10F)},
+        {theme::ColorToken::ring, foundation::NanColor::from_rgb(0.30F, 0.84F, 0.65F)},
+    }};
+    if (!theme::apply_semantic_colors(dark.palette, dark_overrides)) {
+        return false;
+    }
+
+    const auto ok = themes.register_family_pair(
+        *family_id,
+        "Emerald Brand",
+        std::move(light),
+        std::move(dark)
+    );
+    return static_cast<bool>(ok);
+}
+
+// 注册完成后即可直接选中（自动跟随系统或用户亮暗偏好）：
+if (register_emerald_brand_family(application.theme_manager())) {
+    (void)application.theme_manager().select_family("app:emerald");
+}
+```
+
+日常切换亮暗、切换内置/自定义主题族、响应式读取 `is_dark()` 的代码可直接复制 [00 · 高频操作速查 §1](00_quick_recipes.md#1-外观与主题)。
+
+---
+
+## 第三步：启用 `ThemeContrastPolicy` 把关配色可读性
+
+`ThemeManager` 默认处于 `ThemeContrastMode::shadow`（评估并记录到 `shadow_contrast_diagnostics()` 但不阻断）。开发期或自定义换肤器建议切到 `enforce`，不达 WCAG AA 标准的配色会在暂存态直接被拒绝，绝不污染当前正在显示的主题：
+
+```cpp
+#include <nandina/theme/contrast_diagnostics.hpp>
+
+themes.set_contrast_policy(theme::ThemeContrastPolicy{
+    .mode = theme::ThemeContrastMode::enforce,
+    // 确需豁免某条特定规则时，可显式声明 ContrastExemption：
+    // .exemptions = {{.scheme = my_scheme_id, .rule = "rule_name"}},
+});
+
+const auto res = themes.register_scheme(my_scheme);
+if (!res) {
+    // res.error().detail 包含具体未通过的规则名、实测对比度与阈值
+    log::warn("主题注册被对比度门禁拒绝：{}", res.error().detail);
+}
+```
+
+---
+
+## 完整可运行示例
+
+包含 `Emerald Brand` 自定义亮/暗品牌主题族注册、内置+自定义主题下拉切换、实例级胶囊按钮覆写，以及点击触发 `ThemeContrastMode::enforce` 低对比度拦截演示的完整程序：
+
+- 源码：[`guides/08_theming_and_branding/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/08_theming_and_branding)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir guide_08_theming_and_branding
+./buildDir/guides/08_theming_and_branding/guide_08_theming_and_branding
+```
+
+---
 
 ## 什么时候不要这样做
 
-- **随处用硬编码 RGB 颜色与固定像素字号覆盖所有组件**：绕开语义 `ColorToken` 与 `TypographyRole` 会导致切换暗色模式时文字发灰/不可见，且无法响应系统无障碍文字缩放（`set_text_scaling` 对显式 `.font_size(px)` 保持固定）。
-- **用 `set_theme(NanTheme)` 强行冻结整棵树里的每个控件**：单控件调用 `set_theme(...)` 会脱离 `ThemeManager` 订阅链，不再跟随全局主题切换；局部差异请改用 `set_override(...)`。
-- **把 `ThemeContrastMode::off` 当成解决对比度报错的常规手段**：关闭检查会掩盖深浅模式与 hover/selected 态的可读性回归；应优先调整语义色板亮度层级（如拆分 `muted` / `secondary` / `accent` 层次），确需特例再加精确的 `ContrastExemption`。
-- **在 `ThemeObserver` 回调执行期间反向写入 `ThemeManager`**：同步发布期间重入写入会被 `require_idle()` 拒绝并抛错；跨观察者联动应在下一轮事件或安全时机提交。
+- **随处用硬编码 RGB 和固定 `.font_size(px)` 覆盖组件**：会绕开语义色（切暗色模式文字发灰或看不清）并脱离全局无障碍文字缩放。
+- **对单个控件调 `set_theme(NanTheme)` 来微调圆角或背景**：`set_theme(...)` 会把控件冻结在静态快照上、脱离全局主题切换；局部差异请一律用 `set_override(...)`。
+- **一遇到对比度报错就把 `ThemeContrastMode` 设成 `off`**：应先调整前景/背景亮度层级，确有设计意图再精确添加单条 `ContrastExemption`。
+- **在 `on_theme_change` 回调里同步回写 `ThemeManager`**：发布期重入写入会被 `require_idle()` 拒绝抛错。
 
 ## 常见问题
 
-- **Q：为什么改了 `styles.toml` 里的字体族声明，只调用 `StyleDocument::apply(theme_manager)` 却没有加载字体？**
-  A：<!-- TODO: 说明 1.0 模块分层：`theme` 不依赖 `text`，`StyleDocument::apply(ThemeManager&)` 只提交主题/样式规则；应用层应统一调用 `NanApplication::apply_styles` / `load_styles` 同步完成字体族注册。 -->
-- **Q：在设置了局部 `Label` 颜色或字号覆盖后，怎么恢复成跟随当前主题与父级样式上下文？**
-  A：<!-- TODO: 说明 1.0 提供的正交重置方法（如 `Label::clear_color_token()` / `clear_text_size()` / `clear_typography_role()` 与 `primitives::Text::clear_style_overrides()`）。 -->
-- **Q：如何把系统外观（亮/暗）、系统减弱动效与系统字体缩放一并接入应用？**
-  A：<!-- TODO: 说明 `NanApplication` 与 `NanWindow` 默认自动挂载平台偏好源并同步到 `ThemeManager`，以及 `set_text_scale_override` 的覆盖优先级（override > OS > 1.0）。 -->
+- **Q：为什么只调用 `StyleDocument::apply(theme_manager)` 时，`styles.toml` 里的字体族声明没有生效？**
+  A：因为模块分层上 `theme` 不依赖 `text`。应用代码请统一调用 `app.load_styles(path)` 或 `app.apply_styles(doc)`，由 `NanApplication` 一次性原子提交主题规则并注册字体族。
+- **Q：给某个 `Label` 设了局部颜色或字号后，怎么恢复成跟随主题？**
+  A：调用对应的正交重置方法即可：`label->clear_color_token()`、`label->clear_text_size()`、`label->clear_typography_role()` 或 `label->clear_font_family()`。
+- **Q：文字缩放的生效优先级是什么？**
+  A：`app.set_text_scale_override(scale)` > 操作系统文字缩放设置 > `1.0`；传入 `std::nullopt` 即恢复跟随操作系统。
 
 ## 延伸阅读
 
-- 相关专题：[添加过渡动画并尊重减弱动效偏好](07_motion_and_reduced_motion.md)、[组织多页面应用与状态分层](05_app_architecture_and_routing.md)
-- 组件参考：[`Button`](../components/button.md)、[`Card`](../components/card.md)、[`Badge`](../components/badge.md)、[`Label`](../components/label.md)、[`Surface`](../components/surface.md)
-- 原理参考：[主题与样式](../references/theme_and_styling.md)、[资源与字体](../references/resources_and_fonts.md)
+- 综合案例：[案例 3 · 桌面应用设置中心](case_settings_center.md)
+- 相关专题：[07 · 添加过渡动画并尊重减弱动效偏好](07_motion_and_reduced_motion.md)、[09 · 管理图片/字体资源与 `nanres` 发布打包](09_resources_fonts_and_packaging.md)
+- 原理参考：[主题、设计系统与样式覆盖](../references/theme_and_styling.md)

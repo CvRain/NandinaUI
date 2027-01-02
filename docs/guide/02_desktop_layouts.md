@@ -1,90 +1,201 @@
 # 搭建常见桌面端页面版式
 
-> 🟡 本文档为写作骨架，已按 1.0 公开 API 规划章节、关键符号与避坑提要；示例代码与正文由维护者补充后协作完善。
-
-<!-- 导语：掌握单个排列容器只是开始；桌面应用往往需要在窗口拉伸、极宽屏与紧凑尺寸下同时保持分栏合理、阅读宽度舒适、媒体比例不失真且无布局抖动。 -->
+掌握单个容器后，实际桌面产品最常需要四类版式：**可拖拽三栏工作台**、**居中限宽阅读/设置页**、**等比媒体卡片网格**，以及**局部角标叠层**。本篇直接给出这四种版式的可复制写法。
 
 ## 你会学到
 
-- 用 `ui.resizable(...)`、固定宽度侧栏与 `ui.expanded(...)` 搭建可拖拽调整的三栏工作台。
-- 用 `.max_width(...)` 与居中容器构建自适应窗口宽度的单栏阅读与设置页。
-- 用 `ui.grid(...)`、`ui.wrap(...)`、`Card` 与 `ui.aspect_ratio(...)` 组织响应式卡片与媒体画廊。
-- 用 `ui.anchor_canvas(...)`（`scene::AnchorCanvas`）实现徽章角标、悬浮工具条等相对定位叠层，并避开 `fill` 与 `ui.expanded(...)` 混用陷阱。
+- 用固定宽度侧栏 + `ui.expanded(ui.resizable(...))` + 局部 `ui.scroll_view(...)` 搭建桌面三栏工作台。
+- 用 `.max_width(...)` 配合水平居中，写出窄屏贴满、宽屏限宽的阅读/设置页。
+- 用 `ui.grid(...)`、`ui.wrap(...)`、`Card` 与 `ui.aspect_ratio(...)` 组织媒体卡片与流式标签。
+- 用 `ui.anchor_canvas(...)` + `.anchor_to(...)` 实现角标叠层，并避开 `fill` 与 `ui.expanded(...)` 混用陷阱。
 
 ## 开始之前
 
 - 建议先阅读：[使用布局系统组织界面](../getting_started/5_layout_system.md)
 - 涉及组件：[`布局容器`](../components/layout_containers.md)、[`Resizable`](../components/resizable.md)、[`Card`](../components/card.md)、[`AspectRatio`](../components/aspect_ratio.md)、[`Surface`](../components/surface.md)、[`Divider`](../components/divider.md)
-- 相关原理：[布局与尺寸模型](../references/layout_and_constraints.md)
+- 原理延伸：[布局与尺寸模型](../references/layout_and_constraints.md)
+
+---
 
 ## 第一步：搭建可拖拽的三栏工作台
 
-- 明确三栏的尺寸职责：最左侧导航栏给固定逻辑像素宽度，中间列表与右侧详情交给 `ui.resizable(...)` 按比例分配，并在嵌套 `Row` 中用 `ui.expanded(...)` 承接剩余空间。
-- 为 `Resizable` 两翼设置合理最小尺寸，防止拖拽过头挤扁内容；需要联动保存分栏比例时监听 `ratio_changed` 回调。
-- 长内容区各自包裹 `ui.scroll_view(...)`，确保只有需要滚动的面板产生局部滚动条，而非整窗一起滚。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+固定最左导航栏宽度，把剩余宽度交给 `ui.expanded(...)` 包裹的 `ui.resizable(...)`。中间与右侧各自包一层 `ui.scroll_view(...)`，让面板独立滚动：
 
 ```cpp
-// TODO: 演示 ui.row + 固定导航栏 + ui.expanded(ui.resizable(list_pane, detail_pane))
-// 以及局部 ui.scroll_view(...) 的组合方式。
+// 1. 左侧固定宽导航栏（180px）
+auto sidebar = ui.surface(
+        ui.padding(foundation::NanInsets::all(12.0F), nav_column)
+            .width(scene::fill)
+            .height(scene::fill)
+    )
+    .width(180.0F)
+    .height(scene::fill);
+
+// 2. 中栏与右栏各自独立滚动
+auto middle_pane = ui.scroll_view(
+        ui.padding(foundation::NanInsets::all(12.0F), list_column)
+    )
+    .width(scene::fill)
+    .height(scene::fill);
+
+auto right_pane = ui.scroll_view(
+        ui.padding(foundation::NanInsets::all(20.0F), detail_column)
+    )
+    .width(scene::fill)
+    .height(scene::fill);
+
+// 3. 可拖拽分栏：设默认比例、两翼最小宽度，双击分隔条自动复位
+auto split_view = ui.resizable(widget::LayoutAxis::horizontal, middle_pane, right_pane)
+    .width(scene::fill)
+    .height(scene::fill)
+    .configure([&](widget::Resizable& r) {
+        r.set_ratio(0.36F);
+        r.set_default_ratio(0.36F);
+        r.set_min_panes_extent(220.0F, 360.0F);
+        r.set_on_ratio_changed([&](float next) {
+            // 可按需持久化保存分栏比例
+        });
+    });
+
+// 4. 关键：在 Row 主轴上用 ui.expanded(...) 承接剩余空间
+auto workbench = ui.row(sidebar, ui.expanded(split_view))
+    .width(scene::fill)
+    .height(scene::fill);
 ```
+
+---
 
 ## 第二步：构建居中限宽的阅读与设置页
 
-- 结合 `ui.scroll_view(...)`、`ui.center(...)`（或水平居中对齐）与 `.max_width(...)`（如 `960.0F`），保证宽屏下文本行宽可控、窄屏下平滑收缩。
-- 理解 1.0 布局约束规则：有限的 `max_width` / `max_height` 会上限裁剪父容器传入的紧约束 `min`（但自身显式 `min` 仍优先于冲突的自身 `max`），因此在单次布局内即可收敛。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+在宽屏显示器上，表单或文档若直接拉满 `1400px` 会很难阅读。只需给内容列设 `.width(scene::fill).max_width(760.0F)`，再放进 `cross_alignment(LayoutAlignment::center)` 的外层列即可：
 
 ```cpp
-// TODO: 演示带 .max_width(960.0F) 的居中内容列，并在其中排布分区 Card 与 Divider。
+auto reading_column = ui.column(
+        ui.make<widget::Label>("账户设置").typography_role(theme::TypographyRole::title),
+        ui.make<widget::Divider>().width(scene::fill),
+        settings_card
+    )
+    .width(scene::fill)
+    .max_width(760.0F) // 窄屏时贴满可用宽，宽屏时停在 760px
+    .gap(16.0F);
+
+auto page = ui.scroll_view(
+        ui.padding(
+            foundation::NanInsets::all(24.0F),
+            ui.column(reading_column)
+                .width(scene::fill)
+                .cross_alignment(widget::LayoutAlignment::center)
+        )
+    )
+    .width(scene::fill)
+    .height(scene::fill);
 ```
+
+---
 
 ## 第三步：组织等比卡片网格与流式标签区
 
-- 等列宽仪表盘 / 媒体库用 `ui.grid(columns, ...)`，标签、筛选胶囊与窄屏自动换行的按钮行用 `ui.wrap(...)`。
-- 卡片内缩略图或视频占位用 `ui.aspect_ratio(16.0F / 9.0F, ...)` 锁定宽高比，避免窗口缩放时图片变形或高度塌陷。
-
-<!-- TODO: 补充示例程序与分步解释 -->
+- **等列宽卡片网格**用 `ui.grid(columns, ...)`，缩略图套 `ui.aspect_ratio(16.0F / 9.0F, ...)` 锁定比例；
+- **标签、筛选胶囊或窄屏自动换行的按钮行**用 `ui.wrap(...)`。
 
 ```cpp
-// TODO: 演示 ui.grid + Card + ui.aspect_ratio(16.0F / 9.0F, ...) 与 ui.wrap(...) 标签区。
+// 流式自动换行的标签组
+auto tags = ui.wrap(
+        ui.make<widget::Chip>("桌面三栏"),
+        ui.make<widget::Chip>("Resizable"),
+        ui.make<widget::Chip>("AspectRatio 16:9")
+    )
+    .width(scene::fill)
+    .gap(8.0F);
+
+// 2 列等宽卡片网格，每张卡片内置 16:9 媒体区
+auto media_grid = ui.grid(
+        2,
+        ui.make<widget::Card>().width(scene::fill).child(
+            ui.column(
+                ui.aspect_ratio(16.0F / 9.0F, preview_surface).width(scene::fill),
+                ui.make<widget::Label>("设计评审录屏")
+                    .typography_role(theme::TypographyRole::label)
+            ).width(scene::fill).gap(8.0F)
+        ),
+        ui.make<widget::Card>().width(scene::fill).child(
+            ui.column(
+                ui.aspect_ratio(16.0F / 9.0F, preview_surface_2).width(scene::fill),
+                ui.make<widget::Label>("性能压测报告")
+                    .typography_role(theme::TypographyRole::label)
+            ).width(scene::fill).gap(8.0F)
+        )
+    )
+    .width(scene::fill)
+    .gap(12.0F);
 ```
 
-## 第四步：用 `AnchorCanvas` 处理相对定位与角标叠层
+---
 
-- 仅在需要**兄弟节点相对对齐**或**四角精确贴边**（如头像角标、画布悬浮控件）时引入 `ui.anchor_canvas(...)`（`scene::AnchorCanvas`），其余流式排布优先使用线性/网格容器。
-- 在排列容器内嵌入 `AnchorCanvas` 时，通过 `ui.expanded(...)`、`fill` / `percent(...)` 给它明确轴向，或在无循环依赖时让其按内容尺寸求解；运行时切换锚点模式使用 `AnchorCanvas::set_child_anchors(...)`。
+## 第四步：用 `AnchorCanvas` 放置角标与相对定位叠层
 
-<!-- TODO: 补充示例程序与分步解释 -->
+需要把角标精确钉在卡片右上角、或让兄弟控件相对对齐时，用 `ui.anchor_canvas(...)` 配合 `ui.ref<T>()` 与 `.anchor_to(...)`：
 
 ```cpp
-// TODO: 演示在 Card 或媒体预览上使用 ui.anchor_canvas(...) 放置右上角 Badge 与底部悬浮操作条。
+#include <nandina/scene/anchor_canvas.hpp>
+
+auto badge_ref = ui.ref<widget::Badge>();
+auto caption_ref = ui.ref<widget::Label>();
+
+auto overlay_canvas = ui.anchor_canvas(
+        ui.make<widget::Badge>("HD")
+            .tone(theme::BadgeTone::primary)
+            .ref(badge_ref)
+            .anchor_to({
+                .right = badge_ref.parent.anchor.right - 10.0F,
+                .top = badge_ref.parent.anchor.top + 10.0F,
+            }),
+        ui.make<widget::Label>("16:9 预览区")
+            .typography_role(theme::TypographyRole::caption)
+            .ref(caption_ref)
+            .anchor_to({
+                .horizontal_center = caption_ref.parent.anchor.horizontal_center,
+                .vertical_center = caption_ref.parent.anchor.vertical_center,
+            })
+    )
+    .width(scene::fill)
+    .height(scene::fill);
 ```
 
-## 完整示例
+---
 
-<!-- TODO: 补充一个可调整窗口宽度观察响应效果的精简工作台示例，或链接至 NandinaExample。 -->
+## 完整可运行示例
+
+包含三栏可拖拽工作台、居中限宽详情列、2 列 16:9 媒体网格、流式 `Wrap` 标签与 `AnchorCanvas` 角标叠层的完整程序：
+
+- 源码：[`guides/02_desktop_layouts/main.cpp`](https://github.com/CvRain/NandinaExample/tree/main/guides/02_desktop_layouts)
+- 本地编译运行：
+
+```bash
+meson compile -C buildDir guide_02_desktop_layouts
+./buildDir/guides/02_desktop_layouts/guide_02_desktop_layouts
+```
+
+---
 
 ## 什么时候不要这样做
 
-- **在 `Row` / `Column` 里用 `.width(fill)` / `.height(fill)` 替代 `ui.expanded(...)`**：`fill` 在线性容器主轴上不参与按权重分配剩余空间，容易与其他同级子项互相抢占或溢出；分摊主轴剩余空间请用 `ui.expanded(flex_factor, ...)` 或 `ui.flex_item(...)`。
-- **把 `ScrollView` 或虚拟化数据视图放在无高度上限的 `Column` / `ScrollView` 里却不给明确高度**：无界约束会让视口失去滚动基准甚至触发全量展开；需要滚动的子区域必须通过外层 `ui.expanded(...)` 或固定/百分比高度获得有限视口。
-- **用 `AnchorCanvas` 硬编码整页常规表单**：锚点布局不具备线性容器的自动流式重排与间距管理，维护成本高；仅在局部叠层或精确几何对齐处使用。
-- **在 `AnchorCanvas` 的 `content` 自适应轴上引用父右/底/中锚点或 `percent(...)`**：这会形成循环尺寸依赖并在布局校验阶段失败，需显式给画布固定尺寸或由外层容器分配该轴。
+- **在 `Row` / `Column` 主轴上用 `.width(fill)` / `.height(fill)` 替代 `ui.expanded(...)`**：`fill` 不参与按权重瓜分剩余空间，容易与其他同级子项互相抢占或溢出；瓜分主轴剩余空间务必使用 `ui.expanded(flex_factor, ...)`。
+- **把 `ScrollView` 或虚拟化数据视图放进无高度上限的 `Column` / `ScrollView`**：无界约束会让视口失去滚动基准；需要滚动的区域必须由外层 `ui.expanded(...)` 或显式 `height` 给出有限视口。
+- **用 `AnchorCanvas` 手写整页常规表单**：常规流式排布一律优先 `Column` / `Row` / `Grid` / `Wrap`，只在局部角标或精确相对定位处使用 `AnchorCanvas`。
+- **在 `AnchorCanvas` 的 `content` 自适应轴上引用父右/底/中锚点**：会形成循环尺寸依赖；给画布明确尺寸或由父容器分配轴向即可避免。
 
 ## 常见问题
 
-- **Q：为什么给子控件设了 `.max_width(960.0F)`，在 `stretch` 的父 `Column` 里仍然能正确停在 `960px`？**
-  A：<!-- TODO: 结合 1.0 `max_width`/`max_height` 优先于父紧约束 `min` 的收敛规则说明原因及居中方式。 -->
-- **Q：`Stack` 和 `AnchorCanvas` 都能叠放节点，应该怎么选？**
-  A：<!-- TODO: 对比 `Stack`（简单按对齐叠放）与 `AnchorCanvas`（兄弟相对锚定、偏移与动态 `set_child_anchors`）。 -->
-- **Q：拖拽 `Resizable` 分隔条时，如何避免一侧面板被压到 0 像素？**
-  A：<!-- TODO: 说明为两翼配置最小尺寸与 `Resizable` 夹取/回退规则。 -->
+- **Q：为什么给子控件设了 `.max_width(760.0F)`，在父列里依然能正确停在 `760px`？**
+  A：1.0 布局协议中，子控件有限的 `max_width` / `max_height` 优先裁剪父容器传入的紧约束 `min`（自身显式 `min` 仍优先于自身 `max`），并在单次布局内收敛。详见 [布局与尺寸模型](../references/layout_and_constraints.md)。
+- **Q：`Stack` 和 `AnchorCanvas` 都能叠放节点，怎么选？**
+  A：只是把两层完全同尺寸叠在一起（例如棋盘 + 透明绘制覆盖层）用 `ui.stack(...)` 更轻；需要精确边距偏移（如 `right - 10`）或兄弟间相对对齐时用 `ui.anchor_canvas(...)`。
+- **Q：拖拽 `Resizable` 分隔条时怎么防止一侧面板被压成 0 像素？**
+  A：调用 `r.set_min_panes_extent(first_min, second_min)` 即可；当窗口本身窄到小于两翼最小和时，框架会自动按比例温和退让，不会布局报错。
 
 ## 延伸阅读
 
-- 相关专题：[组织多页面应用与状态分层](05_app_architecture_and_routing.md)、[构建高性能数据列表、表格与树](04_data_views.md)
+- 相关专题：[05 · 组织多页面应用与状态分层](05_app_architecture_and_routing.md)、[04 · 构建高性能数据列表、表格与树](04_data_views.md)
 - 组件参考：[`布局容器`](../components/layout_containers.md)、[`Resizable`](../components/resizable.md)、[`AspectRatio`](../components/aspect_ratio.md)、[`Card`](../components/card.md)
 - 原理参考：[布局与尺寸模型](../references/layout_and_constraints.md)
